@@ -2812,7 +2812,10 @@ step deadline's limit. The step's deadline starts when the step begins
 reading, and a poll whose timeout would run past it stops 100
 milliseconds before it instead, so its last reading starts in time and is
 judged. A poll that ran into the deadline would end with no reading
-judged.
+judged. A poll never reads past its own timeout either: its last reading
+comes at that timeout and not 100 milliseconds after it, so the 100
+milliseconds it stopped short of the deadline are still there to judge
+that reading in.
 
 A broken claim that polls reads until its timeout, while a passing one
 stops after two readings, so a broken Then costs the whole timeout. Many

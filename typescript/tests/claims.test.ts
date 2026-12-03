@@ -1959,13 +1959,15 @@ describe("each", () => {
   });
 });
 
-/** A clock that only moves when the poll sleeps. */
-function fakeClock(): { now: () => number; sleep: (ms: number) => Promise<void> } {
+/** A clock that only moves when the poll sleeps, each sleep taking
+ * `drift` ms longer than it asked for, as a sleep on a loaded machine
+ * does. */
+function fakeClock(drift = 0): { now: () => number; sleep: (ms: number) => Promise<void> } {
   let time = 0;
   return {
     now: () => time,
     sleep: async (ms) => {
-      time += ms;
+      time += ms + drift;
     },
   };
 }
@@ -2028,6 +2030,19 @@ describe("poll", () => {
       const timeout = tc.draw(timeouts);
       const result = await pollReadings(async () => ({ ok: true, value: 1 }), async (value) => ({ held: value === 1, settled: false }), timeout, fakeClock());
       expect(result.attempts).toBe(2);
+    }));
+
+  it("ends no later than one stretched pause past its own deadline, so the step's reserved interval is still there to judge in", () =>
+    hegel.testAsync(async (tc) => {
+      const timeout = tc.draw(timeouts);
+      // What a pause takes beyond what it asked for on a loaded machine.
+      const drift = tc.draw(gs.integers({ minValue: 0, maxValue: 300 }));
+      const clock = fakeClock(drift);
+      const result = await pollReadings(async () => ({ ok: true, value: 0 }), async () => ({ held: false, settled: false }), timeout, clock);
+      expect(result.stop).toBe("timeout");
+      // A pause of the whole interval ended a poll of 950ms at 1000ms,
+      // which is where the step's own deadline is.
+      expect(clock.now()).toBeLessThanOrEqual(timeout + drift);
     }));
 });
 

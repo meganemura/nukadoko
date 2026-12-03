@@ -2035,6 +2035,17 @@ export type PollStop = "held" | "settled" | "timeout";
  * hold, one more reading confirms it, so a pass always rests on two. A
  * settled reading never makes a claim hold, and a reading that threw
  * neither holds nor settles.
+ *
+ * While nothing has held, the pause before the next reading is the rest
+ * of the poll's own time when that is shorter than the interval, so the
+ * poll ends at its deadline and not at the next multiple of the interval
+ * after it. The step reserves one interval after the poll to judge its
+ * last reading in (src/run/execute-typed-step.ts), and a poll that slept
+ * the whole interval each time spent that reserve: on a timeout of 950ms
+ * it read at 1000ms, and every pause a loaded machine stretches took
+ * more of it, which ended the step at its own deadline with no reading
+ * judged. A pause after a reading that held is the whole interval, since
+ * the reading that confirms it has to be a later frame.
  */
 export async function pollReadings(
   read: () => Promise<Reading>,
@@ -2055,7 +2066,7 @@ export async function pollReadings(
     if (held >= 2) return { last, attempts, stop: "held" };
     if (settled >= 2) return { last, attempts, stop: "settled" };
     if (held === 0 && clock.now() >= deadline) return { last, attempts, stop: "timeout" };
-    await clock.sleep(POLL_INTERVAL_MS);
+    await clock.sleep(held === 0 ? Math.min(POLL_INTERVAL_MS, deadline - clock.now()) : POLL_INTERVAL_MS);
   }
 }
 

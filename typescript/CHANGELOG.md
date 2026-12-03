@@ -20,6 +20,17 @@ just until 0.1.
 
 ### Fixed
 
+- A poll waits the rest of its own time, not the whole interval, before
+  the reading that would pass its deadline, so it ends at that deadline
+  instead of at the next multiple of 100ms after it. A step reserves one
+  interval after its poll to judge the poll's last reading in, and a poll
+  that slept the whole interval each time spent that reserve: a poll of
+  950ms read at 1000ms, and every pause a loaded machine stretched took
+  more of it, until the step ended at its own deadline with no claim
+  judged. A step whose poll timeout is longer than its own timeout now
+  judges its last reading on a loaded machine too. A pause after a
+  reading that held is the whole interval still, since the reading that
+  confirms it has to be a later frame.
 - A broken `fits-text` names the first two readings that break the text
   when one reading breaks against two earlier ones at once: its own name
   has read another text, and another name has read the text it reads.
