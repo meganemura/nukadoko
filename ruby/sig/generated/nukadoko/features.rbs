@@ -48,14 +48,16 @@ module Nukadoko
 
       attr_reader doc_string(): untyped
 
+      attr_reader doc_string_media_type(): untyped
+
       attr_reader background(): untyped
 
-      def self.new: (untyped text, untyped line, untyped kind, untyped table, untyped doc_string, untyped background) -> instance
-                  | (text: untyped, line: untyped, kind: untyped, table: untyped, doc_string: untyped, background: untyped) -> instance
+      def self.new: (untyped text, untyped line, untyped kind, untyped table, untyped doc_string, untyped doc_string_media_type, untyped background) -> instance
+                  | (text: untyped, line: untyped, kind: untyped, table: untyped, doc_string: untyped, doc_string_media_type: untyped, background: untyped) -> instance
 
-      def self.members: () -> [ :text, :line, :kind, :table, :doc_string, :background ]
+      def self.members: () -> [ :text, :line, :kind, :table, :doc_string, :doc_string_media_type, :background ]
 
-      def members: () -> [ :text, :line, :kind, :table, :doc_string, :background ]
+      def members: () -> [ :text, :line, :kind, :table, :doc_string, :doc_string_media_type, :background ]
     end
 
     # What makes a file, or a part of one, run nothing: a file that does

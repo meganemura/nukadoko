@@ -657,7 +657,13 @@ module Nukadoko
           **(routes.nil? ? {} : { routes: routes }),
           **(paths.empty? ? {} : { paths: paths }),
           **(intent.nil? ? {} : { intent: intent }),
-          failures: @warnings + warnings + executions.filter_map { _1[:failure] } + judged_rows + @judged_early.values + underneath_findings(scenarios) + undeclared_writes(scenarios) + judged + intent_found + @incomplete,
+          failures: @warnings + warnings + executions.filter_map { _1[:failure] } + judged_rows + @judged_early.values + underneath_findings(scenarios) + undeclared_writes(scenarios) + judged + intent_found + @incomplete +
+                    # Last, as in the TypeScript engine. Read from the run's
+                    # own scenario entries and the step records they cite,
+                    # which are on disk by now, so the notes reach run.json
+                    # in its one write. Head's executions only: a tree ran
+                    # other code or other steps.
+                    RepeatedPrefix.findings(@dir, scenarios.reject { _1[:world] }, @scenarios),
           # A criterion whose Then asks for a judgment holds only once one
           # cites what it read: the judgment column has a gate of its own.
           # A change that declares its intent opts into one more gate: a

@@ -1,0 +1,172 @@
+# Generated from lib/nukadoko/repeated_prefix.rb with RBS::Inline
+
+# The `repeated-scenario-prefix` notes of a finished run: the scenarios of
+# this run that open with the same steps. It reads the run's own scenario
+# entries and the step records they cite, and writes nothing; `nuka run`
+# adds the notes to the run's findings before run.json is written, so
+# run.json, the summary, and `--json` carry the same notes. A note never
+# changes the exit code. Boundary: it judges nothing about a verdict.
+#
+# It reports measured repetition, and names a process-scope fixture as the
+# place to lift an opening only when every shared step declares `mutates
+# false`. An opening ends at the first When or Then, since a step there is
+# what the scenario exercises, not its setup; and two steps are the same
+# step only when their docstring or table is the same too. Both facts come
+# from the scenario as the run's features hold it. An entry whose scenario
+# the features do not hold with the same step texts is keyed by its texts
+# alone.
+#
+# Which opening a note names depends on the scenarios alone: within one
+# family of nested openings, the one that covers the most step executions,
+# then the longer one, then the one that comes first in the feature files.
+# Measured time only decides whether an opening clears the 2% floor.
+# Ranking by time named a different opening from run to run on a fast
+# suite, where the differences were timing noise. The same as the
+# TypeScript engine.
+module Nukadoko
+  module Engine
+    module RepeatedPrefix
+      # Under this share of the run's summed scenario time an opening is noise.
+      FLOOR: ::Float
+
+      # A step that exercises what the scenario is about, where an opening ends.
+      EXERCISES: untyped
+
+      # Where a scenario is written, as the note names the earliest one.
+      class Place < Data
+        attr_reader feature(): untyped
+
+        attr_reader line(): untyped
+
+        def self.new: (untyped feature, untyped line) -> instance
+                    | (feature: untyped, line: untyped) -> instance
+
+        def self.members: () -> [ :feature, :line ]
+
+        def members: () -> [ :feature, :line ]
+      end
+
+      # One opening, and what the records that walked it add up to.
+      class Node
+        attr_reader texts: Array[String]
+
+        attr_reader parent: Node?
+
+        attr_reader children: Hash[String, Node]
+
+        # True once a step on the way to this node carries a docstring or table.
+        attr_accessor with_argument: bool
+
+        attr_accessor count: Integer
+
+        attr_accessor ms: Integer
+
+        # True once a record reached this node's own step from a scenario's
+        # own steps, not from a Background, or from a scenario the features
+        # do not hold.
+        attr_accessor outside_background: bool
+
+        # The earliest scenario, in source order, that opens with this prefix.
+        attr_accessor first: Place?
+
+        # True once a record of this node's own step lacks `mutates false`:
+        # it declares `mutates true`, is a compat step with no declaration,
+        # or has no step record to read the declaration from.
+        attr_accessor may_write: bool
+
+        # : (Array[String], bool, Node?) -> void
+        def initialize: (Array[String], bool, Node?) -> void
+      end
+
+      # The run's notes. `dir` is the run directory, which each step entry's
+      # `record` is relative to; `scenarios` are head's own executions, and
+      # `features` the scenarios the run selected.
+      # : (String, Array[Hash[Symbol, untyped]], Array[Scenario]) -> Array[Hash[Symbol, untyped]]
+      def self.findings: (String, Array[Hash[Symbol, untyped]], Array[Scenario]) -> Array[Hash[Symbol, untyped]]
+
+      # One record per scenario, the latest started: a `--repeat` run holds
+      # several records for one scenario, and a run over several
+      # environments one per environment. Counting them would report the
+      # scenario's own repetition as an opening shared between scenarios
+      # that are the same one, and a process fixture is built once per
+      # environment anyway, so lifting it would save nothing across them.
+      # : (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+      def self.one_per_scenario: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+
+      # : (untyped) -> Float?
+      def self.moment: (untyped) -> Float?
+
+      # : (untyped, untyped) -> Integer
+      def self.elapsed: (untyped, untyped) -> Integer
+
+      # Every opening the records walked, each with how many scenarios
+      # walked it and how long their steps up to it took.
+      # : (String, Array[Hash[Symbol, untyped]], Array[Scenario]) -> Node
+      def self.trie: (String, Array[Hash[Symbol, untyped]], Array[Scenario]) -> Node
+
+      # The node one record reached through one step, with that record counted.
+      # : (Node, Hash[Symbol, untyped], PickleStep?, Place, Integer, Hash[Symbol, untyped]?) -> Node
+      def self.reached: (Node, Hash[Symbol, untyped], PickleStep?, Place, Integer, Hash[Symbol, untyped]?) -> Node
+
+      # The steps of the scenario a record ran, when the run's features hold
+      # that scenario with the same step texts.
+      # : (Hash[Symbol, untyped], Scenario?) -> Array[PickleStep]?
+      def self.opening_lines: (Hash[Symbol, untyped], Scenario?) -> Array[PickleStep]?
+
+      # A record that is not there, or not readable, says nothing about the
+      # step's own time or what it declares; the node reads as a step that
+      # may write, so no fixture is named for it.
+      # : (String) -> Hash[Symbol, untyped]?
+      def self.step_record: (String) -> Hash[Symbol, untyped]?
+
+      # : (Place, Place) -> bool
+      def self.before?: (Place, Place) -> bool
+
+      # Each opening two or more scenarios walked that clears the floor.
+      # : (Node, Float, ?Array[Node]) -> Array[Node]
+      def self.candidates: (Node, Float, ?Array[Node]) -> Array[Node]
+
+      # : (Node, Node) -> bool
+      def self.ancestor?: (Node, Node) -> bool
+
+      # True when `one` names a better opening than `other`: it covers more
+      # step executions, or as many with more steps, or comes first in
+      # source order. Every candidate has a place, since a record reached it.
+      # : (Node, Node) -> bool
+      def self.ranks_above?: (Node, Node) -> bool
+
+      # One note per family of nested openings: the best of the family, and
+      # none of the openings it holds or sits inside.
+      # : (Array[Node]) -> Array[Node]
+      def self.without_overlaps: (Array[Node]) -> Array[Node]
+
+      # The first shared step, in order, that may write.
+      # : (Node) -> String?
+      def self.first_writing_step: (Node) -> String?
+
+      # True when every record reached every shared step from a Background.
+      # : (Node) -> bool
+      def self.all_from_background?: (Node) -> bool
+
+      # The shared steps, in order, as the nodes that hold them.
+      # : (Node) -> Array[Node]
+      def self.chain: (Node) -> Array[Node]
+
+      # A number with at most `digits` after the point and no trailing zero,
+      # as JavaScript writes one.
+      # : (Float, Integer) -> String
+      def self.number: (Float, Integer) -> String
+
+      # : (Node, Integer) -> Hash[Symbol, untyped]
+      def self.note: (Node, Integer) -> Hash[Symbol, untyped]
+
+      IN_BACKGROUND: ::String
+
+      # Where the opening can go. `mutates` is the step's own declaration,
+      # so this trusts it rather than guessing from the trace whether the
+      # opening wrote anything.
+      # : (Node, bool) -> String
+      def self.lift: (Node, bool) -> String
+    end
+  end
+end

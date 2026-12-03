@@ -16,6 +16,16 @@ Each release's notes come from the section below whose heading starts with `## [
   single step is an `undefined-step` or `ambiguous-step` finding, which
   makes the exit code 1. An agent that changes one scenario reads only the
   steps it uses.
+- `nuka run` reports `repeated-scenario-prefix`: one note per opening that
+  two or more of its scenarios begin with, up to the first When, with the
+  same docstrings and tables. The note says how long that opening took
+  across them, its share of the run's summed scenario time, and where it
+  can go: a `"process"`-scope fixture when every shared step declares
+  `mutates false`, and otherwise the first shared step that may write,
+  with a Background for the rest. An opening under 2% of the run's
+  scenario time is noise and gets no note, and a note never changes the
+  exit code. It is in run.json's findings, in the summary, and in the text
+  at the end of the run. The same as the TypeScript engine.
 
 ### Changed
 

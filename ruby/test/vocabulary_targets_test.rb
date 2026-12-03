@@ -34,7 +34,7 @@ class VocabularyTargetsTest < Minitest::Test
   end
 
   def scenario(line, *steps)
-    lines = steps.map { |text, at| E::PickleStep.new(text, at, "action", nil, nil, false) }
+    lines = steps.map { |text, at| E::PickleStep.new(text, at, "action", nil, nil, nil, false) }
     E::Scenario.new("features/shelf.feature", line, line, "a scenario", [], lines, [], nil, nil, false)
   end
 

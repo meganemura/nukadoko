@@ -12,7 +12,7 @@ module Nukadoko
     # row of an outline, and `outline_name` the name as written, before a
     # row fills it. A step from a Background has `background` set.
     Scenario = Data.define(:uri, :line, :keyword_line, :name, :tags, :steps, :tag_lines, :columns, :outline_name, :serial)
-    PickleStep = Data.define(:text, :line, :kind, :table, :doc_string, :background)
+    PickleStep = Data.define(:text, :line, :kind, :table, :doc_string, :doc_string_media_type, :background)
     # What makes a file, or a part of one, run nothing: a file that does
     # not parse, or an outline with no row to run. `line` is nil for a file.
     FeatureProblem = Data.define(:code, :uri, :line, :message)
@@ -45,7 +45,7 @@ module Nukadoko
           steps = pickle.steps.map do |step|
             table = step.argument&.data_table&.rows&.map { |row| row.cells.map(&:value) }
             PickleStep.new(step.text, lines.fetch(step.ast_node_ids.first), step.type, table, step.argument&.doc_string&.content,
-                           background.key?(step.ast_node_ids.first))
+                           step.argument&.doc_string&.media_type, background.key?(step.ast_node_ids.first))
           end
           scenarios << Scenario.new(pickle.uri, lines.fetch(pickle.ast_node_ids.last), lines.fetch(pickle.ast_node_ids.first),
                                     pickle.name, pickle.tags.map(&:name), steps,
