@@ -58,6 +58,13 @@ module Nukadoko
       # drops when the tree's own program names no {events}.
       # : (String, String, Environment, Array[Scenario], ?Array[Scenario]) -> Hash[Symbol, untyped]
       def run_tree: (String, String, Environment, Array[Scenario], ?Array[Scenario]) -> Hash[Symbol, untyped]
+
+      # How a pass's process ended, for a cell whose result was never
+      # written. Process::Status#exitstatus is nil once a signal stopped the
+      # process, where "ended with exit " named neither the signal nor that
+      # there was one.
+      # : (Process::Status) -> String
+      def self.ended: (Process::Status) -> String
     end
   end
 end

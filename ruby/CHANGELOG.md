@@ -58,6 +58,9 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- A cell whose tree pass wrote no result says how that pass ended. A
+  signal leaves no exit code, so the reason read `ended with exit ` and
+  nothing after it; it now names the signal.
 - A page's line in http.jsonl carries `duration_ms`, and the
   `traceparent` it went out with and `traceparent_sent_to`, as in the
   TypeScript engine.

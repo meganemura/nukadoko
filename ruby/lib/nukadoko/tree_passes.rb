@@ -146,9 +146,25 @@ module Nukadoko
         @out.write(output.gsub(@dir, File.join(".nukadoko", "runs", File.basename(@dir))))
         return JSON.parse(File.read(result), symbolize_names: true) if File.exist?(result)
 
-        { not_run: "the #{world} world's pass ended with exit #{status.exitstatus} before it recorded a result: #{output.lines.last.to_s.strip}" }
+        { not_run: "the #{world} world's pass ended #{TreePasses.ended(status)} before it recorded a result: #{output.lines.last.to_s.strip}" }
       ensure
         FileUtils.rm_f([plan, result].compact)
+      end
+
+      # How a pass's process ended, for a cell whose result was never
+      # written. Process::Status#exitstatus is nil once a signal stopped the
+      # process, where "ended with exit " named neither the signal nor that
+      # there was one.
+      #: (Process::Status) -> String
+      def self.ended(status)
+        code = status.exitstatus
+        return "with exit #{code}" if code
+
+        signal = status.termsig
+        return "without an exit status" unless signal
+
+        name = Signal.signame(signal)
+        name ? "on SIG#{name}" : "on signal #{signal}"
       end
     end
   end
