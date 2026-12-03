@@ -68,6 +68,12 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- A claim's refusal text, a step record's expected value, and `nuka
+  steps` write a number as JavaScript writes one, so a literal `2.0` a
+  step states reads as `2`.
+- A claim on each item of a list is left unjudged, once, when a
+  parameter type's transformer made the expected value of one of its
+  declarations, rather than reporting the same reason per item.
 - A cell whose tree pass wrote no result says how that pass ended. A
   signal leaves no exit code, so the reason read `ended with exit ` and
   nothing after it; it now names the signal.

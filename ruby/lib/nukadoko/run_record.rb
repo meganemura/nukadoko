@@ -121,7 +121,7 @@ module Nukadoko
 
       #: (untyped) -> Hash[Symbol, untyped]
       def reading_value(value)
-        text = JSON.generate(value)
+        text = JsJson.generate(value)
         text.bytesize <= READING_MAX_BYTES ? { value: value } : { json_start: text.byteslice(0, READING_MAX_BYTES).to_s.scrub(""), json_bytes: text.bytesize }
       end
 
@@ -149,7 +149,7 @@ module Nukadoko
                    in String => key then key
                    in { from: key } then "from #{key}"
                    in { observe: key } then "observe #{key}"
-                   in { literal: value } then JSON.generate(value)
+                   in { literal: value } then JsJson.generate(value)
                    end
         "#{"count of " if claim[:count]}#{claim[:actual]}#{" as #{claim[:view]}" if claim[:view]}#{" at #{claim[:at]}" if claim[:at]} " \
           "#{claim[:compare]} #{expected}#{" as #{claim[:expected_view]}" if claim[:expected_view]}"

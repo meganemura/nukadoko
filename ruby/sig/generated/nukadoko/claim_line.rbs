@@ -17,6 +17,10 @@ module Nukadoko
 
       LISTED_ITEMS: ::Integer
 
+      # JavaScript has one number type, so a line of the TypeScript engine
+      # reads a whole number as digits alone. A Ruby step that writes a
+      # literal 2.0 states the same number as one that writes 2, and a line
+      # that showed `2.0` would read as another value.
       # : (untyped) -> String
       def self?.value_text: (untyped) -> String
 

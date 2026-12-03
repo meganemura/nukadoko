@@ -19,9 +19,13 @@ module Nukadoko
 
       module_function
 
+      # JavaScript has one number type, so a line of the TypeScript engine
+      # reads a whole number as digits alone. A Ruby step that writes a
+      # literal 2.0 states the same number as one that writes 2, and a line
+      # that showed `2.0` would read as another value.
       #: (untyped) -> String
       def value_text(value)
-        text = JSON.generate(value)
+        text = JsJson.generate(value)
         text.size > VALUE_TEXT_LIMIT ? "#{text[0, VALUE_TEXT_LIMIT]}..." : text
       end
 

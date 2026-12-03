@@ -1070,7 +1070,7 @@ module Nukadoko
             next unless named.is_a?(String) && step.args[key]&.type == :string && Claims.value_kind(named).nil?
 
             findings << Finding.new("error", "claim-kind-unknown", scenario.uri, line.line, step.step_name,
-                                    %(Step "#{step.step_name}"'s #{entry_label}.expected is args.#{key}, which this line fills with #{JSON.generate(named)}, and is-a names one of the kinds #{Claims::VALUE_KINDS.join(", ")}, so the claim would always break),
+                                    %(Step "#{step.step_name}"'s #{entry_label}.expected is args.#{key}, which this line fills with #{JsJson.generate(named)}, and is-a names one of the kinds #{Claims::VALUE_KINDS.join(", ")}, so the claim would always break),
                                     Codes.fix("claim-kind-unknown"), nil)
           end
         end

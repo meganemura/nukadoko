@@ -488,6 +488,12 @@ module Nukadoko
         entries = (claim[:each][:where] || []).each_with_index.map { ["each.where[#{_2}]", _1] } +
                   claim[:each][:claims].each_with_index.map { ["each.claims[#{_2}]", _1] }
         entries.each do |label, entry|
+          # The whole each, not the one item: the reason is the same on every
+          # item, and a claim nothing was judged for says so once.
+          key = entry[:expected]
+          reason = key.is_a?(String) ? inputs.transformed[key] : nil
+          return { unjudged: "#{label}: #{reason}" } if reason
+
           expected, from_observe = expected_side(entry, inputs)
           stop = observe_received(expected.place, inputs, "#{label}'s expected value reads")
           stop ||= observe_received(array, inputs, "#{label} reads each item of") if from_observe
