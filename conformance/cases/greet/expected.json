@@ -1,0 +1,297 @@
+{
+  "check": [],
+  "vocabulary": [
+    {
+      "name": "error-says",
+      "patterns": [
+        "the error says {text:string}"
+      ],
+      "description": "What the greet run wrote to stderr is exactly this text",
+      "mutates": false,
+      "from": {
+        "stderr": {
+          "step": "run-greet",
+          "key": "stderr"
+        }
+      },
+      "claims": [
+        {
+          "actual": "stderr",
+          "view": "text",
+          "compare": "equal",
+          "expected": "text"
+        }
+      ],
+      "needs": [],
+      "needs_browser": false,
+      "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The expected stderr, without its final newline"
+          },
+          "stderr": {
+            "type": "string",
+            "description": "Everything greet wrote to stderr"
+          }
+        },
+        "required": [
+          "text",
+          "stderr"
+        ],
+        "additionalProperties": false
+      },
+      "returns": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "default": {},
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "exits-with",
+      "patterns": [
+        "it exits with {code:int}"
+      ],
+      "description": "The exit code of the greet run is exactly this",
+      "mutates": false,
+      "from": {
+        "exitCode": {
+          "step": "run-greet",
+          "key": "exitCode"
+        }
+      },
+      "claims": [
+        {
+          "actual": "exitCode",
+          "compare": "equal",
+          "expected": "code"
+        }
+      ],
+      "needs": [],
+      "needs_browser": false,
+      "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "number",
+            "description": "The expected exit code"
+          },
+          "exitCode": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The process exit code"
+          }
+        },
+        "required": [
+          "code",
+          "exitCode"
+        ],
+        "additionalProperties": false
+      },
+      "returns": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "default": {},
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "output-is",
+      "patterns": [
+        "the output is {text:string}"
+      ],
+      "description": "What the greet run wrote to stdout is exactly this text",
+      "mutates": false,
+      "from": {
+        "stdout": {
+          "step": "run-greet",
+          "key": "stdout"
+        }
+      },
+      "claims": [
+        {
+          "actual": "stdout",
+          "view": "text",
+          "compare": "equal",
+          "expected": "text"
+        }
+      ],
+      "needs": [],
+      "needs_browser": false,
+      "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The expected stdout, without its final newline"
+          },
+          "stdout": {
+            "type": "string",
+            "description": "Everything greet wrote to stdout"
+          }
+        },
+        "required": [
+          "text",
+          "stdout"
+        ],
+        "additionalProperties": false
+      },
+      "returns": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "default": {},
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run-greet",
+      "patterns": [
+        "I run greet with {name:string}"
+      ],
+      "description": "Run greet in an empty scratch directory, with name split on whitespace into its arguments",
+      "mutates": false,
+      "needs": [
+        "scratch"
+      ],
+      "needs_browser": false,
+      "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The arguments after `greet`, separated by spaces"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "returns": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "exitCode": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The process exit code"
+          },
+          "stdout": {
+            "type": "string",
+            "description": "Everything greet wrote to stdout"
+          },
+          "stderr": {
+            "type": "string",
+            "description": "Everything greet wrote to stderr"
+          }
+        },
+        "required": [
+          "exitCode",
+          "stdout",
+          "stderr"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "feature": "features/greet.feature",
+      "line": 3,
+      "environment": "default",
+      "status": "passed",
+      "role": "required",
+      "steps": [
+        {
+          "line": 4,
+          "step": "run-greet",
+          "status": "passed"
+        },
+        {
+          "line": 5,
+          "step": "exits-with",
+          "status": "passed"
+        },
+        {
+          "line": 6,
+          "step": "output-is",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "feature": "features/greet.feature",
+      "line": 8,
+      "environment": "default",
+      "status": "passed",
+      "role": "required",
+      "steps": [
+        {
+          "line": 9,
+          "step": "run-greet",
+          "status": "passed"
+        },
+        {
+          "line": 10,
+          "step": "exits-with",
+          "status": "passed"
+        },
+        {
+          "line": 11,
+          "step": "error-says",
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "verdict": "passed",
+  "table": [
+    {
+      "feature": "features/greet.feature",
+      "line": 3,
+      "verdict": "held",
+      "cells": [
+        {
+          "environment": "default",
+          "role": "required",
+          "outcome": "pass",
+          "runs": 1
+        }
+      ]
+    },
+    {
+      "feature": "features/greet.feature",
+      "line": 8,
+      "verdict": "held",
+      "cells": [
+        {
+          "environment": "default",
+          "role": "required",
+          "outcome": "pass",
+          "runs": 1
+        }
+      ]
+    }
+  ]
+}
