@@ -20,6 +20,14 @@ just until 0.1.
 
 ### Fixed
 
+- A broken `fits-text` names the first two readings that break the text
+  when one reading breaks against two earlier ones at once: its own name
+  has read another text, and another name has read the text it reads.
+  The reading of its own name was named whichever came first, so a pair
+  from later in the text stood where an earlier pair belonged, and the
+  explanation did not read from the top as the text does. The earlier
+  reading is the one named now. Which pair holds a text to its names is
+  unchanged, and so is every text that fits.
 - `--repeat`, `--concurrency`, and `--proof-runs` quote the value they
   were given. A word read as a number first, so `--proof-runs x` refused
   with `(got NaN)`, which names nothing the caller typed. The flags take

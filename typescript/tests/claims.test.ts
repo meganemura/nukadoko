@@ -661,6 +661,20 @@ describe("compares", () => {
     expect(textFit("&buf[..n] &buf[..m]", "&buf[..:n] &buf[..:n]")).toMatchObject({ fits: false, readings: [{ name: "n", text: "[..n]" }, { name: "n", text: "[..m]" }] });
   });
 
+  it("names the first two readings that break the text, when one reading breaks against two of them at once", () => {
+    // The third reading breaks two rules at once: x has already read "",
+    // and y has already read "a", the text x reads here. The pair named
+    // is the one that starts earlier, so the readings read as the text
+    // does, from the top.
+    expect(textFit("aa\naa", "[..:y]a\n[..:x]a[..:x]")).toEqual({
+      fits: false,
+      readings: [
+        { name: "y", text: "a", at: 1, line: "aa" },
+        { name: "x", text: "a", at: 2, line: "aa" },
+      ],
+    });
+  });
+
   it("fits-text judges a 200000-line text with named stand-ins in a time linear in its lines", () => {
     const log = Array.from({ length: 200_000 }, (_, index) => (index === 10 ? "created run r10" : index === 199_990 ? "finished run r10" : `step ${index} took ${index % 97}ms`));
     const actual = log.join("\n");
