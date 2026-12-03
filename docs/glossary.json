@@ -1290,6 +1290,21 @@
     },
     "docs/typescript/adopting.ja.md": {
       "rule": "日本語化する。ただし手順の番号と、見出しにコードスパンで書かれたコマンド名(`nuka init`、`nuka report`)はそのまま残す"
+    },
+    "docs/tutorial.ja.md": {
+      "rule": "日本語化する。ただし見出しに入るコマンド名(nuka init)はそのまま残す"
+    },
+    "docs/writing-scenarios.ja.md": {
+      "rule": "日本語化する。ただし keep_english の語が主題の見出し(Claims、Fixtures)は英語のまま"
+    },
+    "docs/layout.ja.md": {
+      "rule": "日本語化する"
+    },
+    "docs/web-app.ja.md": {
+      "rule": "日本語化する"
+    },
+    "docs/commands.ja.md": {
+      "rule": "## の見出しはコマンド名のまま(nuka init、nuka steps and nuka describe)英語で残す。site/scripts/check-commands.ts が見出しの nuka <command> を探すため。ただし最初の ## Overview は 概要 と訳す。### の見出しは Synopsis を 書式、What it does を 何をするか、Flags を フラグ、Writes を 書き込むもの、Exit codes を 終了コード、Example を 例、Common mistakes を よくある間違い と訳す。フラグの表の 1 列目は英語のまま"
     }
   }
 }
