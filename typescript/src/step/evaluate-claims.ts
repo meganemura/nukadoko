@@ -417,10 +417,10 @@ function firstFit(have: readonly string[], want: readonly (FixedLine | null)[]):
   return taken;
 }
 
-/** A reading kept to hold the ones after it to, and how many were read
- * before it, so a reading that disagrees with two of them names the one
- * that was read first. */
-interface KeptReading {
+/** The first reading of a name, or the first of a text, with how many
+ * readings came before it, so a reading that disagrees with two of them
+ * names the one that was read first. */
+interface FirstReading {
   readonly reading: StandInReading;
   readonly read: number;
 }
@@ -429,8 +429,8 @@ interface KeptReading {
  * `taken` fits it: the readings in expected order, each line's from the
  * left, so the first two that break the text are the ones named. */
 function namesFit(have: readonly string[], want: readonly (FixedLine | null)[], taken: readonly (number | null)[]): TextFit {
-  const byName = new Map<string, KeptReading>();
-  const byText = new Map<string, KeptReading>();
+  const byName = new Map<string, FirstReading>();
+  const byText = new Map<string, FirstReading>();
   let read = 0;
   for (const [index, line] of want.entries()) {
     if (line === null || line.names.size === 0) continue;
@@ -446,8 +446,8 @@ function namesFit(have: readonly string[], want: readonly (FixedLine | null)[], 
       // this text. The earlier of the two is the one named, so the pair a
       // reader is given is the first two readings that break the text,
       // whichever rule each of them breaks.
-      const broken = [sameName, sameText].filter((kept) => kept !== undefined && (kept.reading.name !== name || kept.reading.text !== reading.text));
-      const before = broken.reduce<KeptReading | undefined>((first, kept) => (first === undefined || kept!.read < first.read ? kept : first), undefined);
+      const broken = [sameName, sameText].filter((earlier) => earlier !== undefined && (earlier.reading.name !== name || earlier.reading.text !== reading.text));
+      const before = broken.reduce<FirstReading | undefined>((first, earlier) => (first === undefined || earlier!.read < first.read ? earlier : first), undefined);
       if (before !== undefined) return { fits: false, readings: [before.reading, reading] };
       // Each map keeps the first reading of a name and the first of a
       // text: a later one that agrees with it says nothing new.
