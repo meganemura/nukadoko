@@ -18,6 +18,15 @@ just until 0.1.
   makes the exit code 1. An agent that changes one scenario reads only the
   steps it uses.
 
+### Fixed
+
+- `--repeat`, `--concurrency`, and `--proof-runs` quote the value they
+  were given. A word read as a number first, so `--proof-runs x` refused
+  with `(got NaN)`, which names nothing the caller typed. The flags take
+  the text as it is and read the count themselves, so the refusal says
+  `(got x)`, as the Ruby engine's already did. A conformance scenario now
+  holds both engines to it.
+
 ### Changed
 
 - A fixture teardown error whose message has more than one line is one

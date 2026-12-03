@@ -123,17 +123,19 @@ interface RunArgs {
   records?: boolean;
   /** Prints run.json on stdout instead of the scenario entry stream. */
   json?: boolean;
-  /** Same `NaN`/fraction caveat as `concurrency` below; run.ts refuses
-   * anything but a whole number of 1 or more. */
-  repeat?: number;
-  /** Same caveat as `repeat`; run.ts refuses anything but a whole number
+  /** Same shape as `concurrency` below; run.ts refuses anything but a
+   * whole number of 1 or more. */
+  repeat?: string | number;
+  /** Same shape as `repeat`; run.ts refuses anything but a whole number
    * of 1 or more. */
-  "proof-runs"?: number;
-  /** yargs' own `type: "number"` accepts `NaN`/a fraction without
-   * complaint; run.ts's own setup phase is what actually refuses either
-   * (that file's own header explains why the check lives there and not
-   * here). */
-  concurrency?: number;
+  "proof-runs"?: string | number;
+  /** The text as it was typed, which run.ts's own setup phase reads as a
+   * number and refuses when it is not one (that file's own header
+   * explains why the check lives there and not here). A string option,
+   * not yargs' own `type: "number"`, which reads a word as `NaN` and
+   * leaves a refusal nothing to quote back; the flag's own default is the
+   * number, which yargs passes through as it is. */
+  concurrency?: string | number;
   /** `--step`: pause after each step until `nuka step` answers. */
   step?: boolean;
   /** `--order`: `file`, `shuffled`, or `shuffled:<seed>`; run.ts
@@ -686,14 +688,14 @@ export async function runCli(
             "on stdout as one JSON document, and no progress, location, or count lines on stderr",
         })
         .option("concurrency", {
-          type: "number",
+          type: "string",
           default: 1,
           describe:
             "run n worker processes at once, one whole feature file per worker (default 1; has nothing to do " +
             "for a target naming one file)",
         })
         .option("repeat", {
-          type: "number",
+          type: "string",
           default: 1,
           describe:
             "run every selected scenario n times in this one invocation, whole selection first and then again " +
@@ -701,7 +703,7 @@ export async function runCli(
             "record under the one run_id, and a scenario that failed at least once gets a `repeat` line after the summary",
         })
         .option("proof-runs", {
-          type: "number",
+          type: "string",
           default: DEFAULT_PROOF_RUNS,
           describe:
             "run a control cell (a scenario in an environment that does not meet its @with:/@without: conditions) until " +

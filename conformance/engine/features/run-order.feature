@@ -212,3 +212,20 @@ Feature: nuka run plays its selection in an order, again, and more than once
         }
       ]
       """
+
+  Scenario: a count that is no number at all is refused, and the message quotes the value
+    Given the project "chain"
+    When nuka runs "run --repeat x --json"
+    Then it stops with "invalid-value"
+    And the envelope at "findings" is
+      """
+      [
+        {
+          "code": "invalid-value",
+          "do": "nuka run --help",
+          "fix": "Correct the flag's value as the message says.",
+          "message": "--repeat must be a whole number of 1 or more (got x).",
+          "severity": "refused"
+        }
+      ]
+      """

@@ -117,6 +117,7 @@ import { formatFromIssues, registeredStepPredicate, validateStepFrom } from "../
 import { asFinding, writeCheckIssueLines } from "./check.js";
 import { formatFinding, warningSink, type Finding } from "../finding/finding.js";
 import { checkCodeFix } from "../check/codes.js";
+import { readCount } from "./option-defaults.js";
 import type { RefusalCode } from "./refusal-codes.js";
 import { FAILED_EXIT_CODE, REFUSED_EXIT_CODE, RefusalError, formatEnvelope, refusalOf, withHint, writeStopped, type Hint } from "./refusal.js";
 import type { WritableSink } from "../sink/writable-sink.js";
@@ -318,13 +319,13 @@ export interface RunRunOptions {
   /** `--json`: print run.json on stdout at the end, and no scenario
    * entry stream, so stdout holds exactly one JSON document. */
   json: boolean;
-  /** `--concurrency`'s raw value; default 1 (cli/run-cli.ts's own `??`). At
+  /** `--concurrency` as the command line gave it; default 1 (cli/run-cli.ts's own `??`). At
    * 1, every other paragraph in this file's own header describes what
    * happens — the branch near this function's own `restoreAllureRuntime`
    * call is the only place a value above 1 changes anything (docs/spec.md
    * "Scenarios (the scripted path)"). */
-  concurrency: number;
-  /** `--repeat`'s raw value; default 1. Above 1, every selected scenario
+  concurrency: number | string;
+  /** `--repeat` as the command line gave it; default 1. Above 1, every selected scenario
    * runs that many times in this one invocation, whole selection first
    * and then again, each execution its own scenario record under the one
    * run_id. Exists for a failure that reproduces one time in several: the
@@ -332,11 +333,11 @@ export interface RunRunOptions {
    * over that many run ids, and the run summary reads one.
    * Under `--concurrency`, each worker repeats its own files; a target
    * naming one file still runs at 1 (docs/spec.md "Scenarios"). */
-  repeat: number;
-  /** `--proof-runs`'s raw value; default 2. A control cell whose Then
+  repeat: number | string;
+  /** `--proof-runs` as the command line gave it; default 2. A control cell whose Then
    * failed runs again until it has broken the same claim at the same line
    * this many times, or a run disagrees (src/run/verdict-table.ts). */
-  proofRuns: number;
+  proofRuns: number | string;
   /** `--base <ref>`: compare each criterion with the commit `ref` names,
    * and run the base and the old world for the rows that need them.
    * `undefined` without it. */
@@ -467,7 +468,7 @@ export function nothingSelectedFinding(
 }
 
 export async function runRun(options: RunRunOptions): Promise<number> {
-  const { rootDir, concurrency, repeat, stepSummaryPath, stderr } = options;
+  const { rootDir, stepSummaryPath, stderr } = options;
   const notices = options.notices ?? [];
   // Under `--step`, the walk this run records. Every way the run stops
   // before its scenario runs ends it as not run, with what the run printed,
@@ -510,20 +511,21 @@ export async function runRun(options: RunRunOptions): Promise<number> {
   };
   const warnings = (code: string): WritableSink => warningSink(code, warn);
 
-  // yargs' own `type: "number"` (cli/run-cli.ts) turns an unparseable
-  // `--concurrency` value into `NaN` rather than refusing it, and accepts a
-  // fraction like `2.5` without complaint either way — neither is a setup
-  // failure yargs itself can catch, so both are refused here, in the same
-  // "any failure here writes nothing" phase every other setup check below
-  // already belongs to.
-  if (!Number.isInteger(repeat) || repeat < 1) {
+  // A count flag reaches here as the text it was given (cli/run-cli.ts),
+  // so a value that is no whole number of 1 or more, a word or a fraction
+  // alike, is refused here, in the same "any failure here writes nothing"
+  // phase every other setup check below already belongs to, with the text
+  // itself quoted back.
+  const repeat = readCount(options.repeat);
+  if (repeat === undefined) {
     return refused(`--repeat must be a whole number of 1 or more (got ${options.repeat}).`, "invalid-value");
   }
-  if (!Number.isInteger(concurrency) || concurrency < 1) {
+  const concurrency = readCount(options.concurrency);
+  if (concurrency === undefined) {
     return refused(`--concurrency must be a whole number of 1 or more (got ${options.concurrency}).`, "invalid-value");
   }
-  const { proofRuns } = options;
-  if (!Number.isInteger(proofRuns) || proofRuns < 1) {
+  const proofRuns = readCount(options.proofRuns);
+  if (proofRuns === undefined) {
     return refused(`--proof-runs must be a whole number of 1 or more (got ${options.proofRuns}).`, "invalid-value");
   }
   // A seed nukadoko draws is drawn here, once, so every line that names

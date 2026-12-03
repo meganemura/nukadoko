@@ -21,3 +21,22 @@ export function describeArgsCommand(name: string, fallback: string): string {
 export function commandTookTheName(value: string): string {
   return `--command before the name takes the next word as its value (${JSON.stringify(value)} here); write the name first, or give --command a value`;
 }
+
+/** Digits, with a sign a shell may carry in, and nothing else: what the
+ * count flags below read as a number. `1.5` and `1e3` are left to the
+ * refusal, which quotes them back, rather than rounded or read as 1000. */
+const WHOLE_NUMBER = /^[+-]?\d+$/;
+
+/**
+ * The count `--repeat`, `--concurrency`, or `--proof-runs` names, or
+ * `undefined` for a value that is not a whole number of 1 or more, which
+ * the handler refuses by quoting the value back.
+ *
+ * The flags take a string so that a refusal can quote what was typed:
+ * yargs' own `type: "number"` reads a word as `NaN`, and `(got NaN)`
+ * tells a reader nothing about their own command line. Pure.
+ */
+export function readCount(value: number | string): number | undefined {
+  const number = typeof value === "number" ? value : WHOLE_NUMBER.test(value.trim()) ? Number(value.trim()) : Number.NaN;
+  return Number.isInteger(number) && number >= 1 ? number : undefined;
+}
