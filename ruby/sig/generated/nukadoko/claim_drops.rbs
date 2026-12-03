@@ -1,0 +1,135 @@
+# Generated from lib/nukadoko/claim_drops.rb with RBS::Inline
+
+# Responsibility: why a comparison that came out one way on the values a
+# step's `returns` parsed may have come out otherwise on the values the
+# step returned. A `returns` schema keeps the keys it declares and drops
+# the rest, so a claim that reads such a value judges a copy with keys
+# missing, and a comparison that turns on one of them measures the schema
+# rather than the behaviour. The step record names those keys
+# (`returns_dropped`), and a claim whose answer turns on one is left
+# unjudged with the keys named. The same as the TypeScript engine.
+#
+# Boundary: it reads what a record says and compares the two values it is
+# handed. It takes no value from a step, and it never turns an unjudged
+# claim into a judged one.
+module Nukadoko
+  module Engine
+    module ClaimDrops
+      # One side of a comparison: where its value sits, the args path it
+      # sits at, or none (`nil`) for a value the line states, `observe`
+      # returned, or a view or a count made, and what the producers of this
+      # step's `from` values had their returns drop (`filled`).
+      class Side < Data
+        attr_reader place(): ClaimSides::Place
+
+        attr_reader path(): Array[String]?
+
+        attr_reader filled(): Hash[String, Hash[Symbol, untyped]]
+
+        def self.new: (ClaimSides::Place place, Array[String]? path, Hash[String, Hash[Symbol, untyped]] filled) -> instance
+                    | (place: ClaimSides::Place, path: Array[String]?, filled: Hash[String, Hash[Symbol, untyped]]) -> instance
+
+        def self.members: () -> [ :place, :path, :filled ]
+
+        def members: () -> [ :place, :path, :filled ]
+      end
+
+      # A Data block's methods are its own, but rbs-inline reads only a
+      # class body, so they are written in one.
+      class Side
+        # What was dropped from the object at `rel` inside this side's value.
+        # : (Array[String]) -> Hash[Symbol, untyped]?
+        def drops: (Array[String]) -> Hash[Symbol, untyped]?
+      end
+
+      # : (ClaimSides::Place, Array[String]?, Hash[String, Hash[Symbol, untyped]]) -> Side
+      def self.side: (ClaimSides::Place, Array[String]?, Hash[String, Hash[Symbol, untyped]]) -> Side
+
+      # What the producer of a `from` value had its returns drop from the
+      # object at the args path `segments`: the entry of its
+      # `returns_dropped` at the place, or nil for a key no earlier step
+      # filled and for a place where nothing was dropped. A Ruby returns
+      # schema is a declaration this engine walks itself, so there is no
+      # place it could not see which keys were dropped.
+      # : (Hash[String, Hash[Symbol, untyped]], Array[String]) -> Hash[Symbol, untyped]?
+      def self.dropped_keys_at: (Hash[String, Hash[Symbol, untyped]], Array[String]) -> Hash[Symbol, untyped]?
+
+      # What was dropped from one object, and where the object sits:
+      # `place` and `dropped`.
+      # : (Side, Array[String], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+      def self.found_at: (Side, Array[String], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+
+      # Whether `key` is one of the keys `dropped` names.
+      # : (Hash[Symbol, untyped], String) -> bool
+      def self.dropped?: (Hash[Symbol, untyped], String) -> bool
+
+      # The first object inside `value`, itself included, that had a key
+      # dropped, with where it sits.
+      # : (untyped, Side, ?Array[String]) -> Hash[Symbol, untyped]?
+      def self.first_drop: (untyped, Side, ?Array[String]) -> Hash[Symbol, untyped]?
+
+      # An object's keys, or an array's indexes, with their values.
+      # : (untyped) -> Array[[String, untyped]]
+      def self.pairs: (untyped) -> Array[[ String, untyped ]]
+
+      EQUAL: Hash[Symbol, untyped]
+
+      UNEQUAL: Hash[Symbol, untyped]
+
+      # Whether two values were equal as the steps returned them, before any
+      # key was dropped: `equal` or `unequal` for certain, or `unknown`,
+      # with the drop the answer turns on (`via`, nil when none does). A
+      # dropped key never changes a value's JSON type or an array's length,
+      # and a dropped key's value is not known, so two objects can be equal
+      # as returned only where each key one of them holds or dropped is a
+      # key the other holds or dropped too.
+      # : (untyped, untyped, Side, Side, ?Array[String], ?Array[String]) -> Hash[Symbol, untyped]
+      def self.raw_equality: (untyped, untyped, Side, Side, ?Array[String], ?Array[String]) -> Hash[Symbol, untyped]
+
+      # : (Array[untyped], Array[untyped], Side, Side, Array[String], Array[String]) -> Hash[Symbol, untyped]
+      def self.array_equality: (Array[untyped], Array[untyped], Side, Side, Array[String], Array[String]) -> Hash[Symbol, untyped]
+
+      # : (Hash[String, untyped], Hash[String, untyped], Side, Side, Array[String], Array[String]) -> Hash[Symbol, untyped]
+      def self.object_equality: (Hash[String, untyped], Hash[String, untyped], Side, Side, Array[String], Array[String]) -> Hash[Symbol, untyped]
+
+      # Whether the keys one object dropped make the two differ for
+      # certain: "unequal" with the drop, or nil with the drop the answer
+      # turns on, if any.
+      # : (Hash[Symbol, untyped]?, Hash[String, untyped], Hash[Symbol, untyped]?, Side, Array[String]) -> [String?, Hash[Symbol, untyped]?]
+      def self.known_drops: (Hash[Symbol, untyped]?, Hash[String, untyped], Hash[Symbol, untyped]?, Side, Array[String]) -> [ String?, Hash[Symbol, untyped]? ]
+
+      # Why a comparison that came out `holds` on the values the steps'
+      # returns parsed may come out otherwise on the values the steps
+      # returned, or nil. A dropped key never changes a text, a number, a
+      # kind, or an array's length, so only these compares turn on one:
+      # `lacks-field` on a field the object dropped, `equal`, `not-equal`,
+      # `has-item`, and `has-same-items` where the values as returned may
+      # differ in such a key, and `has-fields`, which holds on an actual
+      # object with more keys, where the expected object had a key dropped.
+      # A broken comparison stays broken, except in a `where` clause, where
+      # it decides which items an `each` selects.
+      # : (String, bool, Hash[Symbol, untyped], Hash[Symbol, untyped], bool) -> String?
+      def self.change: (String, bool, Hash[Symbol, untyped], Hash[Symbol, untyped], bool) -> String?
+
+      # : (bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+      def self.lacks_field_change: (bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+
+      # : (String, bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+      def self.equality_change: (String, bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+
+      # : (bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+      def self.has_item_change: (bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+
+      # : (bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+      def self.same_items_change: (bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+
+      # : (bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+      def self.has_fields_change: (bool, Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String?
+
+      # The reason a claim is not judged, naming the step, the place, and
+      # what it dropped there, then `consequence`.
+      # : (Hash[Symbol, untyped], String) -> String
+      def self.reason: (Hash[Symbol, untyped], String) -> String
+    end
+  end
+end

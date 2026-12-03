@@ -1114,13 +1114,14 @@ module Nukadoko
         dir = File.join(@dir, "steps", id)
         record = { step_record_id: id, step: step.step_name, text: line.text, started_at: Time.now.utc.iso8601(3) }
         origins = {}
-        execute(step, record, dir, world, then_line: line_kind(line) == :then, at_line: line.line, results: results, origins: origins) do
+        drops = {}
+        execute(step, record, dir, world, then_line: line_kind(line) == :then, at_line: line.line, results: results, origins: origins, drops: drops) do
           # A compat step takes its matched values in order, then the line's
           # table or docstring, as cucumber-ruby passes them.
           compat = step #: untyped
           next [compat.values(captures, @compat_world) + [line.table ? Compat::DataTable.new(line.table) : line.doc_string].compact, {}] if Vocabulary.compat?(step)
 
-          args = bind_args(step, captures, line, results, origins, record)
+          args = bind_args(step, captures, line, results, origins, record, drops)
           [args, (step.patterns.lazy.filter_map { Pattern.new(_1).texts(line.text) }.first || {}).merge(attachment_texts(step, captures, line))]
         end
         @ran[step] = { step: step.step_name, line: line.line, record: record } if @ran && record[:status] == "passed"
@@ -1252,8 +1253,8 @@ module Nukadoko
       # line or by earlier records (`origins` says which), in a world
       # started for this one execution, its evidence in this run's
       # directory, which is the record's own.
-      #: (singleton(Step), Hash[String, untyped], Hash[String, String], Hash[String, String], Environment, ?(^(String, untyped) -> Hash[Symbol, untyped])?, ?(^(String, untyped) -> Hash[Symbol, untyped])?) -> Hash[Symbol, untyped]
-      def do_step(step, args, origins, texts, environment, files_source = nil, events_source = nil)
+      #: (singleton(Step), Hash[String, untyped], Hash[String, String], Hash[String, String], Environment, ?(^(String, untyped) -> Hash[Symbol, untyped])?, ?(^(String, untyped) -> Hash[Symbol, untyped])?, ?Hash[String, Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+      def do_step(step, args, origins, texts, environment, files_source = nil, events_source = nil, drops = {})
         @files_source = files_source
         @events_source = events_source
         @events_producers = {}
@@ -1278,7 +1279,7 @@ module Nukadoko
         @browser = Browser.new(world.base_url, Nukadoko.config_options.fetch(:browser, {}), secrets: -> { secrets })
         record = { step_record_id: @id, step: step.step_name, started_at: now }
         version = @target_versions[environment.name]
-        execute(step, record, @dir, world, then_line: true, at_line: nil, results: [], origins: origins) { [args, texts] }
+        execute(step, record, @dir, world, then_line: true, at_line: nil, results: [], origins: origins, drops: drops) { [args, texts] }
         record[:target_version] = version if version
         record
       ensure
@@ -1345,8 +1346,8 @@ module Nukadoko
 
       # Runs one step whose args the block binds, and writes its record and
       # HTTP log into `dir`.
-      #: (singleton(Step), Hash[Symbol, untyped], String, World, then_line: bool, at_line: Integer?, results: Array[untyped], origins: Hash[String, String]) { () -> [Hash[String, untyped], Hash[String, String]] } -> Hash[Symbol, untyped]
-      def execute(step, record, dir, world, then_line:, at_line:, results:, origins:)
+      #: (singleton(Step), Hash[Symbol, untyped], String, World, then_line: bool, at_line: Integer?, results: Array[untyped], origins: Hash[String, String], ?drops: Hash[String, Hash[Symbol, untyped]]) { () -> [Hash[String, untyped], Hash[String, String]] } -> Hash[Symbol, untyped]
+      def execute(step, record, dir, world, then_line:, at_line:, results:, origins:, drops: {})
         FileUtils.mkdir_p(dir)
         log = []
         mcp_log = [] #: Array[Hash[Symbol, untyped]]
@@ -1388,7 +1389,7 @@ module Nukadoko
             end
             HttpRecording.collect(log) do
               McpCalls.collect(mcp_log) do
-                Processes.collect(processes) { RedactedOutput.around(secrets) { within_deadline(step, record) { body(step, fixtures, args, [then_line, at_line], record, results, origins, texts, dir) } } }
+                Processes.collect(processes) { RedactedOutput.around(secrets) { within_deadline(step, record) { body(step, fixtures, args, [then_line, at_line], record, results, origins, drops, texts, dir) } } }
               end
             end
           end
@@ -1485,8 +1486,8 @@ module Nukadoko
       # A Then step's claims are judged on what it observed, or on its args
       # when it reads nothing itself; any other step runs and returns.
       # `step` is a step class whose observe or run its own file defines.
-      #: (untyped, Hash[Symbol, untyped], untyped, [bool, Integer?], Hash[Symbol, untyped], Array[untyped], Hash[String, String], Hash[String, String?], String) -> void
-      def body(step, fixtures, args, position, record, results, origins, texts, dir)
+      #: (untyped, Hash[Symbol, untyped], untyped, [bool, Integer?], Hash[Symbol, untyped], Array[untyped], Hash[String, String], Hash[String, Hash[Symbol, untyped]], Hash[String, String?], String) -> void
+      def body(step, fixtures, args, position, record, results, origins, drops, texts, dir)
         then_line, at_line = position
         if Vocabulary.compat?(step)
           block = step.registration.block
@@ -1527,7 +1528,8 @@ module Nukadoko
           sides = lambda do |observed|
             ClaimSides::Inputs.new(observed: observed, args: args, observes: observes, from_keys: step.from.keys.map(&:to_s),
                                    labels: ->(key) { origins.fetch(key, "sentence:#{key}") },
-                                   received: observes ? step.inputs.fields.map { _1.name.to_s } : [], transformed: transformed_fills(step, origins), files: files, events: events)
+                                   received: observes ? step.inputs.fields.map { _1.name.to_s } : [], transformed: transformed_fills(step, origins), files: files, events: events,
+                                   from_drops: drops)
           end
           # A reading with a page open is timed, so the record can say what the page had received by then.
           read = (plain = read; -> { @browser.reading(&plain) }) if own[:page] || own[:context]
@@ -1588,7 +1590,7 @@ module Nukadoko
 
           record[:returns_dropped] = step.returns ? step.returns.drops(value) : []
           value = step.returns.strip(value) if step.returns
-          results << [step, value.transform_keys(&:to_s), at_line, record[:step_record_id]]
+          results << [step, value.transform_keys(&:to_s), at_line, record[:step_record_id], record[:returns_dropped]]
           record[:result] = value
         end
       end
@@ -1643,13 +1645,13 @@ module Nukadoko
         record.delete(:raw_actuals)
       end
 
-      #: (singleton(Step), Hash[String, untyped], PickleStep, Array[untyped], Hash[String, String], Hash[Symbol, untyped]) -> Hash[String, untyped]
-      def bind_args(step, captures, line, results, origins, record)
+      #: (singleton(Step), Hash[String, untyped], PickleStep, Array[untyped], Hash[String, String], Hash[Symbol, untyped], Hash[String, Hash[Symbol, untyped]]) -> Hash[String, untyped]
+      def bind_args(step, captures, line, results, origins, record, from_drops)
         args = captures.dup
         record[:args_origin] = captures.keys.to_h { [_1, "capture"] }
         used = []
         step.from.each do |key, sources|
-          cls, value, at_line, record_id = results.reverse_each.find { |c, _| sources.any? { _1.first == c } }
+          cls, value, at_line, record_id, dropped = results.reverse_each.find { |c, _| sources.any? { _1.first == c } }
           # An optional key stays absent when no producer ran, as zod leaves it.
           next if !cls && step.args[key]&.absent_ok?
           unless cls
@@ -1661,6 +1663,7 @@ module Nukadoko
           args[key] = value.fetch(source_key)
           origins[key] = "from:#{cls.step_name}@#{at_line}.#{source_key}"
           record[:args_origin][key] = { from: { step_record_id: record_id, step: cls.step_name, key: source_key } }
+          from_drops[key.to_s] = { step: cls.step_name, key: source_key, dropped: dropped }
           used << { step: cls.step_name, record: "steps/#{record_id}", result: value } unless used.any? { _1[:record] == "steps/#{record_id}" }
         end
         record[:used] = used

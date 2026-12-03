@@ -184,10 +184,14 @@ module Nukadoko
         return ended.("the array is empty, and a claim on every item of nothing measures nothing") if value.empty?
 
         judged = []
+        array_path = sides.array_path(declared, inputs)
         value.each_with_index do |item, index|
           place = sides.place_at(array.place, index.to_s)
-          compare = ->(entry) { item_comparison(entry, sides.item_side(item, place, entry), inputs, origins, texts, patterns) }
-          where_records = where.map(&compare)
+          compare = lambda do |entry, in_where = false|
+            item_comparison(entry, sides.item_side(item, place, entry), inputs, origins, texts, patterns,
+                            value_path: sides.item_path(array_path, index, entry), where: in_where)
+          end
+          where_records = where.map { compare.(_1, true) }
           # A where claim that could not compare says nothing about whether
           # the item belongs, so leaving it out would turn "every item" into
           # "the items that happen to compare".
@@ -234,10 +238,10 @@ module Nukadoko
       end
 
       # One where or item claim on one item, judged on the side the item gives.
-      #: (Hash[Symbol, untyped], Engine::ClaimSides::Side, Engine::ClaimSides::Inputs, Hash[String, String], Hash[String, String?], Array[String]) -> Hash[Symbol, untyped]
-      def item_comparison(entry, side, inputs, origins, texts, patterns)
+      #: (Hash[Symbol, untyped], Engine::ClaimSides::Side, Engine::ClaimSides::Inputs, Hash[String, String], Hash[String, String?], Array[String], ?value_path: Array[String]?, ?where: bool) -> Hash[Symbol, untyped]
+      def item_comparison(entry, side, inputs, origins, texts, patterns, value_path: nil, where: false)
         sides = Engine::ClaimSides
-        judged = sides.judge_comparison(entry, side, inputs)
+        judged = sides.judge_comparison(entry, side, inputs, value_path: value_path, where: where)
         label = sides.place_counted(sides.place_at(sides.place_viewed(side.place, entry[:view]), entry[:at]&.to_s), entry[:count]).label
         expected_from, expected_text = expected_origin(entry, origins, texts, patterns)
         { **judged.slice(:actual), actual_from: label, **{ view: entry[:view], at: entry[:at]&.to_s, count: entry[:count] }.compact }

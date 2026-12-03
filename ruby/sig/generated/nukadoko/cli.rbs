@@ -79,8 +79,8 @@ module Nukadoko
     # Each from key of the step, from the newest record --use names whose
     # step gives it, and where it came from; and for each files key, the
     # record of the one --use value whose step its `of` names.
-    # : (singleton(Step), Array[String]) -> [Hash[untyped, untyped], Hash[untyped, String], Array[Hash[Symbol, untyped]], ^(String, untyped) -> Hash[Symbol, untyped], ^(String, untyped) -> Hash[Symbol, untyped]]
-    def used_args: (singleton(Step), Array[String]) -> [ Hash[untyped, untyped], Hash[untyped, String], Array[Hash[Symbol, untyped]], ^(String, untyped) -> Hash[Symbol, untyped], ^(String, untyped) -> Hash[Symbol, untyped] ]
+    # : (singleton(Step), Array[String]) -> [Hash[untyped, untyped], Hash[untyped, String], Array[Hash[Symbol, untyped]], ^(String, untyped) -> Hash[Symbol, untyped], ^(String, untyped) -> Hash[Symbol, untyped], Hash[String, Hash[Symbol, untyped]]]
+    def used_args: (singleton(Step), Array[String]) -> [ Hash[untyped, untyped], Hash[untyped, String], Array[Hash[Symbol, untyped]], ^(String, untyped) -> Hash[Symbol, untyped], ^(String, untyped) -> Hash[Symbol, untyped], Hash[String, Hash[Symbol, untyped]] ]
 
     # A list is the files of one execution, so two --use records for one
     # files key are refused, and a key no --use supplies is unjudged: under

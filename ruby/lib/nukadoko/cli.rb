@@ -493,7 +493,7 @@ module Nukadoko
         end
         return refuse(Engine::Refusal.new("step-args-invalid", "--args must be a JSON object", fix: args_fix, run: describe)) unless given.is_a?(Hash)
       end
-      args, origins, used, files, events = used_args(step, @options["--use"])
+      args, origins, used, files, events, drops = used_args(step, @options["--use"])
       if @options["--args"].empty? && (step.args.required_names - args.keys).any?
         return refuse(Engine::Refusal.new("step-args-invalid", "--args is required unless --use supplies this step's arguments", fix: args_fix, run: describe))
       end
@@ -511,7 +511,7 @@ module Nukadoko
       dir = File.join(@project, ".nukadoko", "do", id)
       run = Engine::Run.new(@project, check.usable, [], Nukadoko.program_options, environments: [environment], dir: dir, out: $stderr)
       texts = given.to_h { |key, value| [key, JSON.generate(value)] }
-      record = run.do_step(step, args, origins, texts, environment, files, events)
+      record = run.do_step(step, args, origins, texts, environment, files, events, drops)
       if (late = record[:events_late])
         where = late[:file] ? "see #{File.join(".nukadoko", "do", id, late[:file])}" : "they could not be written beside the record"
         message = "world #{environment.name}: #{late[:lines]} line(s) of the program's execution events carry the step's trace id and arrived after the step ended; #{where}"
@@ -530,7 +530,7 @@ module Nukadoko
     # Each from key of the step, from the newest record --use names whose
     # step gives it, and where it came from; and for each files key, the
     # record of the one --use value whose step its `of` names.
-    #: (singleton(Step), Array[String]) -> [Hash[untyped, untyped], Hash[untyped, String], Array[Hash[Symbol, untyped]], ^(String, untyped) -> Hash[Symbol, untyped], ^(String, untyped) -> Hash[Symbol, untyped]]
+    #: (singleton(Step), Array[String]) -> [Hash[untyped, untyped], Hash[untyped, String], Array[Hash[Symbol, untyped]], ^(String, untyped) -> Hash[Symbol, untyped], ^(String, untyped) -> Hash[Symbol, untyped], Hash[String, Hash[Symbol, untyped]]]
     def used_args(step, ids)
       records = ids.map do |id|
         path = [File.join(@project, ".nukadoko", "do", id, "record.json"), *Dir.glob(File.join(@project, ".nukadoko", "runs", "*", "steps", id, "record.json"))].find { File.exist?(_1) }
@@ -544,6 +544,7 @@ module Nukadoko
       args = {}
       origins = {}
       used = []
+      drops = {}
       step.from.each do |key, sources|
         sources.each do |cls, source_key|
           id, found = records.reverse.find { |_, record| record["step"] == cls.step_name && record["result"].is_a?(Hash) && record["result"].key?(source_key.to_s) }
@@ -551,11 +552,13 @@ module Nukadoko
 
           args[key] = found["result"][source_key.to_s]
           origins[key] = "from:#{cls.step_name}@#{id}.#{source_key}"
+          # A record the --use value came from says which keys its returns dropped; one written before it did says nothing, and no claim is held back.
+          drops[key.to_s] = { step: cls.step_name, key: source_key, dropped: found["returns_dropped"]&.map { { at: _1["at"] || [], keys: _1["keys"] || [] } } }
           used << { step_record_id: id, step: cls.step_name, result: found["result"] } unless used.any? { _1[:step_record_id] == id }
           break
         end
       end
-      [args, origins, used, used_files(step, records), used_events(step, records)]
+      [args, origins, used, used_files(step, records), used_events(step, records), drops]
     end
 
     # A list is the files of one execution, so two --use records for one

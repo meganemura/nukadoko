@@ -51,13 +51,16 @@ module Nukadoko
         # (`label`, `of`, `reading`, `counted`, `left_out`), or why there is
         # none (`broken`, `unjudged`).
         :events, #: Hash[String, Hash[Symbol, untyped]]
+        # Each from key the claims read, with the step that gave it, the key
+        # of its result, and what its returns dropped there.
+        :from_drops, #: Hash[String, Hash[Symbol, untyped]]
       )
 
       # A Data block's methods are its own, but rbs-inline reads only a class
       # body, so they are written in one.
       class Inputs
-        #: (?transformed: Hash[String, String], ?files: Hash[String, Hash[Symbol, untyped]], ?events: Hash[String, Hash[Symbol, untyped]], **untyped) -> void
-        def initialize(transformed: {}, files: {}, events: {}, **rest) = super
+        #: (?transformed: Hash[String, String], ?files: Hash[String, Hash[Symbol, untyped]], ?events: Hash[String, Hash[Symbol, untyped]], ?from_drops: Hash[String, Hash[Symbol, untyped]], **untyped) -> void
+        def initialize(transformed: {}, files: {}, events: {}, from_drops: {}, **rest) = super
       end
 
       #: (Place, String?) -> Place
@@ -266,6 +269,30 @@ module Nukadoko
         [side_of(read, base, rest, skip), at_read]
       end
 
+      # The args path of the value a claim's actual reads, or nil for a
+      # value no earlier step returned: one observe returned, or one a path
+      # with an empty part names, which reads nothing.
+      #: (Hash[Symbol, untyped], Inputs) -> Array[String]?
+      def self.value_path(claim, inputs)
+        text = claim[:actual].to_s
+        path = segments(text)
+        return nil unless path.size == text.split(".", -1).size
+        return nil unless inputs.from_keys.include?(path.first) || !inputs.observes
+
+        claim[:view].nil? && claim[:at] ? path + claim[:at].to_s.split(".") : path
+      end
+
+      # The args path of the value one item claim reads inside item `index`
+      # of the array at `array_path`.
+      #: (Array[String]?, Integer, Hash[Symbol, untyped]) -> Array[String]?
+      def self.item_path(array_path, index, entry)
+        return nil if array_path.nil?
+
+        path = entry[:actual] ? segments(entry[:actual].to_s) : []
+        inside = entry[:view].nil? && entry[:at] ? path + entry[:at].to_s.split(".") : path
+        [*array_path, index.to_s, *inside]
+      end
+
       # The value after a view, or why the view could not read it.
       #: (String?, untyped) -> Hash[Symbol, untyped]
       def self.apply_view(view, value)
@@ -368,15 +395,17 @@ module Nukadoko
         return judge_files(claim, files, inputs) if files
 
         raw, at_read = top_side(claim, inputs)
-        judge_comparison(claim, raw, inputs, at_read)
+        judge_comparison(claim, raw, inputs, at_read, value_path: value_path(claim, inputs))
       rescue StandardError => e
         unjudgeable(claim, e)
       end
       
       # One comparison on a side already read: a top-level claim's, or one
-      # item's under an each.
-      #: (Hash[Symbol, untyped], Side, Inputs, ?bool) -> Hash[Symbol, untyped]
-      def self.judge_comparison(claim, raw, inputs, at_read = false)
+      # item's under an each. `value_path` is the args path of the actual
+      # value before a view and a count, and `where` marks a where clause,
+      # whose broken outcome decides which items an each selects.
+      #: (Hash[Symbol, untyped], Side, Inputs, ?bool, ?value_path: Array[String]?, ?where: bool) -> Hash[Symbol, untyped]
+      def self.judge_comparison(claim, raw, inputs, at_read = false, value_path: nil, where: false)
         expected, from_observe = expected_side(claim, inputs)
         actual = counted(shaped(raw, claim[:view], claim[:at], at_read), claim[:count])
         base = { **(actual.found.key?(:value) ? { actual: actual.found[:value] } : {}), compare: claim[:compare],
@@ -386,12 +415,39 @@ module Nukadoko
         return base.merge(holds: true, for_judgment: true) if claim[:compare] == "judged-as"
       
         result = Claims.compare(claim[:compare], actual.found[:value], expected.found[:value])
+        if result.key?(:holds)
+          changed = dropped_change(claim, result[:holds] == true, actual, expected, inputs, value_path, where)
+          return base.merge(holds: false, reason: changed, unjudged: true) if changed
+        end
         base.merge(holds: result[:holds] == true, **(result[:reason] ? { reason: result[:reason] } : {}),
                    **(result[:stopped] ? { reason: result[:stopped], unjudged: true } : {}))
       rescue StandardError => e
         unjudgeable(claim, e)
       end
       
+      # Why a comparison may have come out otherwise on the values the
+      # steps returned, before a returns schema dropped keys of them, or
+      # nil. A view or a count makes a value of its own, which no returns
+      # parsed, so neither side carries a path then.
+      #: (Hash[Symbol, untyped], bool, Side, Side, Inputs, Array[String]?, bool) -> String?
+      def self.dropped_change(claim, holds, actual, expected, inputs, value_path, where)
+        actual_side = ClaimDrops.side(actual.place, claim[:view].nil? && claim[:count] != true ? value_path : nil, inputs.from_drops)
+        expected_side = ClaimDrops.side(expected.place, claim[:expected_view].nil? ? expected_path(claim) : nil, inputs.from_drops)
+        ClaimDrops.change(claim[:compare].to_s, holds, { value: actual.found[:value], side: actual_side },
+                          { value: expected.found[:value], side: expected_side }, where)
+      end
+
+      # The args path of a claim's expected value, or nil for one the line
+      # states or observe returned.
+      #: (Hash[Symbol, untyped]) -> Array[String]?
+      def self.expected_path(claim)
+        case claim[:expected]
+        in String => key then [key]
+        in { from: String => key } then segments(key)
+        else nil
+        end
+      end
+
       # A claim on a files key reads the list nukadoko made from an earlier
       # step's record, never what observe returned: a key observe returns
       # under the same name breaks the claim, so each name has one source.
@@ -470,6 +526,11 @@ module Nukadoko
         raw, at_read = top_side(claim, inputs)
         shaped(raw, claim[:view], claim[:at], at_read)
       end
+
+      # The args path of the array an each reads, or nil: after a view, the
+      # items are values of the view's own, which no returns parsed.
+      #: (Hash[Symbol, untyped], Inputs) -> Array[String]?
+      def self.array_path(claim, inputs) = claim[:view] ? nil : value_path(claim, inputs)
       
       # The side an item claim reads: the item, or a path inside it. The item
       # is part of a snapshot, so a read inside it finds a value or nothing.
@@ -480,9 +541,10 @@ module Nukadoko
       end
       
       # What ends an each before any item: a declaration whose expected value
-      # observe received, or reads through what observe returned while observe
-      # received the array, does not depend on an item, and an empty array
-      # would hide it. Then a where clause that implies an item claim.
+      # a transformer made, one observe received, or one that reads through
+      # what observe returned while observe received the array, does not
+      # depend on an item, and an empty array would hide it. Then a where
+      # clause that implies an item claim.
       #: (Hash[Symbol, untyped], Place, Inputs) -> Hash[Symbol, String]?
       def self.each_stop(claim, array, inputs)
         entries = (claim[:each][:where] || []).each_with_index.map { ["each.where[#{_2}]", _1] } +

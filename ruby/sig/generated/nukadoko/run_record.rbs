@@ -71,8 +71,8 @@ module Nukadoko
       def self?.item_declaration: (Hash[Symbol, untyped], untyped, Hash[String, String], Hash[String, String?], Array[String], untyped) -> Hash[Symbol, untyped]
 
       # One where or item claim on one item, judged on the side the item gives.
-      # : (Hash[Symbol, untyped], Engine::ClaimSides::Side, Engine::ClaimSides::Inputs, Hash[String, String], Hash[String, String?], Array[String]) -> Hash[Symbol, untyped]
-      def self?.item_comparison: (Hash[Symbol, untyped], Engine::ClaimSides::Side, Engine::ClaimSides::Inputs, Hash[String, String], Hash[String, String?], Array[String]) -> Hash[Symbol, untyped]
+      # : (Hash[Symbol, untyped], Engine::ClaimSides::Side, Engine::ClaimSides::Inputs, Hash[String, String], Hash[String, String?], Array[String], ?value_path: Array[String]?, ?where: bool) -> Hash[Symbol, untyped]
+      def self?.item_comparison: (Hash[Symbol, untyped], Engine::ClaimSides::Side, Engine::ClaimSides::Inputs, Hash[String, String], Hash[String, String?], Array[String], ?value_path: Array[String]?, ?where: bool) -> Hash[Symbol, untyped]
 
       # The claims of a scenario's step records, counted by outcome, in the
       # fields run.json gives them.

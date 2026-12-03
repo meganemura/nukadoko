@@ -68,6 +68,14 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- A claim that reads a value an earlier step returned is left unjudged
+  when its answer turns on a key that step's `returns` dropped. A
+  `returns` object keeps the keys it declares, so a claim judged on the
+  parsed copy alone measured the schema rather than the behaviour; the
+  reason now names the step, the place, and the keys. `nuka check`
+  already refused such a claim, so this is what a run under
+  `--no-check`, and `nuka do --use`, report. The same as the TypeScript
+  engine.
 - A claim's refusal text, a step record's expected value, and `nuka
   steps` write a number as JavaScript writes one, so a literal `2.0` a
   step states reads as `2`.

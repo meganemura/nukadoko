@@ -74,19 +74,21 @@ module Nukadoko
 
         attr_reader events(): Hash[String, Hash[Symbol, untyped]]
 
-        def self.new: (untyped observed, untyped args, bool observes, Array[String] from_keys, ^(String) -> String labels, Array[String] received, Hash[String, String] transformed, Hash[String, Hash[Symbol, untyped]] files, Hash[String, Hash[Symbol, untyped]] events) -> instance
-                    | (observed: untyped, args: untyped, observes: bool, from_keys: Array[String], labels: ^(String) -> String, received: Array[String], transformed: Hash[String, String], files: Hash[String, Hash[Symbol, untyped]], events: Hash[String, Hash[Symbol, untyped]]) -> instance
+        attr_reader from_drops(): Hash[String, Hash[Symbol, untyped]]
 
-        def self.members: () -> [ :observed, :args, :observes, :from_keys, :labels, :received, :transformed, :files, :events ]
+        def self.new: (untyped observed, untyped args, bool observes, Array[String] from_keys, ^(String) -> String labels, Array[String] received, Hash[String, String] transformed, Hash[String, Hash[Symbol, untyped]] files, Hash[String, Hash[Symbol, untyped]] events, Hash[String, Hash[Symbol, untyped]] from_drops) -> instance
+                    | (observed: untyped, args: untyped, observes: bool, from_keys: Array[String], labels: ^(String) -> String, received: Array[String], transformed: Hash[String, String], files: Hash[String, Hash[Symbol, untyped]], events: Hash[String, Hash[Symbol, untyped]], from_drops: Hash[String, Hash[Symbol, untyped]]) -> instance
 
-        def members: () -> [ :observed, :args, :observes, :from_keys, :labels, :received, :transformed, :files, :events ]
+        def self.members: () -> [ :observed, :args, :observes, :from_keys, :labels, :received, :transformed, :files, :events, :from_drops ]
+
+        def members: () -> [ :observed, :args, :observes, :from_keys, :labels, :received, :transformed, :files, :events, :from_drops ]
       end
 
       # A Data block's methods are its own, but rbs-inline reads only a class
       # body, so they are written in one.
       class Inputs
-        # : (?transformed: Hash[String, String], ?files: Hash[String, Hash[Symbol, untyped]], ?events: Hash[String, Hash[Symbol, untyped]], **untyped) -> void
-        def initialize: (?transformed: Hash[String, String], ?files: Hash[String, Hash[Symbol, untyped]], ?events: Hash[String, Hash[Symbol, untyped]], **untyped) -> void
+        # : (?transformed: Hash[String, String], ?files: Hash[String, Hash[Symbol, untyped]], ?events: Hash[String, Hash[Symbol, untyped]], ?from_drops: Hash[String, Hash[Symbol, untyped]], **untyped) -> void
+        def initialize: (?transformed: Hash[String, String], ?files: Hash[String, Hash[Symbol, untyped]], ?events: Hash[String, Hash[Symbol, untyped]], ?from_drops: Hash[String, Hash[Symbol, untyped]], **untyped) -> void
       end
 
       # : (Place, String?) -> Place
@@ -153,6 +155,17 @@ module Nukadoko
       # : (Hash[Symbol, untyped], Inputs) -> [Side, bool]
       def self.top_side: (Hash[Symbol, untyped], Inputs) -> [ Side, bool ]
 
+      # The args path of the value a claim's actual reads, or nil for a
+      # value no earlier step returned: one observe returned, or one a path
+      # with an empty part names, which reads nothing.
+      # : (Hash[Symbol, untyped], Inputs) -> Array[String]?
+      def self.value_path: (Hash[Symbol, untyped], Inputs) -> Array[String]?
+
+      # The args path of the value one item claim reads inside item `index`
+      # of the array at `array_path`.
+      # : (Array[String]?, Integer, Hash[Symbol, untyped]) -> Array[String]?
+      def self.item_path: (Array[String]?, Integer, Hash[Symbol, untyped]) -> Array[String]?
+
       # The value after a view, or why the view could not read it.
       # : (String?, untyped) -> Hash[Symbol, untyped]
       def self.apply_view: (String?, untyped) -> Hash[Symbol, untyped]
@@ -179,9 +192,23 @@ module Nukadoko
       def self.judge: (Hash[Symbol, untyped], Inputs) -> Hash[Symbol, untyped]
 
       # One comparison on a side already read: a top-level claim's, or one
-      # item's under an each.
-      # : (Hash[Symbol, untyped], Side, Inputs, ?bool) -> Hash[Symbol, untyped]
-      def self.judge_comparison: (Hash[Symbol, untyped], Side, Inputs, ?bool) -> Hash[Symbol, untyped]
+      # item's under an each. `value_path` is the args path of the actual
+      # value before a view and a count, and `where` marks a where clause,
+      # whose broken outcome decides which items an each selects.
+      # : (Hash[Symbol, untyped], Side, Inputs, ?bool, ?value_path: Array[String]?, ?where: bool) -> Hash[Symbol, untyped]
+      def self.judge_comparison: (Hash[Symbol, untyped], Side, Inputs, ?bool, ?value_path: Array[String]?, ?where: bool) -> Hash[Symbol, untyped]
+
+      # Why a comparison may have come out otherwise on the values the
+      # steps returned, before a returns schema dropped keys of them, or
+      # nil. A view or a count makes a value of its own, which no returns
+      # parsed, so neither side carries a path then.
+      # : (Hash[Symbol, untyped], bool, Side, Side, Inputs, Array[String]?, bool) -> String?
+      def self.dropped_change: (Hash[Symbol, untyped], bool, Side, Side, Inputs, Array[String]?, bool) -> String?
+
+      # The args path of a claim's expected value, or nil for one the line
+      # states or observe returned.
+      # : (Hash[Symbol, untyped]) -> Array[String]?
+      def self.expected_path: (Hash[Symbol, untyped]) -> Array[String]?
 
       # A claim on a files key reads the list nukadoko made from an earlier
       # step's record, never what observe returned: a key observe returns
@@ -204,15 +231,21 @@ module Nukadoko
       # : (Hash[Symbol, untyped], Inputs) -> Side
       def self.array_side: (Hash[Symbol, untyped], Inputs) -> Side
 
+      # The args path of the array an each reads, or nil: after a view, the
+      # items are values of the view's own, which no returns parsed.
+      # : (Hash[Symbol, untyped], Inputs) -> Array[String]?
+      def self.array_path: (Hash[Symbol, untyped], Inputs) -> Array[String]?
+
       # The side an item claim reads: the item, or a path inside it. The item
       # is part of a snapshot, so a read inside it finds a value or nothing.
       # : (untyped, Place, Hash[Symbol, untyped]) -> Side
       def self.item_side: (untyped, Place, Hash[Symbol, untyped]) -> Side
 
       # What ends an each before any item: a declaration whose expected value
-      # observe received, or reads through what observe returned while observe
-      # received the array, does not depend on an item, and an empty array
-      # would hide it. Then a where clause that implies an item claim.
+      # a transformer made, one observe received, or one that reads through
+      # what observe returned while observe received the array, does not
+      # depend on an item, and an empty array would hide it. Then a where
+      # clause that implies an item claim.
       # : (Hash[Symbol, untyped], Place, Inputs) -> Hash[Symbol, String]?
       def self.each_stop: (Hash[Symbol, untyped], Place, Inputs) -> Hash[Symbol, String]?
 
