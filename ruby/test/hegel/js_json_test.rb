@@ -55,11 +55,33 @@ class JsJsonTest < Minitest::Test
     STRINGIFIED.each { |value, text| assert_equal text, J.generate(value), value.inspect }
   end
   
+  # The case the round-trip property found: a whole float at or above 2**53
+  # is written without an exponent, and the text is what JavaScript writes,
+  # which JavaScript reads back as the same double.
+  def test_a_whole_float_above_the_exact_range_is_written_as_javascript_writes_it
+    value = 3.002399751580331e+16
+    assert_equal "30023997515803310", J.generate(value)
+    assert_equal [value], [Float(JSON.parse(J.generate(value)))]
+  end
+
   def test_a_written_value_reads_back_as_itself
     check do |tc|
       value = json_value(tc)
-      # Ruby's == takes 2 and 2.0 for one number, as JavaScript holds them.
-    assert JSON.parse(J.generate(value)) == value, value.inspect
+      assert_equal [as_one_number_type(value)], [as_one_number_type(JSON.parse(J.generate(value)))], value.inspect
+    end
+  end
+
+  # Both sides with every number as the one number type JavaScript has.
+  # JavaScript reads each number of a text as a double, where Ruby reads a
+  # text with no fraction and no exponent as an Integer: a whole float at or
+  # above 2**53 is written without one (3.002399751580331e16 is
+  # "30023997515803310"), and the Integer Ruby then reads is not that float.
+  def as_one_number_type(value)
+    case value
+    when Hash then value.to_h { [_1.to_s, as_one_number_type(_2)] }
+    when Array then value.map { as_one_number_type(_1) }
+    when Numeric then Float(value)
+    else value
     end
   end
   
