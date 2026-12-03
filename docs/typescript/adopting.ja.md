@@ -5,13 +5,13 @@
 
 このガイドは、コードとユニットテストをすでに持つプロジェクトを、最初の scenario が green になり、CI で走り、pull request に run サマリが載るところまで進めます。
 Node のプロジェクトを前提にしています。
-`package.json` のないリポジトリは、[Setup details](guide.ja.md#setup-details) の注記から始めてください。
+`package.json` のないリポジトリは、[Setup details](../guide.ja.md#setup-details) の注記から始めてください。
 
 各手順は、実行するコマンドと、それが書くものを示します。
 以下の出力は、パックしたパッケージを scratch プロジェクトで実際に実行して写したものです。
 そのプロジェクトの CLI `src/cli.ts` は `Hello, <name>!` を出力します。
 README は同じプロジェクトを、すべてのファイルを全文で示しながらたどります。
-[Beside your unit tests](../README.ja.md#beside-your-unit-tests) を参照してください。
+[Beside your unit tests](../../README.ja.md#beside-your-unit-tests) を参照してください。
 
 ## 1. nukadoko をインストールする
 
@@ -24,11 +24,11 @@ npm install -D -E nukadoko
 
 `-E` を付けると、caret の範囲ではなく `"nukadoko": "0.17.0"` が書かれます。
 nukadoko が 0.x のあいだは、どのリリースでも公開 API が変わりえます。
-新しい版へは意図して移り、そのときは [docs/typescript/upgrading.ja.md](typescript/upgrading.ja.md) を読んでください。
+新しい版へは意図して移り、そのときは [docs/typescript/upgrading.ja.md](upgrading.ja.md) を読んでください。
 
 `page` か `request` を使う step には Playwright が必要です。
 CLI のプロジェクトには要りません。
-追加するときは [Install](../README.ja.md#install) に従ってください。
+追加するときは [Install](../../README.ja.md#install) に従ってください。
 
 ## 2. `nuka init` を実行する
 
@@ -64,7 +64,7 @@ next: read node_modules/nukadoko/llms.txt, written for an agent: the loop, every
 
 HTTP を提供するテスト対象のプログラムは、同じファイルに `program` として書きます。
 `nuka init` はこのファイルを書きません。
-[An HTTP API](guide.ja.md#an-http-api) を参照してください。
+[An HTTP API](../guide.ja.md#an-http-api) を参照してください。
 
 CommonJS のプロジェクト(`"type": "module"` がないもの)では、代わりに `nukadoko.config.mts` が書かれ、`nuka scaffold` は step ファイルを `.mts` で書きます。
 package.json に `"type"` がまったくなければ、`.ts` の step ファイルもそこで動きますが、読み込むたびに Node が `MODULE_TYPELESS_PACKAGE_JSON` の警告を出します。
@@ -135,7 +135,7 @@ ok: no issues found
 
 `--command` はエントリポイントを `node` で実行します。
 `.ts` ファイルどうしが `.js` の名前で import し合うプロジェクトでは、ビルド済みのプログラムを指定します(たとえば `--command dist/cli.js`)。
-理由は README の [Beside your unit tests](../README.ja.md#beside-your-unit-tests) にあります。
+理由は README の [Beside your unit tests](../../README.ja.md#beside-your-unit-tests) にあります。
 どのオプションにも当てはまらない step は、`run` を自分で書きます。
 すでにある語彙は `nuka steps` と `nuka describe <name>` で確認できます。
 
@@ -167,7 +167,7 @@ scenario が失敗すると、stderr にその step、エラー、step record、
 各 environment は自分の `url` または `serve`、`envFiles`、`policy` を持ちます。
 `policy: "read-only"` の environment は、`mutates: true` と宣言された step を実行前にすべて拒否します。
 `--command` の scaffold は `mutates: true` を書くので、プログラムが scratch ディレクトリの外を何も変えないなら `false` にします。
-[docs/spec.ja.md](spec.ja.md#テスト対象のプログラム) の「テスト対象のプログラム」と「Environment、secret」を参照してください。
+[docs/spec.ja.md](../spec.ja.md#テスト対象のプログラム) の「テスト対象のプログラム」と「Environment、secret」を参照してください。
 
 ## 6. run ディレクトリを読む
 
@@ -189,7 +189,7 @@ scenario が失敗すると、stderr にその step、エラー、step record、
 `nuka clean` はそれらを消します。
 `.nukadoko/` はコミットしないでください。
 trace とスクリーンショットは redact されません。
-全体の構成は [docs/spec.ja.md](spec.ja.md#state-directory) の「State directory」にあります。
+全体の構成は [docs/spec.ja.md](../spec.ja.md#state-directory) の「State directory」にあります。
 
 ## 7. `nuka report` でレポートを描き出す
 
@@ -203,7 +203,7 @@ npx nuka report --format messages --out messages.ndjson  # a cucumber-messages s
 ```
 
 Allure results をレポートにするには Allure 3 の CLI が要ります。
-そのコマンドと、各コマンドに `--output` を付ける理由は [Reports fill themselves](guide.ja.md#reports-fill-themselves) にあります。
+そのコマンドと、各コマンドに `--output` を付ける理由は [Reports fill themselves](../guide.ja.md#reports-fill-themselves) にあります。
 
 ## 8. CI に加える
 
@@ -213,18 +213,18 @@ CLI か API のプロジェクトは、ユニットテストのあとに step �
 - run: npm run test:scenarios
 ```
 
-workflow の全体、ブラウザを使う場合、run ディレクトリのアップロードと pull request への run サマリの投稿は [docs/ci.ja.md](ci.ja.md) にあります。
+workflow の全体、ブラウザを使う場合、run ディレクトリのアップロードと pull request への run サマリの投稿は [docs/ci.ja.md](../ci.ja.md) にあります。
 
 `features/`、`nukadoko.config.ts`、そして `package.json`、`tsconfig.json`、`.gitignore` の変更をコミットします。
 
 ## 次に読むもの
 
-- coding agent は nukadoko の skill([skills/nukadoko/SKILL.md](../skills/nukadoko/SKILL.md))を読み込みます。
+- coding agent は nukadoko の skill([skills/nukadoko/SKILL.md](../../skills/nukadoko/SKILL.md))を読み込みます。
   `nuka skill path` は、インストールした版の `skills/` ディレクトリを出力し、そこにそのコピーがあります。
 - cucumber-js のスイートを持つプロジェクトは、import を 1 つ切り替えて取り込みます。
-  [docs/typescript/migration.ja.md](typescript/migration.ja.md) を参照してください。
-- 何かが実行される前に `nuka check` が捕まえるもの: [Wrong before it runs](../README.ja.md#wrong-before-it-runs)。
-- すべてのコマンド、config のキー、record のフィールド: [docs/spec.ja.md](spec.ja.md)。
+  [docs/typescript/migration.ja.md](migration.ja.md) を参照してください。
+- 何かが実行される前に `nuka check` が捕まえるもの: [Wrong before it runs](../../README.ja.md#wrong-before-it-runs)。
+- すべてのコマンド、config のキー、record のフィールド: [docs/spec.ja.md](../spec.ja.md)。
 
 ---
 

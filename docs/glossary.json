@@ -359,7 +359,7 @@
     {
       "en": ["adopt", "adopting", "adoption"],
       "ja": "導入",
-      "note": "docs/adopting.md(既存のプロジェクトに nukadoko を加える手順)で入った語。動詞は 導入する。採用 と訳すと、使うかどうかを決める判断の話に読めてしまう。このガイドが扱うのは決めたあとの手順"
+      "note": "docs/typescript/adopting.md(既存のプロジェクトに nukadoko を加える手順)で入った語。動詞は 導入する。採用 と訳すと、使うかどうかを決める判断の話に読めてしまう。このガイドが扱うのは決めたあとの手順"
     },
     {
       "en": ["state directory"],
@@ -1288,7 +1288,7 @@
     "docs/execution-events.ja.md": {
       "rule": "日本語化する。ただし見出しにコードスパンで書かれた種類の名前(`request`、`db` など)はそのまま残し、コロンのあとの句だけを日本語にする"
     },
-    "docs/adopting.ja.md": {
+    "docs/typescript/adopting.ja.md": {
       "rule": "日本語化する。ただし手順の番号と、見出しにコードスパンで書かれたコマンド名(`nuka init`、`nuka report`)はそのまま残す"
     }
   }

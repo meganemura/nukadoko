@@ -12,7 +12,7 @@ export interface Source {
 
 export const sources = {
   readme: { en: "README.md", ja: "README.ja.md" },
-  adopting: { en: "docs/adopting.md", ja: "docs/adopting.ja.md" },
+  adopting: { en: "docs/typescript/adopting.md", ja: "docs/typescript/adopting.ja.md" },
   guide: { en: "docs/guide.md", ja: "docs/guide.ja.md" },
   intent: { en: "docs/intent.md", ja: "docs/intent.ja.md" },
   ci: { en: "docs/ci.md", ja: "docs/ci.ja.md" },

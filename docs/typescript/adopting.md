@@ -3,13 +3,13 @@
 This guide takes a project that already has code and unit tests to its
 first scenario that runs green, in CI, with a run summary on the pull
 request. It assumes a Node project; a repository without a `package.json`
-starts with the note under [Setup details](guide.md#setup-details).
+starts with the note under [Setup details](../guide.md#setup-details).
 
 Each step names the command and what it writes. The outputs below are
 copied from a real run of the packed package in a scratch project whose
 CLI, `src/cli.ts`, prints `Hello, <name>!`. The README walks the same
 project with every file shown in full: see
-[Beside your unit tests](../README.md#beside-your-unit-tests).
+[Beside your unit tests](../../README.md#beside-your-unit-tests).
 
 ## 1. Install nukadoko
 
@@ -22,10 +22,10 @@ npm install -D -E nukadoko
 
 `-E` writes `"nukadoko": "0.17.0"` instead of a caret range. While
 nukadoko is 0.x, any release can change the public API, so move to a new
-version on purpose and read [docs/typescript/upgrading.md](typescript/upgrading.md) when you do.
+version on purpose and read [docs/typescript/upgrading.md](upgrading.md) when you do.
 
 Steps that use `page` or `request` need Playwright. A CLI project does
-not. To add it, follow [Install](../README.md#install).
+not. To add it, follow [Install](../../README.md#install).
 
 ## 2. Run `nuka init`
 
@@ -64,7 +64,7 @@ Decide the optional flags now. `nuka init` refuses to run again once
 
 A program under test that serves HTTP goes in the same file, as
 `program`, which `nuka init` does not write. See
-[An HTTP API](guide.md#an-http-api).
+[An HTTP API](../guide.md#an-http-api).
 
 A CommonJS project (no `"type": "module"`) gets `nukadoko.config.mts`
 instead, and `nuka scaffold` writes its step files as `.mts`. When the
@@ -141,7 +141,7 @@ ok: no issues found
 `--command` runs the entry point with `node`. If your `.ts` files import
 each other with `.js` names, point it at the built program instead, for
 example `--command dist/cli.js`. The README explains why under
-[Beside your unit tests](../README.md#beside-your-unit-tests). For a
+[Beside your unit tests](../../README.md#beside-your-unit-tests). For a
 step that no option covers, write `run` yourself; `nuka steps` and
 `nuka describe <name>` show the vocabulary you already have.
 
@@ -177,8 +177,8 @@ program in `nukadoko.config.ts` names under `environments`, each with its own
 `policy: "read-only"` refuses every step declared `mutates: true`
 before it runs. The `--command` scaffold writes `mutates: true`; set
 it to `false` when the program changes nothing outside its scratch
-directory. See [Program](spec.md#program) and
-[Environments and secrets](spec.md#environments-and-secrets).
+directory. See [Program](../spec.md#program) and
+[Environments and secrets](../spec.md#environments-and-secrets).
 
 ## 6. Read the run directory
 
@@ -202,7 +202,7 @@ Every `nuka run` writes one directory under `.nukadoko/runs/`:
 By default nukadoko keeps the newest 20 runs (`retention.runs`). `nuka clean`
 deletes them. Do not commit `.nukadoko/`: traces and screenshots are not
 redacted. The full layout is in
-[The state directory](spec.md#the-state-directory).
+[The state directory](../spec.md#the-state-directory).
 
 ## 7. Render reports with `nuka report`
 
@@ -217,7 +217,7 @@ npx nuka report --format messages --out messages.ndjson  # a cucumber-messages s
 
 Allure results need Allure 3's CLI to become a report. The commands, and
 why each one takes `--output`, are in
-[Reports fill themselves](guide.md#reports-fill-themselves).
+[Reports fill themselves](../guide.md#reports-fill-themselves).
 
 ## 8. Add it to CI
 
@@ -227,7 +227,7 @@ A CLI or API project adds one step after its unit tests:
 - run: npm run test:scenarios
 ```
 
-[docs/ci.md](ci.md) has the whole workflow, the browser variant, and
+[docs/ci.md](../ci.md) has the whole workflow, the browser variant, and
 how to upload the run directory and post the run summary on the pull
 request.
 
@@ -237,14 +237,14 @@ Commit `features/`, `nukadoko.config.ts`, and the changes to
 ## Where to go next
 
 - A coding agent loads the nukadoko skill
-  ([skills/nukadoko/SKILL.md](../skills/nukadoko/SKILL.md)).
+  ([skills/nukadoko/SKILL.md](../../skills/nukadoko/SKILL.md)).
   `nuka skill path` prints the `skills/` directory of your installed
   version, which holds that copy.
 - A project with a cucumber-js suite brings it in by switching one
-  import: [docs/typescript/migration.md](typescript/migration.md).
+  import: [docs/typescript/migration.md](migration.md).
 - What `nuka check` catches before anything runs:
-  [Wrong before it runs](../README.md#wrong-before-it-runs).
-- Every command, config key, and record field: [docs/spec.md](spec.md).
+  [Wrong before it runs](../../README.md#wrong-before-it-runs).
+- Every command, config key, and record field: [docs/spec.md](../spec.md).
 
 ---
 

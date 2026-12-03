@@ -118,7 +118,7 @@ scenario は、プログラムを外側から検査します。
 以下の手順では、`Hello, <name>!` を出力する CLI を持つプロジェクトに、scenario を 1 つ追加します。
 CLI は、Ruby のプロジェクトでは `src/cli.rb`、TypeScript のプロジェクトでは `src/cli.ts` です。
 出力のブロックはすべて、実際の実行からコピーしたものです。
-自分のプロジェクトに、インストールから CI までを 1 手順ずつ導入するには、[docs/adopting.ja.md](docs/adopting.ja.md) に従ってください。
+自分のプロジェクトに、インストールから CI までを 1 手順ずつ導入するには、[docs/typescript/adopting.ja.md](docs/typescript/adopting.ja.md) に従ってください。
 
 ```sh
 nuka init
@@ -693,7 +693,7 @@ Ruby のエンジンは同じ feature ファイルを読み、[conformance/](htt
 
 **次に読むもの**
 
-- [docs/adopting.ja.md](docs/adopting.ja.md): 自分のプロジェクトに、インストールから CI までを 1 手順ずつ導入する。
+- [docs/typescript/adopting.ja.md](docs/typescript/adopting.ja.md): 自分のプロジェクトに、インストールから CI までを 1 手順ずつ導入する。
 - [ガイド](docs/guide.ja.md): HTTP API と `fetch`、セットアップの詳細、アップグレード、secret、昇格の前と後の step、nukadoko が直すもの、レポート、自己修復、compat の扉の全体、CI の詳細、`nuka check` が加える注記。
 - [docs/ci.ja.md](docs/ci.ja.md): CI の完全な workflow。
 - [docs/typescript/migration.ja.md](docs/typescript/migration.ja.md) と [docs/typescript/migration-playwright-test.ja.md](docs/typescript/migration-playwright-test.ja.md): 既存のスイートを取り込む。

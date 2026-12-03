@@ -129,7 +129,7 @@ The walkthrough below adds one scenario to a project whose CLI prints
 `Hello, <name>!`: `src/cli.rb` in a Ruby project, `src/cli.ts` in a
 TypeScript one. Every output block is copied from a real run.
 To add nukadoko to your own project one step at a time, from install to
-CI, follow [docs/adopting.md](docs/adopting.md).
+CI, follow [docs/typescript/adopting.md](docs/typescript/adopting.md).
 
 ```sh
 nuka init
@@ -783,7 +783,7 @@ about, the text says so.
 
 ## Where to go next
 
-- [docs/adopting.md](docs/adopting.md): add nukadoko to your own project one step at a time, from install to CI.
+- [docs/typescript/adopting.md](docs/typescript/adopting.md): add nukadoko to your own project one step at a time, from install to CI.
 - [The guide](docs/guide.md): an HTTP API and `fetch`, setup details, upgrading, secrets, a step before and after its promotion, what nukadoko fixes, reports, self-healing, the compat door in full, CI runs in depth, and the notes `nuka check` adds.
 - [docs/ci.md](docs/ci.md): complete CI workflows.
 - [docs/typescript/migration.md](docs/typescript/migration.md) and [docs/typescript/migration-playwright-test.md](docs/typescript/migration-playwright-test.md): bring an existing suite in.
