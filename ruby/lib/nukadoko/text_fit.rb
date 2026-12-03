@@ -147,8 +147,12 @@ module Nukadoko
 
       #: (Array[String], Array[Fixed?], Array[Integer?]) -> Hash[Symbol, untyped]
       def names_fit(have, want, taken)
+        # The first reading of a name, and the first of a text, each with
+        # how many readings came before it, so a reading that disagrees
+        # with two of them names the one that was read first.
         by_name = {}
         by_text = {}
+        read = 0
         want.each_with_index do |line, index|
           next if line.nil? || line.names.empty?
 
@@ -157,13 +161,22 @@ module Nukadoko
           parts_fit(line.parts, have[at].to_s, reads)
           line.names.each do |place, name|
             reading = { name: name, text: reads[place], at: at + 1, line: have[at] }
-            before = by_name[name] || by_text[reading[:text]]
-            if before.nil?
-              by_name[name] = reading
-              by_text[reading[:text]] = reading
-            elsif before[:name] != name || before[:text] != reading[:text]
-              return { fits: false, readings: [before, reading] }
-            end
+            same_name = by_name[name]
+            same_text = by_text[reading[:text]]
+            # One reading can break the text against two earlier ones at
+            # once: its own name has read another text, and another name
+            # has read this text. The earlier of the two is the one named,
+            # so the pair a reader is given is the first two readings that
+            # break the text, whichever rule each of them breaks.
+            broken = [same_name, same_text].compact.select { _1[:reading][:name] != name || _1[:reading][:text] != reading[:text] }
+            before = broken.min_by { _1[:read] }
+            return { fits: false, readings: [before[:reading], reading] } if before
+
+            # Each hash keeps the first reading of a name and the first of
+            # a text: a later one that agrees with it says nothing new.
+            by_name[name] = { reading: reading, read: read } if same_name.nil?
+            by_text[reading[:text]] = { reading: reading, read: read } if same_text.nil?
+            read += 1
           end
         end
         { fits: true }

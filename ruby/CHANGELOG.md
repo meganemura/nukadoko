@@ -68,6 +68,11 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- A `fits-text` claim whose reading breaks the text against two earlier
+  readings at once names the reading that was read first, so the pair a
+  reader is given is the first two readings that break the text. A pair
+  from later in the text stood where an earlier pair belonged, and the
+  explanation did not read from the top as the text does.
 - A claim that reads a value an earlier step returned is left unjudged
   when its answer turns on a key that step's `returns` dropped. A
   `returns` object keeps the keys it declares, so a claim judged on the

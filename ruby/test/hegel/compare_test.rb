@@ -59,6 +59,15 @@ class CompareTest < Minitest::Test
     refute T.fit("a 1 b 1", "a [..:x] b [..:y]")[:fits]
   end
 
+  # The third reading breaks two rules at once: x has already read "", and
+  # y has already read "a", the text x reads here. The pair named is the
+  # one read first, so the readings read as the text does, from the top.
+  def test_the_first_two_readings_that_break_the_text_are_named
+    assert_equal({ fits: false,
+                   readings: [{ name: "y", text: "a", at: 1, line: "aa" }, { name: "x", text: "a", at: 2, line: "aa" }] },
+                 T.fit("aa\naa", "[..:y]a\n[..:x]a[..:x]"))
+  end
+
   def test_same_items_holds_in_any_order_and_counts_each_item
     check do |tc|
       items = tc.draw(arrays(integers(min_value: 0, max_value: 3), max_size: 6))
