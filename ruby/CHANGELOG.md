@@ -82,6 +82,10 @@ Each release's notes come from the section below whose heading starts with `## [
   `BUNDLE_PATH` puts it). Only a bundle under `vendor/.../bundle/` was
   left out, so a project that installs its gems into `.bundle/` got gem
   frames in place of its own.
+- `nuka scaffold --command` takes an absolute path to a program that
+  exists, and the stub keeps it absolute. The check joined the path to
+  the project directory, so it refused the file as missing. The same as
+  the TypeScript engine.
 - A `fits-text` claim whose reading breaks the text against two earlier
   readings at once names the reading that was read first, so the pair a
   reader is given is the first two readings that break the text. A pair

@@ -49,6 +49,16 @@ Feature: nuka scaffold writes the steps of a program and the claims on what it r
       }
       """
 
+  Scenario: --command takes an absolute path to the program
+    Given the project "scaffold-command"
+    When nuka runs "scaffold run-greet --pattern 'I run greet with {name:string}' --command <project>/greet.*"
+    And nuka runs 'do run-greet --args {"name":"Ada"}'
+    Then it exits with 0
+    And the envelope at "result.stdout" is
+      """
+      "Hello, Ada!\n"
+      """
+
   Scenario: --command's value names a file
     Given the project "scaffold-command"
     When nuka runs "scaffold run-greet --pattern 'I run greet with {name:string}' --command nope.mjs"

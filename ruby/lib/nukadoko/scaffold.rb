@@ -625,7 +625,7 @@ module Nukadoko
           return Scaffold.refusal("Refusing to scaffold: --description is empty; say what the step does, or leave the flag out for a TODO that nuka check reports")
         end
 
-        if entry && !File.file?(File.join(@project, entry))
+        if entry && !File.file?(File.expand_path(entry, @project))
           looked = Pathname.new(File.expand_path(entry, @project)).relative_path_from(Pathname.new(File.expand_path(@project))).to_s
           order = @command_before_name && entry.match?(VALID_NAME) ? "; #{Scaffold.command_took_the_name(entry)}" : ""
           return Scaffold.refusal("Refusing to scaffold: entry point #{JSON.generate(entry)} is not a file (looked at #{looked}); pass the path of the program the step runs, " \

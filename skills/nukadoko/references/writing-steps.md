@@ -77,7 +77,7 @@ each stub's own single scaffold with `--replace`; add `--command` or
    the same key for a key that either of two producers fills
    (`--from a.dir --from b.dir`); their schemas for the key must match.
    Add `--command <entry point>` for a When step that runs a program
-   (`--command src/cli.ts`, relative to the directory `nuka` runs in, and
+   (`--command src/cli.ts`, relative to the directory `nuka` runs in or absolute, and
    refused unless a file is there): it writes `const cli = resolve("<entry
    point>")`, the `runCommand` call in an empty `scratch.dir()`, and
    `returns` of `exitCode`, `stdout`, and `stderr`. A file a Given wrote
