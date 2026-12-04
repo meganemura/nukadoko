@@ -8,7 +8,8 @@
 
 ## CLI や API のプロジェクト: job は 1 つ
 
-`nuka init` で準備したプロジェクトには、`nuka run` を実行する `npm run test:scenarios` が既にあります。
+`nuka init` で準備したプロジェクトには、`nuka run` を実行するコマンドが既に 1 つあります。
+Ruby のプロジェクトでは `Rakefile` の `scenarios` タスク、TypeScript のプロジェクトでは `package.json` の `test:scenarios` スクリプトです。
 対象を渡さない `nuka run` は `featuresDir` を実行します。
 何かを実行する前に、その scenario について `nuka check` が報告する内容を報告し、error が 1 つでもあれば何も実行せずに `2` で終了します。
 失敗した scenario があれば `1` で終了します。
@@ -17,6 +18,25 @@
 `1` は、実行されて何かが red になったことを意味します。
 そのため、step がブラウザを開かないプロジェクトでは、1 つの job がゲートのすべてです。
 
+<!-- engine: ruby -->
+```yaml
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      # The Rakefile's `scenarios` task; `bundle exec nuka run` when the
+      # project has no such task.
+      - run: bundle exec rake scenarios
+```
+
+<!-- engine: typescript -->
 ```yaml
 jobs:
   scenarios:
@@ -35,9 +55,13 @@ jobs:
 `node-version` には nukadoko が動くどのリリースでも指定できます。
 22 系なら 22.18 以降、それ以外は 23.6 以降で、フラグなしで `.ts` ファイルを読み込めるリリースです。
 これらのファイルでは長期サポートの系列である 24 を使います。
+`ruby-version` には、gem が動く 3.4 以降のリリースを指定できます。
+`bundler-cache: true` は `bundle install` を実行し、インストールした gem を workflow の実行をまたいでキャッシュします。
 
 ここではブラウザも Playwright 自体もインストールしません。
-`playwright` は nukadoko の optional な peer dependency なので、`npm ci` がそれを入れるのは、自分の `devDependencies` にそれを書いたプロジェクトだけです。
+Ruby の job は Node をまったく必要としません。
+gem の `request` fixture は Playwright を使わずにリクエストを送るからです。
+TypeScript の job では、`playwright` は nukadoko の optional な peer dependency なので、`npm ci` がそれを入れるのは、自分の `devDependencies` にそれを書いたプロジェクトだけです。
 それを書いていないプロジェクトにそれを必要とする step があれば、この job はどの scenario も実行する前に、check で `playwright-missing` として止まります。
 
 単独の `nuka check` には、まだ 2 つの使い道があります。
@@ -60,6 +84,91 @@ pull request では、pull request の基点に対して `nuka run --base` を�
 nukadoko はそれを optional な peer dependency として宣言しており、インストールはしません。
 すると下の `npm ci` の行がどの job でもそのパッケージを入れ、ブラウザをダウンロードするのは `run` job だけです。
 
+Ruby のブラウザのプロジェクトにも Node が要ります。
+ただし要るのは `run` job だけです。
+gem は依存する `playwright-ruby-client` を通してブラウザを動かし、このクライアントは Node の `playwright` パッケージの driver を、既定では `npx playwright` で起動します。
+プロジェクトは自分の `package.json` に同じバージョンの `playwright` を書きます(`package.json` の無いプロジェクトでは、同じ `npm install` がそれを書きます)。
+`run` job は Node を準備してそのパッケージを入れ、Ruby エンジンが起動する唯一のブラウザである Chromium をインストールします。
+`check` job に要るのは Ruby だけです。
+Ruby エンジンの `nuka check` はそのパッケージを探さないからです。
+Ruby エンジンは `$GITHUB_STEP_SUMMARY` に書かないので、Ruby の `run` job は最後の step で、`nuka report --format markdown` を使ってサマリをそこへ書きます。
+
+<!-- engine: ruby -->
+```yaml
+name: nukadoko
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      # PR gate: static, seconds, no browser and no Node. Put this on
+      # every PR; it can fail before anything runs. Its notes (what is
+      # rotting rather than what is broken) leave the exit code alone; add
+      # `--fail-on <code>` for each note the team has agreed to gate on.
+      - run: bundle exec nuka check
+
+  run:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      # The gem drives the browser through playwright-ruby-client, which
+      # starts the driver of the Node `playwright` package with
+      # `npx playwright`. These two lines bring in Node and that package,
+      # at the version the project's own package.json pins.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      # `nuka run` opens a browser; install it here, not on the `check`
+      # job above, which never launches one. The Ruby engine launches
+      # Chromium only. `--with-deps` is a Linux-runner requirement: without
+      # it, Playwright's own browser binary is present but missing the
+      # system libraries it needs to actually launch.
+      - run: npx playwright install --with-deps chromium
+      # No step starts the app under test: `nuka run` builds and starts
+      # it from the program in nukadoko.config.rb, on a port of its own,
+      # waits until its ready path answers, and stops it after the
+      # scenarios (docs/spec.md "Program").
+      # Merge/deploy gate: executes, writes step records.
+      - if: github.event_name != 'pull_request'
+        run: bundle exec nuka run features/
+      # On a pull request, compare with its base (docs/spec.md
+      # "Verdicts"). The checkout is shallow, so fetch the base's one
+      # commit first. The branch name goes through env, never straight
+      # into the script.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
+          bundle exec nuka run features/ --base "origin/$BASE_REF"
+      # The Ruby engine does not append to $GITHUB_STEP_SUMMARY, so this
+      # step puts the newest run's Markdown summary on this job's summary
+      # page, a red run's too.
+      - if: always()
+        run: bundle exec nuka report --format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+<!-- engine: typescript -->
 ```yaml
 name: nukadoko
 
@@ -134,7 +243,8 @@ jobs:
 ブランチがどちらにも触れていなくても、そう読まれます。
 新しいか変わった受け入れ基準は基点のコードに対しても走り、run はそれを基点自身の config から、run ディレクトリの下の tree で build します。
 変わっていない受け入れ基準は、step が変わったとき基点の step のもとで走ります。
-そのため job には基点の build に要るものが必要で、基点はこの checkout の `node_modules` からパッケージを解決します。
+そのため job には基点の build に要るものが必要です。
+TypeScript では、基点はこの checkout の `node_modules` からパッケージを解決します。
 base や old の world を要する行だけがそこで走るので、増える時間は 1 回の build と変わった scenario、そして step ファイルが変わったときは変わっていないすべての scenario です。
 fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git fetch` を `do:` の行に出します。
 
@@ -160,11 +270,13 @@ fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git
   誰かが手で進めるか、そのために作られた道具に進めさせる必要があります。
   Dependabot は SHA のピンを更新できます。
   それはいくつかある選択肢の 1 つであって、このレシピが求めるものではありません。
+  Ruby の job も `ruby/setup-ruby` を同じように、このリポジトリ自身の CI が使うリリースである v1.338.0 のコミットに固定します。
 - **`npm ci --ignore-scripts` は上の攻撃が使ったフックを止めます。**
   このリポジトリ自身の `.npmrc` はすでに `ignore-scripts=true` を設定しているので、CI の行に無くてもこの効果はすでにここで効いています。
   それでもこのフラグを行そのものに書くのは、このレシピを別のプロジェクトへコピーする読み手が持っていくのが YAML であって、このリポジトリの `.npmrc` ではないからです。
   行そのものにフラグが無ければ、そのプロジェクトはすべての依存のインストールスクリプトを既定で実行します。
   それは上の攻撃が頼った、まさにその既定です。
+  Ruby の workflow では、Playwright の driver を入れる `run` job の `npm ci` の行が、同じ理由でこのフラグを持ちます。
 - **`permissions: contents: read` は job の中のトークンにできることを絞ります。**
   step が GitHub 自身のトークンで何をできるかは `permissions:` ブロックが決めるものであって、その場その場で決まるものではありません。
   job レベルの `permissions: contents: read` はそのトークンをリポジトリの内容を読むことだけに絞るので、すでに侵害された step であっても、それを使ってコミットを push したり新しい workflow ファイルを書いたりはできません。
@@ -185,7 +297,9 @@ fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git
   だから上のインストールコマンドはそれを明示的に名指しています。
   firefox と webkit もそれぞれ自分自身のバイナリを必要とします(docs/spec.ja.md の「Environment、secret」を参照)。
   `browserType`(や、それを渡り歩く test matrix)が実際に必要とするものを足してください。
-- **テスト対象のアプリは `webServer` ではなく `nukadoko.config.ts` のプログラムから起動します。**
+  Ruby エンジンは `browserType` を読まず、Chromium だけを起動します。
+  だからそのインストール行は `chromium` だけを名指します。
+- **テスト対象のアプリは `webServer` ではなく config のプログラムから起動します。**
   `nuka run` と `nuka do` は `playwright.config.ts` を一切読みません([docs/typescript/migration-playwright-test.ja.md](typescript/migration-playwright-test.ja.md) を参照)。
   だからその `webServer` フィールドは何も起動しません。
   その役目はプログラムの `build`、`prepare`、`serve` が果たします。
@@ -212,6 +326,22 @@ fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git
   承認をどこに記録するか(pull request のレビューなど)はチームのプロセスで、nukadoko が記録するのは証跡であり承認ではありません(docs/spec.ja.md の「レビュー」を参照)。
   `nuka report --format markdown --out <path>` は最新の run の同じ Markdown をファイルに書き、もう 1 つの step がそれを投稿します。
 
+  <!-- engine: ruby -->
+  ```yaml
+  # in the `run` job, which then needs `pull-requests: write` beside
+  # `contents: read`, after its `nuka run` steps
+  - run: bundle exec nuka report --format markdown --out nukadoko-summary.md
+    if: always()
+  - name: Comment the run summary on the pull request
+    if: always() && github.event_name == 'pull_request' && hashFiles('nukadoko-summary.md') != ''
+    env:
+      GH_TOKEN: ${{ github.token }}
+    run: >-
+      gh pr comment ${{ github.event.pull_request.number }}
+      --body-file nukadoko-summary.md --edit-last --create-if-none
+  ```
+
+  <!-- engine: typescript -->
   ```yaml
   # in the `run` job, which then needs `pull-requests: write` beside
   # `contents: read`, after its `nuka run` steps
@@ -274,8 +404,8 @@ fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git
   その `scenarios` のエントリは、各 scenario の status と、行、status、step record、エラーを持つ step を持ち、失敗した scenario はそれを再実行する `do` コマンドを持ちます(docs/spec.ja.md の「Scenario(スクリプト化された経路)」を参照)。
   その `table` は、受け入れ基準ごとの断定(`held`、`proven`、`failed`)とその理由を持ちます(docs/spec.ja.md の「断定」を参照)。
 - **matrix ではなく 1 つの job で、機能のスイッチの両側。**
-  フラグの値ごとに同じ job を走らせていたスイート(`CHECKOUT_V2: ["", "1"]` に対する `strategy.matrix`)は、代わりに各値を `nukadoko.config.ts` のプログラムの environment として宣言し、その側を `conditions` に名指します(docs/spec.ja.md の「断定」を参照)。
-  step は `npx nuka run features/` のままです。
+  フラグの値ごとに同じ job を走らせていたスイート(`CHECKOUT_V2: ["", "1"]` に対する `strategy.matrix`)は、代わりに各値を config のプログラムの environment として宣言し、その側を `conditions` に名指します(docs/spec.ja.md の「断定」を参照)。
+  step は `nuka run features/` のままです。
   `--env` の無い run がそれらの environment をそれぞれ 1 つの job の 1 回の run で走らせ、サマリの表が各 scenario を両側で示します。
   `@with:checkout_v2` の tag を付けた scenario は、フラグが入っているところで必須、切れているところで対照で、そこで Then が成り立たなければ、その行は `proven` です。
   2 つの job が言えるのは、それぞれの側が green だったことです。
@@ -292,17 +422,23 @@ fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git
 
 ## このページが主張しないこと
 
-上のどちらの workflow も、GitHub Actions の中で実際に実行してはいません。
+上のどの workflow も、GitHub Actions の中で実際に実行してはいません。
 このリポジトリの中では、それを実行する手段が無いからです。
 代わりに確かめたのは次のことです。
 `npm run test:scenarios` は、本パッケージの tarball を新しくインストールした CLI のプロジェクトで、green と red の両方を実行しました。
-この YAML は妥当な YAML としてパースできること、そしてこの中の `npx nuka ...` コマンドはすべて(上で使っているディレクトリ形式の `nuka run features/` も、1 つの feature ファイルだけでなく)、実際に `npm install` した本パッケージのコピーに対して実行したことです。
+この YAML は妥当な YAML としてパースできること、そして TypeScript の workflow にある `nuka` コマンドはすべて(上で使っているディレクトリ形式の `nuka run features/` も、1 つの feature ファイルだけでなく)、実際に `npm install` した本パッケージのコピーに対して実行したことです。
+Ruby の workflow については、このリポジトリの `ruby/` ディレクトリから作った gem を Gemfile の `path:` で入れ、CLI のプロジェクトで `rake scenarios` を green と red の両方で実行し、そこに出てくる `nuka` コマンドを `--base` も含めてそれぞれ実行しました。
+ブラウザの scenario も Ruby エンジンで走らせました。
+`package.json` が固定した `playwright` を `npm ci --ignore-scripts` で入れたあと、driver は `npx playwright` から起動しました。
 「チームがその上に足すもの」にある pull request のコメント step も実行していません。
 その `gh pr comment` のフラグは `gh` 自身のヘルプから読んだもので、実際の pull request に対して試してはいません。
 `npx playwright install --with-deps chromium` は自身の `--dry-run` で確かめただけで、最後まで実行してはいません。
 `--with-deps` は Linux ランナーの外では何もしないため(このリポジトリには Linux ランナーがありません)、ダウンロード自体はここでは試していません。
 上の `uses:` 行にある 2 つのコミット SHA は、GitHub 自身の API に照らして確かめました。
 `repos/actions/checkout/git/ref/tags/v7.0.1` と `setup-node` の同等のエンドポイントをそれぞれ 1 回ずつ呼び、それぞれがコメントの主張どおりのコミットを名指ししていて、他の何も指していないことを確かめました。
+`ruby/setup-ruby` の SHA は、`git ls-remote https://github.com/ruby/setup-ruby` で確かめました。
+タグ `v1.338.0` はそのコミットを名指ししています。
+これはこのリポジトリ自身の CI が使う固定先で、最新のリリースではありません。
 「チームがその上に足すもの」にある `upload-artifact` の SHA は、`git ls-remote https://github.com/actions/upload-artifact` で確かめました。
 タグ `v7.0.2` はそのコミットを名指ししており、これを書いた時点で最新のリリースタグです。
 そこにある `action.yml` は、この step が使う入力をすべて宣言しています。
