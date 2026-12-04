@@ -79,8 +79,9 @@ and `scratch.copy` are methods. `request` is the gem's own client
 A step's `run` or `observe` has a deadline: its own `timeout` in
 milliseconds, or else `stepTimeout` in `nukadoko.config.rb`, twenty
 minutes unless the project sets it. Ruby's `Timeout` stops the body where
-it is, the step fails with `error.kind` `timeout`, and the message names
-which of the two set the deadline:
+it is, a program `run_command` started for it is stopped too, the step
+fails with `error.kind` `timeout`, and the message names which of the two
+set the deadline:
 
 ```
 Step "slow-probe" timed out after 500ms (the step's own timeout)
@@ -91,8 +92,9 @@ and its `timeout:` is in seconds, unlike the step's `timeout` and
 `poll`'s `timeout_ms`, which are milliseconds: `timeout: 120` is two
 minutes. A run it stops has no exit code, so `run_command` raises
 `Timeout::Error` (`sleep did not finish in 1 seconds, so it has no exit
-code`) and the step fails with `error.kind` `step_error`. Keep it under
-the step's deadline: past that, the step fails as `timeout` first.
+code`) and the step fails with `error.kind` `step_error`. A `timeout:`
+past the step's deadline never fires: the step's deadline stops the
+program first, and the step fails as `timeout`.
 
 ## Parameter types
 

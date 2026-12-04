@@ -86,6 +86,10 @@ Each release's notes come from the section below whose heading starts with `## [
   exists, and the stub keeps it absolute. The check joined the path to
   the project directory, so it refused the file as missing. The same as
   the TypeScript engine.
+- A step past its deadline (its `timeout`, or `stepTimeout`) stops a
+  program `Nukadoko.run_command` still runs for it, and the step ends at
+  the deadline. The engine waited for the program to exit, so a program
+  that hung held the step, and the run, past its deadline.
 - `nuka scaffold --feature` writes one stub with captures for a line when
   a line in another feature file reads as the same pattern and no step
   binds it, and the stub binds both lines. That line counted as a line

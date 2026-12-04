@@ -45,6 +45,9 @@ module Nukadoko
       # : (Hash[String, String?], Array[String], String, String?, Numeric?, group: bool) -> [String, String, Process::Status, bool?]
       def self.spawn: (Hash[String, String?], Array[String], String, String?, Numeric?, group: bool) -> [ String, String, Process::Status, bool? ]
 
+      # : (Process::Waiter, bool) -> void
+      def self.stop: (Process::Waiter, bool) -> void
+
       # `ended` when no process of the group still runs as the leader closed.
       # : (Integer) -> String
       def self.group_state: (Integer) -> String

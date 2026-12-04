@@ -94,20 +94,31 @@ module Nukadoko
         options[:pgroup] = true if group && groups?
         # A nil value unsets the variable, which Open3's signature leaves out.
         Open3.popen3(_ = env, *argv, **options) do |stdin, out, err, thread|
-          stdin.write(input.to_s)
-          stdin.close
-          readers = [Thread.new { out.read }, Thread.new { err.read }]
-          timed_out = timeout && !thread.join(timeout)
-          if timed_out
-            begin
-              Process.kill("TERM", group && groups? ? -thread.pid : thread.pid)
-            rescue Errno::ESRCH
-              nil
-            end
+          readers = [] #: Array[Thread]
+          begin
+            stdin.write(input.to_s)
+            stdin.close
+            readers = [Thread.new { out.read }, Thread.new { err.read }]
+            timed_out = timeout && !thread.join(timeout)
+            stop(thread, group) if timed_out
+            status = thread.value
+            [readers[0].value.to_s.force_encoding("UTF-8"), readers[1].value.to_s.force_encoding("UTF-8"), status, timed_out]
+          rescue Exception # rubocop:disable Lint/RescueException
+            # A deadline around the call (the step's own timeout) lands here.
+            # Open3 then waits for the program to close, so without the stop
+            # a program that hangs holds the step past its deadline.
+            stop(thread, group)
+            readers.each(&:join)
+            raise
           end
-          status = thread.value
-          [readers[0].value.to_s.force_encoding("UTF-8"), readers[1].value.to_s.force_encoding("UTF-8"), status, timed_out]
         end
+      end
+
+      #: (Process::Waiter, bool) -> void
+      def self.stop(thread, group)
+        Process.kill("TERM", group && groups? ? -thread.pid : thread.pid)
+      rescue Errno::ESRCH
+        nil
       end
 
       # `ended` when no process of the group still runs as the leader closed.

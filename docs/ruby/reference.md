@@ -73,7 +73,8 @@ end
 `mutates false` declares a step that changes nothing. `patterns` adds
 more wordings of the same step after `pattern`, and every wording must
 capture the same keys (`alias-key-mismatch` otherwise). `timeout 5000`
-bounds the step's own `run` or `observe` in milliseconds; past it the
+bounds the step's own `run` or `observe` in milliseconds; past it a
+program `run_command` still runs for the step is stopped, the
 step fails with `error.kind` `timeout`, and without it the config's
 `stepTimeout` applies.
 

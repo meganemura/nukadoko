@@ -69,7 +69,8 @@ end
 `patterns` は `pattern` のあとに同じ step の別の言い方を足します。
 どの言い方も同じキーをキャプチャしなければなりません(そうでなければ `alias-key-mismatch`)。
 `timeout 5000` は step 自身の `run` か `observe` の時間をミリ秒で区切ります。
-過ぎると step は `error.kind` が `timeout` で失敗し、指定がなければ config の `stepTimeout` が効きます。
+過ぎると `run_command` がまだ動かしているプログラムも止まり、step は `error.kind` が `timeout` で失敗します。
+指定がなければ config の `stepTimeout` が効きます。
 
 ```ruby
 class ItemCount < Nukadoko::Step
