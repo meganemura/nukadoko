@@ -25,6 +25,28 @@ class ClaimSidesTest < Minitest::Test
     assert_equal({ at: [], problem: "nests deeper than 256 levels", limit: 256 }, S.snapshot(deep)[:refused])
   end
 
+  # A reading keeps its value as read, and NaN writes as JavaScript writes
+  # it rather than raising.
+  def test_a_reading_of_nan_is_kept_as_its_value
+    reading = Nukadoko::Engine::RunRecord.reading_value(Float::NAN)
+    assert_equal [:value], reading.keys
+    assert_predicate reading[:value], :nan?
+  end
+
+  # The reason does not depend on an item, so an each ends once, before any
+  # item, and an empty list does not hide it.
+  def test_an_each_whose_expected_value_a_transformer_made_is_unjudged_once
+    transformed = 'the pattern "the items are {amount}" fills args.want with the parameter type {amount}, whose transformer rewrites ' \
+                  "the line's text before the claim reads it, so code would decide what the claim compares, and the claim was not judged"
+    [[], [1, 2]].each do |items|
+      inputs = S::Inputs.new(observed: { "items" => items }, args: { "want" => 1 }, observes: true, from_keys: [],
+                             labels: ->(key) { "sentence:#{key}" }, received: [], transformed: { "want" => transformed })
+      judged = Nukadoko::Engine::RunRecord.each_claim({ actual: "items", each: { claims: [{ compare: "equal", expected: "want" }] } }, inputs, {}, {})
+      assert_equal ["unjudged", "each.claims[0]: #{transformed}"], judged.values_at(:outcome, :reason), items.inspect
+      assert_equal [items.size, []], [judged[:each][:items], judged[:each][:results]], items.inspect
+    end
+  end
+
   def test_a_read_names_where_the_walk_stopped
     inputs = S::Inputs.new(observed: { "value" => {} }, args: { "expected" => "x" }, observes: true, from_keys: [],
                            labels: ->(key) { "sentence:#{key}" }, received: [])
