@@ -12,8 +12,10 @@ that `nuka run` never does on its own.
 
 ## A CLI or API project: one job
 
-A project set up with `nuka init` already has `npm run test:scenarios`,
-which runs `nuka run`. With no target, `nuka run` runs `featuresDir`, and
+A project set up with `nuka init` already has one command that runs
+`nuka run`: the `scenarios` task in a Ruby project's `Rakefile`, and the
+`test:scenarios` script in a TypeScript project's `package.json`. With
+no target, `nuka run` runs `featuresDir`, and
 before it executes anything it reports what `nuka check` reports for those
 scenarios and exits `2` when one is an error, without running anything. A
 failed scenario exits `1`. A step in the job that has to tell the two
@@ -22,6 +24,25 @@ run (a bad flag, an invalid config, a missing target, a `check` error),
 and `1` means it ran and something is red. One job is therefore the
 whole gate for a project whose steps never open a browser:
 
+<!-- engine: ruby -->
+```yaml
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      # The Rakefile's `scenarios` task; `bundle exec nuka run` when the
+      # project has no such task.
+      - run: bundle exec rake scenarios
+```
+
+<!-- engine: typescript -->
 ```yaml
 jobs:
   scenarios:
@@ -39,9 +60,13 @@ jobs:
 
 `node-version` can be any release nukadoko runs on: 22.18 or later on the
 22 line, or 23.6 or later, the releases that load a `.ts` file without a
-flag. 24 is the long-term-support line these files use.
+flag. 24 is the long-term-support line these files use. `ruby-version`
+can be 3.4 or later, the releases the gem runs on, and `bundler-cache:
+true` runs `bundle install` and caches the installed gems between runs.
 
-Nothing here installs a browser, or Playwright itself: `playwright` is an
+Nothing here installs a browser, or Playwright itself. The Ruby job needs
+no Node at all: the gem's `request` fixture sends its requests without
+Playwright. In the TypeScript job, `playwright` is an
 optional peer dependency of nukadoko, so `npm ci` brings it in only for a
 project that lists it in its own `devDependencies`. A step that needs it in
 a project that does not list it stops this job at the check, as
@@ -72,6 +97,94 @@ nukadoko declares it as an optional peer dependency and does not install it.
 The `npm ci` lines below then bring in the package in every job, and only
 the `run` job downloads a browser for it.
 
+A Ruby browser project needs Node too, in the `run` job only. The gem
+drives the browser through its dependency `playwright-ruby-client`, which
+starts the driver of the Node `playwright` package, by default with `npx
+playwright`. The project lists `playwright` at the same version in a
+`package.json` of its own (in a project with no `package.json`, the same
+`npm install` writes one), and the `run` job sets up Node, installs that
+package, and installs Chromium, the one browser the Ruby engine launches.
+The `check` job needs only Ruby: the Ruby engine's `nuka check` does not
+look for the package. The Ruby engine does not write to
+`$GITHUB_STEP_SUMMARY`, so the Ruby `run` job ends with a step that puts
+the summary there with `nuka report --format markdown`.
+
+<!-- engine: ruby -->
+```yaml
+name: nukadoko
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      # PR gate: static, seconds, no browser and no Node. Put this on
+      # every PR; it can fail before anything runs. Its notes (what is
+      # rotting rather than what is broken) leave the exit code alone; add
+      # `--fail-on <code>` for each note the team has agreed to gate on.
+      - run: bundle exec nuka check
+
+  run:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      # The gem drives the browser through playwright-ruby-client, which
+      # starts the driver of the Node `playwright` package with
+      # `npx playwright`. These two lines bring in Node and that package,
+      # at the version the project's own package.json pins.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      # `nuka run` opens a browser; install it here, not on the `check`
+      # job above, which never launches one. The Ruby engine launches
+      # Chromium only. `--with-deps` is a Linux-runner requirement: without
+      # it, Playwright's own browser binary is present but missing the
+      # system libraries it needs to actually launch.
+      - run: npx playwright install --with-deps chromium
+      # No step starts the app under test: `nuka run` builds and starts
+      # it from the program in nukadoko.config.rb, on a port of its own,
+      # waits until its ready path answers, and stops it after the
+      # scenarios (docs/spec.md "Program").
+      # Merge/deploy gate: executes, writes step records.
+      - if: github.event_name != 'pull_request'
+        run: bundle exec nuka run features/
+      # On a pull request, compare with its base (docs/spec.md
+      # "Verdicts"). The checkout is shallow, so fetch the base's one
+      # commit first. The branch name goes through env, never straight
+      # into the script.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
+          bundle exec nuka run features/ --base "origin/$BASE_REF"
+      # The Ruby engine does not append to $GITHUB_STEP_SUMMARY, so this
+      # step puts the newest run's Markdown summary on this job's summary
+      # page, a red run's too.
+      - if: always()
+        run: bundle exec nuka report --format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+<!-- engine: typescript -->
 ```yaml
 name: nukadoko
 
@@ -150,9 +263,10 @@ changed by the branch, although the branch never touched either. A
 new or changed criterion also runs against the base's code, which the run
 builds from the base's own config in a tree under the run
 directory, and an unchanged one runs under the base's steps when they
-changed. The job therefore needs what building the base needs; the base
-resolves packages from this checkout's `node_modules`. Only the rows that
-need the base or the old world run there, so the extra time is one build
+changed. The job therefore needs what building the base needs. In
+TypeScript, the base resolves packages from this checkout's
+`node_modules`. Only the rows that need the base or the old world run
+there, so the extra time is one build
 and the scenarios that changed, plus every unchanged scenario when the
 step files changed. Without the fetch, `nuka run` refuses with
 `base-shallow` and prints the same `git fetch` as its `do:` line.
@@ -182,7 +296,9 @@ Three lines in the workflow above answer three parts of that path.
   updates a floating tag carries: nothing here moves the pin forward on
   its own. Something has to do that by hand, or with a tool built for
   it; Dependabot can update a SHA pin, and it is one option among
-  several, not a requirement of this recipe.
+  several, not a requirement of this recipe. The Ruby jobs pin
+  `ruby/setup-ruby` the same way, to the commit of v1.338.0, the release
+  this repository's own CI uses.
 - **`npm ci --ignore-scripts` turns off the hook the attack above used.**
   This repository's own `.npmrc` already sets `ignore-scripts=true`, so
   the effect already holds here without the flag on the CI line. The
@@ -190,7 +306,9 @@ Three lines in the workflow above answer three parts of that path.
   recipe into another project takes the YAML, not this repository's
   `.npmrc`; without the flag in the line itself, that other project
   installs every dependency's scripts by default, the same default the
-  attack above relied on.
+  attack above relied on. In the Ruby workflow, the `npm ci` line of the
+  `run` job, which brings in Playwright's driver, carries the flag for the
+  same reason.
 - **`permissions: contents: read` limits what a token inside the job can
   do.** What a step can do with GitHub's own token is set by the
   `permissions:` block, not decided case by case; job-level `permissions:
@@ -217,8 +335,10 @@ of the above; these four are what changes.
   default), so the install command above names it explicitly. Firefox and
   webkit each need their own binary too (see "Environments and
   secrets" in [docs/spec.md](spec.md)); add the ones `browserType` (or a
-  test matrix across it) actually needs.
-- **The app under test starts from the program in `nukadoko.config.ts`, not from
+  test matrix across it) actually needs. The Ruby engine reads no
+  `browserType` and launches Chromium only, so its install line names
+  `chromium` and nothing else.
+- **The app under test starts from the program in the config, not from
   `webServer`.** `nuka run` and `nuka do` read `playwright.config.ts` for
   nothing at all (see
   [docs/typescript/migration-playwright-test.md](typescript/migration-playwright-test.md)), so
@@ -254,6 +374,22 @@ Five things the workflow above leaves to the team, each small.
   `nuka report --format markdown --out <path>` writes the same Markdown of
   the newest run to a file, and one more step posts it:
 
+  <!-- engine: ruby -->
+  ```yaml
+  # in the `run` job, which then needs `pull-requests: write` beside
+  # `contents: read`, after its `nuka run` steps
+  - run: bundle exec nuka report --format markdown --out nukadoko-summary.md
+    if: always()
+  - name: Comment the run summary on the pull request
+    if: always() && github.event_name == 'pull_request' && hashFiles('nukadoko-summary.md') != ''
+    env:
+      GH_TOKEN: ${{ github.token }}
+    run: >-
+      gh pr comment ${{ github.event.pull_request.number }}
+      --body-file nukadoko-summary.md --edit-last --create-if-none
+  ```
+
+  <!-- engine: typescript -->
   ```yaml
   # in the `run` job, which then needs `pull-requests: write` beside
   # `contents: read`, after its `nuka run` steps
@@ -334,9 +470,9 @@ Five things the workflow above leaves to the team, each small.
 - **Both sides of a feature switch in one job, not a matrix.** A suite
   that ran the same job once per value of a flag (a `strategy.matrix`
   over `CHECKOUT_V2: ["", "1"]`) declares each value as an environment in
-  the program in `nukadoko.config.ts` instead, naming its side in `conditions`
+  the program in the config instead, naming its side in `conditions`
   ("Verdicts" in [docs/spec.md](spec.md#verdicts)). The step stays
-  `npx nuka run features/`: a run without `--env` runs each of those
+  `nuka run features/`: a run without `--env` runs each of those
   environments, in one job and one run, and the summary's table shows each
   scenario on both sides. A scenario tagged `@with:checkout_v2` is
   required where the flag is on and a control where it is off, and its row
@@ -357,14 +493,20 @@ Five things the workflow above leaves to the team, each small.
 
 ## What this page does not claim
 
-Neither workflow above has been run inside GitHub Actions itself; nothing
+None of the workflows above has been run inside GitHub Actions itself; nothing
 in this repository can execute one. What was verified instead: the YAML
 parses as valid YAML, `npm run test:scenarios` was run green and red in a
 CLI project with a freshly installed tarball of this package, and every
-`npx nuka ...` command in it (including
+`nuka` command in the TypeScript workflows (including
 `nuka run features/`, the directory form used above, not just a single
 feature file) was run against a real, freshly `npm install`ed copy of
-this package. The
+this package. For the Ruby workflows, the gem built from this
+repository's `ruby/` directory, installed through a Gemfile `path:`
+entry, ran `rake scenarios` green and red in a CLI project, and ran each
+`nuka` command they show, `--base` included. A browser scenario ran
+under the Ruby engine with the driver from `npx playwright`, after `npm
+ci --ignore-scripts` installed the `playwright` that a `package.json`
+pinned. The
 pull request comment step under "What a team adds on top" was not run
 either: its `gh pr comment` flags were read from `gh`'s own help, not
 exercised against a real pull request.
@@ -375,7 +517,10 @@ was not exercised here. The two commit SHAs in the `uses:` lines above
 were checked against GitHub's own API, one call each against
 `repos/actions/checkout/git/ref/tags/v7.0.1` and the `setup-node`
 equivalent, confirming each names the commit its comment claims and
-nothing else. The `upload-artifact` SHA under "What a team adds on top"
+nothing else. The `ruby/setup-ruby` SHA was checked with `git ls-remote
+https://github.com/ruby/setup-ruby`: the tag `v1.338.0` names that
+commit. It is the pin this repository's own CI uses, not the newest
+release. The `upload-artifact` SHA under "What a team adds on top"
 was checked with `git ls-remote https://github.com/actions/upload-artifact`:
 the tag `v7.0.2` names that commit, the newest release tag as of this
 writing, and its `action.yml` there declares each input the step uses.
