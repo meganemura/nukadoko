@@ -46,6 +46,18 @@ Feature: nuka scaffold writes a step that fails until someone implements it
     And nuka runs "check features/b.feature"
     Then it exits with 0
 
+  Scenario: a line in another file in another position, or with a docstring, does not share the stub
+    Given the project "scaffold-shared-line"
+    When nuka runs "scaffold --feature features/d.feature"
+    Then it exits with 0
+    And it prints
+      """
+      note: features/d.feature:4: "the total reads {value:string}" would also match "the total reads "3"" (features/e.feature:4), so the stub's pattern is the line as written, with no capture
+      note: features/d.feature:5: "the note says {value:string}" would also match "the note says "other"" (features/e.feature:5), so the stub's pattern is the line as written, with no capture
+      note: features/d.feature:4: a Then step's claim compares what the step reads with a value the line states, and this pattern captures none and holds no word that states one (no, none, nothing, neither, never, empty, once, twice, or a number word from zero to twelve), so no stub was written; state the value this line checks in the line, such as a number or a quoted text, and scaffold again
+      note: features/d.feature:5: a Then step's claim compares what the step reads with a value the line states, and this pattern captures none and holds no word that states one (no, none, nothing, neither, never, empty, once, twice, or a number word from zero to twelve), so no stub was written; state the value this line checks in the line, such as a number or a quoted text, and scaffold again
+      """
+
   Scenario: a stub fails with its args until it is implemented
     Given the project "scaffold"
     When nuka runs "scaffold triple --pattern 'I triple {n:int}'"

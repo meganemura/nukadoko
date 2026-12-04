@@ -215,6 +215,8 @@ interface PlannedStub {
 interface ProjectLine {
   readonly where: string;
   readonly text: string;
+  readonly outcome: boolean;
+  readonly attachment: "docstring" | "table" | undefined;
 }
 
 export async function runScaffoldFeature(options: RunScaffoldFeatureOptions): Promise<number> {
@@ -276,7 +278,12 @@ export async function runScaffoldFeature(options: RunScaffoldFeatureOptions): Pr
   for (const file of [...scanned, ...selectedFiles]) {
     for (const pickle of file.pickles) {
       for (const step of pickle.steps) {
-        projectLines.push({ where: step.line === undefined ? file.relativePath : `${file.relativePath}:${step.line}`, text: step.text });
+        projectLines.push({
+          where: step.line === undefined ? file.relativePath : `${file.relativePath}:${step.line}`,
+          text: step.text,
+          outcome: step.type === PickleStepType.OUTCOME,
+          attachment: step.argument?.docString !== undefined ? "docstring" : step.argument?.dataTable !== undefined ? "table" : undefined,
+        });
       }
     }
   }
@@ -285,6 +292,7 @@ export async function runScaffoldFeature(options: RunScaffoldFeatureOptions): Pr
   for (const step of undefinedSteps) {
     if (!readingOf.has(step.text)) readingOf.set(step.text, inferPattern(step.text, registry));
   }
+  const targets = new Set(undefinedSteps.map(location));
   const notes: string[] = [];
   const planned = new Map<string, PlannedStub>();
   for (const group of byLine(undefinedSteps)) {
@@ -306,13 +314,17 @@ export async function runScaffoldFeature(options: RunScaffoldFeatureOptions): Pr
       );
     } else if (stripCaptureNames(pattern).captures.length > 0) {
       // A line elsewhere that no step matches and that reads as this same
-      // pattern shares the stub; any other line it matches would match two
-      // steps.
+      // pattern shares the stub when it also sits where this line does (a
+      // Then or not) and carries what it carries, since one stub is a claim
+      // step or not and takes one args shape. Any other line it matches
+      // would match two steps, or bind a stub that does not fit it.
+      const first = group[0]!;
       const other = projectLines.find((line) => {
         if (!matches(pattern, line.text, registry)) return false;
         if (matchPickleStepText(line.text, defined).stepNames.length > 0) return true;
         if (!readingOf.has(line.text)) readingOf.set(line.text, inferPattern(line.text, registry));
-        return readingOf.get(line.text)!.pattern !== pattern;
+        if (readingOf.get(line.text)!.pattern !== pattern) return true;
+        return !targets.has(line.where) && (line.outcome !== (first.type === PickleStepType.OUTCOME) || line.attachment !== first.attachment);
       });
       if (other !== undefined) {
         if (texts.size > 1) {

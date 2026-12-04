@@ -8089,9 +8089,13 @@ nuka scaffold --feature <path>
                               holds; lines that read as one pattern share
                               one file. When the line reads more than one
                               way (a registered type against a built-in),
-                              or the reading would also match another
-                              line of the project, the pattern is the
-                              line as written with no capture, and a
+                              or the reading would also match a line of
+                              the project that a step binds, that reads
+                              as another pattern, or that sits in another
+                              file as a Then where this one is not (or
+                              the reverse) or with another attachment (a
+                              docstring, a table, or none), the pattern
+                              is the line as written with no capture, and a
                               "note:" line on stderr says so. An outline
                               line whose Examples rows read as different
                               patterns gets no file and a note. Prints

@@ -844,7 +844,8 @@ module Nukadoko
                             .select { |_, line| Engine.matches(usable, line.text).empty? }
         return [[], ["nothing to scaffold: every line in #{target} matches a step"]] if undefined.empty?
 
-        project_lines = (@scenarios + selected).flat_map { |scenario| scenario.steps.map { ["#{scenario.uri}:#{_1.line}", _1.text] } }
+        project_lines = (@scenarios + selected).flat_map { |scenario| scenario.steps.map { ["#{scenario.uri}:#{_1.line}", _1] } }
+        targets = undefined.to_set { |scenario, line| "#{scenario.uri}:#{line.line}" }
         reading = undefined.map { _2.text }.uniq.to_h { [_1, Scaffold.infer(_1)] }
         notes = []
         planned = {}
@@ -863,20 +864,28 @@ module Nukadoko
                      "with no capture; put a {key:type} capture in it by hand"
           elsif pattern.match?(NAMED)
             # A line elsewhere that no step matches and that reads as this
-            # same pattern shares the stub; any other line it matches would
-            # match two steps.
+            # same pattern shares the stub when it also sits where this line
+            # does (a Then or not) and carries what it carries, since one
+            # stub is a claim step or not and takes one args shape. Any other
+            # line it matches would match two steps, or bind a stub that
+            # does not fit it.
             matcher = Pattern.new(pattern)
-            other = project_lines.find do |_, text|
-              matcher.match(text) && (Engine.matches(usable, text).any? || (reading[text] ||= Scaffold.infer(text))[:pattern] != pattern)
+            line = group.first[1]
+            other = project_lines.find do |at, candidate|
+              text = candidate.text
+              next false unless matcher.match(text)
+
+              Engine.matches(usable, text).any? || (reading[text] ||= Scaffold.infer(text))[:pattern] != pattern ||
+                (!targets.include?(at) && (outcome?(candidate) != outcome?(line) || attachment_of(candidate) != attachment_of(line)))
             end
             if other
               if texts.size > 1
-                notes << "#{where}: its pattern #{JSON.generate(pattern)} would also match \"#{other[1]}\" (#{other[0]}), and its Examples rows have no single line " \
+                notes << "#{where}: its pattern #{JSON.generate(pattern)} would also match \"#{other[1].text}\" (#{other[0]}), and its Examples rows have no single line " \
                          "to write instead, so no stub was written"
                 next
               end
               pattern = Scaffold.literal_pattern(texts.first)
-              notes << "#{where}: #{JSON.generate(read[:pattern])} would also match \"#{other[1]}\" (#{other[0]}), so the stub's pattern is the line as written, with no capture"
+              notes << "#{where}: #{JSON.generate(read[:pattern])} would also match \"#{other[1].text}\" (#{other[0]}), so the stub's pattern is the line as written, with no capture"
             end
           end
           (planned[pattern] ||= []).concat(group)
@@ -888,7 +897,7 @@ module Nukadoko
         planned.each do |pattern, lines|
           name = distinct(Scaffold.name_for(pattern)) { |candidate| taken.include?(candidate) || File.exist?(File.join(@project, Scaffold.file_of(candidate))) || Scaffold.class_refusal(candidate) }
           where = "#{lines.first[0].uri}:#{lines.first[1].line}"
-          then_step = lines.any? { _2.kind.to_s == "Outcome" }
+          then_step = lines.any? { outcome?(_2) }
           kinds = lines.map { attachment_of(_2) }.uniq
           attachment = kinds.size == 1 ? kinds.first : nil
           captures = Scaffold.read_pattern(pattern)
@@ -989,6 +998,9 @@ module Nukadoko
 
       #: (PickleStep) -> String?
       def attachment_of(line) = line.doc_string ? "docstring" : (line.table ? "table" : nil)
+
+      #: (PickleStep) -> bool
+      def outcome?(line) = line.kind.to_s == "Outcome"
 
       # What every feature line the pattern matches carries, or nil when no
       # line matches or the lines disagree.

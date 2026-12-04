@@ -91,8 +91,10 @@ Each release's notes come from the section below whose heading starts with `## [
   the deadline. The engine waited for the program to exit, so a program
   that hung held the step, and the run, past its deadline.
 - `nuka scaffold --feature` writes one stub with captures for a line when
-  a line in another feature file reads as the same pattern and no step
-  binds it, and the stub binds both lines. That line counted as a line
+  a line in another feature file reads as the same pattern, no step
+  binds it, it is a Then where this line is one (and not where it is
+  not), and it carries the same docstring or table (or none). The stub
+  binds both lines. That line counted as a line
   the capture would also match, so the stub's pattern was the line as
   written, and a Then line got no stub at all. The same as the
   TypeScript engine.

@@ -39,55 +39,54 @@ producer's `returns`, and a producer that is still a stub declares none:
 key to chain`. So write each Given's `returns` first, then the When that
 reads from it, then the Thens that read from the When.
 
-When the feature already holds the lines, `nuka scaffold --feature
-<file>` (the `do:` line of the `undefined-step` finding, with the file
-filled in) writes one stub for each line `nuka check <file>` calls
-undefined, with the pattern read from the line: a quoted value is
-`{value:string}`, an integer `{value:int}`, a decimal `{value:float}`, and
-a Then line gets a claim step: an `observe` that throws under a TODO and a
-claim on the `actual` it returns. Return the observed value, or take it
-through `from` and drop `observe`. Rename `value`, `value2` to what the
-values mean, in the pattern and in `args` together. A `note:` line on
-stderr names each line whose reading was not the only one, or would match
-a line a step binds or that reads another way: its pattern is the line as
-written, so put the captures in by hand. A `next:` block on stderr gives
-each stub's own single scaffold with `--replace`; add `--command` or
-`--from` to it, as below (`--replace` refuses a file anyone edited).
+When the feature already holds the lines, `nuka scaffold --feature <file>`
+(the `do:` line of the `undefined-step` finding, with the file filled in)
+writes one stub for each line `nuka check <file>` calls undefined, with the
+pattern read from the line: a quoted value is `{value:string}`, an integer
+`{value:int}`, a decimal `{value:float}`, and a Then line gets a claim step:
+an `observe` that throws under a TODO and a claim on the `actual` it returns.
+Return the observed value, or take it through `from` and drop `observe`.
+Rename `value`, `value2` to what the values mean, in the pattern and in `args`
+together. A `note:` line on stderr names each line whose reading was not the
+only one, or would match a line a step binds, one that reads another way, or
+one elsewhere that differs in being a Then or in its docstring or table: its
+pattern is the line as written, so add the captures by hand, and such a Then
+line gets no stub (scaffold it alone, `--then` and a capture in `--pattern`).
+A `next:` block on stderr gives each stub's own scaffold with `--replace`; add
+`--command` or `--from` to it (`--replace` refuses an edited file).
 
-1. `nuka scaffold <name> --pattern "<feature line>"`, kebab-case, one
-   file per step. Each `{key:type}` capture becomes an args field, so the
-   file passes `nuka check` against that line before `run` is written. A
-   type the project does not register is refused with the registered
-   names listed: a number is `{key:int}` or `{key:float}`, not
-   `{key:number}`. A pattern that is not a valid Cucumber Expression is
-   refused too ("Writing the pattern" in `step-files.md`).
-   Add `--then` for a step a Then line binds: it writes a claim step,
-   `claims` in place of `run`, with no `returns` and no `mutates`. With
-   one value the line states and one `--from`, the claim compares the two
-   with `equal` (`view: "text"` for `stdout` or `stderr`); otherwise it
-   writes an `observe` stub. It refuses a line that states no value, two
-   values of two JSON types, and a claim that leaves a stated value
-   unread. A step whose feature lines carry a docstring or a table gets
-   a `docstring` or `table` key, which a Then
-   claims like a capture; write the feature line first, or add the key by
-   hand, or `nuka check` reports `table-docstring-key-mismatch`.
-   Add `--from <step>.<key>` for each value the step reads from an
-   earlier step's result: it writes the import, the args field, and the
-   `from` entry ("Chaining a value from an earlier step"). Repeat it with
-   the same key for a key that either of two producers fills
-   (`--from a.dir --from b.dir`); their schemas for the key must match.
-   Add `--command <entry point>` for a When step that runs a program
-   (`--command src/cli.ts`, relative to the directory `nuka` runs in or
-   absolute, and refused unless a file is there): it writes the entry point's
-   absolute path, a run of it in an empty scratch directory, and `returns` of
-   `exitCode`, `stdout`, and `stderr`. A file a Given wrote is in the
-   directory it returned: `--from <given>.dir --cwd dir` runs the program
-   there (`typescript/examples/cli.md`, `ruby/examples/cli.md`). Only captures
-   are argv; `--argv <key>` splits one on whitespace only (`"input.csv
-   --json"`), and any other `--from` value throws by name until you pass it
-   (`env`). TypeScript runs the entry point under plain `node`: when `.ts`
-   files import each other as `./x.js`, name the built program (`dist/cli.js`,
-   with `"pretest:scenarios": "npm run build"`). Ruby runs it under
+1. `nuka scaffold <name> --pattern "<feature line>"`, kebab-case, one file per
+   step. Each `{key:type}` capture becomes an args field, so the file passes
+   `nuka check` against that line before `run` is written. A type the project
+   does not register is refused with the registered names listed: a number is
+   `{key:int}` or `{key:float}`, not `{key:number}`. A pattern that is not a
+   valid Cucumber Expression is refused too ("Writing the pattern" in
+   `step-files.md`). Add `--then` for a step a Then line binds: it writes a
+   claim step, `claims` in place of `run`, with no `returns` and no `mutates`.
+   With one value the line states and one `--from`, the claim compares the two
+   with `equal` (`view: "text"` for `stdout` or `stderr`); otherwise it writes
+   an `observe` stub. It refuses a line that states no value, two values of
+   two JSON types, and a claim that leaves a stated value unread. A step whose
+   feature lines carry a docstring or a table gets a `docstring` or `table`
+   key, which a Then claims like a capture; write the feature line first, or
+   add the key by hand, or `nuka check` reports
+   `table-docstring-key-mismatch`. Add `--from <step>.<key>` for each value
+   the step reads from an earlier step's result: it writes the import, the
+   args field, and the `from` entry ("Chaining a value from an earlier step").
+   Repeat it with the same key for a key that either of two producers fills
+   (`--from a.dir --from b.dir`); their schemas for the key must match. Add
+   `--command <entry point>` for a When step that runs a program (`--command
+   src/cli.ts`, relative to the directory `nuka` runs in or absolute, and
+   refused unless a file is there): it writes the entry point's absolute path,
+   a run of it in an empty scratch directory, and `returns` of `exitCode`,
+   `stdout`, and `stderr`. A file a Given wrote is in the directory it
+   returned: `--from <given>.dir --cwd dir` runs the program there
+   (`typescript/examples/cli.md`, `ruby/examples/cli.md`). Only captures are
+   argv; `--argv <key>` splits one on whitespace only (`"input.csv --json"`),
+   and any other `--from` value throws by name until you pass it (`env`).
+   TypeScript runs the entry point under plain `node`: when `.ts` files import
+   each other as `./x.js`, name the built program (`dist/cli.js`, with
+   `"pretest:scenarios": "npm run build"`). Ruby runs it under
    `RbConfig.ruby`: put the program's interpreter there for another language,
    and add `unbundled: true` for a program in another Ruby project. Add
    `--request "<METHOD> <path>"` for a When step that calls an HTTP API: one

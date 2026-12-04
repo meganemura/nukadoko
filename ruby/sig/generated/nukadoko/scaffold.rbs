@@ -313,6 +313,9 @@ module Nukadoko
       # : (PickleStep) -> String?
       def attachment_of: (PickleStep) -> String?
 
+      # : (PickleStep) -> bool
+      def outcome?: (PickleStep) -> bool
+
       # What every feature line the pattern matches carries, or nil when no
       # line matches or the lines disagree.
       # : (String) -> String?
