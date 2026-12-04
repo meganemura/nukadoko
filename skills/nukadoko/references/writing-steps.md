@@ -77,8 +77,9 @@ A `next:` block on stderr gives each stub's own scaffold with `--replace`; add
    (`--from a.dir --from b.dir`); their schemas for the key must match. Add
    `--command <entry point>` for a When step that runs a program (`--command
    src/cli.ts`, relative to the directory `nuka` runs in or absolute, and
-   refused unless a file is there): it writes the entry point's absolute path,
-   a run of it in an empty scratch directory, and `returns` of `exitCode`,
+   refused unless a file is there): it writes the entry point resolved against
+   that directory (`resolve`, `File.expand_path`), a run of it in an empty
+   scratch directory, and `returns` of `exitCode`,
    `stdout`, and `stderr`. A file a Given wrote is in the directory it
    returned: `--from <given>.dir --cwd dir` runs the program there
    (`typescript/examples/cli.md`, `ruby/examples/cli.md`). Only captures are
