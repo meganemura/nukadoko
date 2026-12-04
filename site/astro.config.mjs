@@ -24,6 +24,11 @@ const sidebar = [
 export default defineConfig({
   site: "https://meganemura.github.io",
   base: "/nukadoko",
+  // A page that moved keeps its old address: "A first scenario" became the tutorial.
+  redirects: {
+    "/first-scenario": "/nukadoko/tutorial/",
+    "/ja/first-scenario": "/nukadoko/ja/tutorial/",
+  },
   integrations: [
     starlight({
       title: "nukadoko",

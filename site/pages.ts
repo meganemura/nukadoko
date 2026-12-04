@@ -12,6 +12,11 @@ export interface Source {
 
 export const sources = {
   readme: { en: "README.md", ja: "README.ja.md" },
+  tutorial: { en: "docs/tutorial.md", ja: "docs/tutorial.ja.md" },
+  writingScenarios: { en: "docs/writing-scenarios.md", ja: "docs/writing-scenarios.ja.md" },
+  layout: { en: "docs/layout.md", ja: "docs/layout.ja.md" },
+  webApp: { en: "docs/web-app.md", ja: "docs/web-app.ja.md" },
+  commands: { en: "docs/commands.md", ja: "docs/commands.ja.md" },
   adopting: { en: "docs/typescript/adopting.md", ja: "docs/typescript/adopting.ja.md" },
   guide: { en: "docs/guide.md", ja: "docs/guide.ja.md" },
   intent: { en: "docs/intent.md", ja: "docs/intent.ja.md" },
@@ -66,20 +71,45 @@ export const groups: Group[] = [
     pages: [
       { slug: "why", source: "readme", sections: [0], title: { en: "Why nukadoko", ja: "なぜ nukadoko か" } },
       { slug: "install", source: "readme", sections: [1], title: { en: "Install", ja: "インストール" } },
-      { slug: "first-scenario", source: "readme", sections: [2, 5], title: { en: "A first scenario", ja: "最初の scenario" } },
-      { slug: "adopting", source: "adopting" },
+      { slug: "tutorial", source: "tutorial" },
     ],
   },
   {
-    label: { en: "Use it", ja: "使い方" },
+    label: { en: "Write and run", ja: "書いて動かす" },
     pages: [
+      { slug: "writing-scenarios", source: "writingScenarios" },
+      { slug: "layout", source: "layout" },
+      { slug: "web-app", source: "webApp" },
       { slug: "judging", source: "readme", sections: [3, 4], title: { en: "How a run is judged", ja: "run はどう判定されるか" } },
+      { slug: "ci", source: "ci" },
       { slug: "guide", source: "guide" },
       { slug: "intent", source: "intent" },
-      { slug: "ci", source: "ci" },
       { slug: "agents", source: "readme", sections: [6, 7, 10], title: { en: "Agents and skills", ja: "エージェントと skill" } },
       { slug: "limits", source: "readme", sections: [9], title: { en: "What this does not do", ja: "nukadoko がしないこと" } },
+    ],
+  },
+  {
+    label: { en: "Commands", ja: "コマンド" },
+    pages: [
+      { slug: "commands", source: "commands", sections: [0], intro: true, title: { en: "Commands", ja: "コマンド" } },
+      ...["init", "scaffold", "check", "run", "report", "verdict", "judge", "steps", "do", "step", "clean", "skill", "sig"].map(
+        (command, i): Page => ({ slug: `commands/${command}`, source: "commands", sections: [i + 1] }),
+      ),
+    ],
+  },
+  {
+    label: { en: "Ruby", ja: "Ruby" },
+    pages: [
       { slug: "ruby", source: "ruby" },
+      { slug: "reference/ruby", source: "rubyReference" },
+    ],
+  },
+  {
+    label: { en: "TypeScript", ja: "TypeScript" },
+    pages: [
+      { slug: "adopting", source: "adopting" },
+      { slug: "reference/typescript", source: "typescriptReference" },
+      { slug: "upgrading", source: "upgrading" },
     ],
   },
   {
@@ -88,14 +118,13 @@ export const groups: Group[] = [
       { slug: "migrating", source: "readme", sections: [8], title: { en: "Coming from cucumber-js or Playwright Test", ja: "cucumber-js や Playwright Test から" } },
       { slug: "migration", source: "migration" },
       { slug: "migration-playwright-test", source: "migrationPlaywright" },
+      { slug: "reference/compat", source: "doors", sections: [0] },
+      { slug: "reference/playwright-test", source: "doors", sections: [1] },
     ],
   },
   {
     label: { en: "Reference", ja: "リファレンス" },
     pages: [
-      { slug: "reference/ruby", source: "rubyReference" },
-      { slug: "reference/typescript", source: "typescriptReference" },
-      { slug: "reference/cli", source: "spec", sections: [13] },
       { slug: "reference/steps", source: "spec", sections: [3] },
       { slug: "reference/program", source: "spec", sections: [4] },
       { slug: "reference/running", source: "spec", sections: [5] },
@@ -106,9 +135,8 @@ export const groups: Group[] = [
       { slug: "reference/allure", source: "spec", sections: [9] },
       { slug: "reference/messages", source: "spec", sections: [10] },
       { slug: "reference/execution-events", source: "executionEvents" },
-      { slug: "reference/compat", source: "doors", sections: [0] },
-      { slug: "reference/playwright-test", source: "doors", sections: [1] },
       { slug: "reference/limits", source: "spec", sections: [14] },
+      { slug: "reference/cli", source: "spec", sections: [13] },
     ],
   },
   {
@@ -121,10 +149,6 @@ export const groups: Group[] = [
       { slug: "design/implementation", source: "spec", sections: [16] },
     ],
   },
-  {
-    label: { en: "Upgrading", ja: "アップグレード" },
-    pages: [{ slug: "upgrading", source: "upgrading" }],
-  },
 ];
 
 /**
@@ -132,8 +156,10 @@ export const groups: Group[] = [
  * page nor here, so a new `## ` in a document has to be placed.
  */
 export const leftOut: Partial<Record<SourceName, number[]>> = {
-  // Status, Where to go next, Design, License: the sidebar and the links on each page do their work.
-  readme: [11, 12, 13, 14],
+  // Beside your unit tests and Running this in CI: the tutorial and the CI page say it in
+  // full. Status, Where to go next, Design, License: the sidebar and the links on each page
+  // do their work.
+  readme: [2, 5, 11, 12, 13, 14],
 };
 
 /** Documents of docs/ that are not about using nukadoko, so the site leaves them out. */

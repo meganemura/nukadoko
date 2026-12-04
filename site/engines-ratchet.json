@@ -5,7 +5,11 @@
   },
   "docs/ci.md": {
     "unpaired": 0,
-    "words": 2
+    "words": 0
+  },
+  "docs/commands.md": {
+    "unpaired": 0,
+    "words": 0
   },
   "docs/execution-events.md": {
     "unpaired": 0,
@@ -19,6 +23,10 @@
     "unpaired": 0,
     "words": 0
   },
+  "docs/layout.md": {
+    "unpaired": 0,
+    "words": 0
+  },
   "docs/releasing.md": {
     "unpaired": 0,
     "words": 0
@@ -26,6 +34,18 @@
   "docs/spec.md": {
     "unpaired": 0,
     "words": 36
+  },
+  "docs/tutorial.md": {
+    "unpaired": 0,
+    "words": 0
+  },
+  "docs/web-app.md": {
+    "unpaired": 0,
+    "words": 0
+  },
+  "docs/writing-scenarios.md": {
+    "unpaired": 0,
+    "words": 0
   },
   "llms.txt": {
     "unpaired": 0,

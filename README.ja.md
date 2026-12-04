@@ -63,7 +63,7 @@ nukadoko は config と step ファイルを Node 自身の型の除去で読み
 nukadoko は devDependency です:
 
 ```sh
-npm install -D nukadoko
+npm install -D -E nukadoko
 ```
 
 ブラウザはインストールされません。
@@ -333,7 +333,7 @@ CI では、ユニットテストの横に同じ `nuka run` の 1 行を加え�
 `nuka init` が既に無視の対象にしています。
 
 HTTP サーバであるプログラムは config の `program` に書き、nukadoko が run ごとにそれを起動します。
-同じループをそうしたプログラムに対してたどる手順は [An HTTP API](docs/guide.ja.md#an-http-api) にあります。
+同じループをそうしたプログラムに対してたどる手順は [Web アプリをテストする](docs/web-app.ja.md) にあります。
 
 ## How a run is judged
 
@@ -693,8 +693,11 @@ Ruby のエンジンは同じ feature ファイルを読み、[conformance/](htt
 
 **次に読むもの**
 
+- [docs/tutorial.ja.md](docs/tutorial.ja.md): 空のディレクトリから緑の run まで、Ruby か TypeScript で最初の scenario を作る。
+- [docs/writing-scenarios.ja.md](docs/writing-scenarios.ja.md)、[docs/layout.ja.md](docs/layout.ja.md)、[docs/web-app.ja.md](docs/web-app.ja.md): feature と step の書き方、どのファイルに何を書くか、サーバーやページの試し方。
+- [docs/commands.ja.md](docs/commands.ja.md): すべての `nuka` コマンドと、そのフラグ、書き込むファイル、終了コード。
 - [docs/typescript/adopting.ja.md](docs/typescript/adopting.ja.md): 自分のプロジェクトに、インストールから CI までを 1 手順ずつ導入する。
-- [ガイド](docs/guide.ja.md): HTTP API と `fetch`、セットアップの詳細、アップグレード、secret、昇格の前と後の step、nukadoko が直すもの、レポート、自己修復、compat の扉の全体、CI の詳細、`nuka check` が加える注記。
+- [ガイド](docs/guide.ja.md): セットアップの詳細、アップグレード、secret、昇格の前と後の step、nukadoko が直すもの、レポート、自己修復、compat の扉の全体、CI の詳細、`nuka check` が加える注記。
 - [docs/ci.ja.md](docs/ci.ja.md): CI の完全な workflow。
 - [docs/typescript/migration.ja.md](docs/typescript/migration.ja.md) と [docs/typescript/migration-playwright-test.ja.md](docs/typescript/migration-playwright-test.ja.md): 既存のスイートを取り込む。
 - [docs/typescript/upgrading.ja.md](docs/typescript/upgrading.ja.md) と [changelog](https://github.com/meganemura/nukadoko/blob/main/typescript/CHANGELOG.md): バージョンの間で何が変わり、何をすればよいか。

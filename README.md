@@ -72,7 +72,7 @@ Node's own type stripping, so it installs no TypeScript loader of its own.
 nukadoko is a devDependency:
 
 ```sh
-npm install -D nukadoko
+npm install -D -E nukadoko
 ```
 
 It installs no browser. Playwright is an optional peer dependency, needed
@@ -349,7 +349,7 @@ commit `.nukadoko/`: it holds the step records and the run summaries, and
 `nuka init` already ignores it.
 
 A program that is an HTTP server is described by `program` in the config,
-and nukadoko starts it for each run: [An HTTP API](docs/guide.md#an-http-api)
+and nukadoko starts it for each run: [Testing a web app](docs/web-app.md)
 walks the same loop against one.
 
 ## How a run is judged
@@ -783,8 +783,11 @@ about, the text says so.
 
 ## Where to go next
 
+- [docs/tutorial.md](docs/tutorial.md): your first scenario, from an empty directory to a green run, in Ruby or TypeScript.
+- [docs/writing-scenarios.md](docs/writing-scenarios.md), [docs/layout.md](docs/layout.md), and [docs/web-app.md](docs/web-app.md): how to write features and steps, which file holds what, and how to test a server or a page.
+- [docs/commands.md](docs/commands.md): every `nuka` command, with its flags, the files it writes, and its exit codes.
 - [docs/typescript/adopting.md](docs/typescript/adopting.md): add nukadoko to your own project one step at a time, from install to CI.
-- [The guide](docs/guide.md): an HTTP API and `fetch`, setup details, upgrading, secrets, a step before and after its promotion, what nukadoko fixes, reports, self-healing, the compat door in full, CI runs in depth, and the notes `nuka check` adds.
+- [The guide](docs/guide.md): setup details, upgrading, secrets, a step before and after its promotion, what nukadoko fixes, reports, self-healing, the compat door in full, CI runs in depth, and the notes `nuka check` adds.
 - [docs/ci.md](docs/ci.md): complete CI workflows.
 - [docs/typescript/migration.md](docs/typescript/migration.md) and [docs/typescript/migration-playwright-test.md](docs/typescript/migration-playwright-test.md): bring an existing suite in.
 - [docs/typescript/upgrading.md](docs/typescript/upgrading.md) and the [changelog](https://github.com/meganemura/nukadoko/blob/main/typescript/CHANGELOG.md): what changed between versions, and what to do about it.
