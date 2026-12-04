@@ -9,6 +9,13 @@ Nukadoko.fixture(:tenant) do |use|
   raise "kept the tenant\nfor a look" if outcome == "failed"
 end
 
+# A process scope passed only when every scenario its process played passed.
+Nukadoko.fixture(:account, scope: :process) do |use|
+  outcome = use.("account")
+  File.write("process-outcomes.txt", "#{outcome}\n", mode: "a")
+  raise "closed the account"
+end
+
 # The second use raises, so the line after it never runs.
 Nukadoko.fixture(:twice) do |use|
   use.("first")

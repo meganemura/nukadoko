@@ -235,9 +235,7 @@ module Nukadoko
         ensure
           run_hooks(:after_all, environment) if all_hooks
           @browser&.close
-          errors = @process_fixtures&.teardown(runs && !$! && runs.values.flatten.all? { _1[:json][:status] == "passed" } ? "passed" : "failed") || []
-          FixtureCache.warnings(errors) { redact(_1) }.each { @out.puts _1 }
-          @process_teardown.concat(FixtureCache.findings(errors) { redact(_1) })
+          process_teardown_failed(@process_fixtures&.teardown(runs && !$! && runs.values.flatten.all? { _1[:json][:status] == "passed" } ? "passed" : "failed") || [])
           world&.stop
           @world_entries << world_entry(environment, world, world_dir, (runs&.values || []).flatten) if world && @program.file?
           # Cells are folded once the world stopped, so a claim its stop judged
@@ -468,6 +466,14 @@ module Nukadoko
                          message: "A worker exited without writing any record for: #{where.join(", ")}. This run is incomplete and cannot be treated as a pass" }
       end
 
+      # A process fixture's teardown errors, from this process or a worker:
+      # printed as warnings, and kept for the envelope's findings.
+      #: (Array[{ fixture: String, message: String }]) -> void
+      def process_teardown_failed(errors)
+        FixtureCache.warnings(errors) { redact(_1) }.each { @out.puts _1 }
+        @process_teardown.concat(FixtureCache.findings(errors) { redact(_1) })
+      end
+
       # Each list is one worker's scenarios in the order it plays them. A
       # worker sends each line it prints and each execution down a pipe of
       # its own, one Marshal frame at a time, so no line or record is ever
@@ -491,6 +497,7 @@ module Nukadoko
             worker = open.find { _1[:reader] == reader } #: Hash[Symbol, untyped]
             kind, *value = Marshal.load(reader)
             if kind == :line then @out.puts value.first
+            elsif kind == :teardown then process_teardown_failed(value.first)
             else
               scenario = by_key.fetch(value[0])
               @out.puts line_for.(scenario)
@@ -528,7 +535,9 @@ module Nukadoko
         1
       ensure
         @browser&.close
-        FixtureCache.warnings(@process_fixtures&.teardown(passed ? "passed" : "failed") || []) { redact(_1) }.each { $stderr.puts _1 }
+        # The parent reports these, so they reach the envelope's findings as
+        # a serial run's do, not only stderr.
+        Marshal.dump([:teardown, @process_fixtures&.teardown(passed ? "passed" : "failed") || []], pipe) rescue nil
         pipe.close
       end
 

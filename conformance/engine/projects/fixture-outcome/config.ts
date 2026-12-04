@@ -12,6 +12,15 @@ export default defineConfig({
       if (outcome === "passed") rmSync(tenant, { recursive: true });
       if (outcome === "failed") throw new Error("kept the tenant\nfor a look");
     },
+    // A process scope passed only when every scenario its process played passed.
+    account: [
+      async ({}, use) => {
+        const outcome = await use("account");
+        appendFileSync("process-outcomes.txt", `${outcome}\n`);
+        throw new Error("closed the account");
+      },
+      { scope: "process" },
+    ],
     // The second use raises, so the line after it never runs.
     twice: async ({}, use) => {
       await use("first");
@@ -24,6 +33,7 @@ export default defineConfig({
 declare module "nukadoko" {
   interface StepFixtures {
     tenant: string;
+    account: string;
     twice: string;
   }
 }

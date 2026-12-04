@@ -39,6 +39,42 @@ Feature: a fixture's teardown knows how its scope ended
       "kept the tenant\nfor a look"
       """
 
+  Scenario: a process fixture is told whether every scenario of its process passed
+    Given the project "fixture-outcome"
+    When nuka runs "run"
+    Then it exits with 1
+    And the project's file "process-outcomes.txt" is
+      """
+      failed
+      """
+
+  Scenario: a worker's process fixture is told the same
+    Given the project "fixture-outcome"
+    When nuka runs "run --concurrency 2"
+    Then it exits with 1
+    And the project's file "process-outcomes.txt" is
+      """
+      failed
+      """
+
+  Scenario: a process fixture's teardown error is a finding of the run
+    Given the project "fixture-outcome"
+    When nuka runs "run --json"
+    Then it exits with 1
+    And the envelope at "findings[2].message" is
+      """
+      "fixture \"account\" teardown failed: closed the account"
+      """
+
+  Scenario: a worker's process fixture teardown error is a finding of the run
+    Given the project "fixture-outcome"
+    When nuka runs "run --json --concurrency 2"
+    Then it exits with 1
+    And the envelope at "findings[2].message" is
+      """
+      "fixture \"account\" teardown failed: closed the account"
+      """
+
   Scenario: a second call of use raises and names the fixture
     Given the project "fixture-outcome"
     When nuka runs "run --json"

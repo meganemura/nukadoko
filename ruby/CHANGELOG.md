@@ -73,6 +73,10 @@ Each release's notes come from the section below whose heading starts with `## [
   `fixture-teardown-failed` warning, as `docs/spec.md` says. The second
   call used to suspend the fixture again, so the code after it never ran
   and nothing said so. The same as the TypeScript engine.
+- Under `--concurrency`, a `:process` fixture's teardown error is a
+  `fixture-teardown-failed` finding of the run, one per worker, as it is
+  in a serial run. A worker used to print it to stderr only, so the
+  `--json` envelope left it out.
 - A `fits-text` claim whose reading breaks the text against two earlier
   readings at once names the reading that was read first, so the pair a
   reader is given is the first two readings that break the text. A pair
