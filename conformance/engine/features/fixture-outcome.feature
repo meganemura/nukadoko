@@ -38,3 +38,16 @@ Feature: a fixture's teardown knows how its scope ended
       """
       "kept the tenant\nfor a look"
       """
+
+  Scenario: a second call of use raises and names the fixture
+    Given the project "fixture-outcome"
+    When nuka runs "run --json"
+    Then it exits with 1
+    And the run.json at "scenarios[2].status" is
+      """
+      "passed"
+      """
+    And the run.json at "scenarios[2].teardown_errors[0].message" is
+      """
+      "Fixture \"twice\" called use(...) more than once; a fixture may call it exactly once"
+      """

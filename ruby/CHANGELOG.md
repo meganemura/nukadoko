@@ -68,6 +68,11 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- A fixture that calls `use` a second time raises there, with a message
+  that names the fixture, and the run reports it as that fixture's
+  `fixture-teardown-failed` warning, as `docs/spec.md` says. The second
+  call used to suspend the fixture again, so the code after it never ran
+  and nothing said so. The same as the TypeScript engine.
 - A `fits-text` claim whose reading breaks the text against two earlier
   readings at once names the reading that was read first, so the pair a
   reader is given is the first two readings that break the text. A pair

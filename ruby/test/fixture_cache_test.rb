@@ -35,6 +35,15 @@ class FixtureCacheTest < Minitest::Test
     assert_equal %w[passed failed], seen
   end
 
+  def test_a_second_use_raises_and_names_the_fixture
+    after = []
+    cache = Nukadoko::Engine::FixtureCache.new
+    cache.build(Nukadoko::Fixture.new(:twice, :scenario, ->(use) { use.(1); use.(2); after << "ran" }), {})
+    errors = cache.teardown("passed")
+    assert_equal [{ fixture: "twice", message: 'Fixture "twice" called use(...) more than once; a fixture may call it exactly once' }], errors
+    assert_empty after
+  end
+
   def test_a_fixture_that_never_calls_use_is_refused
     cache = Nukadoko::Engine::FixtureCache.new
     assert_raises(RuntimeError) { cache.build(Nukadoko::Fixture.new(:x, :scenario, ->(_use) {}), {}) }

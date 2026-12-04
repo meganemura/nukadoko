@@ -48,8 +48,19 @@ module Nukadoko
 
       #: (Fixture, Hash[Symbol, untyped]) -> untyped
       def build(fixture, deps)
+        # A second `use` would suspend the fiber again after teardown resumed
+        # it once, so the code after it would never run and nothing would
+        # say so. It raises instead, inside the fixture, and teardown
+        # reports it as that fixture's error.
+        used = false
+        use = lambda do |value|
+          raise "Fixture \"#{fixture.name}\" called use(...) more than once; a fixture may call it exactly once" if used
+
+          used = true
+          Fiber.yield(value)
+        end
         fiber = Fiber.new do
-          fixture.block.call(->(value) { Fiber.yield(value) }, **deps)
+          fixture.block.call(use, **deps)
           :done
         end
         value = fiber.resume
