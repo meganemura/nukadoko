@@ -64,7 +64,7 @@ Decide the optional flags now. `nuka init` refuses to run again once
 
 A program under test that serves HTTP goes in the same file, as
 `program`, which `nuka init` does not write. See
-[An HTTP API](../guide.md#an-http-api).
+[Testing a web app](../web-app.md).
 
 A CommonJS project (no `"type": "module"`) gets `nukadoko.config.mts`
 instead, and `nuka scaffold` writes its step files as `.mts`. When the

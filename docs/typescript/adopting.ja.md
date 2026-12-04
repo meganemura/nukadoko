@@ -64,7 +64,7 @@ next: read node_modules/nukadoko/llms.txt, written for an agent: the loop, every
 
 HTTP を提供するテスト対象のプログラムは、同じファイルに `program` として書きます。
 `nuka init` はこのファイルを書きません。
-[An HTTP API](../guide.ja.md#an-http-api) を参照してください。
+[Web アプリをテストする](../web-app.ja.md) を参照してください。
 
 CommonJS のプロジェクト(`"type": "module"` がないもの)では、代わりに `nukadoko.config.mts` が書かれ、`nuka scaffold` は step ファイルを `.mts` で書きます。
 package.json に `"type"` がまったくなければ、`.ts` の step ファイルもそこで動きますが、読み込むたびに Node が `MODULE_TYPELESS_PACKAGE_JSON` の警告を出します。

@@ -28,6 +28,10 @@ import { createCaptureSink, removeTempDir, repoRoot, testsDir } from "./helpers/
 const DOCS = [
   "docs/guide.md",
   "docs/guide.ja.md",
+  "docs/web-app.md",
+  "docs/web-app.ja.md",
+  "docs/layout.md",
+  "docs/layout.ja.md",
   "docs/spec.md",
   "docs/spec.ja.md",
   "docs/typescript/migration.md",

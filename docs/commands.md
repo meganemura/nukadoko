@@ -24,9 +24,18 @@ The rest of this page writes `nuka` without the launcher.
 
 `nuka --help` lists every command. `nuka <command> --help` prints the usage of one command, what it is for, and each flag it reads.
 
+A feature file holds scenarios in plain words. Each line of a scenario is a step, and a step file holds the code that does what the line says. A run does the steps of each scenario. It keeps a record of each step, the step record. It also writes a short report of the run, the run summary. [Intent](intent.md) says why nukadoko works this way.
+
+An environment is one variant of the program under test, such as a server with a feature turned on. The config declares the environments, and [Environments](spec.md#environments) gives the rules. A control is a run of a scenario in an environment where the conditions of the scenario do not hold. A control never makes the run fail. When a Then fails in a control, the scenario can see the difference. [Verdicts](spec.md#verdicts) gives the rules.
+
 When a command takes `--json`, it prints one JSON document on stdout, the envelope, and nothing on stderr. [The envelope](spec.md#the-envelope) gives its fields. The exit codes of all commands are in [Streams and exit codes](spec.md#streams-and-exit-codes).
 
-A feature file holds scenarios in plain words. Each line of a scenario is a step, and a step file holds the code that does what the line says. A run does the steps of each scenario and keeps a record of each step, the step record, and a short report of the run, the run summary. The [tutorial](tutorial.md) shows the whole loop on a small project, and [Intent](intent.md) says why nukadoko works this way.
+If this is the first page you read, start from one of these pages:
+
+- [Your first scenario](tutorial.md) starts in an empty directory and runs the whole loop to a green scenario.
+- [Project layout](layout.md) lists the files of a project and says what to write in each file.
+- [Writing scenarios and steps](writing-scenarios.md) shows how to write a feature file and the steps behind it.
+- [Testing a web app](web-app.md) shows how to start the program under test and drive a server or a browser page.
 
 The table follows the loop: set up a project, write steps, check them, run the scenarios, and read the result.
 
@@ -45,7 +54,7 @@ The table follows the loop: set up a project, write steps, check them, run the s
 | `nuka step` | A run that you started with [`nuka run --step`](#nuka-run) waits after each step, and you want to tell it to go on or to stop. |
 | `nuka clean` | You want to remove old runs and exports from `.nukadoko/`, the directory where nukadoko keeps them. |
 | `nuka skill` | You want the path of the agent skills that ship with this version. |
-| `nuka sig` | You use Steep and want the RBS types of each step. |
+| `nuka sig` | (Ruby only) You use Steep and want the RBS types of each step. |
 
 `nuka sig` is in the Ruby engine only.
 
@@ -59,7 +68,7 @@ nuka init [--allure]
 
 ### What it does
 
-`nuka init` sets up a project for nukadoko. It writes the config file, the empty `features/steps/` directory, and the `.gitignore` entries. It also adds a command that runs the scenarios: a Rake task or an npm script. At the end, it does the same checks as `nuka check`. Its last stderr line names `llms.txt`, a file in the installed package that tells an agent how to use nukadoko. When the config file already exists, it refuses and writes nothing.
+`nuka init` sets up a project for nukadoko. It writes the config file, the empty `features/steps/` directory, and the `.gitignore` entries. It also adds a command that runs the scenarios: a Rake task or an npm script. Then it does the same check as `nuka check`. Its last stderr line names `llms.txt`. This file is in the installed package, and it tells an agent how to use nukadoko. When the config file already exists, `nuka init` refuses and writes nothing.
 
 ### Flags
 
@@ -263,19 +272,52 @@ note	step-description-todo	features/steps/error-says.ts	Step "error-says" still 
 fail-on: step-description-todo reported 3 findings
 ```
 
-The `...` stands for the other notes. The command exits 1. The `fail-on:` line is on stderr.
+The `...` stands for the other notes. The command exits 1. The `fail-on:` line is on stderr. The Ruby engine prints the same `step-description-todo` notes with `.rb` file names, and its `schema-field-undescribed` notes have a different text.
 
 ### Common mistakes
 
-- A feature line has a typo, such as `Then it exit with 0`. No step matches it, and check reports `undefined-step` and exits 1:
+These examples use the tally project of [Writing scenarios and steps](writing-scenarios.md): `run-tally` matches `I run tally with {argv:string}`, and `exits-with` takes `exitCode` from `run-tally`. Each finding names its code, the file (and the line when there is one), and a `fix:` or `do:` line. Each check exits 1.
 
+The first two mistakes are in this `features/mistakes.feature`. The Then on line 5 reads the exit code before the program runs. The value on line 6 has no quotes. Line 7 runs the program in Then position:
+
+```gherkin
+Feature: three mistakes
+
+  Scenario: a file that cannot be read
+    Given an empty directory
+    Then it exits with 2
+    When I run tally with missing.csv
+    Then I run tally with "missing.csv"
+```
+
+- A value on a feature line has no quotes, such as line 6. No step matches the line, and check reports `undefined-step`. The TypeScript engine says where the quotes go:
+
+  <!-- engine: typescript -->
   ```text
-  error	undefined-step	features/greet.feature:5	No step definition matches "it exit with 0"
-    do: nuka scaffold --feature features/greet.feature
+  error	undefined-step	features/mistakes.feature:6	No step definition matches "I run tally with missing.csv"; step "run-tally" with pattern "I run tally with {argv:string}" takes a quoted value at this position, as a {...:string} parameter
+    fix: Rewrite line 6 of features/mistakes.feature as: When I run tally with "missing.csv"
   ```
 
-- You give a target with `:line`. Check refuses with `line-not-supported`; its `do:` line is the same file without the suffix.
-- `--fail-on` names a code that check never reports. Check refuses with `fail-on-unknown-code`. Run `nuka check --codes` to find the code.
+  The Ruby text is different. It does not say where the quotes go, and it gives `do: nuka scaffold --feature features/mistakes.feature` in place of the `fix:` line.
+
+- A Then line reads a value before the When line that makes it, such as line 5. The line that runs `run-tally` with a quoted value is line 7, after line 5. Check reports `from-order-violation`. Both engines print this text:
+
+  ```text
+  error	from-order-violation	features/mistakes.feature:5	Step "exits-with"'s from.exitCode needs step "run-tally" to have already run earlier in this scenario, but "run-tally" is bound in this scenario, but only at or after this line, never before it. This line would fail args validation with certainty
+    fix: Put a line that runs step "run-tally" earlier in the scenario. Or, if a step that an earlier line runs returns exitCode, list that step as another [step, "exitCode"] candidate in from.exitCode of step "exits-with".
+  ```
+
+  Line 7 is a related mistake. It runs a program in Then position, so check also reports `then-without-claims` for it.
+
+- A capture in a step's pattern has a name that is not an args key, such as `{argb:string}` where the key is `argv`. This mistake is in the step file `features/steps/run-tally.ts` (`run_tally.rb` in Ruby). Check reports `unknown-capture-key` on the step file. No capture fills `argv` now, so check also reports `unfillable-required-key` on each feature line that the step matches:
+
+  <!-- engine: typescript -->
+  ```text
+  error	unknown-capture-key	features/steps/run-tally.ts	Step "run-tally" pattern "I run tally with {argb:string}" binds key "argb", which is not a key of its args schema
+    fix: Rename the capture to a key of the args schema, or add the key to the schema.
+  ```
+
+  The Ruby text is the same, but the place also gives the line of `run`: `features/steps/run_tally.rb:17`.
 
 The full text: [CLI summary](spec.md#cli-summary).
 
@@ -289,7 +331,7 @@ nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expres
 
 ### What it does
 
-`nuka run` checks the selected scenarios first, and an error stops the run before anything runs. Then it starts the program under test for each environment, runs each selected scenario, and writes one step record for each step. stderr shows the progress, the paths the run wrote, and a summary line. Each failed scenario gets a line with a `do:` command that runs it again. Every run writes `run.json` and a Markdown summary. The verdicts, the environments, the controls, and the proof runs are in [Verdicts](spec.md#verdicts) and [Environments](spec.md#environments).
+`nuka run` checks the selected scenarios first. An error stops the run before anything runs. Then `nuka run` starts the program under test for each environment. It runs each selected scenario and writes one step record for each step. stderr shows the progress, the paths that the run wrote, and a summary line. Each failed scenario gets a line with a `do:` command that runs it again. Every run writes `run.json` and a Markdown summary. [Verdicts](spec.md#verdicts) tells how the run decides each verdict, with the controls and the proof runs. [Environments](spec.md#environments) tells how to declare the environments.
 
 ### Flags
 
@@ -658,7 +700,7 @@ wrote judgments/features/greeting.feature.json: commit it, so its review records
   ```
 
 - **A judgment without `--because`.** `--meets` or `--misses` needs both `--by` and `--because`: `refused	judgment-refused	-	a judgment needs --by, the judge's name, and --because, why the value meets or misses the sentence, in one sentence`. Both `--meets` and `--misses` together are refused too.
-- **A value that step code computed.** A judgment can cite only a value that a channel of a step record holds (a response, the output of a process, a file, or the ARIA snapshot of a page). In the second scenario (line 7), the step `a-cart` computes the total in step code. The run reports `judgment-uncitable`, and `nuka judge features/greeting.feature:7` refuses with `judgment-refused`: `line 9 read from:a-cart@8.total, which no channel of a step record holds, so a judgment cannot cite it`.
+- **A value that step code computed.** A judgment can cite only a value that a channel of a step record holds (a response, the output of a process, a file, or the ARIA snapshot of a page). In the second scenario (line 7), the step `a-cart` computes the total in step code. The run reports `judgment-uncitable`. `nuka judge features/greeting.feature:7` shows the value with the state `uncitable` and exits 0. A judgment of it, such as `nuka judge features/greeting.feature:7 --meets --by <name> --because <sentence>`, is refused with `judgment-refused` and exits 2: `line 9 read from:a-cart@8.total, which no channel of a step record holds, so a judgment cannot cite it`.
 
 The full text: [Judgments](spec.md#judgments).
 
@@ -1239,3 +1281,5 @@ end
 - **A step file that does not load.** `nuka sig` leaves out each step that the file did not define before its error, and still exits 0. Run `nuka check` first: it reports the file as `step-file-import-failed`.
 
 The full text: [Types and tooling](ruby/reference.md#types-and-tooling).
+
+[Japanese](commands.ja.md)

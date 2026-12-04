@@ -14,16 +14,8 @@ You will write two scenarios, one for each case. A scenario is a list of
 lines in a feature file. A step is the code behind one line. A step can
 run the program, or it can make claims. A claim compares a value that the
 run measured with a value that the line gives, and nukadoko checks it.
-
-You will take the scenarios through the loop that every nukadoko project
-uses:
-
-1. `nuka init` writes the configuration.
-2. You write the program and the feature file.
-3. `nuka check` finds what is missing before anything runs.
-4. `nuka scaffold` writes the missing steps.
-5. `nuka run` runs the scenarios.
-6. You read what the run left in `.nukadoko/runs/`.
+The sections below go in order: install, write, check, scaffold, run,
+read the records, break a claim, and clean up.
 
 You need one of these:
 
@@ -110,11 +102,13 @@ package.json
 next: read node_modules/nukadoko/llms.txt, written for an agent: the loop, every command, and every finding code
 ```
 
-Here `nuka init` also adds a `test:scenarios` script to `package.json`.
+In a TypeScript project, `nuka init` also adds a `test:scenarios` script
+to `package.json`.
 
 The configuration file holds the settings of the project, for example a
-program to start before the scenarios run. It holds only a comment for
-now, and this CLI project needs no settings. [Project layout](layout.md)
+program to start before the scenarios run. For now it holds an empty
+configuration and a comment that points to the list of keys. This CLI
+project needs no settings. [Project layout](layout.md)
 tells where each file goes.
 
 ## Write the program and the feature
@@ -179,10 +173,13 @@ error	undefined-step	features/greet.feature:5	No step definition matches "it exi
 The command exits with 1. Each finding has a severity, a code, a place,
 and a message. The `do:` line under it is a command that fixes it.
 
-The `do:` command writes one stub for each step that the lines need: four
-stubs for six lines. A stub has a pattern but no body, so you must write
-each body by hand. Its `next:` lines show how to write a stub again with
-more options. The next section uses those options to write complete steps.
+Do not run the `do:` command here. It writes one stub for each step that
+the lines need: four stubs for six lines. A stub has a pattern and a body
+that raises "not implemented", so you must replace each body by hand. The
+next section writes complete steps with other names in place of the
+stubs. If you ran the `do:` command, delete the four stub files in
+`features/steps/` first, because two steps with the same pattern make
+`nuka check` fail.
 
 ## Scaffold the steps
 
@@ -220,7 +217,6 @@ Each command prints the path of the file it wrote, for example
   returned. With `--then` and one capture, the claim compares the two.
 
 The first command writes `run-greet`, the step that runs `greet`.
-[Clean up the notes](#clean-up-the-notes) shows it after you edit it.
 The third command writes `output-is`, shown below. It has no code that
 asserts. It declares one claim: the `stdout` of `run-greet`, read as
 text, is equal to the `text` capture of the line.
@@ -286,30 +282,20 @@ run       .nukadoko/runs/run-20261203-225738-vv3x/run.json
 2 scenarios: 2 passed, 0 failed  (0s)
 ```
 
-The command exits with 0. The lines mean this:
-
-- A `scenario` line gives the position of the scenario in the run, its
-  place in the feature file, and its name.
-- A `step` line gives the position of the step in its scenario, its
-  status, its duration, and the text of the feature line.
-- The `steps`, `summary`, and `run` lines give the paths of the run's
-  records. The `steps` line also gives the number of step records.
-- The last line gives the totals.
+The command exits with 0. A `scenario` line gives the place and the name
+of a scenario. A `step` line gives the status, the duration, and the text
+of a feature line. The `steps`, `summary`, and `run` lines give the paths
+of the run's records, and the last line gives the totals.
 
 ## Read what the run left
 
 Each run writes one directory, `.nukadoko/runs/<run_id>/`. The
-`.gitignore` that `nuka init` wrote keeps it out of git. It holds these
-files, among others:
-
-- `run.json` is the record of the whole run, for a program to read: the
-  verdict, the counts, and one entry for each scenario and step.
-- `summary.md` is the same run, for a person to read, for example on a
-  pull request.
-- `sources.json` holds the text of each feature file as the run read it.
-- `steps/` holds one directory for each step that ran. Each one has a
-  `record.json` and the files the step produced, such as the program's
-  stdout.
+`.gitignore` that `nuka init` wrote keeps it out of git. `run.json` is
+the record of the whole run, for a program to read. `summary.md` is the
+same run, for a person to read, for example on a pull request. `steps/`
+holds one directory for each step that ran, with its `record.json` and
+the files the step produced. [The state directory](layout.md#the-state-directory)
+gives the full list.
 
 This is the start of `summary.md`:
 
@@ -331,45 +317,12 @@ This is the start of `summary.md`:
 - started 2026-12-03T22:57:37.878Z, finished 2026-12-03T22:57:38.297Z (0s)
 ```
 
-The `nukadoko` line gives the version of the engine: this excerpt is from
-the npm package, and the gem writes its own version. The `commit` line is
-`unknown` because the tutorial directory is not a git repository. In a git
-repository, the line names the commit that ran.
-
-Below that, the `## Claims` section of `summary.md` has one line for each
-claim:
-
-```text
-- `features/greet.feature:6` the output is "Hello, Ada!"
-  - "Hello, Ada!" (from:run-greet@4.stdout as text) equal "Hello, Ada!" (sentence:text) held; measured: observed.processes[0].stdout of step-20261203-225738-o7x8
-```
-
-The line gives the source of the actual value (the `stdout` that
-`run-greet` returned at line 4), the source of the expected value (the
-`text` capture of the sentence), and the step record that holds the
-measured value. This is part of that record,
-`steps/step-20261203-225738-o7x8/record.json`:
-
-```json
-{
-  "step": "run-greet",
-  "kind": "run",
-  "args": {
-    "name": "Ada"
-  },
-  "result": {
-    "exitCode": 0,
-    "stdout": "Hello, Ada!\n",
-    "stderr": ""
-  },
-  "status": "passed",
-  "mutates": true
-}
-```
-
-The full record also has `observed`: the command line, the working
-directory, the exit code, and the duration of each process that the step
-started. For every field of each record, read [Records](spec.md#records).
+The `nukadoko` line gives the version of the engine. This excerpt is from
+a TypeScript project, and in a Ruby project the line shows the gem
+version, for example `0.6.0`. The `commit` line is `unknown` because the
+tutorial directory is not a git repository. In a git repository, the line
+names the commit that ran. For every field of each record, read
+[Records](spec.md#records).
 
 ## Make it fail on purpose
 
@@ -407,18 +360,12 @@ last line is `1 scenario: 1 passed, 0 failed  (0s)`.
 ## Clean up the notes
 
 The run is green, but `nuka check` still prints seven notes in each
-engine. A note does not make the command fail: `nuka check` exits with 0.
-The notes say what a person or an agent that reads the steps cannot learn
-yet. There are two kinds:
-
-- `step-description-todo`: a step still has the `TODO` description that
-  the scaffold wrote.
-- `schema-field-undescribed`: a step has a field with no description.
-
-These are the two notes about `output-is`. The other five notes are of
-the same two kinds.
-
-In a Ruby project:
+engine, and exits with 0. A `step-description-todo` note names a step
+that still has the `TODO` description of the scaffold. A
+`schema-field-undescribed` note names a step that has a field with no
+description. In a Ruby project, these are the two notes about
+`output-is`. The TypeScript notes have the same two codes, and they name
+the fields `args.text` and `args.stdout`.
 
 <!-- engine: ruby -->
 ```text
@@ -428,80 +375,29 @@ note	schema-field-undescribed	features/steps/output_is.rb	Step "output-is" has s
   fix: Give each field a description, so nuka steps and an agent can say what it means.
 ```
 
-In a TypeScript project:
-
-<!-- engine: typescript -->
-```text
-note	step-description-todo	features/steps/output-is.ts	Step "output-is" still has the description nuka scaffold wrote ("TODO: describe output-is"); nuka steps and nuka describe show it to whoever picks a step, so say what the step does.
-  fix: Replace the description with one sentence that says what the step does.
-note	schema-field-undescribed	features/steps/output-is.ts	Step "output-is" has schema fields with no .describe(): args.text, args.stdout. `nuka describe` can name them but not explain them, which is all an agent choosing between steps has to go on.
-  fix: Add a .describe() that says what the field means to each field that the message names.
-```
-
-To clear the notes, edit the four step files. Give each step a
-description of one sentence, and give each field a description. A field
-that `from` copies from `run-greet` gets its description from there.
-
-In `run-greet`, also change two things that are not notes:
-
-- The scaffold wrote a general description ("Run the command under test
-  in an empty scratch directory, ..."). Name `greet` in it.
-- Set `mutates` to `false`, and remove the comment above it.
-
-This is `run-greet` after the edits:
+Edit the four step files. In the three `Then` steps, replace the `TODO`
+description with one sentence. In all four steps, give each field a
+description, and remove the comments that ask for one. A field that
+`from` copies from `run-greet` gets its description from there. These are
+the `returns` fields of `run-greet` after the edits:
 
 ```ruby
-class RunGreet < Nukadoko::Step
-  CLI = File.expand_path("src/greet.rb")
-
-  description "Run greet in an empty scratch directory, with name split on whitespace into its arguments"
-  pattern "I run greet with {name:string}"
-  args { string :name, "The arguments after `greet`, separated by spaces" }
   returns do
     number :exitCode, "The process exit code", null: true
     string :stdout, "Everything greet wrote to stdout"
     string :stderr, "Everything greet wrote to stderr"
   end
-  mutates false
-
-  def run(args:, scratch:)
-    Nukadoko.run_command(RbConfig.ruby, [CLI, *args.name.split], cwd: scratch.dir)
-  end
-end
 ```
 
 ```ts
-import { defineStep, runCommand, z } from "nukadoko";
-import { resolve } from "node:path";
-
-const cli = resolve("src/greet.ts");
-
-export default defineStep({
-  description: "Run greet in an empty scratch directory, with name split on whitespace into its arguments",
-  pattern: "I run greet with {name:string}",
-  args: z.object({
-    name: z.string().describe("The arguments after `greet`, separated by spaces"),
-  }),
   returns: z.object({
     exitCode: z.number().nullable().describe("The process exit code"),
     stdout: z.string().describe("Everything greet wrote to stdout"),
     stderr: z.string().describe("Everything greet wrote to stderr"),
   }),
-  mutates: false,
-  async run({ scratch }, { name }) {
-    return await runCommand(process.execPath, [cli, ...name.split(/\s+/).filter((part) => part !== "")], { cwd: scratch.dir() });
-  },
-});
 ```
 
-`mutates` says whether a step can change state outside its scratch
-directory. The scaffold writes `true`, because nukadoko cannot know what
-your program does. `greet` only writes to stdout and stderr, so `false`
-is correct. Some environments refuse a step that mutates; read
-[Environments and secrets](spec.md#environments-and-secrets).
-
-In the three claim steps, the only edits are the description and the
-description of the capture field. This is `exits-with` after the edits:
+This is `exits-with` after the edits:
 
 ```ruby
 class ExitsWith < Nukadoko::Step
@@ -534,35 +430,29 @@ export default defineStep({
 });
 ```
 
-Make the same kind of edit in the other two steps:
-
-- `output-is`: the description "What the greet run wrote to stdout is
-  exactly this text", and on `text`, "The expected stdout, without its
-  final newline".
-- `error-says`: the description "What the greet run wrote to stderr is
-  exactly this text", and on `text`, "The expected stderr, without its
-  final newline".
-
-Also remove the comment that the scaffold wrote to ask for field
-descriptions. Then run `nuka check` again:
+The notes do not ask about `mutates`. `run-greet` only runs the program,
+so you can set it to `false` (`mutates false` in Ruby), and
+[A step's contract](writing-scenarios.md#a-steps-contract) explains when
+a step that changes the world a later scenario reads must keep `true`.
+Then run `nuka check` again:
 
 ```text
 ok: no issues found
 ```
 
-Run `nuka run` one more time. The last line is
-`2 scenarios: 2 passed, 0 failed  (0s)`. To see how another person or an
-agent sees a step now, run `nuka describe run-greet`. It prints the
-description, the patterns, `mutates`, and each field with its description,
-as JSON.
+Run `nuka run` again, and both scenarios pass.
 
 ## Where to go next
 
 - [Writing scenarios](writing-scenarios.md): how to word feature lines and
   claims for more than one program.
+- [Testing a web app](web-app.md): how to test a server: an HTTP API, a
+  page in a browser, or a Rails app.
 - [Project layout](layout.md): where each file of a nukadoko project goes.
 - [Commands](commands.md): every `nuka` command and its options.
 - [Ruby reference](ruby/reference.md) and
   [TypeScript reference](typescript/reference.md): how a step is written
   in each engine.
 - [CI](ci.md): how to run the scenarios on every pull request.
+
+[Japanese](tutorial.ja.md)
