@@ -208,7 +208,10 @@ fixtures under the TypeScript names. `nuka check` reads them with
 `Method#parameters`, without calling the body ("Context API" in
 [the spec](../spec.md#context-api)). `scratch.dir` is a fresh directory,
 removed when the scenario ends. `Nukadoko.run_command` runs a program and
-records it in the step record.
+records it in the step record. Its `timeout:` is in seconds, unlike the
+step's `timeout` and `poll`'s `timeout_ms`, which are milliseconds:
+`timeout: 120` is two minutes. A run it stops has no exit code, so it
+raises `Timeout::Error`.
 
 ## Polling and waiting
 

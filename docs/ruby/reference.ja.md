@@ -179,6 +179,9 @@ end
 `nuka check` は本体を呼ばずに `Method#parameters` でこれを読みます([spec](../spec.ja.md#context-api) の「Context API」)。
 `scratch.dir` は新しいディレクトリで、scenario が終わると消えます。
 `Nukadoko.run_command` はプログラムを実行し、それを step record に残します。
+その `timeout:` の単位は秒で、step の `timeout` と `poll` の `timeout_ms` がミリ秒なのとは違います。
+`timeout: 120` は 2 分です。
+止めた実行には終了コードがないので、`Timeout::Error` を投げます。
 
 ## ポーリングと待ち
 
