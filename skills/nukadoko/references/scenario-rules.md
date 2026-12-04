@@ -6,7 +6,8 @@ below says what to write, shows the weak form and the strong form, and
 names the finding that enforces it, or says `review` when no check can
 decide it without guessing. `typescript/examples/` beside this file holds three
 finished projects (`cli.md`, `http-api.md`, `workflow.md`) that follow
-every rule, with the output of real runs.
+every rule, with the output of real runs; `ruby/examples/cli.md` is the
+CLI project with its steps in Ruby.
 
 ## S1. A Then claims a value, not a verdict
 

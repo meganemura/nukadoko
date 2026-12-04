@@ -305,8 +305,13 @@ describe("nukadoko skill engine pages", () => {
 
   it("copies each example that names a conformance file from that file", () => {
     const named: string[] = [];
+    // A worked example under examples/ quotes step files too, so it is held to them the same way.
+    const examples = (engine: string) => {
+      const dir = path.join(references, engine, "examples");
+      return existsSync(dir) ? pages(path.join(engine, "examples")).map((page) => path.join("examples", page)) : [];
+    };
     for (const engine of ENGINES) {
-      for (const page of pages(engine)) {
+      for (const page of [...pages(engine), ...examples(engine)]) {
         const text = readFileSync(path.join(references, engine, page), "utf8");
         for (const match of text.matchAll(/^```(?:ruby|ts)\n(?:#|\/\/) (conformance\/\S+)\n([\s\S]*?)^```$/gm)) {
           named.push(match[1]!);

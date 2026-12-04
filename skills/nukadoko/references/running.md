@@ -3,30 +3,31 @@
 ## Setting up
 
 Run every `nuka` command from the directory that holds the config; in a
-workspace, that is the package, not the root. When there is no config,
-`nuka init` writes it, `features/steps/`, `.gitignore` lines for
-`.nukadoko/` and `.env` files, and a `test:scenarios` script in
+workspace, that is the package, not the root. When there is no config, `nuka
+init` writes it, `features/steps/`, and `.gitignore` lines for `.nukadoko/`
+and `.env` files. A Ruby project's Rakefile gets a `scenarios` task that runs
+`nuka run` through Bundler (`rake scenarios`); with no Rakefile, run `nuka
+run` itself. A TypeScript project gets a `test:scenarios` script in
 `package.json`, so `npm run test:scenarios` runs `nuka run`, which checks
 `featuresDir` and then executes it. A `test:scenarios` script the project
-already has stays, and `init` says so on stderr; run `nuka run` directly
-then. It also adds the steps and the config to `tsconfig.json`'s
-`include`, and `"rewriteRelativeImportExtensions": true` to its `compilerOptions` so
-`tsc` accepts the `.ts` import names `nuka scaffold` writes, keeping its
-comments and trailing commas. When `compilerOptions` comes only through
-`extends`, `init` says on stderr what to add instead of editing.
+already has stays, and `init` says so on stderr; run `nuka run` directly then.
+It also adds the steps and the config to `tsconfig.json`'s `include`, and
+`"rewriteRelativeImportExtensions": true` to its `compilerOptions` so `tsc`
+accepts the `.ts` import names `nuka scaffold` writes. When `compilerOptions`
+comes only through `extends`, `init` says on stderr what to add instead of
+editing.
 
 A CommonJS project (no `"type": "module"` in `package.json`) gets
-`nukadoko.config.mts` and `.mts` step files from `nuka scaffold`. A `.ts`
-step file loads there with a Node warning, unless `"type": "commonjs"`
-is set, where it needs `.mts`. A hand-written
-`nukadoko.config.ts` there loads with a Node warning on every run (`nuka
-check` notes it as `package-type-missing`), and fails to import under
-`"type": "commonjs"`, with an error that names the file.
+`nukadoko.config.mts` and `.mts` step files from `nuka scaffold`. A `.ts` step
+file loads there with a Node warning, unless `"type": "commonjs"` is set,
+where it needs `.mts`. A hand-written `nukadoko.config.ts` there loads with a
+Node warning on every run (`nuka check` notes it as `package-type-missing`),
+and fails to import under `"type": "commonjs"` with an error naming the file.
 
-A flag that takes one string or one number is refused when it is given
-more than once, and the command writes nothing. `--use`, `--fail-on`,
-`nuka run`'s `--env` and `--tag`, and `nuka scaffold`'s `--from` repeat, each value
-kept in the order given.
+A flag that takes one string or one number is refused when it is given more
+than once, and the command writes nothing. `--use`, `--fail-on`, `nuka
+run`'s `--env` and `--tag`, and `nuka scaffold`'s `--from` repeat, each
+value kept in the order given.
 
 ## The program under test
 
@@ -179,18 +180,17 @@ nuka report .nukadoko/runs/<run_id> --format allure --out reports/allure
 
 With no run directory it renders the newest run; stderr names what it wrote.
 
-Open the two report formats for different reasons. Allure is nukadoko's
-own dashboard: every step's trace, HTTP log, validated result, and a
-timeline of what it waited for and clicked, with zero project wiring.
-Render it with Allure's own CLI: `npx allure watch <dir> --output
-<report-dir>` picks up each render while you iterate, and `npx allure
-generate` and `npx allure open` serve a finished one. Nukadoko never renders
-HTML itself. The messages stream is for the opposite reason: feeding a
-suite's existing cucumber-js-era formatter or JUnit-based CI while it
-migrates, not for reading by hand. It leaves out every control, so JUnit
-reads a green run as green; under `--base` an `unproven` or `moved` row is
-no failure there, so gate on the exit code. Allure keeps a control as
-`<scenario> (control)`, failed if it was.
+Open the two report formats for different reasons. Allure is nukadoko's own
+dashboard: every step's trace, HTTP log, validated result, and a timeline of
+what it waited for and clicked, with zero project wiring. Render it with
+Allure's own CLI: `npx allure watch <dir> --output <report-dir>` picks up each
+render while you iterate, and `npx allure generate` and `npx allure open`
+serve a finished one. Nukadoko never renders HTML itself. The messages stream
+is for the opposite reason: feeding a suite's existing cucumber-js-era
+formatter or JUnit-based CI while it migrates, not for reading by hand. It
+leaves out every control, so JUnit reads a green run as green; under `--base`
+an `unproven` or `moved` row is no failure there, so gate on the exit code.
+Allure keeps a control as `<scenario> (control)`, failed if it was.
 
 Rendering the same run again replaces what its last render wrote under
 `<stateDir>/export/`. Those files leave with their run: `nuka run` keeps the

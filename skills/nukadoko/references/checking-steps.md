@@ -17,7 +17,7 @@ A claim is `{ actual, view?, at?, count?, compare, expected, expected_view? }`.
 line states one value (for a word such as `empty`, the literal of the
 chained key's type); `typescript/examples/` has a finished Then for a CLI, an API,
 and a workflow (`typescript/examples/workflow.md` claims a literal and a sentence
-value in one step).
+value in one step), and `ruby/examples/cli.md` has the CLI's Thens in Ruby.
 
 ## Where the expected value comes from
 

@@ -77,32 +77,32 @@ each stub's own single scaffold with `--replace`; add `--command` or
    the same key for a key that either of two producers fills
    (`--from a.dir --from b.dir`); their schemas for the key must match.
    Add `--command <entry point>` for a When step that runs a program
-   (`--command src/cli.ts`, relative to the directory `nuka` runs in or absolute, and
-   refused unless a file is there): it writes `const cli = resolve("<entry
-   point>")`, the `runCommand` call in an empty `scratch.dir()`, and
-   `returns` of `exitCode`, `stdout`, and `stderr`. A file a Given wrote
-   is in the directory that Given returned: `--from <given>.dir --cwd dir`
-   runs the program there (`typescript/examples/cli.md`). Only captures are argv;
-   `--argv <key>` splits one on whitespace only (`"input.csv --json"`),
-   and any other `--from` value throws by name until you pass it (`env`).
-   The entry point runs under plain `node`, so when `.ts` files import
-   each other as `./x.js`, name the built program (`dist/cli.js`, with
-   `"pretest:scenarios": "npm run build"`). Without a value the `cli` line
-   holds a TODO that throws `fill in the entry point: <file>:<line>`.
-   Add `--request "<METHOD> <path>"` for a When step that calls an HTTP
-   API: one `request.fetch(path, { method })` on Playwright's `request`,
-   against the world's URL, returning `status` and `body` (the text). A `{key}`
-   in the path is that args key's value (`"GET /items/{id}"`), `--body
-   <key>` sends one as the data (`--body docstring`), and any other value
-   throws by name until you pass it. Quote a path in the feature line
-   (`When I request "/health"`) so `--feature` reads it as a value.
-   `--command` and `--request` write `mutates: true`, because scaffold
-   cannot know what the call writes; set it to `false`, with a comment
-   that says why, when it writes nothing a later scenario could read.
+   (`--command src/cli.ts`, relative to the directory `nuka` runs in or
+   absolute, and refused unless a file is there): it writes the entry point's
+   absolute path, a run of it in an empty scratch directory, and `returns` of
+   `exitCode`, `stdout`, and `stderr`. A file a Given wrote is in the
+   directory it returned: `--from <given>.dir --cwd dir` runs the program
+   there (`typescript/examples/cli.md`, `ruby/examples/cli.md`). Only captures
+   are argv; `--argv <key>` splits one on whitespace only (`"input.csv
+   --json"`), and any other `--from` value throws by name until you pass it
+   (`env`). TypeScript runs the entry point under plain `node`: when `.ts`
+   files import each other as `./x.js`, name the built program (`dist/cli.js`,
+   with `"pretest:scenarios": "npm run build"`). Ruby runs it under
+   `RbConfig.ruby`: put the program's interpreter there for another language,
+   and add `unbundled: true` for a program in another Ruby project. Add
+   `--request "<METHOD> <path>"` for a When step that calls an HTTP API: one
+   request on the `request` fixture, against the world's URL, returning
+   `status` and `body` (the text). A `{key}` in the path is that args key's
+   value (`"GET /items/{id}"`), `--body <key>` sends one as the data (`--body
+   docstring`), and any other value throws by name until you pass it. Quote a
+   path in the feature line (`When I request "/health"`) so `--feature` reads
+   it as a value. `--command` and `--request` write `mutates: true`, because
+   scaffold cannot know what the call writes; set it to `false`, with a
+   comment that says why, when it writes nothing a later scenario could read.
    Add `--description "<text>"` for what the step does. Without it,
-   `--command` and `--request` write a description of what they generate;
-   any other form writes `TODO: describe <name>`, which `nuka check`
-   notes as `step-description-todo`. Leave `--pattern` out for a step reached by name only.
+   `--command` and `--request` write a description of what they generate; any
+   other form writes `TODO: describe <name>`, which `nuka check` notes as
+   `step-description-todo`. A step reached by name only needs no `--pattern`.
 2. Implement it. The shape of that file is in `step-files.md`.
 3. `nuka do <step> --args '<json>'`, exercise it alone, check the step
    record, before it ever touches a feature. Fix and re-run until it does
