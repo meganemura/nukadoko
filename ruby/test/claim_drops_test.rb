@@ -46,6 +46,47 @@ class ClaimDropsTest < Minitest::Test
                  judge({ actual: "user", compare: "not-equal", expected: "want" }, { "user" => USER, "want" => { "name" => "aki", "password" => "x" } }, drops))
   end
 
+  # The expected side's producer dropped keys too.
+  def drops_of_both(user_entries, want_entries)
+    drops_of(user_entries).merge("want" => { step: "a-list-is-read", key: "out", dropped: want_entries })
+  end
+
+  def test_each_reason_names_what_the_value_as_returned_may_have_done
+    pw = [{ at: %w[out], keys: %w[password] }]
+    because = ->(step, place, so) { %(step "#{step}" returned password at #{place}, and its returns dropped it, so #{so}, and the claim was not judged) }
+    # Only the expected side held the key, and the actual side kept every key.
+    assert_equal({ outcome: "unjudged", reason: because.("a-list-is-read", "from:make-user@3.want", "the two values differed as returned") },
+                 judge({ actual: "user", compare: "equal", expected: "want" }, { "user" => USER, "want" => USER }, drops_of_both([], pw)))
+    # Both sides dropped the key, so either may have held it.
+    assert_equal({ outcome: "unjudged", reason: because.("a-user-signs-up", "from:make-user@3.out", "the two values may have differed as returned") },
+                 judge({ actual: "user", compare: "equal", expected: "want" }, { "user" => USER, "want" => USER }, drops_of_both(pw, pw)))
+    assert_equal({ outcome: "unjudged", reason: because.("a-list-is-read", "from:make-user@3.want", "the expected value may have held a field the actual value lacks") },
+                 judge({ actual: "user", compare: "has-fields", expected: "want" }, { "user" => USER, "want" => USER }, drops_of_both([], pw)))
+    assert_equal({ outcome: "unjudged", reason: because.("a-user-signs-up", "from:make-user@3.out.0", "no item is known to have equaled the expected value as returned") },
+                 judge({ actual: "user", compare: "has-item", expected: "want" }, { "user" => [USER], "want" => USER }, drops_of([{ at: %w[out 0], keys: %w[password] }])))
+  end
+
+  def test_a_where_clause_names_what_an_item_as_returned_may_have_done
+    is_text = [{ actual: "name", compare: "is-a", expected: { literal: "text" } }]
+    role = drops_of([{ at: %w[out 0], keys: %w[role] }])
+    fields = judge({ actual: "user", each: { where: [{ compare: "has-fields", expected: "item" }], claims: is_text } },
+                   { "user" => [{ "name" => "aki" }], "item" => { "role" => "admin" } }, role)
+    assert_equal 'where could not judge item 0: step "a-user-signs-up" returned role at from:make-user@3.out.0, and its returns dropped it, ' \
+                 "so the actual value may have held the expected fields as returned, and the claim was not judged", fields[:reason]
+    item = judge({ actual: "user", each: { where: [{ actual: "tags", compare: "has-item", expected: "item" }], claims: is_text } },
+                 { "user" => [{ "name" => "aki", "tags" => [{ "id" => 1 }] }], "item" => { "id" => 1, "x" => 2 } }, drops_of([{ at: %w[out 0 tags 0], keys: %w[x] }]))
+    assert_equal 'where could not judge item 0: step "a-user-signs-up" returned x at from:make-user@3.out.0.tags.0, and its returns dropped it, ' \
+                 "so an item may have equaled the expected value as returned, and the claim was not judged", item[:reason]
+    # A field the parsed item holds is no field its returns dropped, so the
+    # where clause leaves the item out.
+    held = judge({ actual: "user", each: { where: [{ compare: "lacks-field", expected: { literal: "name" } }], claims: is_text } }, { "user" => [{ "name" => "aki" }] }, role)
+    assert_equal ["broken", "where selected none of the 1 items, and a claim on none of them measures nothing"], held.values_at(:outcome, :reason)
+    # No key dropped from the item's tags, so no tag equaled the item.
+    other = judge({ actual: "user", each: { where: [{ actual: "tags", compare: "has-item", expected: "item" }], claims: is_text } },
+                  { "user" => [{ "name" => "aki", "tags" => [{ "id" => 2 }] }], "item" => { "id" => 1 } }, role)
+    assert_equal ["broken", "where selected none of the 1 items, and a claim on none of them measures nothing"], other.values_at(:outcome, :reason)
+  end
+
   def test_a_claim_no_dropped_key_could_change_is_judged
     drops = drops_of([{ at: %w[out], keys: %w[password] }])
     [
@@ -54,6 +95,7 @@ class ClaimDropsTest < Minitest::Test
       [{ actual: "user", compare: "not-equal", expected: "want" }, { "user" => USER, "want" => { "name" => "kei", "password" => "x" } }, "held"],
       [{ actual: "user", compare: "not-equal", expected: "want" }, { "user" => USER, "want" => { "name" => "aki", "email" => "x" } }, "held"],
       [{ actual: "user.name", compare: "equal", expected: "want" }, { "user" => USER, "want" => "aki" }, "held"],
+      [{ actual: "user", compare: "is-a", expected: { literal: "object" } }, { "user" => USER }, "held"],
       [{ actual: "user", compare: "equal", expected: "want" }, { "user" => USER, "want" => { "name" => "kei" } }, "broken"]
     ].each { |claim, args, outcome| assert_equal outcome, judge(claim, args, drops)[:outcome], claim.inspect }
   end
