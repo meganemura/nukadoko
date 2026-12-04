@@ -86,6 +86,12 @@ Each release's notes come from the section below whose heading starts with `## [
   exists, and the stub keeps it absolute. The check joined the path to
   the project directory, so it refused the file as missing. The same as
   the TypeScript engine.
+- `nuka scaffold --feature` writes one stub with captures for a line when
+  a line in another feature file reads as the same pattern and no step
+  binds it, and the stub binds both lines. That line counted as a line
+  the capture would also match, so the stub's pattern was the line as
+  written, and a Then line got no stub at all. The same as the
+  TypeScript engine.
 - A `fits-text` claim whose reading breaks the text against two earlier
   readings at once names the reading that was read first, so the pair a
   reader is given is the first two readings that break the text. A pair

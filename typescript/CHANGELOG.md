@@ -20,6 +20,11 @@ just until 0.1.
 
 ### Fixed
 
+- `nuka scaffold --feature` writes one stub with captures for a line when
+  a line in another feature file reads as the same pattern and no step
+  binds it, and the stub binds both lines. That line counted as a line
+  the capture would also match, so the stub's pattern was the line as
+  written, and a Then line got no stub at all.
 - A poll waits the rest of its own time, not the whole interval, before
   the reading that would pass its deadline, so it ends at that deadline
   instead of at the next multiple of 100ms after it. A step reserves one

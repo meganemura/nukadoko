@@ -862,7 +862,13 @@ module Nukadoko
             notes << %(#{where}: "#{texts.first}" reads as #{read[:readings].map { JSON.generate(_1) }.join(" or ")}, so the stub's pattern is the line as written, ) +
                      "with no capture; put a {key:type} capture in it by hand"
           elsif pattern.match?(NAMED)
-            other = project_lines.find { |_, text| reading.dig(text, :pattern) != pattern && Pattern.new(pattern).match(text) }
+            # A line elsewhere that no step matches and that reads as this
+            # same pattern shares the stub; any other line it matches would
+            # match two steps.
+            matcher = Pattern.new(pattern)
+            other = project_lines.find do |_, text|
+              matcher.match(text) && (Engine.matches(usable, text).any? || (reading[text] ||= Scaffold.infer(text))[:pattern] != pattern)
+            end
             if other
               if texts.size > 1
                 notes << "#{where}: its pattern #{JSON.generate(pattern)} would also match \"#{other[1]}\" (#{other[0]}), and its Examples rows have no single line " \

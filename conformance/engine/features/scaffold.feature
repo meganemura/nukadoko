@@ -25,6 +25,27 @@ Feature: nuka scaffold writes a step that fails until someone implements it
         nuka scaffold the-note-reads --pattern 'the note reads' --then --replace
       """
 
+  Scenario: a line in another file that reads as the same pattern shares the stub
+    A line elsewhere that a step already matches keeps the stub's pattern as the line is written, since a capture would make that line match two steps.
+
+    Given the project "scaffold-shared-line"
+    When nuka runs "scaffold --feature features/a.feature"
+    Then it exits with 0
+    And it prints
+      """
+      features/steps/the-error-mentions.*
+      note: features/a.feature:5: "the warning mentions {value:string}" would also match "the warning mentions "late"" (features/c.feature:4), so the stub's pattern is the line as written, with no capture
+      note: features/a.feature:5: a Then step's claim compares what the step reads with a value the line states, and this pattern captures none and holds no word that states one (no, none, nothing, neither, never, empty, once, twice, or a number word from zero to twelve), so no stub was written; state the value this line checks in the line, such as a number or a quoted text, and scaffold again
+      next: redo a stub in place with its line below, adding --command, --request, --from, or --description; --replace overwrites the stub while nobody has edited it:
+        nuka scaffold the-error-mentions --pattern 'the error mentions {value:string}' --then --replace
+      """
+
+  Scenario: the shared stub binds the line in the other file
+    Given the project "scaffold-shared-line"
+    When nuka runs "scaffold --feature features/a.feature"
+    And nuka runs "check features/b.feature"
+    Then it exits with 0
+
   Scenario: a stub fails with its args until it is implemented
     Given the project "scaffold"
     When nuka runs "scaffold triple --pattern 'I triple {n:int}'"

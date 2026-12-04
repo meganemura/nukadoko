@@ -27,7 +27,7 @@ import { ignoredStepOptions, STEP_OPTION_NAMES } from "../step/define-step.js";
 import { registeredStepPredicate, validateStepFrom } from "../step/validate-from.js";
 import { validateStepParts } from "../step/validate-parts.js";
 import { hookDisplayTitle } from "../record/scenario-record.js";
-import { checkBindings } from "./binding-check.js";
+import { checkBindings, type CheckedPattern } from "./binding-check.js";
 import { checkConfig } from "./config-check.js";
 import { checkConditions } from "./condition-check.js";
 import { checkExpects } from "./expects-check.js";
@@ -246,6 +246,9 @@ export interface RunSelectionAnalysis {
   /** The lines the report calls `undefined-step`, empty while that finding
    * is held back because a step file did not import. */
   readonly undefinedSteps: readonly UndefinedStepLine[];
+  /** Every step's built pattern, so a caller can tell whether a line the
+   * selection left out is bound. */
+  readonly patterns: readonly CheckedPattern[];
 }
 
 /**
@@ -300,7 +303,7 @@ async function reportFor(
   loadFeatures: (config: Config) => LoadFeaturesResult,
   selection: boolean,
   envs: readonly string[],
-): Promise<{ report: CheckReport; undefinedSteps: readonly UndefinedStepLine[] }> {
+): Promise<{ report: CheckReport; undefinedSteps: readonly UndefinedStepLine[]; patterns: readonly CheckedPattern[] }> {
   const {
     vocabulary,
     compatParameterTypes,
@@ -736,6 +739,7 @@ async function reportFor(
   return {
     report: { errors: errors.map(finish), warnings: warnings.map(finish), notes: notes.map(finish) },
     undefinedSteps: importFailures.length > 0 ? [] : featureResult.undefinedSteps,
+    patterns: bindingResult.patterns,
   };
 }
 

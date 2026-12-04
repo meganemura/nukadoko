@@ -13,7 +13,7 @@ import { patternLiteralFragments, stripCaptureNames } from "../binding/pattern.j
 import { createParameterTypeRegistry } from "../binding/registry.js";
 import { analyzeRunSelectionKeepingSteps } from "../check/analyze.js";
 import { CAPTURED_CLASS } from "../check/binding-check.js";
-import type { UndefinedStepLine } from "../check/feature-check.js";
+import { matchPickleStepText, type UndefinedStepLine } from "../check/feature-check.js";
 import { loadConfig } from "../config/load-config.js";
 import { isCommonJsProject } from "../config/module-kind.js";
 import { attachStepLines, loadFeaturesFromDirs } from "../feature/load-features.js";
@@ -247,7 +247,7 @@ export async function runScaffoldFeature(options: RunScaffoldFeatureOptions): Pr
   } catch (error) {
     return refused(restated(error, formatVocabularyError(error), "unexpected-error", "scaffold"));
   }
-  const { discovery, undefinedSteps } = analysis;
+  const { discovery, undefinedSteps, patterns: defined } = analysis;
   if (discovery.importFailures.length > 0) {
     return refused(
       `Refusing to scaffold: ${discovery.importFailures.length} step file(s) did not import, so which lines are undefined is not known (a line may belong to a step in one of them)`,
@@ -305,11 +305,15 @@ export async function runScaffoldFeature(options: RunScaffoldFeatureOptions): Pr
         `${where}: "${group[0]!.text}" reads as ${reading.readings.map((source) => JSON.stringify(source)).join(" or ")}, so the stub's pattern is the line as written, with no capture; put a {key:type} capture in it by hand`,
       );
     } else if (stripCaptureNames(pattern).captures.length > 0) {
-      // A line that reads as this same pattern shares the stub; any other
-      // line it matches would match two steps.
-      const other = projectLines.find(
-        (line) => readingOf.get(line.text)?.pattern !== pattern && matches(pattern, line.text, registry),
-      );
+      // A line elsewhere that no step matches and that reads as this same
+      // pattern shares the stub; any other line it matches would match two
+      // steps.
+      const other = projectLines.find((line) => {
+        if (!matches(pattern, line.text, registry)) return false;
+        if (matchPickleStepText(line.text, defined).stepNames.length > 0) return true;
+        if (!readingOf.has(line.text)) readingOf.set(line.text, inferPattern(line.text, registry));
+        return readingOf.get(line.text)!.pattern !== pattern;
+      });
       if (other !== undefined) {
         if (texts.size > 1) {
           notes.push(

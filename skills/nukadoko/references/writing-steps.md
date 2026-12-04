@@ -48,9 +48,9 @@ a Then line gets a claim step: an `observe` that throws under a TODO and a
 claim on the `actual` it returns. Return the observed value, or take it
 through `from` and drop `observe`. Rename `value`, `value2` to what the
 values mean, in the pattern and in `args` together. A `note:` line on
-stderr names each line whose reading was not the only one, or would also
-match another line: that stub's pattern is the line as written, with no
-capture, so put the captures in by hand. A `next:` block on stderr gives
+stderr names each line whose reading was not the only one, or would match
+a line a step binds or that reads another way: its pattern is the line as
+written, so put the captures in by hand. A `next:` block on stderr gives
 each stub's own single scaffold with `--replace`; add `--command` or
 `--from` to it, as below (`--replace` refuses a file anyone edited).
 
