@@ -77,6 +77,11 @@ Each release's notes come from the section below whose heading starts with `## [
   `fixture-teardown-failed` finding of the run, one per worker, as it is
   in a serial run. A worker used to print it to stderr only, so the
   `--json` envelope left it out.
+- A failed step record's `error.at` leaves out every frame under an
+  installed gem directory (`Gem.path`, which holds the bundle wherever
+  `BUNDLE_PATH` puts it). Only a bundle under `vendor/.../bundle/` was
+  left out, so a project that installs its gems into `.bundle/` got gem
+  frames in place of its own.
 - A `fits-text` claim whose reading breaks the text against two earlier
   readings at once names the reading that was read first, so the pair a
   reader is given is the first two readings that break the text. A pair

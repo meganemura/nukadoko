@@ -4,7 +4,7 @@
 # backtrace. A step record's error message says what went wrong but not
 # where, so a reader had to call the step again outside nukadoko to find the
 # line. The frames kept are the ones a reader can open and change: inside
-# the project root, and outside the gem and any installed bundle, as the
+# the project root, and outside this gem and every installed gem, as the
 # TypeScript engine leaves out node_modules.
 module Nukadoko
   module Engine
