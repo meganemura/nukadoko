@@ -74,6 +74,26 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- What the program prints is redacted in the world's `program.log` as it
+  is written: a value of a secret source and the world's `{token}` read
+  as `{{secret.NAME}}` there, and so in each step's `program-log.txt` and
+  `program-log-late.txt`. The program used to write the file itself, so
+  `api_key=...` in a request line it logged reached the run as it was.
+  nukadoko now reads the program's stdout and stderr and writes each line
+  redacted, as the TypeScript engine does. A trace id, and a `traceparent`
+  that holds one, stays as it is wherever the world's secrets redact, so
+  a step still finds its lines in the log when a secret happens to occur
+  inside an id.
+- What a `setup` or a `url` function prints goes, redacted, to stderr (to
+  nothing under `nuka run --json`) and to the world's `program.log`. It
+  used to reach nukadoko's own stdout and stderr as it was, which also
+  broke the `--json` envelope on stdout. The same as the TypeScript engine.
+- A world's URL is redacted in `run.json` and `summary.md`, so a url world
+  whose URL holds a secret's value names it as `{{secret.NAME}}`. A world
+  that fails to start redacts its `{token}` in the commands and the error
+  `run.json` keeps for it, and in the `program-start-failed` message under
+  `nuka run` and `nuka do`. Both used to be written as they were. The same
+  as the TypeScript engine.
 - A fixture that calls `use` a second time raises there, with a message
   that names the fixture, and the run reports it as that fixture's
   `fixture-teardown-failed` warning, as `docs/spec.md` says. The second

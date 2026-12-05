@@ -289,18 +289,23 @@ module Nukadoko
       # tree, which `nuka do` leaves out when its step reads no events.
       # `progress` gets one line per phase as it starts, and one when the
       # world is ready, redacted, since a `{token}` can be in a command.
-      #: (Environment, String, String, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
-      def start(environment, dir, project, tree: "head", lists: false, tables: true, progress: nil)
+      # `secrets` are the environment's: the world's program.log, and what
+      # setup and a url function print, are redacted with them and with
+      # the world's own.
+      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
+      def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil)
         recipe = self.recipe(environment)
         reach = recipe.reach
         token = SecureRandom.hex(16)
+        prefix = Trace.new_prefix
+        own = Secrets.new({ "WORLD_TOKEN" => token }, [prefix])
+        shown = secrets.with(own)
         announce = lambda do |text|
           line = "world #{tree == "head" ? environment.name : "#{environment.name} (#{tree})"}: #{text}"
-          progress&.puts Secrets.new({ "WORLD_TOKEN" => token }).redact(line).gsub("#{project}/", "")
+          progress&.puts shown.redact_string(line).gsub("#{project}/", "")
         end
-        prefix = Trace.new_prefix
-        log_path = File.join(dir, "program.log")
-        world = World.new(base_url: nil, pid: nil, log: nil, env: {}, trace_prefix: prefix, log_path: nil, commands: [], timings: {}, token: token,
+        log = ProgramLog.new(File.join(dir, "program.log"), shown)
+        world = World.new(base_url: nil, pid: nil, log: log, env: {}, trace_prefix: prefix, commands: [], timings: {}, secrets: own,
                           events_path: nil, places: {}, listed: {}, tables: Events::NO_MARKED_TABLES)
         begin
           gap = Program.placeholder_gaps(recipe).first
@@ -309,19 +314,12 @@ module Nukadoko
             raise Unavailable, "its url is a fixed URL, where head's code runs, and only a url function can say where the base's code runs"
           end
 
-          log = nil #: File?
-          open_log = lambda do
-            file = log || File.open(log_path, "w").tap { _1.sync = true }
-            log = file
-            world = world.with(log: file, log_path: log_path)
-            file
-          end
           run_command = lambda do |phase, argv, timeout_ms, env|
             world.commands << { phase: phase, argv: argv }
-            Program.run_to_end(phase, argv, timeout_ms, env, project, open_log.())
+            Program.run_to_end(phase, argv, timeout_ms, env, project, log)
           end
 
-          built = build(recipe, project, environment.name, open_log, run_command, announce)
+          built = build(recipe, project, environment.name, log, run_command, announce)
           world.timings[:build_ms] = built if built
           place = SetupWorld.new(name: environment.name, root: project, dir: dir, tree: tree, url: nil, port: nil, env: {})
           port = nil #: Integer?
@@ -332,7 +330,7 @@ module Nukadoko
             port = serve[:port] == "auto" ? Program.free_port : Program.unanswered(serve[:port].to_i)
             url = "http://localhost:#{port}"
           when "url"
-            url = reach_url(reach, place, tree)
+            url = reach_url(reach, place, tree, log, progress)
             port = Program.url_port(url)
           end
           # Before prepare, which may name it too.
@@ -362,14 +360,20 @@ module Nukadoko
             # one writes ["sh", "-c", "..."].
             argv = Program.words(serve[:command]).map { fill.(_1) }
             world.commands << { phase: "serve", argv: argv }
-            out = open_log.()
-            out.puts "$ #{Program.display(argv)}"
+            log.note "$ #{Program.display(argv)}"
             started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             announce.("serve started: #{Program.display(argv)}, waiting for #{URI.join(url.to_s, serve[:ready].to_s)}")
+            # The program's streams stay open until the world stops, which
+            # waits for them.
+            out, = log.pipe
+            err, = log.pipe
             begin
-              pid = Process.spawn(env, [argv.first, argv.first], *argv.drop(1), out: out, err: out, pgroup: true, chdir: project)
+              pid = Process.spawn(env, [argv.first, argv.first], *argv.drop(1), out: out, err: err, pgroup: true, chdir: project)
             rescue SystemCallError => e
               raise StartError, "serve command #{Program.display(argv)} could not start: #{e.message}"
+            ensure
+              out.close
+              err.close
             end
             world = world.with(pid: pid)
             world.wait_ready(serve[:ready], serve[:timeout_ms], argv)
@@ -379,9 +383,9 @@ module Nukadoko
           if (setup = recipe.setup)
             started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             announce.("setup started")
-            open_log.().puts "# setup"
+            log.note "# setup"
             within("setup", setup[:timeout_ms]) do
-              setup[:run].call(SetupWorld.new(name: environment.name, root: project, dir: dir, tree: tree, url: url, port: port, env: env.dup))
+              printing_to(log, progress) { setup[:run].call(SetupWorld.new(name: environment.name, root: project, dir: dir, tree: tree, url: url, port: port, env: env.dup)) }
             rescue StartError, Timeout::Error
               raise
             rescue StandardError => e
@@ -402,7 +406,7 @@ module Nukadoko
             wanted.each do |list|
               list_argv = list[:command].map { fill.(_1) }
               world.commands << { phase: "lists", argv: list_argv }
-              read = Program.read_list(list[:kind], list_argv, list[:timeout_ms], env, project, open_log.())
+              read = Program.read_list(list[:kind], list_argv, list[:timeout_ms], env, project, log)
               if read[:problem]
                 listed[list[:kind]] = { entries: nil, error: read[:problem] }
               else
@@ -421,7 +425,7 @@ module Nukadoko
           end
           if world.commands.any? || recipe.setup
             phases = %w[build prepare serve setup lists].filter_map { |phase| (ms = world.timings[:"#{phase}_ms"]) && format("%s %.1fs", phase, ms / 1000.0) }
-            log_shown = world.log_path && "  (log #{world.log_path.delete_prefix("#{project}/")})"
+            log_shown = ("  (log #{log.path.delete_prefix("#{project}/")})" if log.written?)
             announce.("#{[*phases, *url].join(", ")}#{log_shown}")
           end
           world
@@ -433,9 +437,11 @@ module Nukadoko
           world.stop
           # A world that did not start keeps no events: no step read any.
           world.remove_events
-          tail = world.log_path ? File.readlines(log_path).last(20).join.chomp : ""
-          message = "the program did not start for world #{environment.name}: #{e.message}#{". The end of #{log_path.delete_prefix("#{project}/")}:\n#{tail}" unless tail.empty?}"
-          raise StartFailed.new(message, world, e.message)
+          tail = log.written? ? File.readlines(log.path).last(20).join.chomp : ""
+          # A command the message names can hold the world's {token}.
+          cause = shown.redact_string(e.message)
+          message = "the program did not start for world #{environment.name}: #{cause}#{". The end of #{log.path.delete_prefix("#{project}/")}:\n#{tail}" unless tail.empty?}"
+          raise StartFailed.new(message, world, cause)
         end
       end
 
@@ -493,7 +499,7 @@ module Nukadoko
       # Runs one list command to its end and reads what it printed: the
       # list's entries (`{ entries: }`), or why it was not read
       # (`{ problem: }`). A failure is the list's and never the world's.
-      #: (String, Array[String], Integer, Hash[String, String], String, File) -> Hash[Symbol, untyped]
+      #: (String, Array[String], Integer, Hash[String, String], String, ProgramLog) -> Hash[Symbol, untyped]
       def self.read_list(kind, argv, timeout_ms, env, root, log)
         phase = "lists.#{kind}"
         reader, writer = IO.pipe
@@ -526,34 +532,45 @@ module Nukadoko
       # Runs one build, prepare, or list command to its end in the tree's
       # root, its stderr in the world's log and its stdout in `out` (the
       # log unless a list reads it), its process group stopped at its limit.
-      #: (String, Array[String], Integer, Hash[String, String], String, File, ?out: IO) -> void
-      def self.run_to_end(phase, argv, timeout_ms, env, root, log, out: log)
+      # It returns once what it printed is in the log, so the next
+      # command's line comes after it.
+      #: (String, Array[String], Integer, Hash[String, String], String, ProgramLog, ?out: IO?) -> void
+      def self.run_to_end(phase, argv, timeout_ms, env, root, log, out: nil)
         shown = display(argv)
-        log.puts "$ #{shown}"
+        log.note "$ #{shown}"
+        stdout, stdout_drain = out ? [out, nil] : log.pipe
+        stderr, stderr_drain = log.pipe
         begin
-          pid = Process.spawn(env, [argv.first, argv.first], *argv.drop(1), out: out, err: log, pgroup: true, chdir: root)
-        rescue SystemCallError => e
-          raise StartError, "#{phase} command #{shown} could not start: #{e.message}"
-        end
-        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + (timeout_ms / 1000.0)
-        loop do
-          _, status = Process.waitpid2(pid, Process::WNOHANG)
-          if status
-            return if status.success?
+          begin
+            pid = Process.spawn(env, [argv.first, argv.first], *argv.drop(1), out: stdout, err: stderr, pgroup: true, chdir: root)
+          rescue SystemCallError => e
+            raise StartError, "#{phase} command #{shown} could not start: #{e.message}"
+          ensure
+            stdout.close unless out
+            stderr.close
+          end
+          deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + (timeout_ms / 1000.0)
+          loop do
+            _, status = Process.waitpid2(pid, Process::WNOHANG)
+            if status
+              return if status.success?
 
-            exit = status.signaled? ? "on SIG#{Signal.signame(status.termsig.to_i)}" : "with code #{status.exitstatus}"
-            raise StartError, "#{phase} command #{shown} exited #{exit}"
-          end
-          if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
-            begin
-              Process.kill("TERM", -pid)
-              Process.wait(pid)
-            rescue Errno::ESRCH, Errno::ECHILD, Errno::EPERM
-              nil
+              exit = status.signaled? ? "on SIG#{Signal.signame(status.termsig.to_i)}" : "with code #{status.exitstatus}"
+              raise StartError, "#{phase} command #{shown} exited #{exit}"
             end
-            raise StartError, "#{phase} command #{shown} did not finish within #{timeout_ms} ms (timeout_ms)"
+            if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+              begin
+                Process.kill("TERM", -pid)
+                Process.wait(pid)
+              rescue Errno::ESRCH, Errno::ECHILD, Errno::EPERM
+                nil
+              end
+              raise StartError, "#{phase} command #{shown} did not finish within #{timeout_ms} ms (timeout_ms)"
+            end
+            sleep 0.05
           end
-          sleep 0.05
+        ensure
+          log.settle([stdout_drain, stderr_drain].compact)
         end
       end
 
@@ -599,14 +616,14 @@ module Nukadoko
 
       # The tree's build, once per run: a world whose build already ran for
       # another world waits on nothing and notes it in its log.
-      #: (Recipe, String, String, ^() -> File, ^(String, Array[String], Integer, Hash[String, String]) -> void, ?^(String) -> void) -> Integer?
-      def build(recipe, project, name, open_log, run_command, announce = ->(_) {})
+      #: (Recipe, String, String, ProgramLog, ^(String, Array[String], Integer, Hash[String, String]) -> void, ?^(String) -> void) -> Integer?
+      def build(recipe, project, name, log, run_command, announce = ->(_) {})
         return if recipe.build.empty?
 
         commands = recipe.build.map { |entry| [entry[:command].map { Program.filled(_1, { "root" => project }, {}) }, entry[:timeout_ms]] }
         key = JSON.generate([project, commands.map(&:first)])
         if (earlier = @builds[key])
-          open_log.().puts "# build: the same commands already ran for world #{earlier[0]}"
+          log.note "# build: the same commands already ran for world #{earlier[0]}"
           raise StartError, "the build failed in world #{earlier[0]}" if earlier[1]
 
           return
@@ -624,13 +641,14 @@ module Nukadoko
       end
 
       # A url function's answer, under its limit, checked by the rule a
-      # written url is checked by when the file is read.
-      #: (Hash[Symbol, untyped], SetupWorld, String) -> String
-      def reach_url(reach, place, tree)
+      # written url is checked by when the file is read. What it prints
+      # goes to the log and to `progress`.
+      #: (Hash[Symbol, untyped], SetupWorld, String, ProgramLog, untyped) -> String
+      def reach_url(reach, place, tree, log, progress)
         url = reach[:url]
         return url.to_s unless url.respond_to?(:call)
 
-        answer = within("the url function", reach[:timeout_ms]) { url.call(place) }
+        answer = within("the url function", reach[:timeout_ms]) { printing_to(log, progress) { url.call(place) } }
         if answer.nil? || answer.to_s.empty?
           raise Unavailable, "its url function gave no URL for the base" if tree == "base"
 
@@ -650,21 +668,42 @@ module Nukadoko
       rescue Timeout::Error
         raise StartError, "#{what} did not finish within #{timeout_ms} ms (timeout_ms)"
       end
+
+      # Runs a setup or a url function with what it prints on $stdout and
+      # $stderr sent to the log and to `progress`, line by line and
+      # redacted, as the TypeScript engine sends it: the function runs in
+      # nukadoko's own process, where a `{token}` it prints would reach the
+      # terminal as it is, and `nuka run --json`'s stdout is the envelope.
+      # A write straight to STDOUT or STDERR is not seen.
+      #: [T] (ProgramLog, untyped) { () -> T } -> T
+      def printing_to(log, progress)
+        writer, drain = log.pipe(echo: progress)
+        out = $stdout
+        err = $stderr
+        $stdout = writer
+        $stderr = writer
+        yield
+      ensure
+        $stdout = out if out
+        $stderr = err if err
+        writer&.close
+        log.settle([drain]) if drain
+      end
     end
 
     # A started program: where it answers, its env, the prefix of every
     # trace id its steps carry, and its log. `timings` gains stop_ms at its
-    # stop. `token` is the world's {token}, which every record redacts.
+    # stop. `secrets` are the world's own, its {token} as WORLD_TOKEN and
+    # its trace ids kept, which every record redacts with.
     World = Data.define(
       :base_url, #: String?
       :pid, #: Integer?
-      :log, #: File?
+      :log, #: ProgramLog
       :env, #: Hash[String, String]
       :trace_prefix, #: String
-      :log_path, #: String?
       :commands, #: Array[Hash[Symbol, untyped]]
       :timings, #: Hash[Symbol, Integer]
-      :token, #: String
+      :secrets, #: Secrets
       :events_path, #: String?
       :places, #: Hash[String, Array[Hash[Symbol, untyped]]]
       :listed, #: Hash[String, Hash[Symbol, untyped]]
@@ -672,6 +711,10 @@ module Nukadoko
     )
 
     class World
+      # The world's program.log, once anything was written to it.
+      #: () -> String?
+      def log_path = (log.path if log.written?)
+
       # Ready once `path` answers 2xx, as in the TypeScript engine: a 404 or
       # a 503 from a server still starting is not a program that can take
       # requests. A program that exits first, or never answers 2xx within
@@ -718,7 +761,9 @@ module Nukadoko
         rescue Errno::ESRCH, Errno::ECHILD, Errno::EPERM
           nil
         end
-        log&.close
+        # What the program printed last is in the log before anything reads it.
+        log.settle
+        log.close
         timings[:stop_ms] = Request.since(started) if pid
       end
 

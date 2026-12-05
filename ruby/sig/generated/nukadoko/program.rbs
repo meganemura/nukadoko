@@ -186,8 +186,11 @@ module Nukadoko
       # tree, which `nuka do` leaves out when its step reads no events.
       # `progress` gets one line per phase as it starts, and one when the
       # world is ready, redacted, since a `{token}` can be in a command.
-      # : (Environment, String, String, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
-      def start: (Environment, String, String, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
+      # `secrets` are the environment's: the world's program.log, and what
+      # setup and a url function print, are redacted with them and with
+      # the world's own.
+      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
+      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
 
       # What setup receives once its program answers, as the TypeScript
       # engine's ProgramWorld names it.
@@ -250,14 +253,16 @@ module Nukadoko
       # Runs one list command to its end and reads what it printed: the
       # list's entries (`{ entries: }`), or why it was not read
       # (`{ problem: }`). A failure is the list's and never the world's.
-      # : (String, Array[String], Integer, Hash[String, String], String, File) -> Hash[Symbol, untyped]
-      def self.read_list: (String, Array[String], Integer, Hash[String, String], String, File) -> Hash[Symbol, untyped]
+      # : (String, Array[String], Integer, Hash[String, String], String, ProgramLog) -> Hash[Symbol, untyped]
+      def self.read_list: (String, Array[String], Integer, Hash[String, String], String, ProgramLog) -> Hash[Symbol, untyped]
 
       # Runs one build, prepare, or list command to its end in the tree's
       # root, its stderr in the world's log and its stdout in `out` (the
       # log unless a list reads it), its process group stopped at its limit.
-      # : (String, Array[String], Integer, Hash[String, String], String, File, ?out: IO) -> void
-      def self.run_to_end: (String, Array[String], Integer, Hash[String, String], String, File, ?out: IO) -> void
+      # It returns once what it printed is in the log, so the next
+      # command's line comes after it.
+      # : (String, Array[String], Integer, Hash[String, String], String, ProgramLog, ?out: IO?) -> void
+      def self.run_to_end: (String, Array[String], Integer, Hash[String, String], String, ProgramLog, ?out: IO?) -> void
 
       # The port a request to `url` goes to: the one it writes, or its scheme's.
       # : (String) -> Integer
@@ -282,41 +287,50 @@ module Nukadoko
 
       # The tree's build, once per run: a world whose build already ran for
       # another world waits on nothing and notes it in its log.
-      # : (Recipe, String, String, ^() -> File, ^(String, Array[String], Integer, Hash[String, String]) -> void, ?^(String) -> void) -> Integer?
-      def build: (Recipe, String, String, ^() -> File, ^(String, Array[String], Integer, Hash[String, String]) -> void, ?^(String) -> void) -> Integer?
+      # : (Recipe, String, String, ProgramLog, ^(String, Array[String], Integer, Hash[String, String]) -> void, ?^(String) -> void) -> Integer?
+      def build: (Recipe, String, String, ProgramLog, ^(String, Array[String], Integer, Hash[String, String]) -> void, ?^(String) -> void) -> Integer?
 
       # A url function's answer, under its limit, checked by the rule a
-      # written url is checked by when the file is read.
-      # : (Hash[Symbol, untyped], SetupWorld, String) -> String
-      def reach_url: (Hash[Symbol, untyped], SetupWorld, String) -> String
+      # written url is checked by when the file is read. What it prints
+      # goes to the log and to `progress`.
+      # : (Hash[Symbol, untyped], SetupWorld, String, ProgramLog, untyped) -> String
+      def reach_url: (Hash[Symbol, untyped], SetupWorld, String, ProgramLog, untyped) -> String
 
       # Runs a setup or a url function under its limit. Ruby's Timeout stops
       # it where it is, which the TypeScript engine cannot do.
       # : [T] (String, Integer) { (Numeric) -> T } -> T
       def within: [T] (String, Integer) { (Numeric) -> T } -> T
+
+      # Runs a setup or a url function with what it prints on $stdout and
+      # $stderr sent to the log and to `progress`, line by line and
+      # redacted, as the TypeScript engine sends it: the function runs in
+      # nukadoko's own process, where a `{token}` it prints would reach the
+      # terminal as it is, and `nuka run --json`'s stdout is the envelope.
+      # A write straight to STDOUT or STDERR is not seen.
+      # : [T] (ProgramLog, untyped) { () -> T } -> T
+      def printing_to: [T] (ProgramLog, untyped) { () -> T } -> T
     end
 
     # A started program: where it answers, its env, the prefix of every
     # trace id its steps carry, and its log. `timings` gains stop_ms at its
-    # stop. `token` is the world's {token}, which every record redacts.
+    # stop. `secrets` are the world's own, its {token} as WORLD_TOKEN and
+    # its trace ids kept, which every record redacts with.
     class World < Data
       attr_reader base_url(): String?
 
       attr_reader pid(): Integer?
 
-      attr_reader log(): File?
+      attr_reader log(): ProgramLog
 
       attr_reader env(): Hash[String, String]
 
       attr_reader trace_prefix(): String
 
-      attr_reader log_path(): String?
-
       attr_reader commands(): Array[Hash[Symbol, untyped]]
 
       attr_reader timings(): Hash[Symbol, Integer]
 
-      attr_reader token(): String
+      attr_reader secrets(): Secrets
 
       attr_reader events_path(): String?
 
@@ -326,15 +340,19 @@ module Nukadoko
 
       attr_reader tables(): Hash[Symbol, untyped]
 
-      def self.new: (String? base_url, Integer? pid, File? log, Hash[String, String] env, String trace_prefix, String? log_path, Array[Hash[Symbol, untyped]] commands, Hash[Symbol, Integer] timings, String token, String? events_path, Hash[String, Array[Hash[Symbol, untyped]]] places, Hash[String, Hash[Symbol, untyped]] listed, Hash[Symbol, untyped] tables) -> instance
-                  | (base_url: String?, pid: Integer?, log: File?, env: Hash[String, String], trace_prefix: String, log_path: String?, commands: Array[Hash[Symbol, untyped]], timings: Hash[Symbol, Integer], token: String, events_path: String?, places: Hash[String, Array[Hash[Symbol, untyped]]], listed: Hash[String, Hash[Symbol, untyped]], tables: Hash[Symbol, untyped]) -> instance
+      def self.new: (String? base_url, Integer? pid, ProgramLog log, Hash[String, String] env, String trace_prefix, Array[Hash[Symbol, untyped]] commands, Hash[Symbol, Integer] timings, Secrets secrets, String? events_path, Hash[String, Array[Hash[Symbol, untyped]]] places, Hash[String, Hash[Symbol, untyped]] listed, Hash[Symbol, untyped] tables) -> instance
+                  | (base_url: String?, pid: Integer?, log: ProgramLog, env: Hash[String, String], trace_prefix: String, commands: Array[Hash[Symbol, untyped]], timings: Hash[Symbol, Integer], secrets: Secrets, events_path: String?, places: Hash[String, Array[Hash[Symbol, untyped]]], listed: Hash[String, Hash[Symbol, untyped]], tables: Hash[Symbol, untyped]) -> instance
 
-      def self.members: () -> [ :base_url, :pid, :log, :env, :trace_prefix, :log_path, :commands, :timings, :token, :events_path, :places, :listed, :tables ]
+      def self.members: () -> [ :base_url, :pid, :log, :env, :trace_prefix, :commands, :timings, :secrets, :events_path, :places, :listed, :tables ]
 
-      def members: () -> [ :base_url, :pid, :log, :env, :trace_prefix, :log_path, :commands, :timings, :token, :events_path, :places, :listed, :tables ]
+      def members: () -> [ :base_url, :pid, :log, :env, :trace_prefix, :commands, :timings, :secrets, :events_path, :places, :listed, :tables ]
     end
 
     class World
+      # The world's program.log, once anything was written to it.
+      # : () -> String?
+      def log_path: () -> String?
+
       # Ready once `path` answers 2xx, as in the TypeScript engine: a 404 or
       # a 503 from a server still starting is not a program that can take
       # requests. A program that exits first, or never answers 2xx within
