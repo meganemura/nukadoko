@@ -1,9 +1,16 @@
 import DepugReporter from "@meganemura/depug/reporter";
 import { defineConfig } from "vitest/config";
 
+const ISOLATED = [
+  "tests/create-context-concurrent-launch.test.ts",
+  "tests/poll.test.ts",
+  "tests/probe-version.test.ts",
+  "tests/record-id-collision.test.ts",
+  "tests/run-summary.test.ts",
+];
+
 export default defineConfig({
   test: {
-    include: ["tests/**/*.test.ts"],
     globalSetup: ["tests/global-setup.ts"],
     // Node loads this file itself: its `import()` has to reach the resolve
     // hook it installs, and a transformed copy's import goes through
@@ -98,5 +105,24 @@ export default defineConfig({
       ],
       reporter: ["text-summary", "json-summary"],
     },
+    // Most files share their worker's modules: importing the engine again
+    // for every file cost a fifth of the suite (5m17s with isolation, 3m41s
+    // without, on 4 cores). Each project names its own `include`, because
+    // `extends` adds a project's arrays to the root's. The files in ISOLATED replace a module with
+    // `vi.mock` or the clock and globals for the whole file, which only
+    // holds in a worker of their own.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "shared",
+          include: ["tests/**/*.test.ts"],
+          exclude: ISOLATED,
+          isolate: false,
+          setupFiles: ["tests/helpers/exit-throws.ts"],
+        },
+      },
+      { extends: true, test: { name: "isolated", include: ISOLATED } },
+    ],
   },
 });
