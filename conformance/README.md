@@ -27,7 +27,7 @@ Messages and timings are left out.
 - `node conformance/run-ts.mjs --write` writes `expected.json` again. Read the diff before you commit it.
 - `node conformance/run-ts.mjs <name>...` runs only the named cases.
 - `ruby conformance/run-rb.rb [<name>...]` runs the cases under the Ruby engine and compares them with the same `expected.json`. Run `bundle install` in `ruby/` first.
-- `node conformance/run-engine.mjs [<nuka run argument>...]` runs the scenarios under `engine/` (below). `--env typescript` or `--env ruby` runs them against one engine.
+- `node conformance/run-engine.mjs [<nuka run argument>...]` runs the scenarios under `engine/` (below). `--env typescript` or `--env ruby` runs them against one engine. The feature files run on up to four workers; `--concurrency 1` runs them one at a time.
 
 ## What nuka itself does
 
