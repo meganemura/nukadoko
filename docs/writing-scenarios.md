@@ -480,7 +480,9 @@ names, so a step that names no browser fixture starts no browser.
 | temporary directories, removed when the scenario ends | `scratch` | `scratch` |
 | the configured environment variables, read-only | `env` | `env` |
 | one required variable, which raises when it is missing or empty | `require_env` | `requireEnv` |
-| the base URL of the program under test | `base_url` | `baseURL` |
+| the base URL of the program under test (with several services, the URL of `main`) | `base_url` | `baseURL` |
+| the URL of each service, by name (see [Several services](web-app.md#several-services)) | `services` | `services` |
+| what the program's `setup` returned, once for each system (see [A test API](web-app.md#a-test-api)) | `setup_result` | `setupResult` |
 | a named stage of the step in its record | `section` | `section` |
 | a wait until a function gives a value, with a time limit | `poll` | `poll` |
 | a file of your own, attached to the step record | `evidence` | `evidence` |

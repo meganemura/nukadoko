@@ -32,6 +32,8 @@ npm run test:scenarios
 
 `nuka --help` はすべてのコマンドを一覧にします。
 `nuka <command> --help` は 1 つのコマンドの使い方、そのコマンドが何のためにあるか、そして読む各フラグを出力します。
+`nuka step` は例外です。
+そのフラグは [nuka step](#nuka-step) の表にあり、出力するのは TypeScript エンジンの `nuka step wait --help` だけです。
 
 feature ファイルは、ふつうの言葉で書いた scenario を持ちます。
 scenario の各行が step で、step ファイルは、その行が言うことをするコードを持ちます。
@@ -209,7 +211,7 @@ nuka scaffold --feature <path>
 | `--feature <path>` | feature ファイル、またはそれを入れたディレクトリ。`nuka check` が `undefined-step` と報告する行ごとに雛形を 1 つ書きます。名前もほかのフラグも一緒に渡しません。TypeScript はそれらを `invalid-arguments` で拒否し、Ruby は無視します。 | なし |
 | `--pattern <text>` | step が一致する feature の行のテキスト。各 `{key:type}` のキャプチャは args のフィールドになります。 | なし |
 | `--then` | Then の行のための claim の step を書きます。run の代わりに claim を持ち、行が述べる値と比べます。 | オフ |
-| `--command [<entry point>]` | scratch のディレクトリでプログラムを実行し、`exitCode`、`stdout`、`stderr` を返す When の step を書きます。エントリポイントがなければ、step は TODO を持ち、実行を拒否します。 | なし |
+| `--command [<entry point>]` | scratch のディレクトリでプログラムを実行し、`exitCode`、`stdout`、`stderr` を返す When の step を書きます。エントリポイントはファイルでなければならず、`nuka` を実行するディレクトリからの相対パスか、絶対パスです。絶対パスは step にそのまま書かれます。エントリポイントがなければ、step は TODO を持ち、実行を拒否します。 | なし |
 | `--cwd <key>` | `--command` と一緒に使います。この args のキーが持つディレクトリでプログラムを実行します。 | scratch のディレクトリ |
 | `--argv <key>` | `--command` と一緒に使います。この文字列のキャプチャを空白で分けて、プログラムの引数にします。 | なし |
 | `--request "<METHOD> <path>"` | HTTP リクエストを 1 つ送り、`status` と `body` を返す When の step を書きます。 | なし |
@@ -224,6 +226,10 @@ step ごとに、`features/steps/` に step ファイルを 1 つ書きます。
 `--feature` のときは、新しい pattern ごとにファイルを 1 つ書きます。
 stdout には書いた各パスが出ます。
 `--feature` のときは、stderr に `next:` の行と、雛形ごとに `--replace` 付きでそれを書き直す `nuka scaffold` のコマンドが出ます。
+`note:` の行が出ることもあります。
+同じ位置(Given、When、Then)にある同じ形の行は、1 つの雛形を共有します。
+キャプチャが別の値を書いた行にもマッチしてしまうときは、雛形の pattern はキャプチャのない、書かれたままの行になり、note がそう伝えます。
+値を書いていない Then の行には雛形を書かず、note がその行に値を書くよう求めます。
 
 ### 終了コード
 
@@ -468,7 +474,8 @@ environment の宣言の仕方は、[Environment](spec.ja.md#environment) にあ
 ### 書き込むもの
 
 - `.nukadoko/runs/<run_id>/`: `run.json`、`summary.md`、`sources.json`、そして各 step が取り込んだファイルを伴う `steps/<step id>/record.json`。
-- Ruby: run ディレクトリの `systems/<environment>/` に、各 environment のファイル。
+- config にプログラムがあるとき、run ディレクトリの `systems/<environment>/<service>/` に、各サービスの `program.log`。
+  Ruby はプログラムがなくても `systems/<environment>/` を書きます。
 - `--step` のとき、run ディレクトリの `pauses/<n>/` に、開いている各ページのスクリーンショットと ARIA スナップショット。
   また、`nuka step` の各答えを `answers/<n>.json` に書きます。
 - TypeScript: 変数 `$GITHUB_STEP_SUMMARY` が設定されていると、サマリをそこにも追記します。

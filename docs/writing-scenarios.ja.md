@@ -469,7 +469,9 @@ nukadoko は step が挙げた fixture だけを作るので、ブラウザの f
 | scenario が終わると消される一時ディレクトリ | `scratch` | `scratch` |
 | 設定された環境変数(読み取り専用) | `env` | `env` |
 | 必須の変数 1 つ(ないときや空のときは例外を出す) | `require_env` | `requireEnv` |
-| テスト対象のプログラムのベース URL | `base_url` | `baseURL` |
+| テスト対象のプログラムのベース URL(サービスが複数なら `main` の URL) | `base_url` | `baseURL` |
+| 名前ごとの各サービスの URL([複数のサービス](web-app.md#several-services)を参照) | `services` | `services` |
+| プログラムの `setup` が system ごとに 1 回返したもの([テスト API](web-app.md#a-test-api)を参照) | `setup_result` | `setupResult` |
 | record の中の、step の名前付きの段階 | `section` | `section` |
 | 関数が値を返すまでの、時間の上限つきの待ち | `poll` | `poll` |
 | step record に添付する、自分のファイル | `evidence` | `evidence` |

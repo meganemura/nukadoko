@@ -22,7 +22,7 @@ npm run test:scenarios
 
 The rest of this page writes `nuka` without the launcher.
 
-`nuka --help` lists every command. `nuka <command> --help` prints the usage of one command, what it is for, and each flag it reads.
+`nuka --help` lists every command. `nuka <command> --help` prints the usage of one command, what it is for, and each flag it reads. `nuka step` is the exception: its flags are in the table of [nuka step](#nuka-step), and only the TypeScript engine prints them, under `nuka step wait --help`.
 
 A feature file holds scenarios in plain words. Each line of a scenario is a step, and a step file holds the code that does what the line says. A run does the steps of each scenario. It keeps a record of each step, the step record. It also writes a short report of the run, the run summary. [Intent](intent.md) says why nukadoko works this way.
 
@@ -156,7 +156,7 @@ The positional `<name>` is the step name in kebab-case. It becomes the file name
 | `--feature <path>` | A feature file or a directory of them. Write one stub for each line that `nuka check` reports as `undefined-step`. Give no name and no other flag with it: TypeScript refuses them with `invalid-arguments`, and Ruby ignores them. | none |
 | `--pattern <text>` | The feature line text that the step matches. Each `{key:type}` capture becomes an args field. | none |
 | `--then` | Write a claim step for a Then line: claims in place of a run, against a value the line states. | off |
-| `--command [<entry point>]` | Write a When step that runs a program in a scratch directory and returns `exitCode`, `stdout`, and `stderr`. Without an entry point, the step holds a TODO and refuses to run. | none |
+| `--command [<entry point>]` | Write a When step that runs a program in a scratch directory and returns `exitCode`, `stdout`, and `stderr`. The entry point must be a file, relative to the directory `nuka` runs in, or an absolute path, which the step keeps as given. Without an entry point, the step holds a TODO and refuses to run. | none |
 | `--cwd <key>` | With `--command`: run the program in the directory that this args key holds. | the scratch directory |
 | `--argv <key>` | With `--command`: split this string capture into program arguments on whitespace. | none |
 | `--request "<METHOD> <path>"` | Write a When step that sends one HTTP request and returns `status` and `body`. | none |
@@ -167,7 +167,7 @@ The positional `<name>` is the step name in kebab-case. It becomes the file name
 
 ### Writes
 
-One step file in `features/steps/` for each step. With `--feature`, one file for each new pattern. stdout holds each path written. With `--feature`, stderr holds a `next:` line and, for each stub, the `nuka scaffold` command that writes it again with `--replace`.
+One step file in `features/steps/` for each step. With `--feature`, one file for each new pattern. stdout holds each path written. With `--feature`, stderr holds a `next:` line and, for each stub, the `nuka scaffold` command that writes it again with `--replace`. It can also hold `note:` lines. Lines of the same form in the same position (Given, When, or Then) share one stub. When a capture would also match a line that states a different value, the stub's pattern is the line as written, with no capture, and a note says so. A Then line that states no value gets no stub, and a note asks you to state the value in the line.
 
 ### Exit codes
 
@@ -354,7 +354,7 @@ The positional targets are feature files, `file:line` for one scenario, or direc
 ### Writes
 
 - `.nukadoko/runs/<run_id>/`: `run.json`, `summary.md`, `sources.json`, and `steps/<step id>/record.json` with the files that each step captured.
-- Ruby: `systems/<environment>/` in the run directory, the files of each environment.
+- `systems/<environment>/<service>/` in the run directory when the config has a program, with each service's `program.log`. Ruby writes `systems/<environment>/` also when there is no program.
 - With `--step`, a screenshot and an ARIA snapshot of each open page under `pauses/<n>/` of the run directory, and each answer of `nuka step` in `answers/<n>.json`.
 - TypeScript: the summary is also appended to `$GITHUB_STEP_SUMMARY` when that variable is set.
 
