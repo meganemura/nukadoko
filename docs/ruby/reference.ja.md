@@ -218,6 +218,7 @@ symbol のキーを持つ hash は、文字列のキーで読み返されます�
 environment は `policy: "read-only"` を取り、mutates を宣言する step をすべて失敗にします。
 `version:` は String を返す lambda で、その値は run.json とすべての記録に `target_version` として入ります。
 system に値がないプレースホルダ(`serve` も `url` もない system の `{port}`、`build` の `{root}` 以外)は、`nuka check` で `program-placeholder-unfilled` になります。
+`{system}` の以前の名前である `{world}` は、`program-placeholder-renamed` になります。
 
 nukadoko が起動する system のプログラムが `{events}` を名指すと、run ディレクトリの外に空のファイルができ、プログラムはそこに実行イベントを書き足します。
 各 step の行は record の隣に残り、`observed.events` にまとめられます。

@@ -35,11 +35,11 @@ not followed, so name a path that answers 200 with no login (`/up`, `/health`).
 | `{events}` | a private empty file a system nukadoko serves gets for its program's execution events |
 | `{condition.<name>}` | the value the environment declares for that condition: `true`, `false`, or the string |
 A placeholder a system has no value for (`{port}` or `{url}` with neither `serve`
-nor `url`, `{events}` without `serve`, `{condition.<name>}` where the
-environment does not declare it, anything but `{root}` in `build`) is
-`program-placeholder-unfilled`: `nuka check` reports it for the systems a `nuka
-run` with the same `--env` flags would start, and `nuka run` and `nuka do`
-refuse it before any command runs.
+nor `url`, `{events}` without `serve`, `{condition.<name>}` the environment does
+not declare, anything but `{root}` in `build`) is `program-placeholder-unfilled`,
+and `{world}`, the old name of `{system}` that nothing fills, is
+`program-placeholder-renamed`: `nuka check` reports them for the systems a `nuka
+run` with the same `--env` flags starts, and `nuka run` and `nuka do` refuse them before any command runs.
 
 One system serves every scenario of an environment, so what one scenario
 writes is there for the next: a scenario creates what it reads and claims

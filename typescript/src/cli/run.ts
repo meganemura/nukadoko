@@ -11,7 +11,7 @@ import { hookApplies, validateTagExpression } from "../compat/tag-expression.js"
 import { CONFIG_FILE_NAME, loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
 import type { Program, ProgramRecipe } from "../config/program-schema.js";
-import { namesPlaceholder, placeholderRefusal } from "../program/placeholders.js";
+import { namesPlaceholder, placeholderRefusal, renamedPlaceholderRefusal } from "../program/placeholders.js";
 import { createSystemStarter, serviceRootRefusal, type StartedSystem, type SystemBuilds, type SystemStep } from "../program/system.js";
 import { applySystemEnv, primaryOf } from "../program/system-view.js";
 import { loadEnvFiles } from "../context/env.js";
@@ -970,6 +970,13 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     // runs a command, the build a later system shares included, and before
     // an environment's version probe: `nuka check` reports the same gap,
     // and this is the same refusal under `--no-check`.
+    // A field that still names a placeholder of an earlier release has no
+    // gap, since nukadoko fills no such name, so it is refused on its own.
+    const renamed = renamedPlaceholderRefusal(
+      resolvedEnvs.flatMap((resolvedEnv) => (resolvedEnv.program === null ? [] : [{ name: resolvedEnv.name, recipe: resolvedEnv.program }])),
+      programFile,
+    );
+    if (renamed !== undefined) return refused(new Error(renamed.message), "program-placeholder-renamed", { fix: renamed.fix });
     const unfilled = placeholderRefusal(
       resolvedEnvs.flatMap((resolvedEnv) => (resolvedEnv.program === null ? [] : [{ name: resolvedEnv.name, recipe: resolvedEnv.program }])),
       programFile,

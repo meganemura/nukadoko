@@ -84,6 +84,14 @@ module Nukadoko
       # service's address, which every service knows before any of them
       # runs a command, so two that call each other need no order.
       PLACEHOLDER = /\{(port|url|dir|root|system|token|events|condition\.[A-Za-z0-9_.-]+|service\.[a-z0-9_-]+\.(?:url|port))\}/
+      # The placeholders an earlier release named differently, each old
+      # name with the name it carries now. `{world}` became `{system}` when
+      # one pass of a run against one program stopped sharing a word with
+      # the compat World. Nothing fills a name nukadoko does not know, so a
+      # config that still writes the old one would hand its program those
+      # characters as they stand: it is refused by name instead.
+      RENAMED_PLACEHOLDERS = { "world" => "system" }.freeze
+      RENAMED_PLACEHOLDER = /\{(world)\}/
       # The name of the one service of a program that writes no services.
       MAIN_SERVICE = "main"
 
@@ -267,21 +275,53 @@ module Nukadoko
         end
       end
 
-      # One service's gaps, in the order the system reaches its fields.
-      # `peers` is every service of the system, this one among them, by
-      # name, with its reach: what `{service.<name>.url}` can name.
-      #: (ServiceRecipe, Hash[String, untyped], ?Hash[String, String]) -> Array[Hash[Symbol, String]]
-      def self.service_gaps(service, conditions, peers = {})
+      # Each field of every service of `recipe` that names a renamed
+      # placeholder, each as the field, the name it writes, and the name it
+      # has now, service by service, the field named the way a gap's is. A
+      # name written twice in one field is one entry.
+      #: (Recipe) -> Array[Hash[Symbol, String]]
+      def self.renamed_placeholder_list(recipe)
+        named = recipe.services.size > 1
+        recipe.services.flat_map do |service|
+          service_fields(service).flat_map do |where, texts, _reach|
+            texts.flat_map { _1.scan(RENAMED_PLACEHOLDER).flatten }.uniq.map do |was|
+              { where: named ? "services.#{service.name}.#{where}" : where, was: was, now: RENAMED_PLACEHOLDERS.fetch(was) }
+            end
+          end
+        end
+      end
+
+      # One renamed placeholder as a sentence.
+      #: (Hash[Symbol, String]) -> String
+      def self.describe_renamed_placeholder(renamed) = "#{renamed[:where]} names {#{renamed[:was]}}, which is {#{renamed[:now]}} now"
+
+      # The edit that closes one renamed placeholder.
+      #: (Hash[Symbol, String], String) -> String
+      def self.renamed_placeholder_fix(renamed, file) = "Write {#{renamed[:now]}} in #{renamed[:where]} of #{file}, in place of {#{renamed[:was]}}."
+
+      # Every field of one service that holds text a placeholder can stand
+      # in, in the order the system would reach them: build, prepare,
+      # serve, lists, then env, each with the reach that decides what a
+      # placeholder there can name.
+      #: (ServiceRecipe) -> Array[[String, Array[String], String]]
+      def self.service_fields(service)
         kind = service.reach[:kind]
-        fields = [
+        [
           *service.build.each_with_index.map { |entry, i| ["build[#{i}]", entry[:command], "build"] },
           *service.prepare.each_with_index.map { |entry, i| ["prepare[#{i}]", entry[:command], kind] },
           *(kind == "serve" ? [["serve.command", words(service.reach[:serve][:command]), kind]] : []),
           # A lists command runs only in a system nukadoko serves.
           *(kind == "serve" ? service.lists.map { ["lists.#{_1[:kind]}", _1[:command], kind] } : []),
           *service.env.map { |key, value| ["env.#{key}", [value], kind] }
-        ] #: Array[[String, Array[String], String]]
-        fields.flat_map do |where, texts, reach|
+        ]
+      end
+
+      # One service's gaps, in the order the system reaches its fields.
+      # `peers` is every service of the system, this one among them, by
+      # name, with its reach: what `{service.<name>.url}` can name.
+      #: (ServiceRecipe, Hash[String, untyped], ?Hash[String, String]) -> Array[Hash[Symbol, String]]
+      def self.service_gaps(service, conditions, peers = {})
+        service_fields(service).flat_map do |where, texts, reach|
           texts.flat_map { _1.scan(PLACEHOLDER).flatten }.uniq.filter_map do |name|
             why = absence(name, reach, conditions, peers)
             { where: where, name: name, why: why } if why
@@ -512,6 +552,12 @@ module Nukadoko
           result
         end
         begin
+          # A field that still writes a placeholder of an earlier release
+          # has no gap, since nukadoko fills no such name, so the program
+          # would be handed those characters as they stand.
+          old = Program.renamed_placeholder_list(recipe).first
+          raise StartError, Program.describe_renamed_placeholder(old) if old
+
           gap = Program.placeholder_gap_list(recipe).first
           raise StartError, "#{gap[:where]} names {#{gap[:name]}}, which has no value here: #{gap[:why]}" if gap
 

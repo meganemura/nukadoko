@@ -80,3 +80,14 @@ Feature: a system goes through the program's phases in order
       error program-placeholder-unfilled nukadoko.config.* system default: env.SITE names {url}, which has no value here: this system has neither serve nor url
       warning scenario-without-then features/note.feature:3 Scenario "a note" has no Then step, so it passes whenever its steps run without an error, and no step checks an outcome.
       """
+
+  Scenario: a placeholder an earlier release named is a check error
+    Given the project "renamed-placeholder"
+    When nuka runs "check --json"
+    Then it exits with 1
+    And the check reports
+      """
+      error program-placeholder-renamed nukadoko.config.* system default: build[0] names {world}, which is {system} now
+      error program-placeholder-renamed nukadoko.config.* system default: env.DATA_DIR names {world}, which is {system} now
+      warning scenario-without-then features/note.feature:3 Scenario "a note" has no Then step, so it passes whenever its steps run without an error, and no step checks an outcome.
+      """

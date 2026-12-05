@@ -181,4 +181,28 @@ class ProgramPropertiesTest < Minitest::Test
       assert_match(/must not hold a user or a password/, P.url_problem("https://user:pw@#{host}/").to_s)
     end
   end
+
+  # The one name an earlier release filled. {world} matches no placeholder
+  # nukadoko knows, so it has no gap: nothing would report it, and the
+  # program would be handed the characters as they stand.
+  def test_a_renamed_placeholder_is_left_in_the_text_and_has_no_gap
+    assert_equal "{world}", P.filled("{world}", NAMES.to_h { [_1, "v"] }, {})
+    assert_empty P.placeholder_gaps(recipe(env: { "DATA_DIR" => "{world}" }, reach: { kind: "serve", serve: { command: "ruby app.rb" } }))
+  end
+
+  def test_a_renamed_placeholder_names_every_field_that_writes_one_once
+    one = recipe(build: [["sh", "-c", "echo {world} {world}"]], env: { "DATA_DIR" => "{world}" })
+    assert_equal [{ where: "build[0]", was: "world", now: "system" }, { where: "env.DATA_DIR", was: "world", now: "system" }],
+                 P.renamed_placeholder_list(one)
+    assert_equal "build[0] names {world}, which is {system} now", P.describe_renamed_placeholder(P.renamed_placeholder_list(one).first)
+    assert_equal "Write {system} in env.DATA_DIR of nukadoko.program.rb, in place of {world}.",
+                 P.renamed_placeholder_fix(P.renamed_placeholder_list(one).last, "nukadoko.program.rb")
+
+    billing = Nukadoko::Engine::ServiceRecipe.new(name: "billing", root: ".", build: [], prepare: [], reach: { kind: "none" },
+                                                  env: { "HOME_DIR" => "{world}" }, lists: [])
+    two = Nukadoko::Engine::Recipe.new(services: one.services + [billing], primary: "main", setup: nil, conditions: {}, steps_reach: "any")
+    assert_equal ["services.main.build[0]", "services.main.env.DATA_DIR", "services.billing.env.HOME_DIR"],
+                 P.renamed_placeholder_list(two).map { _1[:where] }
+    assert_empty P.renamed_placeholder_list(recipe(env: { "DATA_DIR" => "{dir}" }))
+  end
 end

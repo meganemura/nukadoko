@@ -1080,6 +1080,16 @@ module Nukadoko
       rescue Engine::Refusal
         []
       end
+      # The one old name nukadoko can still see in a config, reported
+      # before the gaps: a field that names it has no gap at all, since
+      # the name is not one nukadoko fills.
+      renamed = environments.flat_map do |environment|
+        Engine::Program.renamed_placeholder_list(program.recipe(environment)).map do |old|
+          Engine::Finding.new("error", "program-placeholder-renamed", Engine::CONFIG, nil, nil,
+                              "system #{environment.name}: #{Engine::Program.describe_renamed_placeholder(old)}",
+                              Engine::Program.renamed_placeholder_fix(old, Engine::CONFIG), nil)
+        end
+      end
       gaps = environments.flat_map do |environment|
         Engine::Program.placeholder_gap_list(program.recipe(environment)).map do |gap|
           text = "#{gap[:where]} names {#{gap[:name]}}, which has no value here: #{gap[:why]}"
@@ -1095,7 +1105,7 @@ module Nukadoko
         Engine::Finding.new("error", "program-service-root-missing", Engine::CONFIG, nil, nil, Engine::Program.describe_missing_service_root(missing),
                             Engine::Program.missing_service_root_fix(missing, Engine::CONFIG), nil)
       end
-      gaps + rootless
+      renamed + gaps + rootless
     end
 
     #: (Engine::Refusal) -> Integer

@@ -378,6 +378,12 @@ const CHECK_CODES = {
     severity: "error",
     fix: "Install the package that the message names in the project, at the version that the message names.",
   },
+  "program-placeholder-renamed": {
+    description:
+      "A command or an env value in the program in nukadoko.config.ts names {world}, the placeholder that is {system} now. Nothing fills a name nukadoko does not know, so the program would be handed those characters as they stand.",
+    severity: "error",
+    fix: "Write {system} in the field the message names, in place of {world}.",
+  },
   "program-placeholder-unfilled": {
     description:
       "A command or an env value in the program in nukadoko.config.ts names a placeholder a system that nuka run with the same --env flags would start has no value for: {port} or {url} in a system with neither serve nor url, {condition.<name>} in one whose environment does not declare that condition, or anything but {root} in a build command.",

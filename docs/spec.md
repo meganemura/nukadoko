@@ -3894,6 +3894,12 @@ start, before any `build`, `prepare`, or version probe runs, so a
 `build` shared by a later system does not run either.
 Any other text in braces stays as written, so a JSON value or a shell
 brace in a command needs no escape.
+`{world}` is the one exception, because it is what `{system}` was called
+before: a field that writes it is refused by name with its own code,
+`program-placeholder-renamed`, whose fix names the field and `{system}`.
+`nuka check` reports it, and `nuka run` and `nuka do` refuse with it,
+ahead of every gap, since a renamed name is no gap at all: nothing fills
+it, so the program would be handed those characters as they stand.
 
 `{condition.<name>}` is how a program reads the switch its environment
 declares, so the switch the program runs with and the side a cell counts

@@ -263,7 +263,9 @@ takes `policy: "read-only"`, which fails every step that declares it
 mutates, and `version:`, a lambda whose String goes into run.json and
 every record as `target_version`. A placeholder a system has no value for
 (`{port}` in a system with neither `serve` nor `url`, anything but
-`{root}` in `build`) is `program-placeholder-unfilled` in `nuka check`.
+`{root}` in `build`) is `program-placeholder-unfilled` in `nuka check`,
+and `{world}`, what `{system}` was called before, is
+`program-placeholder-renamed`.
 
 A served system whose program names `{events}` gets an empty file outside
 the run directory, which the program appends its execution events to.

@@ -1,0 +1,4 @@
+{
+  "build": [["sh", "-c", "echo {world} > system.txt"]],
+  "env": { "DATA_DIR": "{world}" }
+}

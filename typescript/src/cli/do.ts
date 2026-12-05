@@ -18,7 +18,7 @@ import { recordedEventsProducer } from "./recorded-events.js";
 import path from "node:path";
 import { CONFIG_FILE_NAME, loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
-import { conditionOutsideEnvironmentsFix, placeholderRefusal } from "../program/placeholders.js";
+import { conditionOutsideEnvironmentsFix, placeholderRefusal, renamedPlaceholderRefusal } from "../program/placeholders.js";
 import { shellWord } from "../shell/shell-word.js";
 import { createSystemStarter, serviceRootRefusal, type StartedSystem, type SystemStep } from "../program/system.js";
 import { projectRelativeText } from "../run/base-run.js";
@@ -198,6 +198,8 @@ export async function runDo(options: RunDoOptions): Promise<number> {
   }
   // Refused before anything runs, as `nuka run` refuses it (src/cli/run.ts).
   const environments = program?.environments ?? {};
+  const renamed = resolvedEnv.program === null ? undefined : renamedPlaceholderRefusal([{ name: resolvedEnv.name, recipe: resolvedEnv.program }], programFile);
+  if (renamed !== undefined) return refuse(sinks, new Error(renamed.message), "program-placeholder-renamed", { fix: renamed.fix });
   const unfilled =
     resolvedEnv.program === null ? undefined : placeholderRefusal([{ name: resolvedEnv.name, recipe: resolvedEnv.program }], programFile, environments);
   if (unfilled !== undefined) {

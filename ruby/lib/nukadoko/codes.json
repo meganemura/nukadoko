@@ -701,6 +701,12 @@
     "description": "nuka do found lines of the program's log that carry the step's trace id and arrived after the step ended, when the system stopped. They are in program-log-late.<service>.txt beside the step record, and are not in its observed.program_log.",
     "fix": "No change is necessary. When it happens on every call, the program may buffer its output on a pipe; if so, set STDOUT.sync = true in Ruby, or PYTHONUNBUFFERED=1 for Python."
   },
+  "program-placeholder-renamed": {
+    "severity": "error",
+    "source": "check",
+    "description": "A command or an env value in the program in nukadoko.config.ts names {world}, the placeholder that is {system} now. Nothing fills a name nukadoko does not know, so the program would be handed those characters as they stand.",
+    "fix": "Write {system} in the field the message names, in place of {world}."
+  },
   "program-placeholder-unfilled": {
     "severity": "error",
     "source": "check",

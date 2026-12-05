@@ -162,14 +162,30 @@ function conditionAbsence(name: string, conditions: Conditions | undefined): str
   return `its environment declares no condition "${name}" under conditions`;
 }
 
-/** Each field of one service, and each placeholder it names, that its
- * system has no value for, in the order the system would reach them: build,
- * prepare, serve, lists, then env. A placeholder named twice in one field
- * is one gap. A `lists` command runs only in a system nukadoko serves, so
+/** One service's own recipe, as a walk over its fields reads it. */
+type ServiceFieldsOf = Pick<ServiceRecipe, "build" | "prepare" | "reach" | "env"> & {
+  readonly lists?: ServiceRecipe["lists"] | undefined;
+};
+
+/** Every field of one service that holds text a placeholder can stand in,
+ * in the order the system would reach them: build, prepare, serve, lists,
+ * then env. A `lists` command runs only in a system nukadoko serves, so
  * only a served system's are read. */
+function serviceFields(recipe: ServiceFieldsOf): { readonly where: string; readonly texts: readonly string[]; readonly reach: ServiceRecipe["reach"]["kind"] | "build" }[] {
+  return [
+    ...recipe.build.map(({ command }, index) => ({ where: `build[${index}]`, texts: commandWords(command), reach: "build" as const })),
+    ...recipe.prepare.map(({ command }, index) => ({ where: `prepare[${index}]`, texts: commandWords(command), reach: recipe.reach.kind })),
+    ...(recipe.reach.kind === "serve" ? [{ where: "serve.command", texts: commandWords(recipe.reach.serve.command), reach: recipe.reach.kind }] : []),
+    ...(recipe.reach.kind === "serve" ? (recipe.lists ?? []).map(({ kind, command }) => ({ where: `lists.${kind}`, texts: commandWords(command), reach: recipe.reach.kind })) : []),
+    ...Object.entries(recipe.env).map(([key, value]) => ({ where: `env.${key}`, texts: [value], reach: recipe.reach.kind })),
+  ];
+}
+
+/** Each field of one service, and each placeholder it names, that its
+ * system has no value for, in the order the system would reach them. A
+ * placeholder named twice in one field is one gap. */
 export function placeholderGaps(
-  recipe: Pick<ServiceRecipe, "build" | "prepare" | "reach" | "env"> & {
-    readonly lists?: ServiceRecipe["lists"] | undefined;
+  recipe: ServiceFieldsOf & {
     readonly conditions?: Conditions | undefined;
     /** Every service of the system, this one among them, by name, with
      * its reach: what `{service.<name>.url}` can name. */
@@ -177,13 +193,7 @@ export function placeholderGaps(
   },
 ): PlaceholderGap[] {
   const peers = recipe.peers ?? new Map<string, ProgramReach["kind"]>();
-  const fields: { readonly where: string; readonly texts: readonly string[]; readonly reach: ServiceRecipe["reach"]["kind"] | "build" }[] = [
-    ...recipe.build.map(({ command }, index) => ({ where: `build[${index}]`, texts: commandWords(command), reach: "build" as const })),
-    ...recipe.prepare.map(({ command }, index) => ({ where: `prepare[${index}]`, texts: commandWords(command), reach: recipe.reach.kind })),
-    ...(recipe.reach.kind === "serve" ? [{ where: "serve.command", texts: commandWords(recipe.reach.serve.command), reach: recipe.reach.kind }] : []),
-    ...(recipe.reach.kind === "serve" ? (recipe.lists ?? []).map(({ kind, command }) => ({ where: `lists.${kind}`, texts: commandWords(command), reach: recipe.reach.kind })) : []),
-    ...Object.entries(recipe.env).map(([key, value]) => ({ where: `env.${key}`, texts: [value], reach: recipe.reach.kind })),
-  ];
+  const fields = serviceFields(recipe);
   const gaps: PlaceholderGap[] = [];
   for (const field of fields) {
     const seen = new Set<PlaceholderName>();
@@ -217,6 +227,74 @@ export function recipeGaps(recipe: Pick<ProgramRecipe, "services" | "conditions"
   return recipe.services.flatMap((service) =>
     placeholderGaps({ ...service, conditions: recipe.conditions, peers }).map((gap) => (named ? { ...gap, where: `services.${service.name}.${gap.where}` } : gap)),
   );
+}
+
+/** The placeholders an earlier release named differently, each old name
+ * with the name it carries now. `{world}` became `{system}` when one pass
+ * of a run against one program stopped sharing a word with the compat
+ * World. Nothing fills a name nukadoko does not know, so a config that
+ * still writes the old one would hand its program those characters as
+ * they stand, and a run against the wrong directory looks like a defect
+ * of the program: it is refused by name instead. */
+export const RENAMED_PLACEHOLDERS: Readonly<Record<string, (typeof PLACEHOLDER_NAMES)[number]>> = { world: "system" };
+
+const RENAMED_PLACEHOLDER = new RegExp(`\\{(${Object.keys(RENAMED_PLACEHOLDERS).join("|")})\\}`, "g");
+
+/** One field of a service that names a placeholder a release renamed. */
+export interface RenamedPlaceholder {
+  /** The field, as a message names it, the way a gap's `where` is. */
+  readonly where: string;
+  /** The name the field writes, and the name it has now. */
+  readonly was: string;
+  readonly now: string;
+}
+
+/** Each field of every service of `recipe` that names a renamed
+ * placeholder, service by service, `where` naming the service the way a
+ * gap's does. A name written twice in one field is one entry. */
+export function recipeRenamedPlaceholders(recipe: Pick<ProgramRecipe, "services">): RenamedPlaceholder[] {
+  const named = recipe.services.length > 1;
+  return recipe.services.flatMap((service) =>
+    serviceFields(service).flatMap((field) => {
+      const seen = new Set<string>();
+      return field.texts.flatMap((text) =>
+        [...text.matchAll(RENAMED_PLACEHOLDER)].flatMap((match) => {
+          const was = match[1] as string;
+          if (seen.has(was)) return [];
+          seen.add(was);
+          const where = named ? `services.${service.name}.${field.where}` : field.where;
+          return [{ where, was, now: RENAMED_PLACEHOLDERS[was] as string }];
+        }),
+      );
+    }),
+  );
+}
+
+/** One renamed placeholder as a sentence: `env.DATA_DIR names {world},
+ * which is {system} now`. */
+export function describeRenamedPlaceholder(renamed: RenamedPlaceholder): string {
+  return `${renamed.where} names {${renamed.was}}, which is {${renamed.now}} now`;
+}
+
+/** The refusal for the systems a command is about to start when one of
+ * them names a renamed placeholder: every one in one message, and the
+ * edit for the first. `undefined` when none does. */
+export function renamedPlaceholderRefusal(
+  systems: readonly { readonly name: string; readonly recipe: Pick<ProgramRecipe, "services"> }[],
+  programFile: string,
+): { readonly message: string; readonly fix: string } | undefined {
+  const all = systems.flatMap((system) => recipeRenamedPlaceholders(system.recipe).map((renamed) => ({ system: system.name, renamed })));
+  const first = all[0];
+  if (first === undefined) return undefined;
+  return {
+    message: `${all.map(({ system, renamed }) => `system ${system}: ${describeRenamedPlaceholder(renamed)}`).join("; ")}; nothing ran`,
+    fix: renamedPlaceholderFix(first.renamed, programFile),
+  };
+}
+
+/** The edit that closes one renamed placeholder. */
+export function renamedPlaceholderFix(renamed: RenamedPlaceholder, programFile: string): string {
+  return `Write {${renamed.now}} in ${renamed.where} of ${programFile}, in place of {${renamed.was}}.`;
 }
 
 /** Whether a gap's field is a build command, whichever service it is of. */

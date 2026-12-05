@@ -108,6 +108,16 @@ module Nukadoko
       # runs a command, so two that call each other need no order.
       PLACEHOLDER: ::Regexp
 
+      # The placeholders an earlier release named differently, each old
+      # name with the name it carries now. `{world}` became `{system}` when
+      # one pass of a run against one program stopped sharing a word with
+      # the compat World. Nothing fills a name nukadoko does not know, so a
+      # config that still writes the old one would hand its program those
+      # characters as they stand: it is refused by name instead.
+      RENAMED_PLACEHOLDERS: untyped
+
+      RENAMED_PLACEHOLDER: ::Regexp
+
       # The name of the one service of a program that writes no services.
       MAIN_SERVICE: ::String
 
@@ -202,6 +212,28 @@ module Nukadoko
       # the field alone.
       # : (Recipe) -> Array[Hash[Symbol, String]]
       def self.placeholder_gap_list: (Recipe) -> Array[Hash[Symbol, String]]
+
+      # Each field of every service of `recipe` that names a renamed
+      # placeholder, each as the field, the name it writes, and the name it
+      # has now, service by service, the field named the way a gap's is. A
+      # name written twice in one field is one entry.
+      # : (Recipe) -> Array[Hash[Symbol, String]]
+      def self.renamed_placeholder_list: (Recipe) -> Array[Hash[Symbol, String]]
+
+      # One renamed placeholder as a sentence.
+      # : (Hash[Symbol, String]) -> String
+      def self.describe_renamed_placeholder: (Hash[Symbol, String]) -> String
+
+      # The edit that closes one renamed placeholder.
+      # : (Hash[Symbol, String], String) -> String
+      def self.renamed_placeholder_fix: (Hash[Symbol, String], String) -> String
+
+      # Every field of one service that holds text a placeholder can stand
+      # in, in the order the system would reach them: build, prepare,
+      # serve, lists, then env, each with the reach that decides what a
+      # placeholder there can name.
+      # : (ServiceRecipe) -> Array[[String, Array[String], String]]
+      def self.service_fields: (ServiceRecipe) -> Array[[ String, Array[String], String ]]
 
       # One service's gaps, in the order the system reaches its fields.
       # `peers` is every service of the system, this one among them, by

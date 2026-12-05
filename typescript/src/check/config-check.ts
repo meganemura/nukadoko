@@ -7,7 +7,7 @@ import { CONFIG_FILE_NAME, resolveConfigFileName } from "../config/load-config.j
 import type { LoadedProgram } from "../config/load-program.js";
 import type { NukadokoConfig } from "../config/schema.js";
 import { systemsToStart } from "../environment/resolve-environment.js";
-import { describePlaceholderGap, placeholderGapFix, recipeGaps } from "../program/placeholders.js";
+import { describePlaceholderGap, describeRenamedPlaceholder, placeholderGapFix, recipeGaps, recipeRenamedPlaceholders, renamedPlaceholderFix } from "../program/placeholders.js";
 import { describeMissingServiceRoot, missingServiceRootFix, missingServiceRoots } from "../program/system.js";
 import { classifyEnvFiles } from "../secrets/classify-env-files.js";
 import { MIN_REDACTABLE_LENGTH } from "../secrets/types.js";
@@ -184,6 +184,17 @@ export async function checkConfig(
   if (program !== null) {
     const systems = systemsToStart(program.program, envs);
     for (const system of systems) {
+      // The one old name nukadoko can still see in a config, reported
+      // before the gaps: a field that names it has no gap at all, since
+      // the name is not one nukadoko fills.
+      for (const renamed of recipeRenamedPlaceholders(system.recipe)) {
+        errors.push({
+          code: "program-placeholder-renamed",
+          message: `system ${system.name}: ${describeRenamedPlaceholder(renamed)}`,
+          file: programFile,
+          fix: renamedPlaceholderFix(renamed, programFile),
+        });
+      }
       for (const gap of recipeGaps(system.recipe)) {
         errors.push({
           code: "program-placeholder-unfilled",

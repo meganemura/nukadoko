@@ -9,6 +9,9 @@ import {
   placeholderGapFix,
   placeholderGaps,
   placeholderRefusal,
+  recipeRenamedPlaceholders,
+  renamedPlaceholderRefusal,
+  describeRenamedPlaceholder,
   type PlaceholderName,
   type PlaceholderValues,
 } from "../src/program/placeholders.js";
@@ -281,5 +284,39 @@ describe("{service.<name>.url} and {service.<name>.port}", () => {
         'system default: services.shop.env.MAIL names {service.mail.url}, which has no value here: the program has no service "mail" (its services are shop, billing); nothing ran',
     );
     expect(refusal?.fix).toBe("Remove {service.billing.url} from services.shop.env.BILLING_URL of nukadoko.config.ts, or name a service of system default that has serve or url.");
+  });
+});
+
+// The one name an earlier release filled. `{world}` matches no placeholder
+// nukadoko knows, so it has no gap: nothing would report it, and the
+// program would be handed the characters as they stand.
+describe("renamed placeholders", () => {
+  it("leaves a renamed name in the text, so nothing fills it", () => {
+    expect(fillPlaceholders("{world}", valuesFor("serve"))).toEqual({ text: "{world}" });
+    expect(placeholderGaps({ build: [], prepare: [], reach: reachOf("serve"), env: { DATA_DIR: "{world}" } })).toEqual([]);
+  });
+
+  it("names every field that writes one, the service among them, and reports a field once", () => {
+    const recipe = oneService({ build: [timed(["sh", "-c", "echo {world} {world}"])], prepare: [], reach: reachOf("serve"), env: { DATA_DIR: "{world}" } });
+    expect(recipeRenamedPlaceholders(recipe)).toEqual([
+      { where: "build[0]", was: "world", now: "system" },
+      { where: "env.DATA_DIR", was: "world", now: "system" },
+    ]);
+    expect(describeRenamedPlaceholder(recipeRenamedPlaceholders(recipe)[0]!)).toBe("build[0] names {world}, which is {system} now");
+
+    const two = {
+      ...recipe,
+      services: [recipe.services[0]!, { name: "billing", root: ".", lists: [], build: [], prepare: [], reach: reachOf("serve"), env: { HOME_DIR: "{world}" } }],
+    };
+    expect(recipeRenamedPlaceholders(two).map(({ where }) => where)).toEqual(["services.main.build[0]", "services.main.env.DATA_DIR", "services.billing.env.HOME_DIR"]);
+  });
+
+  it("refuses before anything runs, with the edit for the first one", () => {
+    const recipe = oneService({ build: [], prepare: [], reach: reachOf("serve"), env: { DATA_DIR: "{world}" } });
+    expect(renamedPlaceholderRefusal([{ name: "default", recipe }], "nukadoko.config.ts")).toEqual({
+      message: "system default: env.DATA_DIR names {world}, which is {system} now; nothing ran",
+      fix: "Write {system} in env.DATA_DIR of nukadoko.config.ts, in place of {world}.",
+    });
+    expect(renamedPlaceholderRefusal([{ name: "default", recipe: oneService({ build: [], prepare: [], reach: reachOf("serve"), env: {} }) }], "nukadoko.config.ts")).toBeUndefined();
   });
 });
