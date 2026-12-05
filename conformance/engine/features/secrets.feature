@@ -36,3 +36,39 @@ Feature: env files fill the env fixture, and what a secret source holds is redac
       {}
       """
     And stderr holds "token is {{secret.API_TOKEN}}"
+
+  Scenario: what the program prints reaches its log and each step's slice of it with the secret redacted
+    Given the project "secret-log"
+    When nuka runs "run --json"
+    Then it exits with 0
+    And no file under ".nukadoko" holds "sekrit123"
+    And one file named "program.log" under ".nukadoko" holds "GET /todos?api_key={{secret.API_KEY}}"
+    And one file named "program-log.txt" under ".nukadoko" holds "served GET /todos?api_key={{secret.API_KEY}}"
+    And one file named "program.log" under ".nukadoko" holds "seeded the admin with {{secret.WORLD_TOKEN}}"
+
+  Scenario: nuka do writes the program's output with the secret redacted too
+    Given the project "secret-log"
+    When nuka runs 'do ask-for-the-todos --args {}'
+    Then it exits with 0
+    And no file under ".nukadoko" holds "sekrit123"
+    And one file named "program-log.txt" under ".nukadoko" holds "GET /todos?api_key={{secret.API_KEY}}"
+
+  Scenario: a world whose prepare fails names its command with the world's token redacted
+    Given the project "secret-log"
+    When nuka runs "run --env broken --json"
+    Then it exits with 1
+    And the run.json at "worlds[0].commands[0].argv[2]" is
+      """
+      "echo seeding with {{secret.WORLD_TOKEN}}; exit 1"
+      """
+    And the run.json at "worlds[0].error" is
+      """
+      "prepare command sh -c 'echo seeding with {{secret.WORLD_TOKEN}}; exit 1' exited with code 1"
+      """
+
+  Scenario: what setup prints reaches stderr and the program's log with the world's token redacted
+    Given the project "secret-setup"
+    When nuka runs "run"
+    Then it exits with 0
+    And stderr holds "seeded the admin with {{secret.WORLD_TOKEN}}"
+    And one file named "program.log" under ".nukadoko" holds "seeded the admin with {{secret.WORLD_TOKEN}}"

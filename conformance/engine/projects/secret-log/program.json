@@ -1,0 +1,8 @@
+{
+  "serve": { "command": "node server.mjs {port}", "ready": "/up" },
+  "prepare": [["sh", "-c", "echo seeded the admin with {token}"]],
+  "environments": {
+    "default": { "envFiles": ["local.env"] },
+    "broken": { "prepare": [["sh", "-c", "echo seeding with {token}; exit 1"]] }
+  }
+}
