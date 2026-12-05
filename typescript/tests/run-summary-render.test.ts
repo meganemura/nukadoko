@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
-import type { RunDocument, RunScenario, RunStep, RunWorld } from "../src/record/run-result.js";
+import type { RunDocument, RunScenario, RunService, RunStep, RunWorld } from "../src/record/run-result.js";
 import type { UnmeasuredEntry } from "../src/record/types.js";
 import { renderRunSummary } from "../src/run/run-summary.js";
 import { buildTable, executionOutcome, type SelectedCriterion } from "../src/run/verdict-table.js";
@@ -438,14 +438,15 @@ describe("renderRunSummary", () => {
   });
 
   it("names a world whose program did not start, with its log, and a hook failure beside it", () => {
-    const unstarted = { ...world("default", "http://localhost:41563"), log: "worlds/default/program.log", error: "serve command node app/server.mjs exited with code 4" };
+    const error = "serve command node app/server.mjs exited with code 4";
+    const unstarted = { ...world("default", "http://localhost:41563", { log: "worlds/default/main/program.log", error }), error };
     const failedStart = { severity: "failed" as const, code: "program-start-failed", message: "the program did not start for world default" };
     const headline = (findings: RunDocument["findings"]): string =>
       renderRunSummary(run({ verdict: "failed", run_dir: ".nukadoko/runs/run-1", worlds: [unstarted], findings, scenarios: [] })).split("\n")[3]!;
 
     expect(headline([failedStart])).toBe(
       "No scenario that ran failed, but the run did. The program did not start for world default (`program-start-failed`), so no scenario ran there; " +
-        "its log is `.nukadoko/runs/run-1/worlds/default/program.log`. The findings below say why.",
+        "its log is `.nukadoko/runs/run-1/worlds/default/main/program.log`. The findings below say why.",
     );
     expect(headline([failedStart, { severity: "failed", code: "hook-failed", message: "AfterAll: x" }])).toContain(
       "A BeforeAll or AfterAll hook, or a worker that wrote no scenario, also failed outside every scenario. The findings below say why.",
@@ -749,9 +750,10 @@ describe("renderRunSummary", () => {
 
 });
 
-// A world record as `nuka run` writes it.
-function world(name: string, url: string | null): RunWorld {
-  return { name, tree: "head", url, commands: [], timings: {}, log: null, error: null };
+// A world record of one service as `nuka run` writes it, `own` the
+// service's own fields.
+function world(name: string, url: string | null, own: Partial<RunService> = {}): RunWorld {
+  return { name, tree: "head", primary: "main", url, error: null, timings: {}, services: [{ name: "main", code: "tree", root: ".", url, commands: [], timings: {}, log: null, error: null, ...own }] };
 }
 
 const NO_TRACE_IDS = "carries no trace ids";
@@ -770,11 +772,11 @@ describe("the program log lines of the summary", () => {
           { name: "quiet", target_version: null, base_url: "http://localhost:41875" },
         ],
         worlds: [
-          { ...world("default", "http://localhost:41873"), program_log: { stamped: 4, lines: 7, late: 2, tagged: 9 } },
-          { ...world("untagged", "http://localhost:41874"), program_log: { stamped: 4, lines: 0, late: 0, tagged: 0 } },
-          { ...world("buffered", "http://localhost:41876"), program_log: { stamped: 4, lines: 0, late: 8, tagged: 8 } },
-          { ...world("staging", "https://staging.example.test"), program_log: null },
-          { ...world("quiet", "http://localhost:41875"), program_log: { stamped: 0, lines: 0, late: 0, tagged: 0 } },
+          world("default", "http://localhost:41873", { program_log: { stamped: 4, lines: 7, late: 2, tagged: 9 } }),
+          world("untagged", "http://localhost:41874", { program_log: { stamped: 4, lines: 0, late: 0, tagged: 0 } }),
+          world("buffered", "http://localhost:41876", { program_log: { stamped: 4, lines: 0, late: 8, tagged: 8 } }),
+          world("staging", "https://staging.example.test", { program_log: null }),
+          world("quiet", "http://localhost:41875", { program_log: { stamped: 0, lines: 0, late: 0, tagged: 0 } }),
         ],
       }),
     );
@@ -798,7 +800,7 @@ describe("the program log lines of the summary", () => {
       // Hooks' lines carry the world's trace ids too.
       const tagged = lines + late + tc.draw(gs.integers({ minValue: 0, maxValue: 2 }));
       const stamped = tc.draw(gs.integers({ minValue: 0, maxValue: 4 }));
-      const markdown = renderRunSummary(run({ worlds: [{ ...world("default", "http://localhost:1"), program_log: { stamped, lines, late, tagged } }] }));
+      const markdown = renderRunSummary(run({ worlds: [world("default", "http://localhost:1", { program_log: { stamped, lines, late, tagged } })] }));
       expect(markdown.includes(NO_TRACE_IDS)).toBe(stamped > 0 && tagged === 0);
       // A head world's late lines are each step's own entry, so the world
       // counts them only when none came in time.
@@ -836,11 +838,11 @@ describe("the execution events lines of the summary", () => {
     const markdown = renderRunSummary(
       run({
         worlds: [
-          { ...world("default", "http://localhost:41873"), events: counts },
-          { ...world("silent", "http://localhost:41874"), events: { ...counts, file: "worlds/silent/events.jsonl", lines: 0, owned: 0, unowned: 0 } },
-          { ...world("busy", "http://localhost:41875"), events: { ...counts, file: null, late: 3, unreadable: 1, undefined_kinds: { queue: 2, cache: 1 } } },
-          { ...world("staging", "https://staging.example.test"), events: null },
-          { ...world("plain", "http://localhost:41876") },
+          world("default", "http://localhost:41873", { events: counts }),
+          world("silent", "http://localhost:41874", { events: { ...counts, file: "worlds/silent/events.jsonl", lines: 0, owned: 0, unowned: 0 } }),
+          world("busy", "http://localhost:41875", { events: { ...counts, file: null, late: 3, unreadable: 1, undefined_kinds: { queue: 2, cache: 1 } } }),
+          world("staging", "https://staging.example.test", { events: null }),
+          world("plain", "http://localhost:41876"),
         ],
       }),
     );
@@ -880,8 +882,8 @@ describe("the execution events lines of the summary", () => {
     const markdown = renderRunSummary(
       run({
         worlds: [
-          { ...world("default", "http://localhost:41873"), events: { ...counts, late: 2 } },
-          { ...world("default", "http://localhost:41874"), tree: "base", events: { ...counts, late: 3 }, program_log: { stamped: 4, lines: 2, late: 1, tagged: 3 } },
+          world("default", "http://localhost:41873", { events: { ...counts, late: 2 } }),
+          { ...world("default", "http://localhost:41874", { events: { ...counts, late: 3 }, program_log: { stamped: 4, lines: 2, late: 1, tagged: 3 } }), tree: "base" },
         ],
       }),
     );

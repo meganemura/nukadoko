@@ -124,11 +124,11 @@ describe("trace context and the program's log", () => {
     expect(pageStep.observed.program_log).toEqual({ trace_id: traceOf(pageStep), lines: 2, file: "program-log.txt", stamped: 2 });
 
     // The caller's own traceparent reached the program as it was.
-    const programLog = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "program.log"), "utf8");
+    const programLog = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "program.log"), "utf8");
     expect(programLog).toContain(`[${OWN_TRACEPARENT}] GET /own`);
 
     const run = latestRunJson(rootDir);
-    expect(run.worlds[0].program_log).toEqual({ stamped: 6, lines: 6, late: 0, tagged: 6 });
+    expect(run.worlds[0].services[0].program_log).toEqual({ stamped: 6, lines: 6, late: 0, tagged: 6 });
     expect(run.scenarios[0].steps.map((step: { observed: { program_log: unknown } }) => step.observed.program_log)).toEqual([
       fetchStep.observed.program_log,
       nodeStep.observed.program_log,
@@ -157,7 +157,7 @@ describe("trace context and the program's log", () => {
     const { exitCode } = await cli(rootDir, ["run"]);
 
     expect(exitCode).toBe(0);
-    const lines = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "program.log"), "utf8").split("\n");
+    const lines = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "program.log"), "utf8").split("\n");
     const tagged = (where: string): string[] =>
       lines.flatMap((line) => {
         const match = /^\[00-([0-9a-f]{32})-[0-9a-f]{16}-01\] GET \/(.+)$/.exec(line);
@@ -192,7 +192,7 @@ describe("trace context and the program's log", () => {
       return TRACEPARENT.exec(slice[0]!.slice(1, slice[0]!.indexOf("]")))?.[1];
     });
     expect(new Set(traces).size).toBe(2);
-    expect(latestRunJson(rootDir).worlds[0].program_log).toEqual({ stamped: 12, lines: 12, late: 0, tagged: 12 });
+    expect(latestRunJson(rootDir).worlds[0].services[0].program_log).toEqual({ stamped: 12, lines: 12, late: 0, tagged: 12 });
   });
 
   it("leaves a step's slice empty when the program does not tag its lines", async () => {
@@ -204,7 +204,7 @@ describe("trace context and the program's log", () => {
     expect(existsSync(path.join(fetchStep.dir, "program-log.txt"))).toBe(false);
     const run = latestRunJson(rootDir);
     // The trace-only line of the request step is still that step's.
-    expect(run.worlds[0].program_log).toEqual({ stamped: 6, lines: 1, late: 0, tagged: 1 });
+    expect(run.worlds[0].services[0].program_log).toEqual({ stamped: 6, lines: 1, late: 0, tagged: 1 });
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8");
     expect(summary).not.toContain("unrecorded-log");
   });
@@ -216,7 +216,7 @@ describe("trace context and the program's log", () => {
     const { exitCode } = await cli(rootDir, ["run", "--env", "untagged"]);
 
     expect(exitCode).toBe(0);
-    expect(latestRunJson(rootDir).worlds[0].program_log).toEqual({ stamped: 4, lines: 0, late: 0, tagged: 0 });
+    expect(latestRunJson(rootDir).worlds[0].services[0].program_log).toEqual({ stamped: 4, lines: 0, late: 0, tagged: 0 });
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8");
     expect(summary).toContain(
       "- **The program's log** (`unrecorded-log`, 1): what of it no step's record holds\n" +
@@ -272,7 +272,7 @@ describe("a world at a URL nukadoko did not start", () => {
     const requestStep = only(stepsByName(rootDir).get("request-program"));
     expect(requestStep.observed.program_log).toBeNull();
     const run = latestRunJson(rootDir);
-    expect(run.worlds[0].program_log).toBeNull();
+    expect(run.worlds[0].services[0].program_log).toBeNull();
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8");
     expect(summary).toContain(
       "- **The program's log** (`unrecorded-log`, 1): what of it no step's record holds\n" +

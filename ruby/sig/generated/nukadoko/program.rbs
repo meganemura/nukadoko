@@ -25,11 +25,18 @@ module Nukadoko
       def members: () -> [ :name, :conditions, :env, :env_files ]
     end
 
-    # One environment's program, its layer over the top level applied and
-    # each limit filled. `reach` is how the world reaches its program:
-    # `{ kind: "serve", serve: }`, `{ kind: "url", url:, timeout_ms: }`, or
-    # `{ kind: "none" }`.
-    class Recipe < Data
+    # One service of a world, its environment's layer applied and each
+    # limit filled. `code` is where its code is: `{ kind: "tree", path: }`
+    # (relative to the tree's root), `{ kind: "checkout", path: }`
+    # (absolute), or `{ kind: "external" }`. `reach` is how the world
+    # reaches it: `{ kind: "serve", serve: }`, `{ kind: "url", url:,
+    # timeout_ms: }`, or `{ kind: "none" }`. `env` is the program's env with
+    # the service's own over it, its placeholders not yet filled.
+    class ServiceRecipe < Data
+      attr_reader name(): String
+
+      attr_reader code(): Hash[Symbol, untyped]
+
       attr_reader build(): Array[Hash[Symbol, untyped]]
 
       attr_reader prepare(): Array[Hash[Symbol, untyped]]
@@ -38,18 +45,40 @@ module Nukadoko
 
       attr_reader env(): Hash[String, String]
 
+      attr_reader lists(): Array[Hash[Symbol, untyped]]
+
+      def self.new: (String name, Hash[Symbol, untyped] code, Array[Hash[Symbol, untyped]] build, Array[Hash[Symbol, untyped]] prepare, Hash[Symbol, untyped] reach, Hash[String, String] env, Array[Hash[Symbol, untyped]] lists) -> instance
+                  | (name: String, code: Hash[Symbol, untyped], build: Array[Hash[Symbol, untyped]], prepare: Array[Hash[Symbol, untyped]], reach: Hash[Symbol, untyped], env: Hash[String, String], lists: Array[Hash[Symbol, untyped]]) -> instance
+
+      def self.members: () -> [ :name, :code, :build, :prepare, :reach, :env, :lists ]
+
+      def members: () -> [ :name, :code, :build, :prepare, :reach, :env, :lists ]
+    end
+
+    # One environment's program, its layer over the top level applied:
+    # its services in the program's order, the one the steps reach, and
+    # what the world runs once.
+    class Recipe < Data
+      attr_reader services(): Array[ServiceRecipe]
+
+      attr_reader primary(): String
+
       attr_reader setup(): Hash[Symbol, untyped]?
 
       attr_reader conditions(): Hash[String, untyped]
 
-      attr_reader lists(): Array[Hash[Symbol, untyped]]
+      def self.new: (Array[ServiceRecipe] services, String primary, Hash[Symbol, untyped]? setup, Hash[String, untyped] conditions) -> instance
+                  | (services: Array[ServiceRecipe], primary: String, setup: Hash[Symbol, untyped]?, conditions: Hash[String, untyped]) -> instance
 
-      def self.new: (Array[Hash[Symbol, untyped]] build, Array[Hash[Symbol, untyped]] prepare, Hash[Symbol, untyped] reach, Hash[String, String] env, Hash[Symbol, untyped]? setup, Hash[String, untyped] conditions, Array[Hash[Symbol, untyped]] lists) -> instance
-                  | (build: Array[Hash[Symbol, untyped]], prepare: Array[Hash[Symbol, untyped]], reach: Hash[Symbol, untyped], env: Hash[String, String], setup: Hash[Symbol, untyped]?, conditions: Hash[String, untyped], lists: Array[Hash[Symbol, untyped]]) -> instance
+      def self.members: () -> [ :services, :primary, :setup, :conditions ]
 
-      def self.members: () -> [ :build, :prepare, :reach, :env, :setup, :conditions, :lists ]
+      def members: () -> [ :services, :primary, :setup, :conditions ]
+    end
 
-      def members: () -> [ :build, :prepare, :reach, :env, :setup, :conditions, :lists ]
+    class Recipe
+      # The service the steps reach.
+      # : () -> ServiceRecipe
+      def primary_service: () -> ServiceRecipe
     end
 
     class Program
@@ -71,6 +100,9 @@ module Nukadoko
 
       # What a placeholder names, as the TypeScript engine names them.
       PLACEHOLDER: ::Regexp
+
+      # The name of the one service of a program that writes no services.
+      MAIN_SERVICE: ::String
 
       # : (Hash[Symbol, untyped]) -> void
       def initialize: (Hash[Symbol, untyped]) -> void
@@ -135,9 +167,16 @@ module Nukadoko
       # : (Recipe) -> Array[String]
       def self.placeholder_gaps: (Recipe) -> Array[String]
 
-      # The same gaps, each as the field, the placeholder, and why.
+      # The same gaps, each as the field, the placeholder, and why, service
+      # by service. With more than one service, each gap's field names its
+      # service (`services.shop.env.PORT`); a program of one service keeps
+      # the field alone.
       # : (Recipe) -> Array[Hash[Symbol, String]]
       def self.placeholder_gap_list: (Recipe) -> Array[Hash[Symbol, String]]
+
+      # One service's gaps, in the order the world reaches its fields.
+      # : (ServiceRecipe, Hash[String, untyped]) -> Array[Hash[Symbol, String]]
+      def self.service_gaps: (ServiceRecipe, Hash[String, untyped]) -> Array[Hash[Symbol, String]]
 
       URL_EVENTS_WHY: ::String
 
@@ -155,13 +194,13 @@ module Nukadoko
       def self.absence: (String, String, Hash[String, untyped]) -> String?
 
       # Whether a world of the environment writes execution events:
-      # nukadoko serves it, and its program names {events}.
+      # nukadoko serves a service of it, and that service names {events}.
       # : (Environment) -> bool
       def writes_events?: (Environment) -> bool
 
-      # Whether a field of the world's commands or env names `{name}`.
-      # : (Recipe, String) -> bool
-      def self.names_placeholder?: (Recipe, String) -> bool
+      # Whether a field of the service's commands or env names `{name}`.
+      # : (ServiceRecipe, String) -> bool
+      def self.names_placeholder?: (ServiceRecipe, String) -> bool
 
       # The file a served world's program appends its execution events to,
       # made before its first command runs. The program writes it directly,
@@ -186,11 +225,20 @@ module Nukadoko
       # tree, which `nuka do` leaves out when its step reads no events.
       # `progress` gets one line per phase as it starts, and one when the
       # world is ready, redacted, since a `{token}` can be in a command.
-      # `secrets` are the environment's: the world's program.log, and what
-      # setup and a url function print, are redacted with them and with
-      # the world's own.
+      # `secrets` are the environment's: each service's program.log, and
+      # what setup and a url function print, are redacted with them and
+      # with the world's own.
+      # Each service keeps its state and its log in a directory of its own
+      # under `dir`. Every service's port and URL are known before any of
+      # them runs a command, so each can name the others in its env; every
+      # served service starts at once, and each waits for its own ready.
       # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
       def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
+
+      # The directory a service's commands run in, absolute. A service
+      # nukadoko only reaches runs no command, so the tree's root stands in.
+      # : (Hash[Symbol, untyped], String) -> String
+      def self.service_root: (Hash[Symbol, untyped], String) -> String
 
       # What setup receives once its program answers, as the TypeScript
       # engine's ProgramWorld names it.
@@ -274,8 +322,10 @@ module Nukadoko
       # : (String) -> String?
       def self.url_problem: (String) -> String?
 
-      # : () -> Integer
-      def self.free_port: () -> Integer
+      # `count` free ports, each held open until all are taken, so no two
+      # are the same.
+      # : (Integer) -> Array[Integer]
+      def self.free_ports: (Integer) -> Array[Integer]
 
       # A port the program names is checked before it starts: one something
       # already answers on would send every request to a server nukadoko
@@ -285,10 +335,11 @@ module Nukadoko
 
       private
 
-      # The tree's build, once per run: a world whose build already ran for
-      # another world waits on nothing and notes it in its log.
-      # : (Recipe, String, String, ProgramLog, ^(String, Array[String], Integer, Hash[String, String]) -> void, ?^(String) -> void) -> Integer?
-      def build: (Recipe, String, String, ProgramLog, ^(String, Array[String], Integer, Hash[String, String]) -> void, ?^(String) -> void) -> Integer?
+      # A service's build, once per run for its root and commands: a world
+      # whose build already ran for another world waits on nothing and
+      # notes it in the service's log.
+      # : (ServiceRecipe, Service, String, ^(String) -> void) -> Integer?
+      def build: (ServiceRecipe, Service, String, ^(String) -> void) -> Integer?
 
       # A url function's answer, under its limit, checked by the rule a
       # written url is checked by when the file is read. What it prints
@@ -311,12 +362,22 @@ module Nukadoko
       def printing_to: [T] (ProgramLog, untyped) { () -> T } -> T
     end
 
-    # A started program: where it answers, its env, the prefix of every
-    # trace id its steps carry, and its log. `timings` gains stop_ms at its
-    # stop. `secrets` are the world's own, its {token} as WORLD_TOKEN and
-    # its trace ids kept, which every record redacts with.
-    class World < Data
+    # One started service of a world: where it answers, its env, its log,
+    # and what it ran. `timings` gains each phase as it ends. `pid` is the
+    # process group nukadoko serves; `events_path` the file it appends its
+    # execution events to when it names {events}.
+    class Service < Data
+      attr_reader name(): String
+
+      attr_reader code(): Hash[Symbol, untyped]
+
+      attr_reader root(): String
+
+      attr_reader dir(): String
+
       attr_reader base_url(): String?
+
+      attr_reader port(): Integer?
 
       attr_reader pid(): Integer?
 
@@ -324,15 +385,11 @@ module Nukadoko
 
       attr_reader env(): Hash[String, String]
 
-      attr_reader trace_prefix(): String
+      attr_reader events_path(): String?
 
       attr_reader commands(): Array[Hash[Symbol, untyped]]
 
       attr_reader timings(): Hash[Symbol, Integer]
-
-      attr_reader secrets(): Secrets
-
-      attr_reader events_path(): String?
 
       attr_reader places(): Hash[String, Array[Hash[Symbol, untyped]]]
 
@@ -340,16 +397,18 @@ module Nukadoko
 
       attr_reader tables(): Hash[Symbol, untyped]
 
-      def self.new: (String? base_url, Integer? pid, ProgramLog log, Hash[String, String] env, String trace_prefix, Array[Hash[Symbol, untyped]] commands, Hash[Symbol, Integer] timings, Secrets secrets, String? events_path, Hash[String, Array[Hash[Symbol, untyped]]] places, Hash[String, Hash[Symbol, untyped]] listed, Hash[Symbol, untyped] tables) -> instance
-                  | (base_url: String?, pid: Integer?, log: ProgramLog, env: Hash[String, String], trace_prefix: String, commands: Array[Hash[Symbol, untyped]], timings: Hash[Symbol, Integer], secrets: Secrets, events_path: String?, places: Hash[String, Array[Hash[Symbol, untyped]]], listed: Hash[String, Hash[Symbol, untyped]], tables: Hash[Symbol, untyped]) -> instance
+      attr_reader error(): String?
 
-      def self.members: () -> [ :base_url, :pid, :log, :env, :trace_prefix, :commands, :timings, :secrets, :events_path, :places, :listed, :tables ]
+      def self.new: (String name, Hash[Symbol, untyped] code, String root, String dir, String? base_url, Integer? port, Integer? pid, ProgramLog log, Hash[String, String] env, String? events_path, Array[Hash[Symbol, untyped]] commands, Hash[Symbol, Integer] timings, Hash[String, Array[Hash[Symbol, untyped]]] places, Hash[String, Hash[Symbol, untyped]] listed, Hash[Symbol, untyped] tables, String? error) -> instance
+                  | (name: String, code: Hash[Symbol, untyped], root: String, dir: String, base_url: String?, port: Integer?, pid: Integer?, log: ProgramLog, env: Hash[String, String], events_path: String?, commands: Array[Hash[Symbol, untyped]], timings: Hash[Symbol, Integer], places: Hash[String, Array[Hash[Symbol, untyped]]], listed: Hash[String, Hash[Symbol, untyped]], tables: Hash[Symbol, untyped], error: String?) -> instance
 
-      def members: () -> [ :base_url, :pid, :log, :env, :trace_prefix, :commands, :timings, :secrets, :events_path, :places, :listed, :tables ]
+      def self.members: () -> [ :name, :code, :root, :dir, :base_url, :port, :pid, :log, :env, :events_path, :commands, :timings, :places, :listed, :tables, :error ]
+
+      def members: () -> [ :name, :code, :root, :dir, :base_url, :port, :pid, :log, :env, :events_path, :commands, :timings, :places, :listed, :tables, :error ]
     end
 
-    class World
-      # The world's program.log, once anything was written to it.
+    class Service
+      # The service's program.log, once anything was written to it.
       # : () -> String?
       def log_path: () -> String?
 
@@ -362,10 +421,53 @@ module Nukadoko
       # : (String, Integer, Array[String]) -> void
       def wait_ready: (String, Integer, Array[String]) -> void
 
+      # Sends the service's process group SIGTERM, the first half of a stop.
+      # : () -> void
+      def terminate: () -> void
+
+      # Waits for the service's process, then puts what it printed last in
+      # the log before anything reads it, and closes the log.
+      # : () -> void
+      def finish: () -> void
+
+      # Removes the events file and its directory, once its lines are read.
+      # : () -> void
+      def remove_events: () -> void
+    end
+
+    # A started program: the prefix of every trace id its steps carry, its
+    # services, and the one the steps reach. `timings` gains setup_ms, and
+    # stop_ms at its stop. `secrets` are the world's own, its {token} as
+    # WORLD_TOKEN and its trace ids kept, which every record redacts with.
+    class World < Data
+      attr_reader trace_prefix(): String
+
+      attr_reader timings(): Hash[Symbol, Integer]
+
+      attr_reader secrets(): Secrets
+
+      attr_reader primary(): String
+
+      attr_reader services(): Array[Service]
+
+      def self.new: (String trace_prefix, Hash[Symbol, Integer] timings, Secrets secrets, String primary, Array[Service] services) -> instance
+                  | (trace_prefix: String, timings: Hash[Symbol, Integer], secrets: Secrets, primary: String, services: Array[Service]) -> instance
+
+      def self.members: () -> [ :trace_prefix, :timings, :secrets, :primary, :services ]
+
+      def members: () -> [ :trace_prefix, :timings, :secrets, :primary, :services ]
+    end
+
+    class World
+      # The service the steps reach.
+      # : () -> Service
+      def primary_service: () -> Service
+
+      # Every service's process group gets SIGTERM at once, and the stop
+      # waits for each.
       # : () -> void
       def stop: () -> void
 
-      # Removes the events file and its directory, once its lines are read.
       # : () -> void
       def remove_events: () -> void
     end

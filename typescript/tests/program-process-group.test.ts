@@ -95,7 +95,7 @@ describe.runIf(process.platform !== "win32")("a stopped process group", () => {
     const begun = Date.now();
     await world.stop();
     expect(Date.now() - begun).toBeLessThan(3_000);
-    expect(readFileSync(path.join(runDir, "worlds", "default", "program.log"), "utf8")).toContain("flushed on SIGTERM\n");
+    expect(readFileSync(path.join(runDir, "worlds", "default", "main", "program.log"), "utf8")).toContain("flushed on SIGTERM\n");
   });
 
   it("keeps nukadoko's process alive while the group gets its grace period, so a stop that nothing else waits on still ends", async () => {
@@ -144,6 +144,6 @@ describe.runIf(process.platform !== "win32")("a stopped process group", () => {
     const world = await starter().start("default", recipe({ prepare: [{ command: ["sh", "-c", "node server.mjs"], timeout_ms: 300 }] }), []);
     expect(world.ok ? null : world.message).toMatch(/prepare command sh -c 'node server\.mjs' did not finish within 300 ms \(timeout_ms\)/);
     expect(Date.now() - begun).toBeLessThan(3_000);
-    expect(readFileSync(path.join(runDir, "worlds", "default", "program.log"), "utf8")).toContain("flushed on SIGTERM\n");
+    expect(readFileSync(path.join(runDir, "worlds", "default", "main", "program.log"), "utf8")).toContain("flushed on SIGTERM\n");
   });
 });

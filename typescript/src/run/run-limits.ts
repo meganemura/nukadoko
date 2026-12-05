@@ -1,4 +1,4 @@
-import { RED_VERDICTS, type RunFields, type RunLimit, type RunLimitKind, type RunScenario, type RunStep, type RunTableRow, type RunWorld } from "../record/run-result.js";
+import { RED_VERDICTS, type RunFields, type RunLimit, type RunLimitKind, type RunScenario, type RunStep, type RunService, type RunTableRow, type RunWorld } from "../record/run-result.js";
 import { codeSpan, countOf } from "./summary-markdown.js";
 import { cellText as cellWord, leftOutText } from "./verdict-table.js";
 
@@ -274,18 +274,23 @@ function lateItems(step: RunStep): string[] {
   return items;
 }
 
-// Once per world, what of the program's log and execution events no
-// step's record holds. A head step's late lines are its own entry, so the
+// Once per service of each world, what of the program's log and
+// execution events no step's record holds. A world of more than one
+// service names the service on each entry. A head step's late lines are its own entry, so the
 // world names its late count only when it is the pattern a program that
 // buffers its output on a pipe makes, or when the world is the base's or
 // the old one, whose steps have no entries.
 function worldLimits(world: RunWorld): RunLimit[] {
+  return world.services.flatMap((service) => serviceLimits(world, service));
+}
+
+function serviceLimits(world: RunWorld, service: RunService): RunLimit[] {
   const tree = world.tree ?? "head";
-  const at = { environment: world.name, world: tree };
+  const at = { environment: world.name, world: tree, ...(world.services.length > 1 ? { service: service.name } : {}) };
   const limits: RunLimit[] = [];
-  const log = world.program_log;
+  const log = service.program_log;
   if (log === null) {
-    limits.push({ kind: "unrecorded-log", ...at, detail: `not read, since the program runs at ${world.url ?? "a URL"}, which nukadoko did not start` });
+    limits.push({ kind: "unrecorded-log", ...at, detail: `not read, since the program runs at ${service.url ?? "a URL"}, which nukadoko did not start` });
   } else if (log !== undefined && log.stamped > 0) {
     if (log.tagged === 0) {
       limits.push({ kind: "unrecorded-log", ...at, detail: "carries no trace ids, so each step's slice of it is empty" });
@@ -302,9 +307,9 @@ function worldLimits(world: RunWorld): RunLimit[] {
       limits.push({ kind: "unrecorded-log", ...at, detail: `${countOf(log.late, "line", "lines")} carrying a step's trace id arrived after that step ended (${codeSpan("program-log-late.txt")})` });
     }
   }
-  const events = world.events;
+  const events = service.events;
   if (events === null) {
-    limits.push({ kind: "unrecorded-events", ...at, detail: `not read, since the program runs at ${world.url ?? "a URL"}, which nukadoko did not start` });
+    limits.push({ kind: "unrecorded-events", ...at, detail: `not read, since the program runs at ${service.url ?? "a URL"}, which nukadoko did not start` });
   } else if (events !== undefined) {
     if (events.lines === 0) {
       limits.push({ kind: "unrecorded-events", ...at, detail: `the program wrote no line to the file ${codeSpan("{events}")} names, so no step's record has an event` });

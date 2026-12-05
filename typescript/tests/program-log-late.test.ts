@@ -68,7 +68,7 @@ describe("lines of the program's log after their step", () => {
       "completed /fast",
     ]);
     expect(waits!.steps[1]!.observed.program_log).toEqual({ trace_id: expect.any(String), lines: 0, file: null, stamped: 0 });
-    expect(run.worlds[0].program_log).toEqual({ stamped: 3, lines: 4, late: 2, tagged: 6 });
+    expect(run.worlds[0].services[0].program_log).toEqual({ stamped: 3, lines: 4, late: 2, tagged: 6 });
 
     const summary = readFileSync(path.join(runDir, "summary.md"), "utf8");
     const named = summary.split("\n").filter((line) => line.includes("program-log-late.txt"));
@@ -112,7 +112,7 @@ describe("lines of the program's log after their step", () => {
 
     expect(exitCode).toBe(0);
     const run = latestRunJson(rootDir);
-    expect(run.worlds[0].program_log).toEqual({ stamped: 3, lines: 0, late: 6, tagged: 6 });
+    expect(run.worlds[0].services[0].program_log).toEqual({ stamped: 3, lines: 0, late: 6, tagged: 6 });
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8");
     expect(summary.split("\n").filter((line) => line.startsWith("  - world "))).toEqual([
       "  - world buffered: 6 lines carrying a step's trace id arrived after that step ended (`program-log-late.txt`), and none in time, " +

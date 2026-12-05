@@ -26,9 +26,9 @@ async function withProject<T>(body: (rootDir: string) => Promise<T>): Promise<T>
 
 describe("head's world progress lines name {dir} from the project root", () => {
   const cases: readonly [string, readonly string[], RegExp][] = [
-    ["nuka run", ["run"], /^world default: serve started: node app\/server\.mjs --data \.nukadoko\/runs\/run-[^/]+\/worlds\/default, waiting for /m],
-    ["nuka run --concurrency 2", ["run", "--concurrency", "2"], /^world default: serve started: node app\/server\.mjs --data \.nukadoko\/runs\/run-[^/]+\/worlds\/default, waiting for /m],
-    ["nuka do", ["do", "ask-program", "--args", "{}"], /^world default: serve started: node app\/server\.mjs --data \.nukadoko\/do\/step-[^/]+\/world, waiting for /m],
+    ["nuka run", ["run"], /^world default: serve started: node app\/server\.mjs --data \.nukadoko\/runs\/run-[^/]+\/worlds\/default\/main, waiting for /m],
+    ["nuka run --concurrency 2", ["run", "--concurrency", "2"], /^world default: serve started: node app\/server\.mjs --data \.nukadoko\/runs\/run-[^/]+\/worlds\/default\/main, waiting for /m],
+    ["nuka do", ["do", "ask-program", "--args", "{}"], /^world default: serve started: node app\/server\.mjs --data \.nukadoko\/do\/step-[^/]+\/world\/main, waiting for /m],
   ];
   for (const [name, args, line] of cases) {
     it(name, () =>

@@ -34,7 +34,7 @@ class ProgramLogTest < Minitest::Test
       world&.stop
       assert_equal "", out
       assert_includes progress.string.lines(chomp: true), "asked with {{secret.API_KEY}}"
-      assert_equal ["asked with {{secret.API_KEY}}"], File.read(world&.log_path.to_s).lines(chomp: true)
+      assert_equal ["asked with {{secret.API_KEY}}"], File.read(world&.primary_service&.log_path.to_s).lines(chomp: true)
     end
   end
 end

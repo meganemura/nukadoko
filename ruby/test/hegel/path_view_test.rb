@@ -42,7 +42,7 @@ class PathViewPropertiesTest < Minitest::Test
       end
     end
     environments = [{ name: "off", conditions: { quick: false } }, { name: "on", conditions: { quick: true } }]
-    worlds = %w[off on].map { { name: _1, tree: "head", error: nil, events: {} } }
+    worlds = %w[off on].map { { name: _1, tree: "head", primary: "main", error: nil, services: [{ name: "main", events: {} }] } }
     { scenarios: scenarios, table: { base: nil, rows: rows }, environments: environments, worlds: worlds }
   end
 

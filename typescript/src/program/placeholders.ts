@@ -1,5 +1,5 @@
 import type { Conditions } from "../condition/condition.js";
-import { commandWords, type ProgramRecipe } from "../config/program-schema.js";
+import { commandWords, type ProgramRecipe, type ServiceRecipe } from "../config/program-schema.js";
 
 // Responsibility: fill the placeholders a program writes in its
 // commands and its env (docs/spec.md "Program"), and name each one a world
@@ -97,7 +97,7 @@ const URL_EVENTS_WHY = "nukadoko does not start this world's program, so it read
 
 /** Why a world of `reach` has no value for `name`, or `undefined` when it
  * has one. A build has `{root}` alone. */
-export function placeholderAbsence(name: PlaceholderName, reach: ProgramRecipe["reach"]["kind"] | "build"): string | undefined {
+export function placeholderAbsence(name: PlaceholderName, reach: ServiceRecipe["reach"]["kind"] | "build"): string | undefined {
   if (reach === "build") return name === "root" ? undefined : BUILD_WHY;
   if ((name === "port" || name === "url" || name === "events") && reach === "none") return NO_URL_WHY;
   if (name === "events" && reach === "url") return URL_EVENTS_WHY;
@@ -111,18 +111,18 @@ function conditionAbsence(name: string, conditions: Conditions | undefined): str
   return `its environment declares no condition "${name}" under conditions`;
 }
 
-/** Each field of `recipe`, and each placeholder it names, that its world
- * has no value for, in the order the world would reach them: build,
+/** Each field of one service, and each placeholder it names, that its
+ * world has no value for, in the order the world would reach them: build,
  * prepare, serve, lists, then env. A placeholder named twice in one field
  * is one gap. A `lists` command runs only in a world nukadoko serves, so
  * only a served world's are read. */
 export function placeholderGaps(
-  recipe: Pick<ProgramRecipe, "build" | "prepare" | "reach" | "env"> & {
-    readonly lists?: ProgramRecipe["lists"] | undefined;
+  recipe: Pick<ServiceRecipe, "build" | "prepare" | "reach" | "env"> & {
+    readonly lists?: ServiceRecipe["lists"] | undefined;
     readonly conditions?: Conditions | undefined;
   },
 ): PlaceholderGap[] {
-  const fields: { readonly where: string; readonly texts: readonly string[]; readonly reach: ProgramRecipe["reach"]["kind"] | "build" }[] = [
+  const fields: { readonly where: string; readonly texts: readonly string[]; readonly reach: ServiceRecipe["reach"]["kind"] | "build" }[] = [
     ...recipe.build.map(({ command }, index) => ({ where: `build[${index}]`, texts: commandWords(command), reach: "build" as const })),
     ...recipe.prepare.map(({ command }, index) => ({ where: `prepare[${index}]`, texts: commandWords(command), reach: recipe.reach.kind })),
     ...(recipe.reach.kind === "serve" ? [{ where: "serve.command", texts: commandWords(recipe.reach.serve.command), reach: recipe.reach.kind }] : []),
@@ -148,15 +148,26 @@ export function placeholderGaps(
   return gaps;
 }
 
+/** Every gap of every service of `recipe`, service by service in the
+ * program's order. With more than one service, each gap's `where` names
+ * its service (`services.shop.env.PORT`), so a message says which
+ * service to edit; a program of one service keeps the field alone. */
+export function recipeGaps(recipe: Pick<ProgramRecipe, "services" | "conditions">): PlaceholderGap[] {
+  const named = recipe.services.length > 1;
+  return recipe.services.flatMap((service) =>
+    placeholderGaps({ ...service, conditions: recipe.conditions }).map((gap) => (named ? { ...gap, where: `services.${service.name}.${gap.where}` } : gap)),
+  );
+}
+
 /** Whether `text`, as the program wrote it, names placeholder
  * `name`. */
 export function textNamesPlaceholder(text: string, name: (typeof PLACEHOLDER_NAMES)[number]): boolean {
   return [...text.matchAll(PLACEHOLDER)].some((match) => match[1] === name);
 }
 
-/** Whether `recipe` names placeholder `name` in a field its world fills:
- * `env`, `prepare`, or `serve.command`. */
-export function namesPlaceholder(recipe: Pick<ProgramRecipe, "prepare" | "reach" | "env">, name: (typeof PLACEHOLDER_NAMES)[number]): boolean {
+/** Whether `recipe`, one service's, names placeholder `name` in a field
+ * its world fills: `env`, `prepare`, or `serve.command`. */
+export function namesPlaceholder(recipe: Pick<ServiceRecipe, "prepare" | "reach" | "env">, name: (typeof PLACEHOLDER_NAMES)[number]): boolean {
   const texts = [
     ...recipe.prepare.flatMap(({ command }) => commandWords(command)),
     ...(recipe.reach.kind === "serve" ? commandWords(recipe.reach.serve.command) : []),
@@ -175,11 +186,11 @@ export function describePlaceholderGap(gap: PlaceholderGap): string {
  * them runs a command: every gap of every world in one message, and the
  * edit for the first. `undefined` when no world has a gap. */
 export function placeholderRefusal(
-  worlds: readonly { readonly name: string; readonly recipe: Parameters<typeof placeholderGaps>[0] }[],
+  worlds: readonly { readonly name: string; readonly recipe: Parameters<typeof recipeGaps>[0] }[],
   programFile: string,
   environments: ProgramEnvironments,
 ): { readonly message: string; readonly fix: string; readonly first: { readonly world: string; readonly gap: PlaceholderGap } } | undefined {
-  const gaps = worlds.flatMap((world) => placeholderGaps(world.recipe).map((gap) => ({ world: world.name, gap })));
+  const gaps = worlds.flatMap((world) => recipeGaps(world.recipe).map((gap) => ({ world: world.name, gap })));
   const first = gaps[0];
   if (first === undefined) return undefined;
   return {

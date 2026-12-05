@@ -39,7 +39,8 @@ const ON: RunEnvironment = { name: "reorder-on", target_version: null, condition
  * one whose program names no `{events}` (`"unnamed"`). */
 function world(name: string, events: null | "unnamed" | "read" = "read", tree: "head" | "base" = "head"): RunWorld {
   const read = { file: null, lines: 0, owned: 0, late: 0, unowned: 0, unreadable: 0, undefined_kinds: {} };
-  return { name, tree, url: "http://127.0.0.1:4100", commands: [], timings: {}, log: null, error: null, ...(events === "unnamed" ? {} : { events: events === "read" ? read : null }) };
+  const service = { name: "main", code: "tree" as const, root: ".", url: "http://127.0.0.1:4100", commands: [], timings: {}, log: null, error: null, ...(events === "unnamed" ? {} : { events: events === "read" ? read : null }) };
+  return { name, tree, primary: "main", url: "http://127.0.0.1:4100", error: null, timings: {}, services: [service] };
 }
 
 function scenarioOf(criterion: Criterion, environment: string, side: Side): RunScenario {

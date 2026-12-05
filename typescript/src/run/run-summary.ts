@@ -21,6 +21,7 @@ import {
   type RunStep,
   type RunTableCell,
   type RunTableRow,
+  type RunService,
   type RunWorld,
   type RunIntentRow,
 } from "../record/run-result.js";
@@ -122,7 +123,10 @@ function outsideScenarios(document: RunDocument): string[] {
   }
   const sentences = ["No scenario that ran failed, but the run did."];
   for (const world of unstarted) {
-    const log = world.log === null ? null : document.run_dir === undefined ? world.log : `${document.run_dir}/${world.log}`;
+    // The log of the service that kept the world from starting, or the
+    // primary's, which holds what setup printed.
+    const shown = world.services.find((service) => typeof service.error === "string") ?? world.services.find((service) => service.name === world.primary);
+    const log = typeof shown?.log !== "string" ? null : document.run_dir === undefined ? shown.log : `${document.run_dir}/${shown.log}`;
     sentences.push(
       `The program did not start for world ${world.name} (\`program-start-failed\`), so no scenario ran there` +
         `${log === null ? "." : `; its log is ${cellCode(log)}.`}`,
@@ -1025,11 +1029,18 @@ function programWord(text: string): string {
 // line does not repeat them. A side alone of its flag says so, and a
 // world whose flags list was not read is named, so a side missing from
 // these lines is never read as one the program does not have.
+/** The lists the primary service of `world` read: the steps' requests
+ * and flags are read against them. */
+function primaryLists(world: RunWorld): RunService["lists"] {
+  return world.services.find((service) => service.name === world.primary)?.lists;
+}
+
 function renderFlags(document: RunDocument): string[] {
   const rows = document.flags ?? [];
-  const unread = (document.worlds ?? []).filter(
-    (world) => (world.tree === undefined || world.tree === "head") && world.lists?.flags?.error !== undefined && world.lists.flags.error !== null,
-  );
+  const unread = (document.worlds ?? []).filter((world) => {
+    const flags = primaryLists(world)?.flags;
+    return (world.tree === undefined || world.tree === "head") && flags !== undefined && flags.error !== null;
+  });
   if (rows.length === 0 && unread.length === 0) return [];
   const lines = rows.map((row) => {
     const flag = `- ${codeSpan(programWord(row.name))} ${codeSpan(programWord(row.side))}`;
@@ -1088,10 +1099,13 @@ function namedList(names: readonly string[]): string {
 // would repeat the table.
 function renderRoutes(document: RunDocument): string[] {
   const heads = (document.worlds ?? []).filter((world) => world.tree === undefined || world.tree === "head");
-  const unread = heads.filter((world) => world.lists?.routes?.error !== undefined && world.lists.routes.error !== null);
+  const unread = heads.filter((world) => {
+    const routes = primaryLists(world)?.routes;
+    return routes !== undefined && routes.error !== null;
+  });
   const routes = document.routes ?? [];
   if (unread.length === 0 && document.routes === undefined) return [];
-  const read = new Set(heads.filter((world) => world.lists?.routes?.error === null).map((world) => world.name));
+  const read = new Set(heads.filter((world) => primaryLists(world)?.routes?.error === null).map((world) => world.name));
   const listed = routes.filter((route) => route.listed_in.length > 0);
   const requested = listed.filter((route) => route.requests > 0);
   const through = new Map<string, RunRoute[]>();
@@ -1357,7 +1371,9 @@ function limitPlace(limit: RunLimit, named: boolean): string {
     const environment = named && limit.environment !== undefined ? ` (${cellText(limit.environment)})` : "";
     return `${codeSpan(`${limit.feature}:${limit.line ?? ""}`)}${limit.text === undefined ? "" : ` ${cellText(limit.text)}`}${environment}`;
   }
-  if (limit.environment !== undefined) return `world ${cellText(worldName({ name: limit.environment, tree: limit.world ?? "head" }))}`;
+  if (limit.environment !== undefined) {
+    return `world ${cellText(worldName({ name: limit.environment, tree: limit.world ?? "head" }))}${limit.service === undefined ? "" : `, service ${cellText(limit.service)}`}`;
+  }
   return "";
 }
 

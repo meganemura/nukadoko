@@ -543,8 +543,8 @@ describe("nuka run --base, with a program at the base and at head", () => {
     ]);
     const prepared = result.stderr.split("\n").filter((line) => line.includes("prepare started: "));
     expect(prepared.filter((line) => line.startsWith("world default (base): ") || line.startsWith("world default (old): ")).sort()).toEqual([
-      `world default (base): prepare started: node -e '' ${document.run_dir}/worlds/default@base`,
-      `world default (old): prepare started: node -e '' ${document.run_dir}/worlds/default@old`,
+      `world default (base): prepare started: node -e '' ${document.run_dir}/worlds/default@base/main`,
+      `world default (old): prepare started: node -e '' ${document.run_dir}/worlds/default@old/main`,
     ]);
   });
 });

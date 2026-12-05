@@ -7,7 +7,7 @@ import { CONFIG_FILE_NAME, resolveConfigFileName } from "../config/load-config.j
 import type { LoadedProgram } from "../config/load-program.js";
 import type { NukadokoConfig } from "../config/schema.js";
 import { worldsToStart } from "../environment/resolve-environment.js";
-import { describePlaceholderGap, placeholderGapFix, placeholderGaps } from "../program/placeholders.js";
+import { describePlaceholderGap, placeholderGapFix, recipeGaps } from "../program/placeholders.js";
 import { classifyEnvFiles } from "../secrets/classify-env-files.js";
 import { MIN_REDACTABLE_LENGTH } from "../secrets/types.js";
 import type { CheckIssue } from "./types.js";
@@ -182,7 +182,7 @@ export async function checkConfig(
   // environments that declare it never starts default.
   if (program !== null) {
     for (const world of worldsToStart(program.program, envs)) {
-      for (const gap of placeholderGaps(world.recipe)) {
+      for (const gap of recipeGaps(world.recipe)) {
         errors.push({
           code: "program-placeholder-unfilled",
           message: `world ${world.name}: ${describePlaceholderGap(gap)}`,

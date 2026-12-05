@@ -547,21 +547,28 @@ module Nukadoko
         items
       end
 
-      # Once per world, what of the program's log and execution events no
-      # step's record holds. A head step's late lines are its own entry, so
-      # the world names its late count only when it is the pattern a program
-      # that buffers its output on a pipe makes, or when the world is the
-      # base's or the old one.
+      # Once per service of each world, what of the program's log and
+      # execution events no step's record holds. A world of more than one
+      # service names the service on each entry. A head step's late lines
+      # are its own entry, so the world names its late count only when it
+      # is the pattern a program that buffers its output on a pipe makes,
+      # or when the world is the base's or the old one.
       #: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
       def world_limits(world)
+        services = world[:services] || []
+        services.flat_map { service_limits(world, _1, services.size > 1) }
+      end
+
+      #: (Hash[Symbol, untyped], Hash[Symbol, untyped], bool) -> Array[Hash[Symbol, untyped]]
+      def service_limits(world, service, named)
         tree = world[:tree] || "head"
-        at = { environment: world[:name], world: tree }
+        at = { environment: world[:name], world: tree, **(named ? { service: service[:name] } : {}) }
         limits = [] #: Array[Hash[Symbol, untyped]]
-        not_read = "not read, since the program runs at #{world[:url] || "a URL"}, which nukadoko did not start"
+        not_read = "not read, since the program runs at #{service[:url] || "a URL"}, which nukadoko did not start"
         late_log = ->(count) { "#{count_of(count, "line", "lines")} carrying a step's trace id arrived after that step ended (#{code_span("program-log-late.txt")})" }
-        if world.key?(:program_log) && world[:program_log].nil?
+        if service.key?(:program_log) && service[:program_log].nil?
           limits << { kind: "unrecorded-log", **at, detail: not_read }
-        elsif (log = world[:program_log]) && log[:stamped].positive?
+        elsif (log = service[:program_log]) && log[:stamped].positive?
           if log[:tagged].zero?
             limits << { kind: "unrecorded-log", **at, detail: "carries no trace ids, so each step's slice of it is empty" }
           elsif log[:late].positive? && log[:lines].zero?
@@ -572,9 +579,9 @@ module Nukadoko
             limits << { kind: "unrecorded-log", **at, detail: late_log.(log[:late]) }
           end
         end
-        if world.key?(:events) && world[:events].nil?
+        if service.key?(:events) && service[:events].nil?
           limits << { kind: "unrecorded-events", **at, detail: not_read }
-        elsif (events = world[:events])
+        elsif (events = service[:events])
           if events[:lines].zero?
             limits << { kind: "unrecorded-events", **at, detail: "the program wrote no line to the file #{code_span("{events}")} names, so no step's record has an event" }
           else
@@ -617,7 +624,7 @@ module Nukadoko
 
       #: (Hash[Symbol, untyped], bool) -> String
       def limit_place(limit, named)
-        return limit[:environment] ? "world #{cell_text(limit[:world].nil? || limit[:world] == "head" ? limit[:environment] : "#{limit[:environment]} (#{limit[:world]})")}" : "" unless limit[:feature]
+        return limit[:environment] ? "world #{cell_text(limit[:world].nil? || limit[:world] == "head" ? limit[:environment] : "#{limit[:environment]} (#{limit[:world]})")}#{", service #{cell_text(limit[:service])}" if limit[:service]}" : "" unless limit[:feature]
 
         environment = named && limit[:environment] ? " (#{cell_text(limit[:environment])})" : ""
         "#{code_span("#{limit[:feature]}:#{limit[:line]}")}#{limit[:text] ? " #{cell_text(limit[:text])}" : ""}#{environment}"
@@ -1246,6 +1253,11 @@ module Nukadoko
       #: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
       def head_worlds(doc) = (doc[:worlds] || []).select { _1[:tree].nil? || _1[:tree] == "head" }
 
+      # The lists the primary service of `world` read: the steps' requests
+      # and flags are read against them.
+      #: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
+      def primary_lists(world) = (world[:services] || []).find { _1[:name] == world[:primary] }&.dig(:lists)
+
       # One line per flag and side of run.json's `flags`: its counts, and
       # the gates its lines named, or that no criterion evaluated a side the
       # flags list declares. A world whose flags list was not read is named,
@@ -1253,7 +1265,7 @@ module Nukadoko
       #: (Hash[Symbol, untyped]) -> Array[String]
       def flags(doc)
         rows = doc[:flags] || []
-        unread = head_worlds(doc).select { _1.dig(:lists, :flags, :error) }
+        unread = head_worlds(doc).select { primary_lists(_1)&.dig(:flags, :error) }
         return [] if rows.empty? && unread.empty?
 
         lines = rows.map do |row|
@@ -1291,11 +1303,11 @@ module Nukadoko
       #: (Hash[Symbol, untyped]) -> Array[String]
       def routes(doc)
         heads = head_worlds(doc)
-        unread = heads.select { _1.dig(:lists, :routes, :error) }
+        unread = heads.select { primary_lists(_1)&.dig(:routes, :error) }
         routes = doc[:routes] || []
         return [] if unread.empty? && doc[:routes].nil?
 
-        read = heads.select { _1.dig(:lists, :routes)&.key?(:error) && _1.dig(:lists, :routes, :error).nil? }.map { _1[:name] }.uniq
+        read = heads.select { |world| (list = primary_lists(world)&.dig(:routes)) && list.key?(:error) && list[:error].nil? }.map { _1[:name] }.uniq
         listed = routes.select { _1[:listed_in].any? }
         requested = listed.select { _1[:requests].positive? }
         through = {} #: Hash[String, Array[Hash[Symbol, untyped]]]

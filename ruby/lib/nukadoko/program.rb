@@ -24,19 +24,38 @@ module Nukadoko
       :env_files, #: Array[String]
     )
 
-    # One environment's program, its layer over the top level applied and
-    # each limit filled. `reach` is how the world reaches its program:
-    # `{ kind: "serve", serve: }`, `{ kind: "url", url:, timeout_ms: }`, or
-    # `{ kind: "none" }`.
-    Recipe = Data.define(
+    # One service of a world, its environment's layer applied and each
+    # limit filled. `code` is where its code is: `{ kind: "tree", path: }`
+    # (relative to the tree's root), `{ kind: "checkout", path: }`
+    # (absolute), or `{ kind: "external" }`. `reach` is how the world
+    # reaches it: `{ kind: "serve", serve: }`, `{ kind: "url", url:,
+    # timeout_ms: }`, or `{ kind: "none" }`. `env` is the program's env with
+    # the service's own over it, its placeholders not yet filled.
+    ServiceRecipe = Data.define(
+      :name, #: String
+      :code, #: Hash[Symbol, untyped]
       :build, #: Array[Hash[Symbol, untyped]]
       :prepare, #: Array[Hash[Symbol, untyped]]
       :reach, #: Hash[Symbol, untyped]
       :env, #: Hash[String, String]
-      :setup, #: Hash[Symbol, untyped]?
-      :conditions, #: Hash[String, untyped]
       :lists, #: Array[Hash[Symbol, untyped]]
     )
+
+    # One environment's program, its layer over the top level applied:
+    # its services in the program's order, the one the steps reach, and
+    # what the world runs once.
+    Recipe = Data.define(
+      :services, #: Array[ServiceRecipe]
+      :primary, #: String
+      :setup, #: Hash[Symbol, untyped]?
+      :conditions, #: Hash[String, untyped]
+    )
+
+    class Recipe
+      # The service the steps reach.
+      #: () -> ServiceRecipe
+      def primary_service = services.find { _1.name == primary } || raise("no service #{primary} in the recipe")
+    end
 
     class Program
       # How long a build or prepare command may run, and a setup or a url
@@ -52,6 +71,8 @@ module Nukadoko
       LIST_OUTPUT_CAP_BYTES = 16 * 1024 * 1024
       # What a placeholder names, as the TypeScript engine names them.
       PLACEHOLDER = /\{(port|url|dir|root|world|token|events|condition\.[A-Za-z0-9_.-]+)\}/
+      # The name of the one service of a program that writes no services.
+      MAIN_SERVICE = "main"
 
       #: (Hash[Symbol, untyped]) -> void
       def initialize(options)
@@ -109,16 +130,17 @@ module Nukadoko
       def recipe(environment)
         e = declared[environment.name] || {}
         pick = ->(key) { e.key?(key) ? e[key] : @options[key] }
-        Recipe.new(
+        main = ServiceRecipe.new(
+          name: MAIN_SERVICE,
+          code: { kind: "tree", path: "." },
           build: Array(pick.(:build)).map { Program.timed(_1, DEFAULT_COMMAND_TIMEOUT_MS) },
           prepare: Array(pick.(:prepare)).map { Program.timed(_1, DEFAULT_COMMAND_TIMEOUT_MS) },
           reach: Program.reach_of(e) || Program.reach_of(@options) || { kind: "none" },
           env: (@options[:env] || {}).merge(environment.env).to_h { |k, v| [k.to_s, v.to_s] },
-          setup: Program.setup_of(pick.(:setup)),
-          conditions: environment.conditions,
           # An environment's lists replace the top level's whole.
           lists: Events::LIST_KINDS.filter_map { |kind| (entry = (pick.(:lists) || {})[kind.to_sym]) && { kind: kind, **Program.timed(entry, DEFAULT_LIST_TIMEOUT_MS) } }
         )
+        Recipe.new(services: [main], primary: MAIN_SERVICE, setup: Program.setup_of(pick.(:setup)), conditions: environment.conditions)
       end
 
       #: (untyped, Integer) -> Hash[Symbol, untyped]
@@ -176,21 +198,33 @@ module Nukadoko
       #: (Recipe) -> Array[String]
       def self.placeholder_gaps(recipe) = placeholder_gap_list(recipe).map { "#{_1[:where]} names {#{_1[:name]}}, which has no value here: #{_1[:why]}" }
 
-      # The same gaps, each as the field, the placeholder, and why.
+      # The same gaps, each as the field, the placeholder, and why, service
+      # by service. With more than one service, each gap's field names its
+      # service (`services.shop.env.PORT`); a program of one service keeps
+      # the field alone.
       #: (Recipe) -> Array[Hash[Symbol, String]]
       def self.placeholder_gap_list(recipe)
-        kind = recipe.reach[:kind]
+        named = recipe.services.size > 1
+        recipe.services.flat_map do |service|
+          service_gaps(service, recipe.conditions).map { named ? _1.merge(where: "services.#{service.name}.#{_1[:where]}") : _1 }
+        end
+      end
+
+      # One service's gaps, in the order the world reaches its fields.
+      #: (ServiceRecipe, Hash[String, untyped]) -> Array[Hash[Symbol, String]]
+      def self.service_gaps(service, conditions)
+        kind = service.reach[:kind]
         fields = [
-          *recipe.build.each_with_index.map { |entry, i| ["build[#{i}]", entry[:command], "build"] },
-          *recipe.prepare.each_with_index.map { |entry, i| ["prepare[#{i}]", entry[:command], kind] },
-          *(kind == "serve" ? [["serve.command", words(recipe.reach[:serve][:command]), kind]] : []),
+          *service.build.each_with_index.map { |entry, i| ["build[#{i}]", entry[:command], "build"] },
+          *service.prepare.each_with_index.map { |entry, i| ["prepare[#{i}]", entry[:command], kind] },
+          *(kind == "serve" ? [["serve.command", words(service.reach[:serve][:command]), kind]] : []),
           # A lists command runs only in a world nukadoko serves.
-          *(kind == "serve" ? recipe.lists.map { ["lists.#{_1[:kind]}", _1[:command], kind] } : []),
-          *recipe.env.map { |key, value| ["env.#{key}", [value], kind] }
+          *(kind == "serve" ? service.lists.map { ["lists.#{_1[:kind]}", _1[:command], kind] } : []),
+          *service.env.map { |key, value| ["env.#{key}", [value], kind] }
         ] #: Array[[String, Array[String], String]]
         fields.flat_map do |where, texts, reach|
           texts.flat_map { _1.scan(PLACEHOLDER).flatten }.uniq.filter_map do |name|
-            why = absence(name, reach, recipe.conditions)
+            why = absence(name, reach, conditions)
             { where: where, name: name, why: why } if why
           end
         end
@@ -244,17 +278,16 @@ module Nukadoko
       end
 
       # Whether a world of the environment writes execution events:
-      # nukadoko serves it, and its program names {events}.
+      # nukadoko serves a service of it, and that service names {events}.
       #: (Environment) -> bool
       def writes_events?(environment)
-        recipe = recipe(environment)
-        recipe.reach[:kind] == "serve" && Program.names_placeholder?(recipe, "events")
+        recipe(environment).services.any? { _1.reach[:kind] == "serve" && Program.names_placeholder?(_1, "events") }
       end
 
-      # Whether a field of the world's commands or env names `{name}`.
-      #: (Recipe, String) -> bool
-      def self.names_placeholder?(recipe, name)
-        texts = [*recipe.prepare.flat_map { _1[:command] }, *(recipe.reach[:kind] == "serve" ? words(recipe.reach[:serve][:command]) : []), *recipe.env.values]
+      # Whether a field of the service's commands or env names `{name}`.
+      #: (ServiceRecipe, String) -> bool
+      def self.names_placeholder?(service, name)
+        texts = [*service.prepare.flat_map { _1[:command] }, *(service.reach[:kind] == "serve" ? words(service.reach[:serve][:command]) : []), *service.env.values]
         texts.any? { _1.to_s.include?("{#{name}}") }
       end
 
@@ -289,103 +322,175 @@ module Nukadoko
       # tree, which `nuka do` leaves out when its step reads no events.
       # `progress` gets one line per phase as it starts, and one when the
       # world is ready, redacted, since a `{token}` can be in a command.
-      # `secrets` are the environment's: the world's program.log, and what
-      # setup and a url function print, are redacted with them and with
-      # the world's own.
+      # `secrets` are the environment's: each service's program.log, and
+      # what setup and a url function print, are redacted with them and
+      # with the world's own.
+      # Each service keeps its state and its log in a directory of its own
+      # under `dir`. Every service's port and URL are known before any of
+      # them runs a command, so each can name the others in its env; every
+      # served service starts at once, and each waits for its own ready.
       #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
       def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil)
         recipe = self.recipe(environment)
-        reach = recipe.reach
         token = SecureRandom.hex(16)
         prefix = Trace.new_prefix
         own = Secrets.new({ "WORLD_TOKEN" => token }, [prefix])
         shown = secrets.with(own)
-        announce = lambda do |text|
-          line = "world #{tree == "head" ? environment.name : "#{environment.name} (#{tree})"}: #{text}"
+        # A world of one service reads as a world: its lines and its errors
+        # name no service.
+        named = recipe.services.size > 1
+        announce = lambda do |service, text|
+          line = "world #{tree == "head" ? environment.name : "#{environment.name} (#{tree})"}: #{"#{service.name}: " if named && service}#{text}"
           progress&.puts shown.redact_string(line).gsub("#{project}/", "")
         end
-        log = ProgramLog.new(File.join(dir, "program.log"), shown)
-        world = World.new(base_url: nil, pid: nil, log: log, env: {}, trace_prefix: prefix, commands: [], timings: {}, secrets: own,
-                          events_path: nil, places: {}, listed: {}, tables: Events::NO_MARKED_TABLES)
+        runs = recipe.services.map do |service|
+          service_dir = File.join(dir, service.name)
+          FileUtils.mkdir_p(service_dir)
+          Service.new(name: service.name, code: service.code, root: Program.service_root(service.code, project), dir: service_dir, base_url: nil, port: nil, pid: nil,
+                      log: ProgramLog.new(File.join(service_dir, "program.log"), shown), env: {}, events_path: nil, commands: [], timings: {}, places: {}, listed: {},
+                      tables: Events::NO_MARKED_TABLES, error: nil)
+        end
+        world = World.new(trace_prefix: prefix, timings: {}, secrets: own, primary: recipe.primary, services: runs)
+        failing = nil #: Service?
+        # A phase of one service: what fails names the service.
+        # @type var in_service: ^(Service) { () -> untyped } -> untyped
+        in_service = lambda do |service, &work|
+          failing = service
+          result = work.call
+          failing = nil
+          result
+        end
         begin
-          gap = Program.placeholder_gaps(recipe).first
-          raise StartError, gap if gap
-          if tree == "base" && reach[:kind] == "url" && !reach[:url].respond_to?(:call)
-            raise Unavailable, "its url is a fixed URL, where head's code runs, and only a url function can say where the base's code runs"
+          gap = Program.placeholder_gap_list(recipe).first
+          raise StartError, "#{gap[:where]} names {#{gap[:name]}}, which has no value here: #{gap[:why]}" if gap
+
+          recipe.services.each_with_index do |service, index|
+            reach = service.reach
+            next unless tree == "base" && service.code[:kind] == "tree" && reach[:kind] == "url" && !reach[:url].respond_to?(:call)
+
+            in_service.(runs[index]) do
+              raise Unavailable, "its url is a fixed URL, where head's code runs, and only a url function can say where the base's code runs"
+            end
           end
 
-          run_command = lambda do |phase, argv, timeout_ms, env|
-            world.commands << { phase: phase, argv: argv }
-            Program.run_to_end(phase, argv, timeout_ms, env, project, log)
+          recipe.services.each_with_index do |service, index|
+            run = runs[index]
+            in_service.(run) do
+              built = build(service, run, environment.name, ->(text) { announce.(run, text) })
+              run.timings[:build_ms] = built if built
+            end
           end
 
-          built = build(recipe, project, environment.name, log, run_command, announce)
-          world.timings[:build_ms] = built if built
-          place = SetupWorld.new(name: environment.name, root: project, dir: dir, tree: tree, url: nil, port: nil, env: {})
-          port = nil #: Integer?
-          url = nil #: String?
-          case reach[:kind]
-          when "serve"
-            serve = reach[:serve]
-            port = serve[:port] == "auto" ? Program.free_port : Program.unanswered(serve[:port].to_i)
-            url = "http://localhost:#{port}"
-          when "url"
-            url = reach_url(reach, place, tree, log, progress)
-            port = Program.url_port(url)
+          # The address book: the free ports are held open together, so no
+          # two services get the same one.
+          autos = recipe.services.each_index.select { recipe.services[_1].reach[:kind] == "serve" && recipe.services[_1].reach[:serve][:port] == "auto" }
+          autos.zip(Program.free_ports(autos.size)).each { |index, port| runs[index] = runs[index].with(port: port) }
+          recipe.services.each_with_index do |service, index|
+            next unless service.reach[:kind] == "serve"
+
+            port = service.reach[:serve][:port]
+            in_service.(runs[index]) { runs[index] = runs[index].with(port: Program.unanswered(port.to_i)) } unless port == "auto"
+            runs[index] = runs[index].with(base_url: "http://localhost:#{runs[index].port}")
+          end
+          recipe.services.each_with_index do |service, index|
+            next unless service.reach[:kind] == "url"
+
+            run = runs[index]
+            place = SetupWorld.new(name: environment.name, root: run.root, dir: run.dir, tree: tree, url: nil, port: nil, env: {})
+            in_service.(run) do
+              url = reach_url(service.reach, place, tree, run.log, progress)
+              runs[index] = run.with(base_url: url, port: Program.url_port(url))
+            end
           end
           # Before prepare, which may name it too.
-          events = Program.open_events if reach[:kind] == "serve" && Program.names_placeholder?(recipe, "events")
-          world = world.with(events_path: events) if events
-          values = { "root" => project, "dir" => dir, "world" => environment.name, "token" => token, "port" => port&.to_s, "url" => url, "events" => events }.compact
-          fill = ->(text) { Program.filled(text.to_s, values, recipe.conditions) }
-          env = recipe.env.transform_values { fill.(_1) }.freeze
-          # A step that could find the events file could append a line the
-          # program never wrote, and a claim would read it as the program's.
-          step_env = env.reject { |key, _| recipe.env[key].to_s.include?("{events}") }.freeze
-          world = world.with(base_url: url, env: step_env)
+          recipe.services.each_with_index do |service, index|
+            runs[index] = runs[index].with(events_path: Program.open_events) if service.reach[:kind] == "serve" && Program.names_placeholder?(service, "events")
+          end
+          fills = recipe.services.each_with_index.map do |service, index|
+            run = runs[index]
+            values = { "root" => run.root, "dir" => run.dir, "world" => environment.name, "token" => token, "port" => run.port&.to_s, "url" => run.base_url, "events" => run.events_path }.compact
+            fill = ->(text) { Program.filled(text.to_s, values, recipe.conditions) }
+            runs[index] = run.with(env: service.env.transform_values { fill.(_1) }.freeze)
+            fill
+          end
+          world = world.with(services: runs.dup)
 
-          unless recipe.prepare.empty?
-            started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-            prepares = recipe.prepare.map { [_1[:command].map { |word| fill.(word) }, _1[:timeout_ms]] }
-            announce.("prepare started: #{prepares.map { |argv, _| Program.display(argv) }.join("; ")}")
-            prepares.each { |argv, timeout_ms| run_command.("prepare", argv, timeout_ms, env) }
-            world.timings[:prepare_ms] = Request.since(started)
+          recipe.services.each_with_index do |service, index|
+            next if service.prepare.empty?
+
+            run = runs[index]
+            in_service.(run) do
+              started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+              prepares = service.prepare.map { [_1[:command].map { |word| fills[index].(word) }, _1[:timeout_ms]] }
+              announce.(run, "prepare started: #{prepares.map { |argv, _| Program.display(argv) }.join("; ")}")
+              prepares.each do |argv, timeout_ms|
+                run.commands << { phase: "prepare", argv: argv }
+                Program.run_to_end("prepare", argv, timeout_ms, run.env, run.root, run.log)
+              end
+              run.timings[:prepare_ms] = Request.since(started)
+            end
           end
 
-          if reach[:kind] == "serve"
-            serve = reach[:serve]
-            # A command is an argv array, or a string split on whitespace, as
-            # in the TypeScript engine; neither goes through a shell, so what
-            # runs does not depend on the host's shell. A program that needs
-            # one writes ["sh", "-c", "..."].
-            argv = Program.words(serve[:command]).map { fill.(_1) }
-            world.commands << { phase: "serve", argv: argv }
-            log.note "$ #{Program.display(argv)}"
-            started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-            announce.("serve started: #{Program.display(argv)}, waiting for #{URI.join(url.to_s, serve[:ready].to_s)}")
+          # A command is an argv array, or a string split on whitespace, as
+          # in the TypeScript engine; neither goes through a shell, so what
+          # runs does not depend on the host's shell. A program that needs
+          # one writes ["sh", "-c", "..."].
+          served = recipe.services.each_index.select { recipe.services[_1].reach[:kind] == "serve" }
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          served.each do |index|
+            run = runs[index]
+            serve = recipe.services[index].reach[:serve]
+            argv = Program.words(serve[:command]).map { fills[index].(_1) }
+            run.commands << { phase: "serve", argv: argv }
+            run.log.note "$ #{Program.display(argv)}"
+            announce.(run, "serve started: #{Program.display(argv)}, waiting for #{URI.join(run.base_url.to_s, serve[:ready].to_s)}")
             # The program's streams stay open until the world stops, which
             # waits for them.
-            out, = log.pipe
-            err, = log.pipe
+            out, = run.log.pipe
+            err, = run.log.pipe
             begin
-              pid = Process.spawn(env, [argv.first, argv.first], *argv.drop(1), out: out, err: err, pgroup: true, chdir: project)
+              pid = Process.spawn(run.env, [argv.first, argv.first], *argv.drop(1), out: out, err: err, pgroup: true, chdir: run.root)
             rescue SystemCallError => e
-              raise StartError, "serve command #{Program.display(argv)} could not start: #{e.message}"
+              in_service.(run) { raise StartError, "serve command #{Program.display(argv)} could not start: #{e.message}" }
             ensure
               out.close
               err.close
             end
-            world = world.with(pid: pid)
-            world.wait_ready(serve[:ready], serve[:timeout_ms], argv)
-            world.timings[:serve_ms] = Request.since(started)
+            runs[index] = run.with(pid: pid)
+            world = world.with(services: runs.dup)
+          end
+          # Each served service waits for its own ready at once; the first
+          # that fails stops the start, and the rest with it.
+          waits = Queue.new
+          threads = served.map do |index|
+            run = runs[index]
+            serve = recipe.services[index].reach[:serve]
+            argv = Program.words(serve[:command]).map { fills[index].(_1) }
+            Thread.new do
+              run.wait_ready(serve[:ready], serve[:timeout_ms], argv)
+              run.timings[:serve_ms] = Request.since(started)
+              waits << [index, nil]
+            rescue StandardError => e
+              waits << [index, e]
+            end
+          end
+          served.size.times do
+            index, error = waits.pop
+            next unless error
+
+            threads.each(&:kill)
+            in_service.(runs[index]) { raise error }
           end
 
           if (setup = recipe.setup)
+            primary = world.primary_service
             started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-            announce.("setup started")
-            log.note "# setup"
+            announce.(nil, "setup started")
+            primary.log.note "# setup"
             within("setup", setup[:timeout_ms]) do
-              printing_to(log, progress) { setup[:run].call(SetupWorld.new(name: environment.name, root: project, dir: dir, tree: tree, url: url, port: port, env: env.dup)) }
+              printing_to(primary.log, progress) do
+                setup[:run].call(SetupWorld.new(name: environment.name, root: primary.root, dir: primary.dir, tree: tree, url: primary.base_url, port: primary.port, env: primary.env.dup))
+              end
             rescue StartError, Timeout::Error
               raise
             rescue StandardError => e
@@ -397,16 +502,19 @@ module Nukadoko
           # A list command that fails, passes its limit, or prints what is
           # not a list fails no world: the record names why its list was not
           # read, and nothing of it counts.
-          wanted = recipe.lists.select { _1[:kind] == "tables" ? tables : lists && tree == "head" }
-          if events && wanted.any?
+          recipe.services.each_with_index do |service, index|
+            run = runs[index]
+            wanted = service.lists.select { _1[:kind] == "tables" ? tables : lists && tree == "head" }
+            next unless run.events_path && wanted.any?
+
             started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             places = {} #: Hash[String, Array[Hash[Symbol, untyped]]]
             listed = {} #: Hash[String, Hash[Symbol, untyped]]
-            announce.("lists started: #{wanted.map { |list| Program.display(list[:command].map { fill.(_1) }) }.join("; ")}")
+            announce.(run, "lists started: #{wanted.map { |list| Program.display(list[:command].map { fills[index].(_1) }) }.join("; ")}")
             wanted.each do |list|
-              list_argv = list[:command].map { fill.(_1) }
-              world.commands << { phase: "lists", argv: list_argv }
-              read = Program.read_list(list[:kind], list_argv, list[:timeout_ms], env, project, log)
+              list_argv = list[:command].map { fills[index].(_1) }
+              run.commands << { phase: "lists", argv: list_argv }
+              read = Program.read_list(list[:kind], list_argv, list[:timeout_ms], run.env, run.root, run.log)
               if read[:problem]
                 listed[list[:kind]] = { entries: nil, error: read[:problem] }
               else
@@ -414,34 +522,63 @@ module Nukadoko
                 places[list[:kind]] = read[:entries]
               end
             end
-            world.timings[:lists_ms] = Request.since(started)
+            run.timings[:lists_ms] = Request.since(started)
             # A tables list the world did not read leaves every table's
             # holding unknown, never state.
             marked = if places["tables"] then Events::Lists.tables_of(places["tables"])
                      elsif listed["tables"] then { unread: true }
                      else Events::NO_MARKED_TABLES
                      end
-            world = world.with(places: places, listed: listed, tables: marked)
+            runs[index] = run.with(places: places, listed: listed, tables: marked)
           end
-          if world.commands.any? || recipe.setup
-            phases = %w[build prepare serve setup lists].filter_map { |phase| (ms = world.timings[:"#{phase}_ms"]) && format("%s %.1fs", phase, ms / 1000.0) }
-            log_shown = ("  (log #{log.path.delete_prefix("#{project}/")})" if log.written?)
-            announce.("#{[*phases, *url].join(", ")}#{log_shown}")
+          world = world.with(services: runs.dup)
+          if runs.any? { _1.commands.any? } || recipe.setup
+            if named
+              announce.(nil, "#{runs.map { "#{_1.name} #{_1.base_url || "with no url"}" }.join(", ")}  (#{dir.delete_prefix("#{project}/")})")
+            else
+              main = runs.first
+              timings = main.timings.merge(world.timings)
+              phases = %w[build prepare serve setup lists].filter_map { |phase| (ms = timings[:"#{phase}_ms"]) && format("%s %.1fs", phase, ms / 1000.0) }
+              log_shown = ("  (log #{main.log.path.delete_prefix("#{project}/")})" if main.log.written?)
+              announce.(nil, "#{[*phases, *main.base_url].join(", ")}#{log_shown}")
+            end
           end
           world
-        rescue Unavailable
+        rescue Unavailable => e
+          world = world.with(services: runs.dup)
           world.stop
           world.remove_events
-          raise
-        rescue StartError => e
+          raise Unavailable, "#{"service #{failing.name}: " if named && failing}#{e.message}"
+        rescue StartError, Timeout::Error => e
+          world = world.with(services: runs.dup)
           world.stop
           # A world that did not start keeps no events: no step read any.
           world.remove_events
+          # The log of the service that failed, or the primary's, which
+          # holds what setup printed.
+          log = (failing || world.primary_service).log
           tail = log.written? ? File.readlines(log.path).last(20).join.chomp : ""
           # A command the message names can hold the world's {token}.
           cause = shown.redact_string(e.message)
+          if failing
+            index = runs.index { _1.name == failing.name }.to_i
+            runs[index] = runs[index].with(error: cause)
+            world = world.with(services: runs.dup)
+          end
+          cause = "service #{failing.name}: #{cause}" if named && failing
           message = "the program did not start for world #{environment.name}: #{cause}#{". The end of #{log.path.delete_prefix("#{project}/")}:\n#{tail}" unless tail.empty?}"
           raise StartFailed.new(message, world, cause)
+        end
+      end
+
+      # The directory a service's commands run in, absolute. A service
+      # nukadoko only reaches runs no command, so the tree's root stands in.
+      #: (Hash[Symbol, untyped], String) -> String
+      def self.service_root(code, project)
+        case code[:kind]
+        when "checkout" then code[:path].to_s
+        when "tree" then File.expand_path(code[:path].to_s, project)
+        else project
         end
       end
 
@@ -593,10 +730,12 @@ module Nukadoko
         http
       end
 
-      #: () -> Integer
-      def self.free_port
-        server = TCPServer.new("127.0.0.1", 0)
-        server.addr[1].tap { server.close }
+      # `count` free ports, each held open until all are taken, so no two
+      # are the same.
+      #: (Integer) -> Array[Integer]
+      def self.free_ports(count)
+        servers = Array.new(count) { TCPServer.new("127.0.0.1", 0) }
+        servers.map { _1.addr[1] }.tap { servers.each(&:close) }
       end
 
       # A port the program names is checked before it starts: one something
@@ -614,16 +753,17 @@ module Nukadoko
 
       private
 
-      # The tree's build, once per run: a world whose build already ran for
-      # another world waits on nothing and notes it in its log.
-      #: (Recipe, String, String, ProgramLog, ^(String, Array[String], Integer, Hash[String, String]) -> void, ?^(String) -> void) -> Integer?
-      def build(recipe, project, name, log, run_command, announce = ->(_) {})
-        return if recipe.build.empty?
+      # A service's build, once per run for its root and commands: a world
+      # whose build already ran for another world waits on nothing and
+      # notes it in the service's log.
+      #: (ServiceRecipe, Service, String, ^(String) -> void) -> Integer?
+      def build(service, run, name, announce)
+        return if service.build.empty?
 
-        commands = recipe.build.map { |entry| [entry[:command].map { Program.filled(_1, { "root" => project }, {}) }, entry[:timeout_ms]] }
-        key = JSON.generate([project, commands.map(&:first)])
+        commands = service.build.map { |entry| [entry[:command].map { Program.filled(_1, { "root" => run.root }, {}) }, entry[:timeout_ms]] }
+        key = JSON.generate([run.root, commands.map(&:first)])
         if (earlier = @builds[key])
-          log.note "# build: the same commands already ran for world #{earlier[0]}"
+          run.log.note "# build: the same commands already ran for world #{earlier[0]}"
           raise StartError, "the build failed in world #{earlier[0]}" if earlier[1]
 
           return
@@ -631,7 +771,10 @@ module Nukadoko
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         announce.("build started: #{commands.map { |argv, _| Program.display(argv) }.join("; ")}")
         begin
-          commands.each { |argv, timeout_ms| run_command.("build", argv, timeout_ms, ENV.to_h) }
+          commands.each do |argv, timeout_ms|
+            run.commands << { phase: "build", argv: argv }
+            Program.run_to_end("build", argv, timeout_ms, ENV.to_h, run.root, run.log)
+          end
         rescue StartError
           @builds[key] = [name, "failed"]
           raise
@@ -691,27 +834,31 @@ module Nukadoko
       end
     end
 
-    # A started program: where it answers, its env, the prefix of every
-    # trace id its steps carry, and its log. `timings` gains stop_ms at its
-    # stop. `secrets` are the world's own, its {token} as WORLD_TOKEN and
-    # its trace ids kept, which every record redacts with.
-    World = Data.define(
+    # One started service of a world: where it answers, its env, its log,
+    # and what it ran. `timings` gains each phase as it ends. `pid` is the
+    # process group nukadoko serves; `events_path` the file it appends its
+    # execution events to when it names {events}.
+    Service = Data.define(
+      :name, #: String
+      :code, #: Hash[Symbol, untyped]
+      :root, #: String
+      :dir, #: String
       :base_url, #: String?
+      :port, #: Integer?
       :pid, #: Integer?
       :log, #: ProgramLog
       :env, #: Hash[String, String]
-      :trace_prefix, #: String
+      :events_path, #: String?
       :commands, #: Array[Hash[Symbol, untyped]]
       :timings, #: Hash[Symbol, Integer]
-      :secrets, #: Secrets
-      :events_path, #: String?
       :places, #: Hash[String, Array[Hash[Symbol, untyped]]]
       :listed, #: Hash[String, Hash[Symbol, untyped]]
       :tables, #: Hash[Symbol, untyped]
+      :error, #: String?
     )
 
-    class World
-      # The world's program.log, once anything was written to it.
+    class Service
+      # The service's program.log, once anything was written to it.
       #: () -> String?
       def log_path = (log.path if log.written?)
 
@@ -752,19 +899,25 @@ module Nukadoko
         end
       end
 
+      # Sends the service's process group SIGTERM, the first half of a stop.
       #: () -> void
-      def stop
-        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      def terminate
+        Process.kill("TERM", -pid) if pid
+      rescue Errno::ESRCH, Errno::EPERM
+        nil
+      end
+
+      # Waits for the service's process, then puts what it printed last in
+      # the log before anything reads it, and closes the log.
+      #: () -> void
+      def finish
         begin
-          Process.kill("TERM", -pid) if pid
           Process.wait(pid) if pid
-        rescue Errno::ESRCH, Errno::ECHILD, Errno::EPERM
+        rescue Errno::ECHILD
           nil
         end
-        # What the program printed last is in the log before anything reads it.
         log.settle
         log.close
-        timings[:stop_ms] = Request.since(started) if pid
       end
 
       # Removes the events file and its directory, once its lines are read.
@@ -776,6 +929,37 @@ module Nukadoko
         Program::EVENTS_DIRS.delete(dir)
         FileUtils.rm_rf(dir)
       end
+    end
+
+    # A started program: the prefix of every trace id its steps carry, its
+    # services, and the one the steps reach. `timings` gains setup_ms, and
+    # stop_ms at its stop. `secrets` are the world's own, its {token} as
+    # WORLD_TOKEN and its trace ids kept, which every record redacts with.
+    World = Data.define(
+      :trace_prefix, #: String
+      :timings, #: Hash[Symbol, Integer]
+      :secrets, #: Secrets
+      :primary, #: String
+      :services, #: Array[Service]
+    )
+
+    class World
+      # The service the steps reach.
+      #: () -> Service
+      def primary_service = services.find { _1.name == primary } || raise("no service #{primary} in the world")
+
+      # Every service's process group gets SIGTERM at once, and the stop
+      # waits for each.
+      #: () -> void
+      def stop
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        services.each(&:terminate)
+        services.each(&:finish)
+        timings[:stop_ms] = Request.since(started) if services.any?(&:pid)
+      end
+
+      #: () -> void
+      def remove_events = services.each(&:remove_events)
     end
   end
 end

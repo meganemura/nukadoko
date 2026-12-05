@@ -1,7 +1,7 @@
 import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
 import { describe, expect, it } from "vitest";
-import { urlPort, type ProgramRecipe, type TimedCommand } from "../src/config/program-schema.js";
+import { urlPort, type ServiceRecipe, type TimedCommand } from "../src/config/program-schema.js";
 import {
   conditionOutsideEnvironmentsFix,
   fillPlaceholders,
@@ -65,9 +65,16 @@ describe("fillPlaceholders", () => {
   });
 });
 
+/** A program of one service, as a world's recipe holds it. */
+const oneService = (service: Pick<ServiceRecipe, "build" | "prepare" | "reach" | "env">) => ({
+  services: [{ name: "main", code: { kind: "tree" as const, path: "." }, lists: [], ...service }],
+  primary: "main",
+  conditions: undefined,
+});
+
 // A world of each kind, as `placeholderGaps` reads it.
 const reachKind = gs.sampledFrom(["serve", "url", "none"] as const);
-const reachOf = (kind: "serve" | "url" | "none"): ProgramRecipe["reach"] =>
+const reachOf = (kind: "serve" | "url" | "none"): ServiceRecipe["reach"] =>
   kind === "serve"
     ? { kind, serve: { command: "node server.js", port: "auto", ready: "/", timeout_ms: 60_000 } }
     : kind === "url"
@@ -120,7 +127,7 @@ describe("placeholderGaps", () => {
       { where: "prepare[1]", name: "port", why: "this world has neither serve nor url" },
       { where: "env.BASE", name: "url", why: "this world has neither serve nor url" },
     ]);
-    expect(placeholderRefusal([{ name: "default", recipe: { ...recipe, reach: reachOf("none") } }, { name: "local", recipe: { ...recipe, reach: reachOf("serve") } }], "nukadoko.config.ts", {})).toEqual({
+    expect(placeholderRefusal([{ name: "default", recipe: oneService({ ...recipe, reach: reachOf("none") }) }, { name: "local", recipe: oneService({ ...recipe, reach: reachOf("serve") }) }], "nukadoko.config.ts", {})).toEqual({
       message:
         "world default: build[0] names {port}, which has no value here: build runs once per tree, before any world exists; " +
         "world default: prepare[1] names {port}, which has no value here: this world has neither serve nor url; " +
@@ -129,7 +136,7 @@ describe("placeholderGaps", () => {
       fix: "Write only {root} in build[0] of nukadoko.config.ts, or move the command to prepare, which runs once per world.",
       first: { world: "default", gap: { where: "build[0]", name: "port", why: "build runs once per tree, before any world exists" } },
     });
-    expect(placeholderRefusal([{ name: "local", recipe: { ...recipe, build: [], reach: reachOf("serve") } }], "nukadoko.config.ts", {})).toBeUndefined();
+    expect(placeholderRefusal([{ name: "local", recipe: oneService({ ...recipe, build: [], reach: reachOf("serve") }) }], "nukadoko.config.ts", {})).toBeUndefined();
   });
 
   it("fixes a gap by naming only what the world lacks, for each kind of world", () =>

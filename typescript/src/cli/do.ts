@@ -22,7 +22,7 @@ import { conditionOutsideEnvironmentsFix, placeholderRefusal } from "../program/
 import { shellWord } from "../shell/shell-word.js";
 import { createWorldStarter, type StartedWorld, type WorldStep } from "../program/world.js";
 import { projectRelativeText } from "../run/base-run.js";
-import { applyWorldEnv } from "../program/world-view.js";
+import { applyWorldEnv, primaryOf } from "../program/world-view.js";
 import { createStepContext, finalizeOpenRequests, installChannelPatches, type DisposeResult } from "../context/create-context.js";
 import { EnvFileUnreadableError, loadEnvFiles } from "../context/env.js";
 import { evidenceMetaFields, mergeTruncated } from "../context/evidence.js";
@@ -552,10 +552,13 @@ export async function runDo(options: RunDoOptions): Promise<number> {
       world = started;
       // A tables list the world did not read leaves the step's counts
       // unjudged, and the warning says why, as `nuka run`'s does.
-      for (const [kind, list] of Object.entries(started.record().lists ?? {})) {
-        if (list.error === null) continue;
-        const log = started.view.log === null ? "" : `; see ${path.relative(rootDir, started.view.log)}`;
-        warnings("program-list-unread").write(`world ${started.view.name}: the ${kind} list was not read: ${list.error}${log}\n`);
+      const named = started.view.services.length > 1;
+      for (const service of started.record().services) {
+        for (const [kind, list] of Object.entries(service.lists ?? {})) {
+          if (list.error === null) continue;
+          const log = service.log === null ? "" : `; see ${service.log}`;
+          warnings("program-list-unread").write(`world ${started.view.name}${named ? `, service ${service.name}` : ""}: the ${kind} list was not read: ${list.error}${log}\n`);
+        }
       }
       // The program outlives the fixtures, whose teardown may still talk
       // to it, on the signal path as on the normal one.
@@ -577,8 +580,9 @@ export async function runDo(options: RunDoOptions): Promise<number> {
         }
       });
     }
-    const restoreEnv = world === null ? () => {} : applyWorldEnv(world.view.env);
-    const stepEnv = world === null ? envVars : { ...envVars, ...world.view.env };
+    const primary = world === null ? null : primaryOf(world.view);
+    const restoreEnv = primary === null ? () => {} : applyWorldEnv(primary.env);
+    const stepEnv = primary === null ? envVars : { ...envVars, ...primary.env };
     if (world !== null) {
       secrets = [...secrets, ...world.view.secrets];
       options.redactProjectOutput?.(world.view.secrets);
@@ -587,12 +591,12 @@ export async function runDo(options: RunDoOptions): Promise<number> {
     const contextHandle = createStepContext({
       config,
       onRequestScreenFailed: createRequestScreenWarner(warnings("show-requests-failed")),
-      baseURL: world?.view.url,
-      programLog: world?.view.log,
-      events: world?.view.events,
+      baseURL: primary?.url,
+      programLog: primary?.log,
+      events: primary?.events,
       tracePrefix: world?.view.tracePrefix,
-      tables: world?.view.tables,
-      worldDir: world?.view.dir,
+      tables: primary?.tables,
+      worldDir: primary?.dir,
       evidenceDir,
       // The world's directory is beside the record (worldDir above), so a
       // step's evidence may not take its name.

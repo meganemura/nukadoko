@@ -175,13 +175,17 @@ module Nukadoko
       # : (Hash[Symbol, untyped]) -> Array[String]
       def self?.late_items: (Hash[Symbol, untyped]) -> Array[String]
 
-      # Once per world, what of the program's log and execution events no
-      # step's record holds. A head step's late lines are its own entry, so
-      # the world names its late count only when it is the pattern a program
-      # that buffers its output on a pipe makes, or when the world is the
-      # base's or the old one.
+      # Once per service of each world, what of the program's log and
+      # execution events no step's record holds. A world of more than one
+      # service names the service on each entry. A head step's late lines
+      # are its own entry, so the world names its late count only when it
+      # is the pattern a program that buffers its output on a pipe makes,
+      # or when the world is the base's or the old one.
       # : (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
       def self?.world_limits: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
+
+      # : (Hash[Symbol, untyped], Hash[Symbol, untyped], bool) -> Array[Hash[Symbol, untyped]]
+      def self?.service_limits: (Hash[Symbol, untyped], Hash[Symbol, untyped], bool) -> Array[Hash[Symbol, untyped]]
 
       # : (Hash[Symbol, untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
       def self?.control_limit: (Hash[Symbol, untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
@@ -396,6 +400,11 @@ module Nukadoko
 
       # : (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
       def self?.head_worlds: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
+
+      # The lists the primary service of `world` read: the steps' requests
+      # and flags are read against them.
+      # : (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
+      def self?.primary_lists: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
 
       # One line per flag and side of run.json's `flags`: its counts, and
       # the gates its lines named, or that no criterion evaluated a side the

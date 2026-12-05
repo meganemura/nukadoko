@@ -57,7 +57,7 @@ Feature: env files fill the env fixture, and what a secret source holds is redac
     Given the project "secret-log"
     When nuka runs "run --env broken --json"
     Then it exits with 1
-    And the run.json at "worlds[0].commands[0].argv[2]" is
+    And the run.json at "worlds[0].services[0].commands[0].argv[2]" is
       """
       "echo seeding with {{secret.WORLD_TOKEN}}; exit 1"
       """

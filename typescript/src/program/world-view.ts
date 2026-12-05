@@ -2,47 +2,67 @@ import { NO_MARKED_TABLES, type WorldTables } from "../execution-events/tables.j
 import type { SecretSet } from "../secrets/types.js";
 
 // Responsibility: what the steps of a world see of it, as one plain value
-// that crosses to a `--concurrency` worker as JSON: its name, its base
-// URL, the env its processes got, the values made for it that every record
-// redacts, the prefix of its trace ids, its program log when nukadoko
-// serves the program, and the file its program appends execution events
-// to when the program asks for one, and what its tables list says,
-// which decides what a claim step's count leaves out. Boundary:
-// no process; starting and stopping the program is src/program/world.ts's.
+// that crosses to a `--concurrency` worker as JSON: its name, the values
+// made for it that every record redacts, the prefix of its trace ids, and
+// each service of its program: where it answers, the env its processes
+// got, its program log when nukadoko serves it, the file it appends
+// execution events to when it asks for one, and what its tables list
+// says, which decides what a claim step's count leaves out. Boundary: no
+// process; starting and stopping the program is src/program/world.ts's.
+
+/** One service of the world as a step reaches it. */
+export interface ServiceView {
+  readonly name: string;
+  /** Where the service answers; `undefined` for one with neither `serve`
+   * nor `url`. */
+  readonly url: string | undefined;
+  /** The port of `url`, the value of the service's `{port}`. */
+  readonly port: number | undefined;
+  /** The directory its commands run in, absolute. */
+  readonly root: string;
+  /** Its directory, `{dir}`, absolute: where it keeps its state. */
+  readonly dir: string;
+  /** Its `env`, placeholders filled, without the variables whose value
+   * names `{events}`: only the program may write the events file. */
+  readonly env: Readonly<Record<string, string>>;
+  /** The absolute path of its `program.log` while nukadoko serves it and
+   * writes what it prints there; `null` for a service it does not serve,
+   * whose log nukadoko cannot read. */
+  readonly log: string | null;
+  /** The absolute path of the file it appends its execution events to,
+   * `{events}`, while nukadoko serves it and it names the file; `null`
+   * otherwise. Only the parent makes and removes the file; every process
+   * that runs steps reads it. */
+  readonly events: string | null;
+  /** What its tables list says of its tables, when the world read one
+   * (src/execution-events/tables.ts); no table is marked when it names
+   * none. */
+  readonly tables: WorldTables;
+}
 
 export interface WorldView {
   readonly name: string;
-  /** The base URL `page`, `context`, `request`, and `pageAs` resolve
-   * against; `undefined` for a world with neither `serve` nor `url`. */
-  readonly url: string | undefined;
-  /** The program's `env`, placeholders filled, without the
-   * variables whose value names `{events}`. The steps' process gets it,
-   * so a step and a `runCommand` child read a variable the way the
-   * program does; only the program may write the events file. */
-  readonly env: Readonly<Record<string, string>>;
+  /** The service `page`, `context`, `request`, and `pageAs` resolve
+   * against, and whose env the steps' process gets, so a step and a
+   * `runCommand` child read a variable the way that program does. */
+  readonly primary: string;
   /** `{token}` and anything else made for this world, redacted wherever a
    * record could show it. */
   readonly secrets: SecretSet;
-  /** The absolute path of `program.log` while nukadoko serves the program
-   * and writes what it prints there; `null` for a world it does not serve,
-   * whose program's log nukadoko cannot read. */
-  readonly log: string | null;
-  /** The world's directory, `{dir}`, absolute: where the program keeps
-   * its state. A step's own write there is in its `observed.files`. */
-  readonly dir: string;
   /** The eight hexadecimal characters every trace id of the world starts
-   * with (src/context/trace-context.ts), so every process that reads the
-   * program's log finds the same trace id in a line. */
+   * with (src/context/trace-context.ts), so every process that reads a
+   * service's log finds the same trace id in a line. */
   readonly tracePrefix: string;
-  /** The absolute path of the file the program appends its execution
-   * events to, `{events}`, while nukadoko serves the program and the
-   * program names it; `null` otherwise. Only the parent makes and
-   * removes the file; every process that runs steps reads it. */
-  readonly events: string | null;
-  /** What the program's tables list says of its tables, when the world
-   * read one (src/execution-events/tables.ts); no table is marked when
-   * the program names none. */
-  readonly tables: WorldTables;
+  /** Every service, in the program's order. */
+  readonly services: readonly ServiceView[];
+}
+
+/** The service the steps reach by default. A view names its primary
+ * among its services, so a missing one is a bug and throws. */
+export function primaryOf(view: Pick<WorldView, "primary" | "services">): ServiceView {
+  const found = view.services.find((service) => service.name === view.primary);
+  if (found === undefined) throw new Error(`no service ${view.primary} in the world view`);
+  return found;
 }
 
 export function serializeWorldView(view: WorldView): string {
@@ -53,19 +73,36 @@ export function serializeWorldView(view: WorldView): string {
  * ago, so a value that does not read is a bug and throws. */
 export function parseWorldView(text: string): WorldView {
   const value = JSON.parse(text) as Partial<WorldView>;
-  if (typeof value.name !== "string" || typeof value.env !== "object" || !Array.isArray(value.secrets) || typeof value.tracePrefix !== "string" || typeof value.dir !== "string") {
+  if (
+    typeof value.name !== "string" ||
+    typeof value.primary !== "string" ||
+    !Array.isArray(value.secrets) ||
+    typeof value.tracePrefix !== "string" ||
+    !Array.isArray(value.services)
+  ) {
     throw new Error(`not a world view: ${text.slice(0, 200)}`);
   }
   return {
     name: value.name,
-    url: value.url ?? undefined,
-    env: value.env ?? {},
+    primary: value.primary,
     secrets: value.secrets,
-    log: value.log ?? null,
-    dir: value.dir,
     tracePrefix: value.tracePrefix,
-    events: typeof value.events === "string" ? value.events : null,
-    tables: value.tables ?? NO_MARKED_TABLES,
+    services: value.services.map((service: Partial<ServiceView>) => {
+      if (typeof service.name !== "string" || typeof service.dir !== "string" || typeof service.root !== "string" || typeof service.env !== "object") {
+        throw new Error(`not a world view: ${text.slice(0, 200)}`);
+      }
+      return {
+        name: service.name,
+        url: service.url ?? undefined,
+        port: service.port ?? undefined,
+        root: service.root,
+        dir: service.dir,
+        env: service.env ?? {},
+        log: service.log ?? null,
+        events: typeof service.events === "string" ? service.events : null,
+        tables: service.tables ?? NO_MARKED_TABLES,
+      };
+    }),
   };
 }
 
