@@ -26,8 +26,11 @@ module Nukadoko
       # claim in Then position (Run.then_judged_by).
       # `writes_events` says whether head's world of an environment writes
       # execution events.
-      # : (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]]) -> void
-      def initialize: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]]) -> void
+      # `builds` are the builds head's pass ran (Program#builds): each pass
+      # gets them with those of the passes before it, so a checkout outside
+      # the repository builds once a run.
+      # : (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [String, String?]]) -> void
+      def initialize: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [ String, String? ]]) -> void
 
       # The worlds each tree's passes started, as run.json names them.
       attr_reader worlds: untyped

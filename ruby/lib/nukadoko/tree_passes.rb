@@ -30,9 +30,13 @@ module Nukadoko
       # claim in Then position (Run.then_judged_by).
       # `writes_events` says whether head's world of an environment writes
       # execution events.
-      #: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]]) -> void
-      def initialize(base, scenarios, head_cells, environments, dir, out, judged_by = ->(_) {}, head_root: Dir.pwd, writes_events: ->(_) { false }, own_fields: {})
+      # `builds` are the builds head's pass ran (Program#builds): each pass
+      # gets them with those of the passes before it, so a checkout outside
+      # the repository builds once a run.
+      #: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [String, String?]]) -> void
+      def initialize(base, scenarios, head_cells, environments, dir, out, judged_by = ->(_) {}, head_root: Dir.pwd, writes_events: ->(_) { false }, own_fields: {}, builds: {})
         @head_root = head_root
+        @builds = builds.dup
         @own_fields = own_fields
         @writes_events = writes_events
         @judged_by = judged_by
@@ -140,11 +144,15 @@ module Nukadoko
         for_paths = paths.map { |scenario| place(world, scenario).then { { feature: _1, line: _2 } } }
         config = Nukadoko.config_options.fetch(:secrets, {}) #: Hash[Symbol, untyped]
         head = { root: File.expand_path(@head_root), env_files: environment.env_files, public: (config[:public] || []).map(&:to_s), redact: (config[:redact] || []).map(&:to_s),
-                 own_fields: @own_fields }
+                 own_fields: @own_fields, builds: @builds }
         File.write(plan, JSON.generate(world: world, environment: environment.name, targets: targets, for_paths: for_paths, dir: @dir, result: result, head: head))
         output, status = Open3.capture2e(RbConfig.ruby, "-I", LIB, EXE, "__tree", plan, chdir: root)
         @out.write(output.gsub(@dir, File.join(".nukadoko", "runs", File.basename(@dir))))
-        return JSON.parse(File.read(result), symbolize_names: true) if File.exist?(result)
+        if File.exist?(result)
+          read = JSON.parse(File.read(result), symbolize_names: true) #: Hash[Symbol, untyped]
+          (read.delete(:builds) || {}).each { |key, (built_in, failed)| @builds[key.to_s] = [built_in, failed] }
+          return read
+        end
 
         { not_run: "the #{world} world's pass ended #{TreePasses.ended(status)} before it recorded a result: #{output.lines.last.to_s.strip}" }
       ensure

@@ -424,7 +424,7 @@ module Nukadoko
           usable = Engine::Check.new(steps, scenarios).usable
           run = Engine::Run.new(@project, usable, scenarios, Nukadoko.program_options, environments: [environment],
                                 world: plan[:world], dir: plan[:dir], out: @out, head: plan[:head])
-          { results: run.tree_pass, worlds: run.world_entries }
+          { results: run.tree_pass, worlds: run.world_entries, builds: run.builds }
         end
       rescue Engine::Refusal => e
         { not_run: "the #{plan[:world]} tree's program does not give this environment: #{e.message}" }

@@ -12,7 +12,7 @@ import { CONFIG_FILE_NAME, loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
 import type { Program, ProgramRecipe } from "../config/program-schema.js";
 import { namesPlaceholder, placeholderRefusal } from "../program/placeholders.js";
-import { createWorldStarter, serviceRootRefusal, type StartedWorld, type WorldStep } from "../program/world.js";
+import { createWorldStarter, serviceRootRefusal, type StartedWorld, type WorldBuilds, type WorldStep } from "../program/world.js";
 import { applyWorldEnv, primaryOf } from "../program/world-view.js";
 import { loadEnvFiles } from "../context/env.js";
 import { parseHttpLog } from "../context/http-log-read.js";
@@ -1096,8 +1096,12 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     // environments it serves. A world's directory sits in the run's own,
     // and its record names paths relative to it, as every path in run.json.
     const runDirAbsolute = path.join(rootDir, runRelativeDir(config.stateDir, runId));
+    // Every tree's starter shares the builds, so a checkout outside the
+    // repository, the same directory in every tree, builds once a run.
+    const builds: WorldBuilds = new Map();
     const worldStarter = createWorldStarter({
       rootDir,
+      builds,
       worldDir: (name) => path.join(runDirAbsolute, "worlds", name),
       recordPath: (absolutePath) => path.relative(runDirAbsolute, absolutePath).split(path.sep).join("/"),
       displayPath: (absolutePath) => path.relative(rootDir, absolutePath).split(path.sep).join("/"),
@@ -2027,6 +2031,10 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         if (tree === null) continue;
         const starter = createWorldStarter({
           rootDir: tree.root,
+          // A service's root is read from head's project, so a checkout
+          // is head's in every tree (src/program/service-code.ts).
+          headRoot: rootDir,
+          builds,
           // `@` is in no environment name, so a tree's world directory
           // never meets head's.
           worldDir: (name) => path.join(runDirAbsolute, "worlds", `${name}@${world}`),

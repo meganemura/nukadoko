@@ -88,6 +88,14 @@ module Nukadoko
         @builds = {} #: Hash[String, [String, String?]]
       end
 
+      # The builds this program already ran, by the directory and the
+      # commands: the world that ran each one, as its lines name it, and
+      # "failed" when it failed. A `--base` tree's pass runs in a process
+      # of its own, so the run hands each pass what ran before it and takes
+      # back what the pass ran: a checkout is the same directory in every
+      # tree, and builds once a run.
+      attr_reader :builds #: Hash[String, [String, String?]]
+
       # The worlds a run starts: each --env in the order given; without one,
       # defaultEnvironments in its order, else every environment that
       # declares conditions, else the top level under the name default.
@@ -382,13 +390,19 @@ module Nukadoko
       # under `dir`. Every service's port and URL are known before any of
       # them runs a command, so each can name the others in its env; every
       # served service starts at once, and each waits for its own ready.
-      # `repository_root` is the root of the repository `project` is in,
+      # `head_root` is head's project root, which a service's root is read
+      # from in every tree: `project` when absent. A base or an old tree
+      # sits in the run's own directory, so a checkout written as `../shop`
+      # names head's neighbour there too, not a directory beside the tree.
+      # `repository_root` is the root of the repository `head_root` is in,
       # which decides whether a service's root is a directory of the tree
       # or a checkout (Program.service_code): found with git when absent.
-      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?repository_root: String?) -> World
-      def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil, repository_root: nil)
+      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?) -> World
+      def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil, head_root: nil, repository_root: nil)
         recipe = self.recipe(environment)
-        repository_root ||= Program.repository_root_of(project)
+        head_root ||= project
+        repository_root ||= Program.repository_root_of(head_root)
+        label = tree == "head" ? environment.name : "#{environment.name} (#{tree})"
         token = SecureRandom.hex(16)
         prefix = Trace.new_prefix
         own = Secrets.new({ "WORLD_TOKEN" => token }, [prefix])
@@ -397,13 +411,19 @@ module Nukadoko
         # name no service.
         named = recipe.services.size > 1
         announce = lambda do |service, text|
-          line = "world #{tree == "head" ? environment.name : "#{environment.name} (#{tree})"}: #{"#{service.name}: " if named && service}#{text}"
+          line = "world #{label}: #{"#{service.name}: " if named && service}#{text}"
           progress&.puts shown.redact_string(line).gsub("#{project}/", "")
         end
         runs = recipe.services.map do |service|
           service_dir = File.join(dir, service.name)
           FileUtils.mkdir_p(service_dir)
-          code = Program.service_code(service.root, project, repository_root)
+          # Read in head's terms whatever the tree, so a service is the
+          # same kind in every world, and a checkout the same directory.
+          code = Program.service_code(service.root, head_root, repository_root)
+          # A checkout's commit, read as the world starts, before its
+          # build: the code the world ran, which the run's own commit does
+          # not name.
+          code = code.merge(Program.checkout_state(code[:path].to_s)) if code[:kind] == "checkout"
           Service.new(name: service.name, code: code, root: Program.service_directory(code, project), dir: service_dir, base_url: nil, port: nil, pid: nil,
                       log: ProgramLog.new(File.join(service_dir, "program.log"), shown), env: {}, events_path: nil, commands: [], timings: {}, places: {}, listed: {},
                       tables: Events::NO_MARKED_TABLES, error: nil)
@@ -434,7 +454,7 @@ module Nukadoko
           recipe.services.each_with_index do |service, index|
             run = runs[index]
             in_service.(run) do
-              built = build(service, run, environment.name, ->(text) { announce.(run, text) })
+              built = build(service, run, label, ->(text) { announce.(run, text) })
               run.timings[:build_ms] = built if built
             end
           end
@@ -646,10 +666,13 @@ module Nukadoko
       # outside it is a checkout, the same directory whichever tree a world
       # runs. Where the code is decides, rather than how the config is
       # written. `root` is as the program writes it, relative to
-      # `tree_root` or absolute; nil is a service with `external: true`.
-      # `repository_root` is in the same terms as `tree_root`. A tree
-      # service's path is relative to `tree_root`, "." for the root
-      # itself; a checkout's is absolute. Pure.
+      # `tree_root` (head's project root, whichever tree a world runs, so
+      # a checkout is head's directory and a tree directory keeps its place
+      # in the tree: Program.service_directory) or absolute; nil is a
+      # service with `external: true`. `repository_root` is in the same
+      # terms as `tree_root`. A tree service's path is relative to
+      # `tree_root`, "." for the root itself; a checkout's is absolute.
+      # Pure.
       #: (String?, String, String) -> Hash[Symbol, untyped]
       def self.service_code(root, tree_root, repository_root)
         return { kind: "external" } if root.nil?
@@ -662,8 +685,34 @@ module Nukadoko
         { kind: "tree", path: from_tree }
       end
 
-      # The directory a service's commands run in, absolute. A service
-      # nukadoko only reaches runs no command, so the tree's root stands in.
+      # A checkout's commit and whether it had an uncommitted change, an
+      # untracked file included, from `git status --porcelain=v2 --branch`
+      # in it, as the TypeScript engine reads it: both nil in no
+      # repository, before the first commit, or when git does not answer.
+      # A dirty checkout fails nothing; the summary says so.
+      #: (String) -> Hash[Symbol, untyped]
+      def self.checkout_state(dir)
+        status, ok = Open3.capture2("git", "-C", dir, "status", "--porcelain=v2", "--branch", "--untracked-files=normal", err: File::NULL)
+        ok.success? ? checkout_state_of(status) : { commit: nil, dirty: nil }
+      rescue SystemCallError
+        { commit: nil, dirty: nil }
+      end
+
+      # The commit git's status header names, and whether a line other than
+      # a header follows. Pure.
+      #: (String) -> Hash[Symbol, untyped]
+      def self.checkout_state_of(status)
+        lines = status.lines.map(&:chomp).reject(&:empty?)
+        oid = lines.find { _1.start_with?("# branch.oid ") }&.delete_prefix("# branch.oid ")&.strip
+        return { commit: nil, dirty: nil } if oid.nil? || oid == "(initial)"
+
+        { commit: oid, dirty: lines.any? { !_1.start_with?("#") } }
+      end
+
+      # The directory a service's commands run in, absolute, in the tree at
+      # `tree_root`: a tree service's place in it, or the checkout every
+      # tree shares. A service nukadoko only reaches runs no command, so
+      # the tree's root stands in.
       #: (Hash[Symbol, untyped], String) -> String
       def self.service_directory(code, tree_root)
         case code[:kind]

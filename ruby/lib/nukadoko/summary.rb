@@ -698,9 +698,38 @@ module Nukadoko
                      end
         browsers = doc[:scenarios].filter_map { "#{_1[:browser][:type]} #{_1[:browser][:version]}" if _1[:browser] }.uniq
         browser = browsers.empty? ? "- browser: none launched" : "- browser: #{browsers.join(", ")}"
-        ["", commit_line, *environments, browser, selection, *order_line, *proof_line,
+        ["", commit_line, *environments, *checkout_lines(doc), browser, selection, *order_line, *proof_line,
          "- nukadoko: #{doc[:nukadoko]}", "- run: #{doc[:run_id]}",
          "- started #{doc[:started_at]}, finished #{doc[:finished_at]} (#{duration(elapsed)})"]
+      end
+
+      # A checkout holds code the run's commit does not name: it sits
+      # outside the repository. One line per checkout says which commit the
+      # worlds ran, and, under --base, that head's worlds and the base's ran
+      # the same one, since a checkout is the same directory in every tree.
+      # A dirty checkout fails nothing; the line says so, as the commit
+      # line does.
+      #: (Hash[Symbol, untyped]) -> Array[String]
+      def checkout_lines(doc)
+        found = {} #: Hash[Array[untyped], Hash[Symbol, untyped]]
+        (doc[:worlds] || []).each do |world|
+          world[:services].each do |service|
+            next unless service[:code] == "checkout" && service[:root]
+
+            entry = found[[service[:name], service[:root], service[:commit], service[:dirty]]] ||= { **service.slice(:name, :root, :commit, :dirty), trees: [] }
+            tree = world[:tree] || "head"
+            entry[:trees] << tree unless entry[:trees].include?(tree)
+          end
+        end
+        found.values.map do |entry|
+          commit = entry[:commit] #: String?
+          at = if commit.nil? then ", commit unknown (no git state was readable)"
+               else " at `#{commit[0, 7]}`#{" with uncommitted changes" if entry[:dirty] == true}"
+               end
+          trees = entry[:trees] #: Array[String]
+          shared = trees.size < 2 ? "" : ", the same for #{trees[0..-2].to_a.join(", ")} and #{trees.last}"
+          "- service #{entry[:name]}: checkout #{code_span(entry[:root])}#{at}#{shared}"
+        end
       end
 
       # The claim as ClaimLine writes it, then where its values were

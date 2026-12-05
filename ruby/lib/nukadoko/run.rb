@@ -28,6 +28,9 @@ module Nukadoko
         @steps = steps
         @scenarios = scenarios
         @program = Program.new(program)
+        # A tree's pass builds nothing head's pass or an earlier pass of
+        # this run already built (Program#builds).
+        @head&.dig(:builds)&.each { |key, (world, failed)| @program.builds[key.to_s] = [world, failed] }
         @environments = environments || @program.environments
         @left_out = left_out
         @out = out
@@ -70,7 +73,7 @@ module Nukadoko
         if @base
           begin
             trees = TreePasses.new(@base, @scenarios, cells, @environments, @dir, @out, ->(scenario) { Run.then_judged_by(scenario, executions) }, head_root: @project,
-                                    writes_events: ->(environment) { @program.writes_events?(environment) }, own_fields: own_fields)
+                                    writes_events: ->(environment) { @program.writes_events?(environment) }, own_fields: own_fields, builds: @program.builds)
             tree_cells = trees.call(executions)
             @world_entries.concat(trees.worlds)
           ensure
@@ -94,6 +97,11 @@ module Nukadoko
 
       # Each world this run started, as run.json's worlds holds it.
       attr_reader :world_entries #: Array[Hash[Symbol, untyped]]
+
+      # The builds this run's program ran or was handed, for the next tree
+      # pass (Program#builds).
+      #: () -> Hash[String, [String, String?]]
+      def builds = @program.builds
 
       #: (Scenario, Environment) -> String
       def role_of(scenario, environment) = Table.role(Table.condition_tags(scenario.tags), environment.conditions)
@@ -172,7 +180,7 @@ module Nukadoko
           probe_version(environment)
           roles = @scenarios.to_h { [_1, @world == "head" ? role_of(_1, environment) : "required"] }
           begin
-            world = @program.start(environment, world_dir, @project, secrets: secrets, tree: @world, lists: true, progress: @out)
+            world = @program.start(environment, world_dir, @project, secrets: secrets, tree: @world, lists: true, progress: @out, head_root: head_root)
           rescue Program::Unavailable => e
             # A base with no URL of its own runs no cell, and nothing failed.
             @scenarios.each { cells[_1] << cell([], environment, roles[_1], _1).merge(reason: "the #{@world} world has no URL to reach: #{e.message}") }
@@ -356,7 +364,9 @@ module Nukadoko
         code = service.code[:kind]
         root = case code
                when "tree" then { root: service.code[:path] }
-               when "checkout" then { root: Pathname(service.root).relative_path_from(Pathname(@project)).to_s }
+               # Named from head's project in every tree, where the program
+               # wrote it, with the commit it had when the world started.
+               when "checkout" then { root: Pathname(service.root).relative_path_from(Pathname(head_root)).to_s, commit: service.code[:commit], dirty: service.code[:dirty] }
                else {}
                end
         entry = { name: service.name, code: code, **root, url: redact(service.base_url), commands: redact(service.commands), timings: service.timings,
@@ -1807,6 +1817,11 @@ module Nukadoko
           [service.name, Program::Address.new(url: service.base_url, port: service.port, root: service.root, dir: service.dir, env: env.freeze)]
         end)
       end
+
+      # Head's project root: a tree's pass reads a service's root and names
+      # a checkout from there, as head's pass does.
+      #: () -> String
+      def head_root = @head ? @head[:root].to_s : @project
 
       # Reads an environment's env files into the env fixture and the secret
       # set, from the same read, so the two agree on what was loaded.

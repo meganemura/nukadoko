@@ -796,6 +796,15 @@ export interface RunService {
    * `tree` (`.` for the root), as the program names it for
    * `checkout`. Absent for `external`. */
   readonly root?: string;
+  /** For `checkout` only: the commit its directory had checked out when
+   * the world started (`git rev-parse HEAD` there), or `null` when the
+   * directory is in no git repository or has no commit yet. A run with
+   * `--base` reads it from both worlds, which run the same directory. */
+  readonly commit?: string | null;
+  /** For `checkout` only: whether its repository had an uncommitted
+   * change, an untracked file included, when the world started; `null`
+   * with `commit`. A dirty checkout fails nothing: the summary says so. */
+  readonly dirty?: boolean | null;
   /** Where it answered: the port nukadoko gave `serve`, or its `url`.
    * `null` for a service with neither. */
   readonly url: string | null;

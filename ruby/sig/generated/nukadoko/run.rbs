@@ -28,6 +28,11 @@ module Nukadoko
       # Each world this run started, as run.json's worlds holds it.
       attr_reader world_entries: Array[Hash[Symbol, untyped]]
 
+      # The builds this run's program ran or was handed, for the next tree
+      # pass (Program#builds).
+      # : () -> Hash[String, [String, String?]]
+      def builds: () -> Hash[String, [ String, String? ]]
+
       # : (Scenario, Environment) -> String
       def role_of: (Scenario, Environment) -> String
 
@@ -424,11 +429,17 @@ module Nukadoko
       # : (World) -> Hash[String, String]
       def step_env: (World) -> Hash[String, String]
 
-      # The `services` fixture of `world`: each service's env leaves out a
+      # The `services` fixture of `world`: none without a program file, as
+      # in the TypeScript engine, and each service's env leaves out a
       # variable that names its events file, which only the program may
       # write.
       # : (World) -> Services
       def services_of: (World) -> Services
+
+      # Head's project root: a tree's pass reads a service's root and names
+      # a checkout from there, as head's pass does.
+      # : () -> String
+      def head_root: () -> String
 
       # Reads an environment's env files into the env fixture and the secret
       # set, from the same read, so the two agree on what was loaded.

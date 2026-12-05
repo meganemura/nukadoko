@@ -24,6 +24,7 @@ import { openEventsInlet, type EventsInlet } from "./events-inlet.js";
 import { captureOutput } from "./in-process-output.js";
 import { describePlaceholderGap, fillPlaceholders, namesPlaceholder, recipeGaps, textNamesPlaceholder, type PlaceholderValues } from "./placeholders.js";
 import { groupAlive } from "../process-group/process-group.js";
+import { readCheckoutState, type CheckoutState } from "./checkout-state.js";
 import { openProgramLog, type ProgramLog } from "./program-log.js";
 import { serviceCode, serviceDirectory } from "./service-code.js";
 import type { WorldView } from "./world-view.js";
@@ -216,10 +217,20 @@ export interface WorldStarterOptions {
    * by environment and then by service: a base world whose `url`
    * function answers with it is `unavailable` (module header). */
   readonly headUrls?: ReadonlyMap<string, ReadonlyMap<string, string>>;
-  /** The root of the repository `rootDir` is in, which decides whether a
+  /** Head's project root, which a service's `root` is read from in every
+   * tree: `rootDir` when absent. A base or an old tree sits in the run's
+   * own directory, so a checkout written as `../shop` names head's
+   * neighbour there too, not a directory beside the tree. */
+  readonly headRoot?: string;
+  /** The root of the repository `headRoot` is in, which decides whether a
    * service's `root` is a directory of the tree or a checkout
    * (src/program/service-code.ts): found with git when absent. */
   readonly repositoryRoot?: string;
+  /** The builds that already ran in this run, shared by every starter of
+   * it: a checkout is the same directory in every tree, so head's build
+   * serves the base's and the old world's too. A starter keeps its own
+   * when absent. */
+  readonly builds?: WorldBuilds;
   /** `true` when head's served worlds read the program's `lists`
    * (module header). */
   readonly lists?: true;
@@ -232,6 +243,10 @@ export interface WorldStarterOptions {
    * base's worlds get the same, so their paths compare. */
   readonly ownFields?: OwnFields;
 }
+
+/** The builds a run already started, by the directory and the commands:
+ * the world that ran each one, as its lines name it, and its end. */
+export type WorldBuilds = Map<string, { readonly world: string; readonly done: Promise<void> }>;
 
 export interface WorldStarter {
   /** Starts world `name`. `abort` stops the start at once (module
@@ -348,6 +363,8 @@ interface ServiceRun {
   env: Record<string, string>;
   programLog: RunService["program_log"];
   events: RunWorldEvents | null | undefined;
+  /** A checkout's commit and whether it was dirty, as the world started. */
+  checkout: CheckoutState | undefined;
   error: string | null;
 }
 
@@ -417,10 +434,11 @@ export function repositoryRootOf(treeRoot: string): string {
   return path.resolve(treeRoot, path.relative(real, top));
 }
 
-/** One starter per run: it remembers which builds already ran, so a
- * service builds once however many worlds it serves. */
+/** One starter per tree: it remembers which builds already ran, so a
+ * service builds once however many worlds it serves, and a checkout once
+ * however many trees, when the starters share `builds`. */
 export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
-  const builds = new Map<string, { world: string; done: Promise<void> }>();
+  const builds: WorldBuilds = options.builds ?? new Map();
   return {
     async start(name, recipe, secrets, abort) {
       const worldDir = options.worldDir(name);
@@ -439,11 +457,14 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
       // A world of one service reads as a world: its lines and its errors
       // name no service, as before a program could name more than one.
       const named = recipe.services.length > 1;
-      const repositoryRoot = options.repositoryRoot ?? repositoryRootOf(options.rootDir);
+      const headRoot = options.headRoot ?? options.rootDir;
+      const repositoryRoot = options.repositoryRoot ?? repositoryRootOf(headRoot);
       const runs: ServiceRun[] = recipe.services.map((service) => {
         const dir = path.join(worldDir, service.name);
         mkdirSync(dir, { recursive: true });
-        const code = serviceCode(service.root, options.rootDir, repositoryRoot);
+        // Read in head's terms whatever the tree, so a service is the
+        // same kind in every world, and a checkout the same directory.
+        const code = serviceCode(service.root, headRoot, repositoryRoot);
         return {
           recipe: service,
           code,
@@ -461,9 +482,18 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           env: {},
           programLog: undefined,
           events: undefined,
+          checkout: undefined,
           error: null,
         };
       });
+      // Read as the world starts, before its build: the code the world
+      // ran. A checkout is the same directory in every tree, and its
+      // commit says which code that was.
+      await Promise.all(
+        runs.map(async (run) => {
+          if (run.code.kind === "checkout") run.checkout = await readCheckoutState(run.root);
+        }),
+      );
       const primary = runs.find((run) => run.recipe.name === recipe.primary)!;
       const timings: Partial<Record<"setup_ms" | "stop_ms", number>> = {};
 
@@ -471,6 +501,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
         name: run.recipe.name,
         code: run.code.kind,
         ...(run.code.kind === "external" ? {} : { root: run.code.kind === "tree" ? run.code.path : options.displayPath(run.root) }),
+        ...(run.checkout === undefined ? {} : run.checkout),
         url: run.url === undefined ? null : redactString(run.url, allSecrets),
         commands: run.commands.map((command) => ({ phase: command.phase, argv: command.argv.map((word) => redactString(word, allSecrets)) })),
         timings: { ...run.timings },
@@ -582,7 +613,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
               const done = (async () => {
                 for (const command of buildCommands) await runCommand(run, "build", command.argv, command.timeoutMs, process.env);
               })();
-              builds.set(key, { world: name, done });
+              builds.set(key, { world: worldLabel, done });
               await done;
               run.timings.build_ms = Date.now() - started;
             } else {
@@ -641,8 +672,10 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
               // is checked here, by the same rule, without quoting it.
               const problem = programUrlProblem(String(url));
               if (problem !== undefined) throw new WorldStartError(`the url function's answer ${problem}`);
+              // Only a service of the tree runs other code for the base: a
+              // checkout's and an external service's are the same for both.
               const headUrl = options.headUrls?.get(name)?.get(run.recipe.name);
-              if (tree === "base" && headUrl !== undefined && new URL(url).href === new URL(headUrl).href) {
+              if (tree === "base" && run.code.kind === "tree" && headUrl !== undefined && new URL(url).href === new URL(headUrl).href) {
                 throw new WorldUnavailable("the url function returned head's URL for the base tree; branch on `tree`");
               }
             }

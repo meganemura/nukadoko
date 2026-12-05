@@ -186,6 +186,7 @@ function renderCondition(document: RunDocument): string[] {
     const notes = [...declared, ...version];
     return `- environment: ${environment.name}${at}${notes.length === 0 ? "" : ` (${notes.join(", ")})`}`;
   });
+  const checkouts = checkoutLines(document);
   const browsers = new Map<string, string>();
   for (const scenario of document.scenarios) {
     if (scenario.browser !== undefined) {
@@ -222,6 +223,7 @@ function renderCondition(document: RunDocument): string[] {
     "",
     commit,
     ...environments,
+    ...checkouts,
     browser,
     selection,
     ...order,
@@ -230,6 +232,32 @@ function renderCondition(document: RunDocument): string[] {
     `- run: ${document.run_id}`,
     `- started ${document.started_at}, finished ${document.finished_at} (${formatSummaryDuration(elapsed)})`,
   ];
+}
+
+// A checkout holds code the run's commit does not name: it sits outside
+// the repository. One line per checkout says which commit the worlds ran,
+// and, under `--base`, that head's worlds and the base's ran the same
+// one, since a checkout is the same directory in every tree. A dirty
+// checkout fails nothing; the line says so, as the commit line does.
+function checkoutLines(document: RunDocument): string[] {
+  const found = new Map<string, { name: string; root: string; commit: string | null; dirty: boolean | null; trees: string[] }>();
+  for (const world of document.worlds ?? []) {
+    for (const service of world.services) {
+      if (service.code !== "checkout" || service.root === undefined) continue;
+      const commit = service.commit ?? null;
+      const dirty = service.dirty ?? null;
+      const key = JSON.stringify([service.name, service.root, commit, dirty]);
+      const entry = found.get(key) ?? { name: service.name, root: service.root, commit, dirty, trees: [] };
+      const tree = world.tree ?? "head";
+      if (!entry.trees.includes(tree)) entry.trees.push(tree);
+      found.set(key, entry);
+    }
+  }
+  return [...found.values()].map(({ name, root, commit, dirty, trees }) => {
+    const at = commit === null ? ", commit unknown (no git state was readable)" : ` at \`${commit.slice(0, 7)}\`${dirty === true ? " with uncommitted changes" : ""}`;
+    const shared = trees.length < 2 ? "" : `, the same for ${trees.slice(0, -1).join(", ")} and ${trees.at(-1)}`;
+    return `- service ${name}: checkout ${codeSpan(root)}${at}${shared}`;
+  });
 }
 
 // A walk is a run that paused after each step for an answer: its verdicts
