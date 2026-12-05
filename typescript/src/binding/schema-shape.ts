@@ -84,10 +84,11 @@ export function classifyPrimitive(schema: z.ZodTypeAny): PrimitiveClass {
 
 /** A field is required when an object that declares it rejects `{}`.
  *
- * Zod records "this key may be absent from the input" as
- * `_zod.optin === "optional"`. `.optional()`, `.default()`, `.prefault()`,
- * and `.catch()` set that flag, and so does a wrapper (readonly, lazy, pipe,
- * preprocess) whose input side does. `schema.type` only names the outer
+ * Zod records "this key may be absent from the input" as any set
+ * `_zod.optin`: `"optional"` from `.optional()` and `.catch()`, and
+ * `"defaulted"` (since zod 4.6) from `.default()` and `.prefault()`, which
+ * also supply a value. A wrapper (readonly, lazy, pipe, preprocess) whose
+ * input side sets it sets it too. `schema.type` only names the outer
  * constructor, so a catch or a readonly optional used to look required.
  *
  * The flag is not sufficient. A pipe whose input is optional and whose
@@ -105,7 +106,7 @@ export function classifyPrimitive(schema: z.ZodTypeAny): PrimitiveClass {
  * throws) is not a validation failure. This only claims a key is required
  * when omission fails validation, so a throw is not that claim. */
 export function isRequiredField(schema: z.ZodTypeAny): boolean {
-  if (schema._zod.optin !== "optional") {
+  if (schema._zod.optin === undefined) {
     return true;
   }
   if (schema._zod.optout === "optional") {

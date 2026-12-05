@@ -72,6 +72,15 @@ just until 0.1.
   with links to the project README and the documentation site for what
   both engines share. The project README is no longer copied into the
   package.
+- The `zod` dependency is pinned to 4.6.7, up from 4.4.3. zod before 4.6.6
+  can exhaust memory while it validates an oversized constrained
+  collection (GHSA-mrhx-c7xc-m3w5), and `npm audit` in a project that
+  installs nukadoko reported it with no fix the project could apply. Step
+  contracts (`args`, `returns`) and their JSON Schema output are
+  unchanged. zod 4.6 marks a `.default()` or `.prefault()` field as
+  `defaulted` instead of `optional`, and nukadoko reads both as a key the
+  line may leave out, so such a field is still filled from its default and
+  never counts as a key a table or docstring has to fill.
 
 ## 0.29.0 — 2026-11-17
 
