@@ -140,6 +140,14 @@ just until 0.1.
 
 ### Changed
 
+- Loading a config, a program, or step files a second time in one process
+  no longer compiles nukadoko's own modules again. Each load still gets its
+  own copy of the project's files, of `node_modules`, and of
+  `nukadoko/compat`, whose registries are what a load collects; the rest of
+  the engine is one copy for the process. The engine's own test suite runs
+  about a fifth faster, and the files that load a project many times about
+  twice as fast.
+
 - Breaking: one pass of a run against one program is a system, not a
   world. The word was nukadoko's own for one pass of the scenarios against
   one program, started for one environment and one tree, and cucumber-js

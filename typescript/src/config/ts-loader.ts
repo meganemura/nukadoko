@@ -49,6 +49,18 @@ export function typeScriptSpecifier(specifier: string): string | null {
 // test's `src/`), and each would add a hook; one hook is enough.
 const INSTALLED = Symbol.for("nukadoko.ts-loader.installed");
 
+// nukadoko's own modules outside compat/ hold no registration a step file
+// writes, so every namespace shares one copy of them: recompiling the
+// engine's whole graph for each load cost a test process seconds per run,
+// and nothing read a per-load copy. compat/ keeps a copy per namespace,
+// because its registries are what a load collects.
+const OWN_ROOT = new URL("../", import.meta.url).href;
+const OWN_COMPAT = new URL("../compat/", import.meta.url).href;
+
+function sharedAcrossNamespaces(url: string): boolean {
+  return url.startsWith(OWN_ROOT) && !url.startsWith(OWN_COMPAT);
+}
+
 function namespaceOf(url: string | undefined): string | null {
   if (url === undefined || !url.startsWith("file:")) return null;
   return new URL(url).searchParams.get(NAMESPACE_PARAM);
@@ -71,7 +83,7 @@ if (!(globalThis as Record<symbol, unknown>)[INSTALLED]) {
         }
       }
       const namespace = namespaceOf(context.parentURL);
-      if (namespace === null || !resolved.url.startsWith("file:")) return resolved;
+      if (namespace === null || !resolved.url.startsWith("file:") || sharedAcrossNamespaces(resolved.url)) return resolved;
       const url = new URL(resolved.url);
       url.searchParams.set(NAMESPACE_PARAM, namespace);
       return { ...resolved, url: url.href };

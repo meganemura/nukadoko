@@ -1,10 +1,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
 import { describe, expect, it } from "vitest";
 import { runCli } from "../src/cli/run-cli.js";
-import { typeScriptSpecifier } from "../src/config/ts-loader.js";
+import { importInNamespace, newNamespace, typeScriptSpecifier } from "../src/config/ts-loader.js";
 import { discoverSteps } from "../src/discover/discover-steps.js";
 import { createCaptureSink, createEmptyTempDir, ensureNukadokoShim, removeTempDir } from "./helpers/fixtures.js";
 
@@ -96,6 +97,31 @@ describe("a step file that imports another by its .ts name", () => {
       const exitCode = await runCli(["run"], { rootDir: dir, stdout, stderr });
       expect(stderr.text()).toContain("1 scenario: 1 passed, 0 failed");
       expect(exitCode).toBe(0);
+    } finally {
+      await removeTempDir(dir);
+    }
+  });
+});
+
+describe("importInNamespace", () => {
+  it("shares nukadoko's own modules across namespaces and keeps compat/ per namespace", async () => {
+    const dir = await createEmptyTempDir();
+    try {
+      const own = (relative: string) => pathToFileURL(path.resolve(import.meta.dirname, "..", relative)).href;
+      const entry = path.join(dir, "entry.ts");
+      await writeFile(
+        entry,
+        [
+          `export { defineStep } from ${JSON.stringify(own("src/index.ts"))};`,
+          `export * as registry from ${JSON.stringify(own("src/compat/registry.ts"))};`,
+          "",
+        ].join("\n"),
+      );
+      type Entry = { defineStep: unknown; registry: unknown };
+      const first = (await importInNamespace(pathToFileURL(entry).href, newNamespace())) as Entry;
+      const second = (await importInNamespace(pathToFileURL(entry).href, newNamespace())) as Entry;
+      expect(second.defineStep).toBe(first.defineStep);
+      expect(second.registry).not.toBe(first.registry);
     } finally {
       await removeTempDir(dir);
     }
