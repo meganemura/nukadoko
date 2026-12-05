@@ -61,7 +61,7 @@ function recipe(input: ProgramInput) {
 }
 
 function logOf(name: string): string {
-  return readFileSync(path.join(runDir, "worlds", name, "program.log"), "utf8");
+  return readFileSync(path.join(runDir, "worlds", name, "main", "program.log"), "utf8");
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -181,7 +181,7 @@ describe("a url function past its limit", () => {
       [],
     );
     expect(world.ok ? null : world.message).toMatch(
-      /^the program did not start for world default: the url function did not finish within 250 ms \(timeout_ms\)\. The end of \.nukadoko\/runs\/r1\/worlds\/default\/program\.log:\n/,
+      /^the program did not start for world default: the url function did not finish within 250 ms \(timeout_ms\)\. The end of \.nukadoko\/runs\/r1\/worlds\/default\/main\/program\.log:\n/,
     );
     expect(signal?.aborted).toBe(true);
     const logAtFailure = logOf("default");

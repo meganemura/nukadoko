@@ -38,7 +38,7 @@ class ProgramReadyTest < Minitest::Test
     Dir.mktmpdir do |project|
       world = started(project, program({ command: "#{RbConfig.ruby} server.rb" }))
       begin
-        assert_equal "ok", Net::HTTP.get(URI(world.base_url))
+        assert_equal "ok", Net::HTTP.get(URI(world.primary_service.base_url))
       ensure
         world.stop
       end
@@ -49,7 +49,7 @@ class ProgramReadyTest < Minitest::Test
     Dir.mktmpdir do |project|
       world = started(project, program({ command: "#{RbConfig.ruby} server.rb" }, { WARMUP: "3" }))
       begin
-        assert_equal "200", Net::HTTP.get_response(URI(world.base_url)).code
+        assert_equal "200", Net::HTTP.get_response(URI(world.primary_service.base_url)).code
       ensure
         world.stop
       end

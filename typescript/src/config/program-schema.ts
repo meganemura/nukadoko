@@ -330,19 +330,54 @@ export type ProgramReach =
   | { readonly kind: "url"; readonly url: ProgramUrl; readonly timeout_ms: number }
   | { readonly kind: "none" };
 
-/** One environment's program, its layer over the top level already
- * applied (src/environment/resolve-environment.ts), each limit filled. */
-export interface ProgramRecipe {
+/** Where a service's code is (docs/spec.md "Services"): a directory of
+ * the tree, which `nuka run --base` builds again from the base's tree; a
+ * checkout outside the repository, the same directory in every tree; or
+ * nowhere nukadoko knows, for a service it only reaches at a `url`. */
+export type ServiceCode =
+  | { readonly kind: "tree"; readonly path: string }
+  | { readonly kind: "checkout"; readonly path: string }
+  | { readonly kind: "external" };
+
+/** One service of a world, its environment's layer applied, each limit
+ * filled. */
+export interface ServiceRecipe {
+  /** Lowercase letters, digits, `_`, and `-`: `main` for a program
+   * that writes no `services`. */
+  readonly name: string;
+  readonly code: ServiceCode;
   readonly build: readonly TimedCommand[];
   readonly prepare: readonly TimedCommand[];
   readonly reach: ProgramReach;
   /** One per kind `lists` names, in LIST_KINDS order. */
   readonly lists: readonly ProgramList[];
+  /** The program's `env` with the service's own over it, its
+   * placeholders not yet filled. */
   readonly env: Readonly<Record<string, string>>;
+}
+
+/** The name of the one service of a program that writes no `services`. */
+export const MAIN_SERVICE = "main";
+
+/** One environment's program, its layer over the top level already
+ * applied (src/environment/resolve-environment.ts), each limit filled. */
+export interface ProgramRecipe {
+  /** At least one, in the order the program writes them. */
+  readonly services: readonly ServiceRecipe[];
+  /** The service the steps' `page`, `request`, and `baseURL` reach,
+   * and whose env the steps get. */
+  readonly primary: string;
   readonly setup: { readonly run: ProgramSetup; readonly timeout_ms: number } | undefined;
   /** The environment's `conditions`, which fill `{condition.<name>}`
    * (src/program/placeholders.ts); `undefined` when it declares none. */
   readonly conditions: Conditions | undefined;
+}
+
+/** The service `recipe` names as its primary. */
+export function primaryService(recipe: Pick<ProgramRecipe, "services" | "primary">): ServiceRecipe {
+  const found = recipe.services.find((service) => service.name === recipe.primary);
+  if (found === undefined) throw new Error(`no service ${recipe.primary} in the recipe`);
+  return found;
 }
 
 type UrlField = NonNullable<Program["url"]>;
@@ -376,11 +411,18 @@ function setupOf(setup: SetupField | undefined): ProgramRecipe["setup"] {
  * replaces the top level's whole, so `lists: {}` reads none there. Pure. */
 export function layerProgram(program: Program, environment: ProgramEnvironment | undefined): ProgramRecipe {
   return {
-    build: (environment?.build ?? program.build ?? []).map((entry) => timedCommand(entry)),
-    prepare: (environment?.prepare ?? program.prepare ?? []).map((entry) => timedCommand(entry)),
-    reach: (environment === undefined ? undefined : reachOf(environment)) ?? reachOf(program) ?? { kind: "none" },
-    lists: listsOf(environment?.lists ?? program.lists),
-    env: { ...(program.env ?? {}), ...(environment?.env ?? {}) },
+    services: [
+      {
+        name: MAIN_SERVICE,
+        code: { kind: "tree", path: "." },
+        build: (environment?.build ?? program.build ?? []).map((entry) => timedCommand(entry)),
+        prepare: (environment?.prepare ?? program.prepare ?? []).map((entry) => timedCommand(entry)),
+        reach: (environment === undefined ? undefined : reachOf(environment)) ?? reachOf(program) ?? { kind: "none" },
+        lists: listsOf(environment?.lists ?? program.lists),
+        env: { ...(program.env ?? {}), ...(environment?.env ?? {}) },
+      },
+    ],
+    primary: MAIN_SERVICE,
     setup: setupOf(environment?.setup ?? program.setup),
     conditions: environment?.conditions,
   };

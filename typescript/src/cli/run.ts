@@ -13,7 +13,7 @@ import { loadProgram } from "../config/load-program.js";
 import type { Program, ProgramRecipe } from "../config/program-schema.js";
 import { namesPlaceholder, placeholderRefusal } from "../program/placeholders.js";
 import { createWorldStarter, type StartedWorld, type WorldStep } from "../program/world.js";
-import { applyWorldEnv } from "../program/world-view.js";
+import { applyWorldEnv, primaryOf } from "../program/world-view.js";
 import { loadEnvFiles } from "../context/env.js";
 import { parseHttpLog } from "../context/http-log-read.js";
 import { createRequestScreenWarner, createTraceVersionWarner } from "../context/trace-actions.js";
@@ -362,7 +362,7 @@ export interface RunRunOptions {
 /** Whether a world of this recipe writes execution events: nukadoko
  * serves it, and its program names {events} (src/program/world.ts). */
 function writesEvents(recipe: ProgramRecipe | null): boolean {
-  return recipe !== null && recipe.reach.kind === "serve" && namesPlaceholder(recipe, "events");
+  return recipe !== null && recipe.services.some((service) => service.reach.kind === "serve" && namesPlaceholder(service, "events"));
 }
 
 /** What an execution the base ran for paths alone came to, in a cell's
@@ -1105,7 +1105,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     // The URL each of head's worlds reached, unredacted, so the base world
     // can tell a `url` function that answers the same for both trees
     // (src/program/world.ts).
-    const headUrls = new Map<string, string>();
+    const headUrls = new Map<string, Map<string, string>>();
     // What each of head's worlds read of the program's lists, by
     // environment, for run.json's `flags` and `routes`.
     const listedPlaces = new Map<string, Partial<ListedPlaces>>();
@@ -1121,10 +1121,13 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     const warnListsUnread = (started: StartedWorld): void => {
       const record = started.record();
       const named = record.tree === "head" ? record.name : `${record.name} (${record.tree})`;
-      for (const [kind, list] of Object.entries(record.lists ?? {})) {
-        if (list.error === null) continue;
-        const log = record.log === null ? "" : `; see ${projectRelativeText(path.join(runDirAbsolute, record.log), rootDir)}`;
-        warn({ severity: "warning", code: "program-list-unread", message: `world ${named}: the ${kind} list was not read: ${list.error}${log}` });
+      for (const service of record.services) {
+        const where = record.services.length > 1 ? `world ${named}, service ${service.name}` : `world ${named}`;
+        for (const [kind, list] of Object.entries(service.lists ?? {})) {
+          if (list.error === null) continue;
+          const log = service.log === null ? "" : `; see ${projectRelativeText(path.join(runDirAbsolute, service.log), rootDir)}`;
+          warn({ severity: "warning", code: "program-list-unread", message: `${where}: the ${kind} list was not read: ${list.error}${log}` });
+        }
       }
     };
     const startWorld = async (pass: EnvironmentPass, abort?: AbortSignal): Promise<StartedWorld | "failed" | null> => {
@@ -1132,7 +1135,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       const started = await worldStarter.start(pass.resolvedEnv.name, pass.resolvedEnv.program, pass.secrets, abort);
       if (started.ok) {
         redactOutput(started.view.secrets);
-        if (started.view.url !== undefined) headUrls.set(pass.resolvedEnv.name, started.view.url);
+        headUrls.set(pass.resolvedEnv.name, new Map(started.view.services.flatMap((service) => (service.url === undefined ? [] : [[service.name, service.url] as const]))));
         listedPlaces.set(pass.resolvedEnv.name, started.lists);
         warnListsUnread(started);
         return started;
@@ -2324,14 +2327,15 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         const world = await starting;
         processSignal.setProcessCleanup(tearDownProcessFixtures);
         const started = world === null || world === "failed" ? null : world;
-        const restoreEnv = started === null ? () => {} : applyWorldEnv(started.view.env);
+        const primary = started === null ? null : primaryOf(started.view);
+        const restoreEnv = primary === null ? () => {} : applyWorldEnv(primary.env);
         if (started !== null) {
           processSignal.setProcessCleanup(async () => {
             await tearDownProcessFixtures();
             await started.stop();
           });
         }
-        const passEnv = started === null ? pass.envVars : { ...pass.envVars, ...started.view.env };
+        const passEnv = primary === null ? pass.envVars : { ...pass.envVars, ...primary.env };
         const passSecrets = started === null ? pass.secrets : [...pass.secrets, ...started.view.secrets];
         let beforeAllFailed = world === "failed";
         if (beforeAllFailed) passPassed = false;
@@ -2358,7 +2362,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             run_id: runId,
             run_dir: runRelativeDir(config.stateDir, runId).split(path.sep).join("/"),
             scenario: { feature: feature.relativePath, line: pickle.location?.line ?? 0, name: pickle.name, environment: pass.resolvedEnv.name },
-            world: started?.view.url === undefined ? null : { url: started.view.url },
+            world: primary?.url === undefined ? null : { url: primary.url },
           });
           const record = await runScenario({
             rootDir,

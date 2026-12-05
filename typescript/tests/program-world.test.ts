@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { layerProgram, programSchema, type ProgramInput } from "../src/config/program-schema.js";
 import { createWorldStarter, type StartedWorld } from "../src/program/world.js";
+import { primaryOf } from "../src/program/world-view.js";
 import { createCaptureSink } from "./helpers/fixtures.js";
 
 // Responsibility: src/program/world.ts against real processes: a program
@@ -59,6 +60,11 @@ async function startOk(world: Awaited<ReturnType<ReturnType<typeof starter>["sta
   return world;
 }
 
+/** The world's one service, which the steps reach. */
+function main(world: StartedWorld) {
+  return primaryOf(world.view);
+}
+
 function answers(port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = net.connect({ host: "localhost", port });
@@ -76,21 +82,21 @@ describe("a world nukadoko serves", () => {
   it("starts the program on its own port with the world's env, writes a redacted log, and stops it", async () => {
     const progress = createCaptureSink();
     const world = await startOk(await starter(progress).start("default", recipe(SERVE), []));
-    const dir = path.join(runDir, "worlds", "default");
+    const dir = path.join(runDir, "worlds", "default", "main");
 
-    expect(world.view.url).toMatch(/^http:\/\/localhost:\d+$/);
-    const port = Number(new URL(world.view.url!).port);
-    expect(world.view.env).toEqual({ PORT: String(port), DB: `${dir}/db.sqlite3`, TOKEN: expect.stringMatching(/^[0-9a-f]{32}$/) });
+    expect(main(world).url).toMatch(/^http:\/\/localhost:\d+$/);
+    const port = Number(new URL(main(world).url!).port);
+    expect(main(world).env).toEqual({ PORT: String(port), DB: `${dir}/db.sqlite3`, TOKEN: expect.stringMatching(/^[0-9a-f]{32}$/) });
     expect(world.view.secrets).toEqual([
-      { name: "WORLD_TOKEN", value: world.view.env.TOKEN },
+      { name: "WORLD_TOKEN", value: main(world).env.TOKEN },
       { name: "WORLD_TRACE_IDS", value: world.view.tracePrefix, keep: "trace-ids" },
     ]);
-    expect(world.view.log).toBe(path.join(dir, "program.log"));
-    expect(await (await fetch(`${world.view.url}/hello`)).json()).toEqual({ path: "/hello", db: `${dir}/db.sqlite3`, token: world.view.env.TOKEN });
+    expect(main(world).log).toBe(path.join(dir, "program.log"));
+    expect(await (await fetch(`${main(world).url}/hello`)).json()).toEqual({ path: "/hello", db: `${dir}/db.sqlite3`, token: main(world).env.TOKEN });
     expect(progress.text()).toMatch(
       new RegExp(
         `^world default: serve started: node server\\.mjs, waiting for http://localhost:${port}/\\n` +
-          `world default: serve \\d+\\.\\ds, http://localhost:${port} {2}\\(log project/worlds/default/program\\.log\\)\\n$`,
+          `world default: serve \\d+\\.\\ds, http://localhost:${port} {2}\\(log project/worlds/default/main/program\\.log\\)\\n$`,
       ),
     );
 
@@ -100,11 +106,22 @@ describe("a world nukadoko serves", () => {
     expect(world.record()).toEqual({
       name: "default",
       tree: "head",
+      primary: "main",
       url: `http://localhost:${port}`,
-      commands: [{ phase: "serve", argv: ["node", "server.mjs"] }],
-      timings: { serve_ms: expect.any(Number), stop_ms: expect.any(Number) },
-      log: "worlds/default/program.log",
       error: null,
+      timings: { stop_ms: expect.any(Number) },
+      services: [
+        {
+          name: "main",
+          code: "tree",
+          root: ".",
+          url: `http://localhost:${port}`,
+          commands: [{ phase: "serve", argv: ["node", "server.mjs"] }],
+          timings: { serve_ms: expect.any(Number) },
+          log: "worlds/default/main/program.log",
+          error: null,
+        },
+      ],
     });
   });
 
@@ -120,17 +137,17 @@ describe("a world nukadoko serves", () => {
     const two = await startOk(await shared.start("two", recipe(program), []));
 
     expect(readFileSync(path.join(rootDir, "builds"), "utf8")).toBe("x");
-    expect(readFileSync(path.join(runDir, "worlds", "two", "db.sqlite3"), "utf8")).toBe(two.view.env.PORT);
-    expect(one.view.url).not.toBe(two.view.url);
-    expect(one.record().commands.map((command) => command.phase)).toEqual(["build", "prepare", "serve"]);
-    expect(two.record().commands.map((command) => command.phase)).toEqual(["prepare", "serve"]);
-    expect(readFileSync(path.join(runDir, "worlds", "two", "program.log"), "utf8")).toContain("# build: the same commands already ran for world one\n");
+    expect(readFileSync(path.join(runDir, "worlds", "two", "main", "db.sqlite3"), "utf8")).toBe(main(two).env.PORT);
+    expect(main(one).url).not.toBe(main(two).url);
+    expect(one.record().services[0]!.commands.map((command) => command.phase)).toEqual(["build", "prepare", "serve"]);
+    expect(two.record().services[0]!.commands.map((command) => command.phase)).toEqual(["prepare", "serve"]);
+    expect(readFileSync(path.join(runDir, "worlds", "two", "main", "program.log"), "utf8")).toContain("# build: the same commands already ran for world one\n");
   });
 
   it("stops the program a shell started, so nothing of the world keeps its port", async () => {
     if (process.platform === "win32") return;
     const world = await startOk(await starter().start("default", recipe({ ...SERVE, serve: { command: ["sh", "-c", "node server.mjs"] } }), []));
-    const port = Number(new URL(world.view.url!).port);
+    const port = Number(new URL(main(world).url!).port);
     await world.stop();
     expect(await answers(port)).toBe(false);
   });
@@ -139,7 +156,7 @@ describe("a world nukadoko serves", () => {
     writeFileSync(path.join(rootDir, "brief.mjs"), `${SERVER}setTimeout(() => process.exit(7), 300);\n`);
     const world = await startOk(await starter().start("default", recipe({ ...SERVE, serve: { command: "node brief.mjs" } }), []));
     await new Promise((resolve) => setTimeout(resolve, 600));
-    expect((await world.stop()).exitedEarly).toBe("the program exited with code 7 during the pass; see project/worlds/default/program.log");
+    expect((await world.stop()).exitedEarly).toBe("the program exited with code 7 during the pass; see project/worlds/default/main/program.log");
   });
 });
 
@@ -151,9 +168,13 @@ describe("a world that does not start", () => {
     if (world.ok) return;
     expect(world.message).toBe(
       "the program did not start for world default: prepare command node migrate.mjs exited with code 3. " +
-        "The end of project/worlds/default/program.log:\n$ node migrate.mjs\nmigrating {{secret.WORLD_TOKEN}}",
+        "The end of project/worlds/default/main/program.log:\n$ node migrate.mjs\nmigrating {{secret.WORLD_TOKEN}}",
     );
-    expect(world.record()).toMatchObject({ url: expect.stringMatching(/^http:\/\/localhost:\d+$/), commands: [{ phase: "prepare" }], error: expect.stringContaining("exited with code 3") });
+    expect(world.record()).toMatchObject({
+      url: expect.stringMatching(/^http:\/\/localhost:\d+$/),
+      error: expect.stringContaining("exited with code 3"),
+      services: [{ commands: [{ phase: "prepare" }], error: expect.stringContaining("exited with code 3") }],
+    });
   });
 
   it("fails when the server exits before its ready path answers", async () => {
@@ -190,7 +211,7 @@ describe("a world that does not start", () => {
       /did not answer http:\/\/localhost:\d+\/up with a 2xx status within 800 ms \(timeout_ms\); the last answer was 302, a redirect to \/login, which the ready check does not follow\./,
     );
     // The program's log has the one path it was asked, never /login.
-    expect(readFileSync(path.join(runDir, "worlds", "default", "program.log"), "utf8")).not.toContain("/login");
+    expect(readFileSync(path.join(runDir, "worlds", "default", "main", "program.log"), "utf8")).not.toContain("/login");
   });
 
   it("refuses a fixed port something already answers on", async () => {
@@ -231,7 +252,7 @@ describe("a world that does not start", () => {
       }),
       [],
     );
-    expect(world.ok ? null : world.message).toBe("the program did not start for world default: setup threw: no admin user. The end of project/worlds/default/program.log:\n$ node server.mjs\nlistening with token {{secret.WORLD_TOKEN}}\n# setup");
+    expect(world.ok ? null : world.message).toBe("the program did not start for world default: setup threw: no admin user. The end of project/worlds/default/main/program.log:\n$ node server.mjs\nlistening with token {{secret.WORLD_TOKEN}}\n# setup");
     expect(await answers(port)).toBe(false);
   });
 });
@@ -260,7 +281,7 @@ describe("the limit and the process group of each phase", () => {
     const world = await starter(progress).start("default", recipe({ build: [{ command: "node hang.mjs", timeout_ms: 300 }] }), []);
     expect(world.ok ? null : world.message).toBe(
       "the program did not start for world default: build command node hang.mjs did not finish within 300 ms (timeout_ms). " +
-        "The end of project/worlds/default/program.log:\n$ node hang.mjs\nbuilding",
+        "The end of project/worlds/default/main/program.log:\n$ node hang.mjs\nbuilding",
     );
     expect(Date.now() - begun).toBeLessThan(6_000);
     expect(await alive(Number(readFileSync(path.join(rootDir, "pid"), "utf8")))).toBe(false);
@@ -281,7 +302,7 @@ describe("the limit and the process group of each phase", () => {
       ].join("\n"),
     );
     const world = await startOk(await starter().start("default", recipe({ ...SERVE, prepare: ["node leave.mjs"] }), []));
-    expect(world.record().commands.map((command) => command.phase)).toEqual(["prepare", "serve"]);
+    expect(world.record().services[0]!.commands.map((command) => command.phase)).toEqual(["prepare", "serve"]);
     expect(await alive(Number(readFileSync(path.join(rootDir, "pid"), "utf8")))).toBe(false);
   });
 
@@ -290,7 +311,7 @@ describe("the limit and the process group of each phase", () => {
     expect(setup.ok ? null : setup.message).toMatch(/^the program did not start for world default: setup did not finish within 200 ms \(timeout_ms\)\. The end of /);
     const url = await starter().start("at-url", recipe({ url: { resolve: () => new Promise<string>(() => {}), timeout_ms: 200 } }), []);
     expect(url.ok ? null : url.message).toBe(
-      "the program did not start for world at-url: the url function did not finish within 200 ms (timeout_ms). The end of project/worlds/at-url/program.log:\n# the url function was abandoned at its limit (200 ms); it stops only if it honours its signal",
+      "the program did not start for world at-url: the url function did not finish within 200 ms (timeout_ms). The end of project/worlds/at-url/main/program.log:\n# the url function was abandoned at its limit (200 ms); it stops only if it honours its signal",
     );
   });
 
@@ -310,18 +331,18 @@ describe("the limit and the process group of each phase", () => {
         [],
       ),
     );
-    const token = world.view.env.TOKEN!;
+    const token = main(world).env.TOKEN!;
     const lines = progress.text().split("\n");
     expect(lines.slice(0, 5)).toEqual([
       "world default: build started: node -e 0",
       "world default: prepare started: node -e 0; node -e 1 {{secret.WORLD_TOKEN}}",
-      `world default: serve started: node server.mjs, waiting for ${world.view.url}/`,
+      `world default: serve started: node server.mjs, waiting for ${main(world).url}/`,
       "world default: setup started",
       "seeding admin with {{secret.WORLD_TOKEN}}",
     ]);
     expect(lines[5]).toMatch(/^world default: build \d+\.\ds, prepare \d+\.\ds, serve \d+\.\ds, setup \d+\.\ds, http:\/\/localhost:\d+ {2}\(log /);
     expect(progress.text()).not.toContain(token);
-    expect(readFileSync(path.join(runDir, "worlds", "default", "program.log"), "utf8")).toContain("# setup\nseeding admin with {{secret.WORLD_TOKEN}}\n");
+    expect(readFileSync(path.join(runDir, "worlds", "default", "main", "program.log"), "utf8")).toContain("# setup\nseeding admin with {{secret.WORLD_TOKEN}}\n");
   });
 
   it("stops a start that is waiting for ready at once when it is aborted, and reports it as aborted", async () => {
@@ -375,10 +396,10 @@ describe("a world nukadoko does not serve", () => {
           [],
         ),
       );
-      expect(world.view.env).toEqual({ PORT: port });
-      expect(readFileSync(path.join(runDir, "worlds", "default", "program.log"), "utf8")).toContain(`prepared on ${port}\n`);
+      expect(main(world).env).toEqual({ PORT: port });
+      expect(readFileSync(path.join(runDir, "worlds", "default", "main", "program.log"), "utf8")).toContain(`prepared on ${port}\n`);
       await world.stop();
-      rmSync(path.join(runDir, "worlds", "default"), { recursive: true, force: true });
+      rmSync(path.join(runDir, "worlds", "default", "main"), { recursive: true, force: true });
     }
     expect(seen).toEqual(cases.map(([, port]) => Number(port)));
   });
@@ -390,35 +411,54 @@ describe("a world nukadoko does not serve", () => {
     );
     expect(world.view).toEqual({
       name: "pr-12",
-      url: "https://pr-12.preview.example",
-      env: {},
+      primary: "main",
       secrets: [
         { name: "WORLD_TOKEN", value: expect.any(String) },
         { name: "WORLD_TRACE_IDS", value: expect.stringMatching(/^[0-9a-f]{8}$/), keep: "trace-ids" },
       ],
-      log: null,
-      dir: path.join(runDir, "worlds", "pr-12"),
       tracePrefix: expect.stringMatching(/^[0-9a-f]{8}$/),
-      events: null,
-      // A program with no tables list marks no table.
-      tables: { marked: {} },
+      services: [
+        {
+          name: "main",
+          url: "https://pr-12.preview.example",
+          port: 443,
+          root: rootDir,
+          env: {},
+          log: null,
+          dir: path.join(runDir, "worlds", "pr-12", "main"),
+          events: null,
+          // A program with no tables list marks no table.
+          tables: { marked: {} },
+        },
+      ],
     });
     expect(progress.text()).toBe("");
     await world.stop();
     expect(world.record()).toEqual({
       name: "pr-12",
       tree: "head",
+      primary: "main",
       url: "https://pr-12.preview.example",
-      commands: [],
-      timings: { stop_ms: expect.any(Number) },
-      log: null,
       error: null,
-      // nukadoko does not read the log or the events of a program it did
-      // not start.
-      program_log: null,
-      events: null,
+      timings: { stop_ms: expect.any(Number) },
+      services: [
+        {
+          name: "main",
+          code: "tree",
+          root: ".",
+          url: "https://pr-12.preview.example",
+          commands: [],
+          timings: {},
+          log: null,
+          error: null,
+          // nukadoko does not read the log or the events of a program it did
+          // not start.
+          program_log: null,
+          events: null,
+        },
+      ],
     });
-    expect(existsSync(path.join(runDir, "worlds", "pr-12", "program.log"))).toBe(false);
+    expect(existsSync(path.join(runDir, "worlds", "pr-12", "main", "program.log"))).toBe(false);
   });
 });
 
@@ -426,7 +466,7 @@ describe.runIf(process.platform === "win32")("a world on Windows", () => {
   it("serves through a .cmd file, and stopping the world ends the server the batch file started", async () => {
     writeFileSync(path.join(rootDir, "serve.cmd"), '@node "%~dp0server.mjs"\r\n');
     const world = await startOk(await starter().start("default", recipe({ ...SERVE, serve: { command: "serve.cmd" } }), []));
-    const port = Number(new URL(world.view.url!).port);
+    const port = Number(new URL(main(world).url!).port);
     await world.stop();
     expect(await answers(port)).toBe(false);
   });

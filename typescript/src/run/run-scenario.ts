@@ -33,7 +33,7 @@ import {
 import type { HookParameter, HookRegistration } from "../compat/hooks.js";
 import { hookApplies } from "../compat/tag-expression.js";
 import type { InstantiatedWorld } from "../compat/world.js";
-import type { WorldView } from "../program/world-view.js";
+import { primaryOf, type WorldView } from "../program/world-view.js";
 import type { NukadokoConfig } from "../config/schema.js";
 import type { StepContext } from "../step/context.js";
 import { createStepContext, type DisposeResult } from "../context/create-context.js";
@@ -957,14 +957,15 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
     }
   }
 
+  const primary = programWorld === null ? null : primaryOf(programWorld);
   const contextHandle = createStepContext({
     config,
-    baseURL: programWorld?.url,
-    programLog: programWorld?.log,
-    events: programWorld?.events,
+    baseURL: primary?.url,
+    programLog: primary?.log,
+    events: primary?.events,
     tracePrefix: programWorld?.tracePrefix,
-    tables: programWorld?.tables,
-    worldDir: programWorld?.dir,
+    tables: primary?.tables,
+    worldDir: primary?.dir,
     evidenceDir: scenarioDir,
     rootDir,
     ...(onRequestScreenFailed === undefined ? {} : { onRequestScreenFailed }),

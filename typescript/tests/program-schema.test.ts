@@ -122,7 +122,7 @@ describe("layerProgram", () => {
         ? programSchema.parse({ environments: { e: { build: tc.draw(optionalCommands), prepare: tc.draw(optionalCommands), env: tc.draw(optionalEnv), ...tc.draw(optionalReach) } } })
             .environments!.e
         : undefined;
-      const recipe = layerProgram(top, environment);
+      const recipe = layerProgram(top, environment).services[0]!;
 
       const timed = (commands: unknown[]): unknown[] => commands.map((command) => ({ command, timeout_ms: DEFAULT_COMMAND_TIMEOUT_MS }));
       expect(recipe.build).toEqual(timed(environment?.build ?? top.build ?? []));
@@ -143,13 +143,14 @@ describe("layerProgram", () => {
       lists: { routes: "node routes.mjs", flags: { command: ["bin/flags"], timeout_ms: 9 } },
       environments: { own: { lists: { flags: "node flags.mjs" } }, none: { lists: {} }, same: {} },
     });
-    expect(layerProgram(top, undefined).lists).toEqual([
+    const listsOf = (environment?: ProgramEnvironment) => layerProgram(top, environment).services[0]!.lists;
+    expect(listsOf()).toEqual([
       { kind: "routes", command: "node routes.mjs", timeout_ms: DEFAULT_LIST_TIMEOUT_MS },
       { kind: "flags", command: ["bin/flags"], timeout_ms: 9 },
     ]);
-    expect(layerProgram(top, top.environments!.own).lists).toEqual([{ kind: "flags", command: "node flags.mjs", timeout_ms: DEFAULT_LIST_TIMEOUT_MS }]);
-    expect(layerProgram(top, top.environments!.none).lists).toEqual([]);
-    expect(layerProgram(top, top.environments!.same).lists).toEqual(layerProgram(top, undefined).lists);
+    expect(listsOf(top.environments!.own)).toEqual([{ kind: "flags", command: "node flags.mjs", timeout_ms: DEFAULT_LIST_TIMEOUT_MS }]);
+    expect(listsOf(top.environments!.none)).toEqual([]);
+    expect(listsOf(top.environments!.same)).toEqual(listsOf());
     expect(programSchema.safeParse({ lists: { rotues: "node routes.mjs" } }).success).toBe(false);
   });
 });
@@ -192,19 +193,22 @@ describe("the limit of each phase", () => {
     const run = (): void => {};
     const resolve = (): string => "http://a.example";
     expect(layerProgram(programSchema.parse({ build: ["make", { command: ["npm", "ci"], timeout_ms: 5 }], setup: run, url: resolve }), undefined)).toMatchObject({
-      build: [
-        { command: "make", timeout_ms: DEFAULT_COMMAND_TIMEOUT_MS },
-        { command: ["npm", "ci"], timeout_ms: 5 },
+      services: [
+        {
+          build: [
+            { command: "make", timeout_ms: DEFAULT_COMMAND_TIMEOUT_MS },
+            { command: ["npm", "ci"], timeout_ms: 5 },
+          ],
+          reach: { kind: "url", url: resolve, timeout_ms: DEFAULT_URL_TIMEOUT_MS },
+        },
       ],
       setup: { run, timeout_ms: DEFAULT_SETUP_TIMEOUT_MS },
-      reach: { kind: "url", url: resolve, timeout_ms: DEFAULT_URL_TIMEOUT_MS },
     });
     expect(
       layerProgram(programSchema.parse({ prepare: [{ command: "seed" }], setup: { run, timeout_ms: 7 }, url: { resolve, timeout_ms: 8 } }), undefined),
     ).toMatchObject({
-      prepare: [{ command: "seed", timeout_ms: DEFAULT_COMMAND_TIMEOUT_MS }],
+      services: [{ prepare: [{ command: "seed", timeout_ms: DEFAULT_COMMAND_TIMEOUT_MS }], reach: { kind: "url", url: resolve, timeout_ms: 8 } }],
       setup: { run, timeout_ms: 7 },
-      reach: { kind: "url", url: resolve, timeout_ms: 8 },
     });
   });
 });

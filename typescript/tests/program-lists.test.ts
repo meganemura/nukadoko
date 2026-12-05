@@ -67,7 +67,7 @@ describe("the program's lists", () => {
     const { exitCode, stderr } = await run(rootDir);
 
     expect(exitCode).toBe(0);
-    const [world] = latestRunJson(rootDir).worlds;
+    const [world] = latestRunJson(rootDir).worlds[0].services;
     expect(world.lists).toEqual({ routes: { entries: 7, error: null }, flags: { entries: 2, error: null } });
     expect(world.commands.filter((command: { phase: string }) => command.phase === "lists")).toEqual([
       { phase: "lists", argv: ["node", "app/list.mjs", "routes", world.url] },
@@ -81,7 +81,7 @@ describe("the program's lists", () => {
   it("reads the tables list beside the others, each table once, and refuses one that says two things of a table", async () => {
     writeProgram(rootDir, program(EVENTS, 'lists: { tables: "node app/list.mjs tables {url}", routes: "node app/list.mjs routes {url}" },'));
     expect((await run(rootDir)).exitCode).toBe(0);
-    const [world] = latestRunJson(rootDir).worlds;
+    const [world] = latestRunJson(rootDir).worlds[0].services;
     // The kinds are read in one order, whatever order the file names them in.
     expect(world.commands.filter((command: { phase: string }) => command.phase === "lists").map((command: { argv: string[] }) => command.argv[2])).toEqual(["routes", "tables"]);
     expect(world.lists).toEqual({ routes: { entries: 7, error: null }, tables: { entries: 5, error: null } });
@@ -92,7 +92,7 @@ describe("the program's lists", () => {
     );
     writeProgram(rootDir, program(EVENTS, 'lists: { tables: "node app/two-holdings.mjs" },'));
     expect((await run(rootDir)).exitCode).toBe(0);
-    const [refused] = latestRunJson(rootDir).worlds;
+    const [refused] = latestRunJson(rootDir).worlds[0].services;
     expect(refused.lists).toEqual({
       tables: {
         entries: null,
@@ -111,7 +111,7 @@ describe("the program's lists", () => {
     expect(exitCode).toBe(0);
     const document = latestRunJson(rootDir);
     expect(document.table.rows.map((row: { verdict: string }) => row.verdict)).toEqual(["held"]);
-    const [world] = document.worlds;
+    const [world] = document.worlds[0].services;
     expect(world.lists).toEqual({
       routes: { entries: null, error: `lists.routes command node app/list.mjs routes ${world.url} exited with code 3` },
       flags: { entries: null, error: `lists.flags command node app/list.mjs flags ${world.url} exited with code 3` },
@@ -133,7 +133,7 @@ describe("the program's lists", () => {
     const { exitCode } = await run(rootDir);
 
     expect(exitCode).toBe(0);
-    const [world] = latestRunJson(rootDir).worlds;
+    const [world] = latestRunJson(rootDir).worlds[0].services;
     expect(world.lists).toEqual({
       routes: {
         entries: null,
@@ -146,7 +146,7 @@ describe("the program's lists", () => {
   it("reads no list in a world with no events file, nor in a program with no lists", async () => {
     writeProgram(rootDir, program(""));
     expect((await run(rootDir)).exitCode).toBe(0);
-    let [world] = latestRunJson(rootDir).worlds;
+    let [world] = latestRunJson(rootDir).worlds[0].services;
     expect(world).not.toHaveProperty("lists");
     expect(latestRunJson(rootDir)).not.toHaveProperty("routes");
     expect(world.commands.map((command: { phase: string }) => command.phase)).toEqual(["serve"]);
@@ -154,7 +154,7 @@ describe("the program's lists", () => {
 
     writeProgram(rootDir, program(EVENTS, ""));
     expect((await run(rootDir)).exitCode).toBe(0);
-    [world] = latestRunJson(rootDir).worlds;
+    [world] = latestRunJson(rootDir).worlds[0].services;
     expect(world).not.toHaveProperty("lists");
     expect(listFindings(rootDir)).toEqual([]);
   });
@@ -177,7 +177,7 @@ describe("the program's lists", () => {
       await writeUrlProgram(rootDir, url, 'lists: { routes: "node app/list.mjs routes {url}" }');
       expect((await run(rootDir)).exitCode).toBe(0);
 
-      const [world] = latestRunJson(rootDir).worlds;
+      const [world] = latestRunJson(rootDir).worlds[0].services;
       expect(world).not.toHaveProperty("lists");
       expect(latestRunJson(rootDir)).not.toHaveProperty("routes");
       expect(world.commands).toEqual([]);

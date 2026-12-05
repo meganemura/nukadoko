@@ -101,7 +101,18 @@ describe("nuka report on a run.json with one field deleted or null", () => {
       reason: "the base holds this criterion, and head no longer does",
       lines: ["Given a step"],
     });
-    document.worlds = [{ name: "default", tree: "base", url: null, commands: [], timings: {}, log: null, error: "it did not start", program_from_head: true }];
+    document.worlds = [
+      {
+        name: "default",
+        tree: "base",
+        primary: "main",
+        url: null,
+        error: "it did not start",
+        timings: {},
+        program_from_head: true,
+        services: [{ name: "main", code: "tree", root: ".", url: null, commands: [], timings: {}, log: null, error: "it did not start" }],
+      },
+    ];
     document.scenarios.push({ ...structuredClone(first), world: "old", row: { feature: first.feature, line: first.line } });
     // What a program's flag lines add.
     document.flags = [
@@ -121,12 +132,23 @@ describe("nuka report on a run.json with one field deleted or null", () => {
     document.worlds.push({
       name: "default",
       tree: "head",
+      primary: "main",
       url: "http://localhost:4000",
-      commands: [],
-      timings: {},
-      log: null,
       error: null,
-      lists: { routes: { entries: 1, error: null }, flags: { entries: null, error: "lists.flags command node flags.mjs exited with code 1" } },
+      timings: {},
+      services: [
+        {
+          name: "main",
+          code: "tree",
+          root: ".",
+          url: "http://localhost:4000",
+          commands: [],
+          timings: {},
+          log: null,
+          error: null,
+          lists: { routes: { entries: 1, error: null }, flags: { entries: null, error: "lists.flags command node flags.mjs exited with code 1" } },
+        },
+      ],
     });
     const routeCriteria = (status: number) => [
       { feature: first.feature, line: first.line, name: first.scenario, verdict: "held", cells: [{ environment: "default", role: "required", outcome: "pass", requests: 1, statuses: [status] }] },

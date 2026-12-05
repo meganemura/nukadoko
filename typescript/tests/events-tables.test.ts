@@ -177,7 +177,7 @@ describe("a count under the program's tables list", () => {
     const id = (JSON.parse(get.stdout) as { step_record_id: string }).step_record_id;
     const written = await cli(rootDir, ["do", "nothing-was-written", "--args", "{}", "--use", id]);
     expect(written.exitCode).toBe(1);
-    expect(written.stderr).toMatch(/warning\tprogram-list-unread\t-\tworld default: the tables list was not read: lists\.tables command node app\/list\.mjs tables http:\/\/localhost:\d+ exited with code 3; see \.nukadoko\/do\/step-[\w-]+\/world\/program\.log\n/);
+    expect(written.stderr).toMatch(/warning\tprogram-list-unread\t-\tworld default: the tables list was not read: lists\.tables command node app\/list\.mjs tables http:\/\/localhost:\d+ exited with code 3; see \.nukadoko\/do\/step-[\w-]+\/world\/main\/program\.log\n/);
     expect((JSON.parse(written.stdout) as Step).claims![0]).toMatchObject({ outcome: "unjudged", actual_range: { at_least: 0, at_most: 2 } });
   });
 });
@@ -213,8 +213,8 @@ describe("a count at the base under the base's own tables list", () => {
 
   it("leaves out at the base what head leaves out, from the list the base's world read", async () => {
     const { stderr } = await cli(rootDir, ["run", "--base", "base-branch"]);
-    const worlds = latestRunJson(rootDir).worlds as { name: string; tree: string; lists?: unknown }[];
-    expect(worlds.find((world) => world.tree === "base")!.lists, stderr).toEqual({ tables: { entries: 5, error: null } });
+    const worlds = latestRunJson(rootDir).worlds as { name: string; tree: string; services: { lists?: unknown }[] }[];
+    expect(worlds.find((world) => world.tree === "base")!.services[0]!.lists, stderr).toEqual({ tables: { entries: 5, error: null } });
     const [, nothing] = stepsOf(rootDir, "base");
     expect(nothing!.claims![0]).toMatchObject({ actual: 0, left_out: LEFT_OUT, outcome: "held" });
   });

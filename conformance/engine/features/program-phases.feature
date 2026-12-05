@@ -8,7 +8,7 @@ Feature: a world goes through the program's phases in order
     Given the project "phases"
     When nuka runs "run features/phases.feature:3 --json"
     Then it exits with 0
-    And the run.json at "worlds[0].commands" is
+    And the run.json at "worlds[0].services[0].commands" is
       """
       [
         {
@@ -38,7 +38,7 @@ Feature: a world goes through the program's phases in order
       """
       "http://localhost:9"
       """
-    And the run.json at "worlds[0].program_log" is
+    And the run.json at "worlds[0].services[0].program_log" is
       """
       null
       """

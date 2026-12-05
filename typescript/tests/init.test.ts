@@ -182,7 +182,7 @@ describe("nuka init", () => {
 
     expect(exitCode).toBe(0);
     expect(`${run.stdout.text()}${run.stderr.text()}`).toMatch(/^1 scenario(s)?: 1 passed, 0 failed {2}\(\d+s\)$/m);
-    expect(run.stderr.text()).toMatch(/^world default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/[^/]+\/worlds\/default\/program\.log\)$/m);
+    expect(run.stderr.text()).toMatch(/^world default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/[^/]+\/worlds\/default\/main\/program\.log\)$/m);
   });
 
   it("with --allure, also writes allurerc.mjs and the results directory, and adds no config key", async () => {

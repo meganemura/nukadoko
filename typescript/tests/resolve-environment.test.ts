@@ -22,7 +22,7 @@ function parseProgram(input: unknown): Program {
 
 /** The url an environment's world reaches, when it names one. */
 function urlOf(resolved: ResolvedEnvironment): unknown {
-  const reach = resolved.program?.reach;
+  const reach = resolved.program?.services[0]?.reach;
   return reach?.kind === "url" ? reach.url : undefined;
 }
 

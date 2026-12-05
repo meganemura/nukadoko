@@ -71,22 +71,33 @@ describe("a program nukadoko serves", () => {
     const { exitCode, stderr } = await cli(rootDir, ["run"]);
 
     expect(stripRunProgressLines(stderr)).toBe("");
-    expect(stderr).toMatch(/^world default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/[^/]+\/worlds\/default\/program\.log\)$/m);
+    expect(stderr).toMatch(/^world default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/[^/]+\/worlds\/default\/main\/program\.log\)$/m);
     expect(exitCode).toBe(0);
     const run = latestRunJson(rootDir);
-    const worldDir = path.join(latestRunDir(rootDir), "worlds", "default");
+    const worldDir = path.join(latestRunDir(rootDir), "worlds", "default", "main");
     const url = run.worlds[0].url as string;
     expect(run.worlds).toEqual([
       {
         name: "default",
         tree: "head",
-        url: expect.stringMatching(/^http:\/\/localhost:\d+$/),
-        commands: [{ phase: "serve", argv: ["node", "app/server.mjs"] }],
-        timings: { serve_ms: expect.any(Number), stop_ms: expect.any(Number) },
-        log: "worlds/default/program.log",
+        primary: "main",
+        url,
         error: null,
-        // One request reached the program, whose log carries no trace id.
-        program_log: { stamped: 1, lines: 0, late: 0, tagged: 0 },
+        timings: { stop_ms: expect.any(Number) },
+        services: [
+          {
+            name: "main",
+            code: "tree",
+            root: ".",
+            url: expect.stringMatching(/^http:\/\/localhost:\d+$/),
+            commands: [{ phase: "serve", argv: ["node", "app/server.mjs"] }],
+            timings: { serve_ms: expect.any(Number) },
+            log: "worlds/default/main/program.log",
+            error: null,
+            // One request reached the program, whose log carries no trace id.
+            program_log: { stamped: 1, lines: 0, late: 0, tagged: 0 },
+          },
+        ],
       },
     ]);
     expect(run.environments).toEqual([expect.objectContaining({ name: "default", base_url: url })]);
@@ -118,7 +129,7 @@ describe("a program nukadoko serves", () => {
       .map((id) => stepResult(rootDir, id))
       .filter((record) => record.step === "ask-program");
     expect(asks).toHaveLength(2);
-    const worldDir = path.join(latestRunDir(rootDir), "worlds", "default");
+    const worldDir = path.join(latestRunDir(rootDir), "worlds", "default", "main");
     for (const record of asks) {
       expect(record.world_name).toBe("default");
       expect(record.result).toMatchObject({ db: `${worldDir}/db.sqlite3`, processDb: `${worldDir}/db.sqlite3` });
@@ -131,9 +142,9 @@ describe("a program nukadoko serves", () => {
 
     expect(exitCode).toBe(0);
     const run = latestRunJson(rootDir);
-    expect(run.worlds.map((world: { name: string; log: string }) => [world.name, world.log])).toEqual([
-      ["default", "worlds/default/program.log"],
-      ["other", "worlds/other/program.log"],
+    expect(run.worlds.map((world: { name: string; services: { log: string }[] }) => [world.name, world.services[0]!.log])).toEqual([
+      ["default", "worlds/default/main/program.log"],
+      ["other", "worlds/other/main/program.log"],
     ]);
     expect(run.worlds[0].url).not.toBe(run.worlds[1].url);
     const dbs = stepRecordIds(rootDir)
@@ -142,8 +153,8 @@ describe("a program nukadoko serves", () => {
       .map((record) => [record.world_name, (record.result as { db: string }).db]);
     const runDir = latestRunDir(rootDir);
     expect(dbs.sort()).toEqual([
-      ["default", path.join(runDir, "worlds", "default", "db.sqlite3")],
-      ["other", path.join(runDir, "worlds", "other", "other.sqlite3")],
+      ["default", path.join(runDir, "worlds", "default", "main", "db.sqlite3")],
+      ["other", path.join(runDir, "worlds", "other", "main", "other.sqlite3")],
     ]);
   });
 
@@ -159,13 +170,17 @@ describe("a program nukadoko serves", () => {
     expect(stepRecordIds(rootDir)).toEqual([]);
     const run = latestRunJson(rootDir);
     // The terminal and the summary name the log from the project root.
-    const log = `${run.run_dir}/worlds/default/program.log`;
+    const log = `${run.run_dir}/worlds/default/main/program.log`;
     expect(stderr).toContain(`. The end of ${log}: $ node -e`);
     expect(readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8")).toContain(
       `No scenario that ran failed, but the run did. The program did not start for world default (\`program-start-failed\`), so no scenario ran there; its log is \`${log}\`.`,
     );
     expect(run.worlds).toEqual([
-      expect.objectContaining({ name: "default", error: expect.stringContaining("exited with code 4"), log: "worlds/default/program.log" }),
+      expect.objectContaining({
+        name: "default",
+        error: expect.stringContaining("exited with code 4"),
+        services: [expect.objectContaining({ name: "main", error: expect.stringContaining("exited with code 4"), log: "worlds/default/main/program.log" })],
+      }),
     ]);
     expect(run.counts.passed).toBe(0);
   });
@@ -182,7 +197,7 @@ describe("a program nukadoko serves", () => {
     expect(stderr).toContain("world default: build started: node -e 'console.log('\\''building'\\''); setInterval(() => {}, 1000)'\n");
     expect(stderr).toContain(
       "failed\tprogram-start-failed\t-\tthe program did not start for world default: build command node -e 'console.log('\\''building'\\''); setInterval(() => {}, 1000)' " +
-        `did not finish within 500 ms (timeout_ms). The end of ${run.run_dir}/worlds/default/program.log: `,
+        `did not finish within 500 ms (timeout_ms). The end of ${run.run_dir}/worlds/default/main/program.log: `,
     );
     expect(stderr).not.toContain("serve started");
     expect(stepRecordIds(rootDir)).toEqual([]);
@@ -198,7 +213,7 @@ describe("a program nukadoko serves", () => {
     expect(lines.filter((line) => line.startsWith("and with"))).toEqual(["and with {{secret.WORLD_TOKEN}} again"]);
     expect(lines.filter((line) => line.startsWith("world default: setup"))).toEqual(["world default: setup started"]);
     expect(stderr).not.toMatch(/[0-9a-f]{32}/);
-    const log = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "program.log"), "utf8");
+    const log = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "program.log"), "utf8");
     expect(log).toContain("# setup\nseeding admin with {{secret.WORLD_TOKEN}}\nand with {{secret.WORLD_TOKEN}} again\n");
   });
 
@@ -255,7 +270,7 @@ describe("a program nukadoko serves", () => {
 
     const run = latestRunJson(rootDir);
     expect(stderr).toContain(
-      `warning\tprogram-exited\t-\tworld default: the program exited with code 3 during the pass; see ${run.run_dir}/worlds/default/program.log\n`,
+      `warning\tprogram-exited\t-\tworld default: the program exited with code 3 during the pass; see ${run.run_dir}/worlds/default/main/program.log\n`,
     );
   });
 
@@ -265,10 +280,10 @@ describe("a program nukadoko serves", () => {
     expect(exitCode).toBe(0);
     // One line when serve starts, and the ready line.
     expect(stderr).toMatch(
-      /^world default: serve started: node app\/server\.mjs, waiting for http:\/\/localhost:(\d+)\/whoami\nworld default: serve \d+\.\ds, http:\/\/localhost:\1 {2}\(log \.nukadoko\/do\/[^/]+\/world\/program\.log\)\n$/,
+      /^world default: serve started: node app\/server\.mjs, waiting for http:\/\/localhost:(\d+)\/whoami\nworld default: serve \d+\.\ds, http:\/\/localhost:\1 {2}\(log \.nukadoko\/do\/[^/]+\/world\/main\/program\.log\)\n$/,
     );
     const record = JSON.parse(stdout) as { step_record_id: string; world_name: string; result: { db: string; token: string } };
-    const worldDir = path.join(stepRecordDir(rootDir, record.step_record_id), "world");
+    const worldDir = path.join(stepRecordDir(rootDir, record.step_record_id), "world", "main");
     expect(record.world_name).toBe("default");
     expect(record.result).toMatchObject({ db: `${worldDir}/db.sqlite3`, token: "{{secret.WORLD_TOKEN}}" });
     expect(existsSync(path.join(worldDir, "program.log"))).toBe(true);
@@ -285,7 +300,7 @@ describe("a program nukadoko serves", () => {
       (record.observed as { files: { path: string; change: string }[] | null }).files?.map((file) => [file.path, file.change]);
 
     expect((await cli(rootDir, ["run", "features/write.feature"])).exitCode).toBe(0);
-    const worldDir = path.join(latestRunDir(rootDir), "worlds", "default");
+    const worldDir = path.join(latestRunDir(rootDir), "worlds", "default", "main");
     const [id] = stepRecordIds(rootDir);
     expect(filesOf(stepResult(rootDir, id!))).toEqual([[path.join(worldDir, "step-wrote.txt"), "added"]]);
     expect(existsSync(path.join(worldDir, "program-wrote.txt"))).toBe(true);
@@ -293,7 +308,7 @@ describe("a program nukadoko serves", () => {
     const done = await cli(rootDir, ["do", "write-beside-database", "--args", "{}"]);
     expect(done.exitCode).toBe(0);
     const record = JSON.parse(done.stdout) as Record<string, unknown> & { step_record_id: string };
-    const doWorldDir = path.join(stepRecordDir(rootDir, record.step_record_id), "world");
+    const doWorldDir = path.join(stepRecordDir(rootDir, record.step_record_id), "world", "main");
     expect(filesOf(record)).toEqual([[path.join(doWorldDir, "step-wrote.txt"), "added"]]);
     expect(existsSync(path.join(doWorldDir, "program-wrote.txt"))).toBe(true);
   });
@@ -306,11 +321,11 @@ describe("a program nukadoko serves", () => {
     expect(stdout).toBe("");
     expect(stderr).toMatch(
       // A finding is one line, so the log's lines are joined with spaces.
-      /^world default: prepare started: node -e 'process\.exit\(5\)'\nfailed\tprogram-start-failed\t-\tthe program did not start for world default: prepare command node -e 'process\.exit\(5\)' exited with code 5\. The end of \.nukadoko\/do\/[^/]+\/world\/program\.log: \$ node -e 'process\.exit\(5\)'\n {2}fix: /,
+      /^world default: prepare started: node -e 'process\.exit\(5\)'\nfailed\tprogram-start-failed\t-\tthe program did not start for world default: prepare command node -e 'process\.exit\(5\)' exited with code 5\. The end of \.nukadoko\/do\/[^/]+\/world\/main\/program\.log: \$ node -e 'process\.exit\(5\)'\n {2}fix: /,
     );
     // The record's directory holds the world's log, and no record.
     const [id] = stepRecordIds(rootDir);
-    expect(existsSync(path.join(stepRecordDir(rootDir, id!), "world", "program.log"))).toBe(true);
+    expect(existsSync(path.join(stepRecordDir(rootDir, id!), "world", "main", "program.log"))).toBe(true);
     expect(existsSync(path.join(stepRecordDir(rootDir, id!), "record.json"))).toBe(false);
   });
 

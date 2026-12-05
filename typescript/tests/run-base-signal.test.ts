@@ -145,7 +145,7 @@ describe.runIf(process.platform !== "win32")("a signal during nuka run --base's 
     const closed = new Promise<number | null>((resolve) => child.once("close", (code) => resolve(code)));
     for (;;) {
       const runDir = (existsSync(runs) ? readdirSync(runs) : []).filter((name) => !before.has(name)).map((name) => path.join(runs, name))[0];
-      const worldDir = runDir === undefined ? undefined : path.join(runDir, "worlds", "default@base");
+      const worldDir = runDir === undefined ? undefined : path.join(runDir, "worlds", "default@base", "main");
       const pidFile = worldDir === undefined ? undefined : path.join(worldDir, "server-pid.txt");
       if (runDir !== undefined && worldDir !== undefined && pidFile !== undefined && existsSync(pidFile)) {
         const text = readFileSync(pidFile, "utf8");

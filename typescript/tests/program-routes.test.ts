@@ -147,7 +147,7 @@ describe("run.json's routes", () => {
 
     const document = latestRunJson(rootDir);
     expect(document).not.toHaveProperty("routes");
-    expect(document.worlds[0].lists.routes.entries).toBeNull();
+    expect(document.worlds[0].services[0].lists.routes.entries).toBeNull();
     expect(routesSection(summaryOf(rootDir))).toEqual([
       "## Routes",
       "",

@@ -93,8 +93,10 @@ module Nukadoko
 
         named = base ? "the base world" : "world #{side[:environment]}"
         return { unread: "the program did not start for #{named}" } if world.nil? || !world[:error].nil?
-        return { unread: "#{named} runs at #{world[:url] || "a url"}, which nukadoko did not start, so it read no execution events there" } if world.key?(:events) && world[:events].nil?
-        unless world.key?(:events)
+        # The steps read the primary service's events.
+        primary = (world[:services] || []).find { _1[:name] == world[:primary] } || {}
+        return { unread: "#{named} runs at #{world[:url] || "a url"}, which nukadoko did not start, so it read no execution events there" } if primary.key?(:events) && primary[:events].nil?
+        unless primary.key?(:events)
           return { unread: base ? "the base's program names no {events}, so the base world wrote no execution events" : "the program of #{named} names no {events}, so it wrote no execution events" }
         end
 

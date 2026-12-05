@@ -1055,7 +1055,8 @@ module Nukadoko
 
       program.environments(Array(@options["--env"])).map do |environment|
         recipe = program.recipe(environment)
-        { name: environment.name, kind: recipe.reach[:kind], events: Engine::Program.names_placeholder?(recipe, "events") }
+        primary = recipe.primary_service
+        { name: environment.name, kind: primary.reach[:kind], events: Engine::Program.names_placeholder?(primary, "events") }
       end
     rescue Engine::Refusal
       []

@@ -753,7 +753,10 @@ export interface RunWorldCommand {
 }
 
 /** One pass of the run against one program (docs/spec.md "Program"): one
- * per environment of each tree the run builds. */
+ * per environment of each tree the run builds. What belongs to one
+ * service of the program (its commands, its log, its events) is under
+ * `services`; what the world holds once (its trace ids, its `{token}`,
+ * `setup`) is here. */
 export interface RunWorld {
   /** The environment the world ran, the `environment` of its scenarios. */
   readonly name: string;
@@ -762,36 +765,64 @@ export interface RunWorld {
   /** `true` on a base world whose ref holds no program, so it was
    * built and started from head's. */
   readonly program_from_head?: true;
-  /** The base URL every page and request resolved against: the port
-   * nukadoko gave `serve`, or the program's `url`. `null` for a world
-   * with neither. */
+  /** The service every page and request of a step resolves against, a
+   * name in `services`: `main` for a program that writes no
+   * `services`. */
+  readonly primary: string;
+  /** The primary service's URL, the base URL every page and request
+   * resolved against. `null` for a world whose primary has neither
+   * `serve` nor `url`. */
   readonly url: string | null;
-  /** What the world ran: build commands appear in the first world that
-   * needed them, since a tree builds once per run. */
+  /** Why the program did not start, or `null` when it did. In a world
+   * of more than one service it starts `service <name>: `, and that
+   * service's own `error` holds the same reason. */
+  readonly error: string | null;
+  /** Milliseconds of the phases the whole world runs once, for those that ran. */
+  readonly timings: Readonly<Partial<Record<"setup_ms" | "stop_ms", number>>>;
+  /** Every service of the program, in the order the program writes them. */
+  readonly services: readonly RunService[];
+}
+
+/** One service of a world (docs/spec.md "Services"). */
+export interface RunService {
+  readonly name: string;
+  /** Where its code is: in the tree (`nuka run --base` builds it again
+   * from the base's tree), in a checkout outside the repository (the same
+   * directory for every tree), or unknown to nukadoko (a service it only
+   * reaches at a `url`). */
+  readonly code: "tree" | "checkout" | "external";
+  /** The directory its commands run in: relative to the tree's root for
+   * `tree` (`.` for the root), as the program names it for
+   * `checkout`. Absent for `external`. */
+  readonly root?: string;
+  /** Where it answered: the port nukadoko gave `serve`, or its `url`.
+   * `null` for a service with neither. */
+  readonly url: string | null;
+  /** What the service ran: build commands appear in the first world that
+   * needed them, since a build runs once per run. */
   readonly commands: readonly RunWorldCommand[];
   /** Milliseconds per phase, for the phases that ran. */
-  readonly timings: Readonly<Partial<Record<"build_ms" | "prepare_ms" | "serve_ms" | "setup_ms" | "lists_ms" | "stop_ms", number>>>;
-  /** `program.log`, relative to the run directory, or `null` when the
-   * world ran no command. */
+  readonly timings: Readonly<Partial<Record<"build_ms" | "prepare_ms" | "serve_ms" | "lists_ms", number>>>;
+  /** Its `program.log`, relative to the run directory, or `null` when it
+   * ran no command. */
   readonly log: string | null;
-  /** Why the program did not start, or `null` when it did. */
+  /** Why this service kept the world from starting, or `null`. */
   readonly error: string | null;
-  /** What the program's log held of the steps' requests (docs/spec.md
-   * "Trace context and the program's log"). `null` for a world at a
-   * `url`, whose log nukadoko does not read. Absent for a world with no
-   * URL, one that did not start, and in a run.json an earlier build
-   * wrote. */
+  /** What the service's log held of the steps' requests (docs/spec.md
+   * "Trace context and the program's log"). `null` for a service at a
+   * `url`, whose log nukadoko does not read. Absent for a service with
+   * no URL, a world that did not start, and in a run.json an earlier
+   * build wrote. */
   readonly program_log?: RunWorldProgramLog | null;
-  /** What the program wrote to the file `{events}` names (docs/spec.md
-   * "Execution events"). `null` for a world at a `url`, which nukadoko
-   * does not start. Absent for a world whose program names no
-   * `{events}`, one with no URL, one that did not start, and in a
+  /** What the service wrote to the file `{events}` names (docs/spec.md
+   * "Execution events"). `null` for a service at a `url`, which
+   * nukadoko does not start. Absent for a service that names no
+   * `{events}`, one with no URL, a world that did not start, and in a
    * run.json an earlier build wrote. */
   readonly events?: RunWorldEvents | null;
-  /** Each list of the program's `lists` the world read
-   * (docs/spec.md "Lists"), by kind. Present only for a head world
-   * nukadoko served with an events file, whose program names
-   * `lists`. */
+  /** Each list of the service's `lists` the world read (docs/spec.md
+   * "Lists"), by kind. Present only for a service of a head world that
+   * nukadoko served with an events file, whose program names `lists`. */
   readonly lists?: Readonly<Partial<Record<ListKind, RunWorldList>>>;
 }
 
@@ -799,7 +830,7 @@ export interface RunWorld {
  * read, and then nothing of it counts. */
 export type RunWorldList = { readonly entries: number; readonly error: null } | { readonly entries: null; readonly error: string };
 
-/** A served world's execution events, counted when the world stopped. */
+/** A served service's execution events, counted when the world stopped. */
 export interface RunWorldEvents {
   /** The world's copy of the file, every line redacted, relative to the
    * run directory; `null` when the copy could not be written. */
@@ -822,7 +853,7 @@ export interface RunWorldEvents {
   readonly undefined_kinds: Readonly<Record<string, number>>;
 }
 
-/** A served world's program log, counted when the world stopped. */
+/** A served service's program log, counted when the world stopped. */
 export interface RunWorldProgramLog {
   /** The requests the steps sent to the world with a `traceparent`. */
   readonly stamped: number;
@@ -963,6 +994,9 @@ export interface RunLimit {
   readonly environment?: string;
   /** For an entry about a world: which tree it was built from. */
   readonly world?: RunWorldName;
+  /** For an entry about one service of a world of more than one: its
+   * name. */
+  readonly service?: string;
   /** The step record that holds what the entry is about, relative to the
    * run directory. */
   readonly record?: string;

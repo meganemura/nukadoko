@@ -61,7 +61,8 @@ module Nukadoko
       def run_hooks: (Symbol, Environment) -> bool
 
       # A list a started world did not read, as a warning: head's routes and
-      # flags, and the tables list of a world of any tree.
+      # flags, and the tables list of a world of any tree. A world of more
+      # than one service names the service.
       # : (Environment, World, String) -> void
       def warn_lists_unread: (Environment, World, String) -> void
 
@@ -75,6 +76,12 @@ module Nukadoko
       # and its run.json entry names them.
       # : (Environment, World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
       def world_entry: (Environment, World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+
+      # One service of a world as run.json names it, before its stop reads
+      # its log: a service at a URL has a log and events nukadoko does not
+      # read, so both are null.
+      # : (Service, String) -> Hash[Symbol, untyped]
+      def service_entry: (Service, String) -> Hash[Symbol, untyped]
 
       # The stopped world's events as run.json names them: its redacted
       # copy beside program.log, and each step's lines that came after its

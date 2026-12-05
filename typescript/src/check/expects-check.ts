@@ -1,5 +1,6 @@
 import { EXPECTED_KIND_ORDER, EXPECTED_KINDS, EXPECTS_PREFIX, isExpectedKind } from "../condition/condition.js";
 import type { LoadedProgram } from "../config/load-program.js";
+import { primaryService } from "../config/program-schema.js";
 import { worldsToStart } from "../environment/resolve-environment.js";
 import type { ExpectsTagOccurrence } from "../feature/load-features.js";
 import { namesPlaceholder } from "../program/placeholders.js";
@@ -70,8 +71,9 @@ function whyEventsUnread(input: ExpectsCheckInput): string | undefined {
   if (input.program === null) return `${input.programFile} has no program, so no world starts`;
   const reasons: string[] = [];
   for (const world of worldsToStart(input.program.program, input.envs)) {
-    const { reach } = world.recipe;
-    if (reach.kind === "serve" && namesPlaceholder(world.recipe, "events")) return undefined;
+    const primary = primaryService(world.recipe);
+    const { reach } = primary;
+    if (reach.kind === "serve" && namesPlaceholder(primary, "events")) return undefined;
     reasons.push(
       `world ${world.name}: ${
         reach.kind === "serve" ? "the program names no {events}" : reach.kind === "url" ? "the program runs at a url, which nukadoko does not start" : "it has neither serve nor url"

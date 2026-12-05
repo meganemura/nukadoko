@@ -202,8 +202,8 @@ describe("the program's execution events", () => {
     // world, 15 the steps' trace ids carry, one of them late, and the two
     // halves of the spliced line.
     const run = latestRunJson(rootDir);
-    expect(run.worlds[0].events).toEqual({ file: "worlds/default/events.jsonl", lines: 18, owned: 15, late: 1, unowned: 1, unreadable: 2, undefined_kinds: {} });
-    const copy = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "events.jsonl"), "utf8").trimEnd().split("\n");
+    expect(run.worlds[0].services[0].events).toEqual({ file: "worlds/default/main/events.jsonl", lines: 18, owned: 15, late: 1, unowned: 1, unreadable: 2, undefined_kinds: {} });
+    const copy = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "events.jsonl"), "utf8").trimEnd().split("\n");
     expect(copy).toHaveLength(18);
     expect(copy.filter((line) => line.includes('"x_note"'))).toEqual([expect.stringContaining('"x_note":"token {{secret.WORLD_TOKEN}}"')]);
     // The one flag line went down with the spliced line around it, so no
@@ -216,7 +216,7 @@ describe("the program's execution events", () => {
     // world line is the program log's: this program does not log trace ids.
     expect(summary.filter((line) => line.startsWith("  - world "))).toEqual([
       "  - world default: carries no trace ids, so each step's slice of it is empty",
-      "  - world default: 2 lines are not one readable line of the format; the whole file is in `worlds/default/events.jsonl`",
+      "  - world default: 2 lines are not one readable line of the format; the whole file is in `worlds/default/main/events.jsonl`",
     ]);
     expect(summary.filter((line) => line.includes("events-late.jsonl"))).toEqual([
       `  - \`features/events.feature:9\` the client gets "/late": 1 line of the program's events after the step ended, in \`events-late.jsonl\`; record \`${steps!.get("late")!.record}\``,
@@ -233,7 +233,7 @@ describe("the program's execution events", () => {
     for (const steps of passes) expectOnePass(rootDir, steps);
     const traces = passes.flatMap((steps) => [...steps.values()].map((step) => step.observed.events!.trace_id));
     expect(new Set(traces).size).toBe(14);
-    expect(latestRunJson(rootDir).worlds[0].events).toMatchObject({ lines: 35, owned: 30, late: 2, unowned: 1, unreadable: 4 });
+    expect(latestRunJson(rootDir).worlds[0].services[0].events).toMatchObject({ lines: 35, owned: 30, late: 2, unowned: 1, unreadable: 4 });
   });
 
   // nuka do stops the world right after its one step, and the program
@@ -414,7 +414,7 @@ describe("the program's execution events", () => {
     expect(latestRunJson(rootDir).worlds[0]).not.toHaveProperty("events");
     // The order page evaluated the flag, but no file took the line.
     expect(latestRunJson(rootDir)).not.toHaveProperty("flags");
-    expect(existsSync(path.join(latestRunDir(rootDir), "worlds", "default", "events.jsonl"))).toBe(false);
+    expect(existsSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "events.jsonl"))).toBe(false);
     expect(readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8")).not.toContain("unrecorded-events");
   });
 });
@@ -452,7 +452,7 @@ describe("execution events of a world at a URL", () => {
       expect(recordOf(rootDir, step).observed.events).toBeNull();
       expect(step).not.toHaveProperty("path");
     }
-    expect(latestRunJson(rootDir).worlds[0].events).toBeNull();
+    expect(latestRunJson(rootDir).worlds[0].services[0].events).toBeNull();
     // The order page is a step that evaluates the flag where nukadoko
     // reads lines; here it reads none, so run.json names no flag.
     expect(latestRunJson(rootDir)).not.toHaveProperty("flags");

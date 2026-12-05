@@ -54,10 +54,10 @@ Feature: a served world's program writes its execution events to {events}
         "lines": 1
       }
       """
-    And the run.json at "worlds[0].events" is
+    And the run.json at "worlds[0].services[0].events" is
       """
       {
-        "file": "worlds/default/events.jsonl",
+        "file": "worlds/default/main/events.jsonl",
         "late": 1,
         "lines": 6,
         "owned": 5,

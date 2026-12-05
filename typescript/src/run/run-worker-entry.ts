@@ -9,7 +9,7 @@ import { formatVocabularyError } from "../discover/format-vocabulary-error.js";
 import type { WritableSink } from "../sink/writable-sink.js";
 import { loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
-import { applyWorldEnv, parseWorldView, type WorldView } from "../program/world-view.js";
+import { applyWorldEnv, parseWorldView, primaryOf, type WorldView } from "../program/world-view.js";
 import { loadEnvFiles } from "../context/env.js";
 import { createRequestScreenWarner, createTraceVersionWarner } from "../context/trace-actions.js";
 import { discoverSteps } from "../discover/discover-steps.js";
@@ -225,7 +225,7 @@ async function main(): Promise<void> {
   // After the step files load, as at `--concurrency 1`, where the parent
   // imports them before it starts the world: a module reads the same
   // environment at import in both modes, and the world's env at step time.
-  if (world !== null) applyWorldEnv(world.env);
+  if (world !== null) applyWorldEnv(primaryOf(world).env);
 
   const bindings: readonly StepBinding[] = buildStepBindings(vocabulary, config.parameterTypes, compatParameterTypes);
   const { patterns } = checkBindings(vocabulary, config.parameterTypes, compatParameterTypes);
@@ -239,7 +239,7 @@ async function main(): Promise<void> {
   const hasPickles = flatPickles.length > 0;
 
   const envFiles = resolvedEnv.envFiles;
-  const envVars = { ...loadEnvFiles(envRoot, envFiles), ...(world?.env ?? {}) };
+  const envVars = { ...loadEnvFiles(envRoot, envFiles), ...(world === null ? {} : primaryOf(world).env) };
   const classification = await classifyEnvFiles(envRoot, envFiles);
   const envSecrets = buildSecretSet(envRoot, {
     secretSourceFiles: classification.secretSource,

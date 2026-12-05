@@ -1,7 +1,7 @@
 import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
 import { describe, expect, it } from "vitest";
-import type { RunDocument, RunLimit, RunScenario, RunStep, RunTableCell, RunTableRow, RunWorld } from "../src/record/run-result.js";
+import type { RunDocument, RunLimit, RunScenario, RunService, RunStep, RunTableCell, RunTableRow, RunWorld } from "../src/record/run-result.js";
 import { writeLimitCounts } from "../src/run/progress-log.js";
 import { LIMIT_KINDS, limitsOf } from "../src/run/run-limits.js";
 import { renderRunSummary } from "../src/run/run-summary.js";
@@ -250,29 +250,40 @@ function drawDocument(tc: hegel.TestCase): RunDocument {
     ...(tc.draw(gs.booleans()) ? { judged_by: tc.draw(gs.sampledFrom(["compat", "nothing"] as const)) } : {}),
   }));
   const count = () => tc.draw(gs.integers({ minValue: 0, maxValue: 3 }));
-  const worlds: RunWorld[] = environments.flatMap((name) =>
-    tc.draw(gs.booleans())
-      ? []
-      : [
-          {
-            name,
-            tree: tc.draw(gs.sampledFrom(["head", "base", "old"] as const)),
-            url: tc.draw(gs.sampledFrom([null, "http://localhost:1"])),
-            commands: [],
-            timings: {},
-            log: null,
-            error: null,
-            ...(tc.draw(gs.booleans()) ? { program_log: tc.draw(gs.booleans()) ? null : { stamped: count(), lines: count(), late: count(), tagged: count() } } : {}),
-            ...(tc.draw(gs.booleans())
-              ? {
-                  events: tc.draw(gs.booleans())
-                    ? null
-                    : { file: tc.draw(gs.sampledFrom([null, "worlds/x/events.jsonl"])), lines: count(), owned: count(), late: count(), unowned: count(), unreadable: count(), undefined_kinds: tc.draw(gs.booleans()) ? ({} as Record<string, number>) : { queue: 2 } },
-                }
-              : {}),
-          },
-        ],
-  );
+  // One service, or two, which the entries then name.
+  const drawService = (name: string): RunService => ({
+    name,
+    code: "tree",
+    root: ".",
+    url: tc.draw(gs.sampledFrom([null, "http://localhost:1"])),
+    commands: [],
+    timings: {},
+    log: null,
+    error: null,
+    ...(tc.draw(gs.booleans()) ? { program_log: tc.draw(gs.booleans()) ? null : { stamped: count(), lines: count(), late: count(), tagged: count() } } : {}),
+    ...(tc.draw(gs.booleans())
+      ? {
+          events: tc.draw(gs.booleans())
+            ? null
+            : { file: tc.draw(gs.sampledFrom([null, "worlds/x/events.jsonl"])), lines: count(), owned: count(), late: count(), unowned: count(), unreadable: count(), undefined_kinds: tc.draw(gs.booleans()) ? ({} as Record<string, number>) : { queue: 2 } },
+        }
+      : {}),
+  });
+  const worlds: RunWorld[] = environments.flatMap((name) => {
+    if (tc.draw(gs.booleans())) return [];
+    const services = (tc.draw(gs.booleans()) ? ["main"] : ["shop", "billing"]).map(drawService);
+    return [
+      {
+        name,
+        tree: tc.draw(gs.sampledFrom(["head", "base", "old"] as const)),
+        primary: services[0]!.name,
+        url: services[0]!.url,
+        error: null,
+        timings: {},
+        services,
+      },
+    ];
+  });
   return {
     ...base,
     environments: environments.map((name) => ({ name, target_version: null })),
@@ -292,7 +303,15 @@ function namesSomethingIn(limit: RunLimit, document: RunDocument): boolean {
     if (limit.kind === "no-claim") return head.some((scenario) => scenario.line === limit.line && scenario.role !== "control" && scenario.judged_by !== undefined);
     return head.some((scenario) => scenario.environment === limit.environment && scenario.steps.some((entry) => (entry.line ?? scenario.line) === limit.line && entry.text === limit.text));
   }
-  if (limit.world !== undefined) return (document.worlds ?? []).some((world) => world.name === limit.environment && world.tree === limit.world);
+  if (limit.world !== undefined) {
+    // An entry names the service only in a world of more than one.
+    return (document.worlds ?? []).some(
+      (world) =>
+        world.name === limit.environment &&
+        world.tree === limit.world &&
+        (world.services.length > 1 ? world.services.some((service) => service.name === limit.service) : limit.service === undefined),
+    );
+  }
   return limit.kind === "left-out" ? document.table.left_out > 0 : document.check === "skipped";
 }
 

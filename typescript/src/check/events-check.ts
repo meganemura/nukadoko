@@ -1,6 +1,7 @@
 import type { Pickle } from "@cucumber/messages";
 import type { LoadedProgram } from "../config/load-program.js";
 import type { Vocabulary } from "../discover/discover-steps.js";
+import { primaryService } from "../config/program-schema.js";
 import { worldsToStart } from "../environment/resolve-environment.js";
 import { namesPlaceholder } from "../program/placeholders.js";
 import {
@@ -232,9 +233,10 @@ export function findEventsWorldGaps(
     return { errors, warnings };
   }
   for (const world of worldsToStart(program.program, envs)) {
-    const { reach } = world.recipe;
+    const primary = primaryService(world.recipe);
+    const { reach } = primary;
     if (reach.kind === "serve") {
-      if (namesPlaceholder(world.recipe, "events")) continue;
+      if (namesPlaceholder(primary, "events")) continue;
       errors.push({
         code: "events-inlet-missing",
         message: `world ${world.name}: ${counting}, and the program names no {events}, so the program has no file to write them to: each claim on a count is unjudged (inlet-unnamed)`,

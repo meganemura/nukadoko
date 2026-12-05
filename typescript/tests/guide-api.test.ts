@@ -299,9 +299,9 @@ describe(`docs/guide.md: ${HTTP_API}`, () => {
 
     const result = await nukaIn(["run", "--records"]);
     expect(result.code, result.stderr).toBe(0);
-    expect(result.stderr).toMatch(/^world default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/\S+\/worlds\/default\/program\.log\)$/m);
+    expect(result.stderr).toMatch(/^world default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/\S+\/worlds\/default\/main\/program\.log\)$/m);
     expect(latestRunJson(apiDir).worlds).toEqual([
-      expect.objectContaining({ name: "default", commands: [{ phase: "serve", argv: ["node", "src/server.ts"] }], error: null }),
+      expect.objectContaining({ name: "default", error: null, services: [expect.objectContaining({ commands: [{ phase: "serve", argv: ["node", "src/server.ts"] }], error: null })] }),
     ]);
     const record = JSON.parse(result.stdout.trim().split("\n").at(-1)!) as {
       status: string;

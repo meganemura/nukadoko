@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { commandWords, programUrlProblem, urlPort, type Command, type ProgramRecipe, type ProgramWorld, type TimedCommand } from "../config/program-schema.js";
+import { commandWords, programUrlProblem, urlPort, type Command, type ProgramRecipe, type ProgramWorld, type ServiceCode, type ServiceRecipe, type TimedCommand } from "../config/program-schema.js";
 import { collectWorldEvents, EVENTS_WORLD_FILE_NAME, type Recount, type Recounted } from "../context/events-file.js";
 import { tallyInputsOfSlice } from "../context/events-read.js";
 import { collectLateLines, type LateSlice, type TracedStep } from "../context/program-log-slice.js";
@@ -13,7 +13,7 @@ import { parseList, type ListedPlaces, type ListKind } from "../execution-events
 import type { OwnFields, StepPath } from "../execution-events/path.js";
 import type { CountedGroup } from "../execution-events/counted.js";
 import { NO_MARKED_TABLES, tablesOf, type WorldTables } from "../execution-events/tables.js";
-import type { RunWorld, RunWorldCommand, RunWorldEvents, RunWorldList, RunWorldName } from "../record/run-result.js";
+import type { RunService, RunWorld, RunWorldCommand, RunWorldEvents, RunWorldList, RunWorldName } from "../record/run-result.js";
 import type { EventsSlice } from "../record/types.js";
 import { redactString } from "../secrets/redact.js";
 import type { SecretSet } from "../secrets/types.js";
@@ -22,7 +22,7 @@ import { createLineBuffer } from "../sink/line-buffer.js";
 import type { WritableSink } from "../sink/writable-sink.js";
 import { openEventsInlet, type EventsInlet } from "./events-inlet.js";
 import { captureOutput } from "./in-process-output.js";
-import { describePlaceholderGap, fillPlaceholders, namesPlaceholder, placeholderGaps, textNamesPlaceholder, type PlaceholderValues } from "./placeholders.js";
+import { describePlaceholderGap, fillPlaceholders, namesPlaceholder, recipeGaps, textNamesPlaceholder, type PlaceholderValues } from "./placeholders.js";
 import { groupAlive } from "../process-group/process-group.js";
 import { openProgramLog, type ProgramLog } from "./program-log.js";
 import type { WorldView } from "./world-view.js";
@@ -165,8 +165,8 @@ export interface WorldStop {
 export interface StartedWorld {
   readonly ok: true;
   readonly view: WorldView;
-  /** The entries of each list the world read, by kind; a list that was
-   * not read is absent (its record says why). */
+  /** The entries of each list the primary service read, by kind; a list
+   * that was not read is absent (its record says why). */
   readonly lists: Partial<ListedPlaces>;
   /** Stops the program and closes the log, then finds the late lines of
    * `steps`, the pass's steps, copies the world's events (module
@@ -192,7 +192,8 @@ export interface FailedWorld {
 export interface WorldStarterOptions {
   /** The root of the tree the program is built from. */
   readonly rootDir: string;
-  /** The directory world `name` keeps its state and its log in. */
+  /** The directory world `name` keeps its state in: one directory per
+   * service under it. */
   readonly worldDir: (name: string) => string;
   /** A path inside a world's directory as its record names it. */
   readonly recordPath: (absolutePath: string) => string;
@@ -206,10 +207,10 @@ export interface WorldStarterOptions {
   /** `true` for a base tree whose ref has no program, built and
    * started from head's. */
   readonly programFromHead?: boolean;
-  /** The URL head's world of each environment reached, by name: a base
-   * world whose `url` function answers with it is `unavailable` (module
-   * header). */
-  readonly headUrls?: ReadonlyMap<string, string>;
+  /** The URL each service of head's world of each environment reached,
+   * by environment and then by service: a base world whose `url`
+   * function answers with it is `unavailable` (module header). */
+  readonly headUrls?: ReadonlyMap<string, ReadonlyMap<string, string>>;
   /** `true` when head's served worlds read the program's `lists`
    * (module header). */
   readonly lists?: true;
@@ -248,6 +249,18 @@ class WorldUnavailable extends Error {}
 
 /** The caller aborted the start. */
 class WorldStartAborted extends Error {}
+
+/** A phase failed inside one service: the world names the service when
+ * it has more than one. */
+class ServiceStartError extends Error {
+  readonly service: string;
+  readonly inner: unknown;
+  constructor(service: string, inner: unknown) {
+    super(inner instanceof Error ? inner.message : String(inner));
+    this.service = service;
+    this.inner = inner;
+  }
+}
 
 /** Rejects with WorldStartAborted once `abort` fires. */
 function abortedBy(abort: AbortSignal | undefined): Promise<never> {
@@ -303,14 +316,43 @@ function killOnExit(child: ChildProcess, group: boolean): () => void {
   return () => killedOnExit.delete(child);
 }
 
-/** One starter per run: it remembers which builds already ran, so a tree
- * builds once however many worlds it serves. */
+/** One service of a world being started: its recipe, where it runs, and
+ * what it did so far, which its record reads. */
+interface ServiceRun {
+  readonly recipe: ServiceRecipe;
+  /** The directory its commands run in, absolute. */
+  readonly root: string;
+  /** Its `{dir}`, absolute. */
+  readonly dir: string;
+  readonly log: ProgramLog;
+  readonly commands: RunWorldCommand[];
+  readonly timings: Partial<Record<"build_ms" | "prepare_ms" | "serve_ms" | "lists_ms", number>>;
+  readonly listed: Partial<Record<ListKind, RunWorldList>>;
+  places: Partial<ListedPlaces>;
+  url: string | undefined;
+  port: number | undefined;
+  server: ServeProcess | undefined;
+  inlet: EventsInlet | undefined;
+  /** Its env, placeholders filled. */
+  env: Record<string, string>;
+  programLog: RunService["program_log"];
+  events: RunWorldEvents | null | undefined;
+  error: string | null;
+}
+
+/** The directory a service's commands run in, absolute. A service nukadoko
+ * only reaches runs no command, so the tree's root stands in. */
+function serviceRoot(code: ServiceCode, treeRoot: string): string {
+  return code.kind === "checkout" ? code.path : code.kind === "tree" ? path.resolve(treeRoot, code.path) : treeRoot;
+}
+
+/** One starter per run: it remembers which builds already ran, so a
+ * service builds once however many worlds it serves. */
 export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
   const builds = new Map<string, { world: string; done: Promise<void> }>();
   return {
     async start(name, recipe, secrets, abort) {
-      const dir = options.worldDir(name);
-      mkdirSync(dir, { recursive: true });
+      const worldDir = options.worldDir(name);
       const token = randomBytes(16).toString("hex");
       const tracePrefix = newTracePrefix();
       // The trace id entry is no secret: it keeps the world's trace ids as
@@ -321,56 +363,84 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
         { name: "WORLD_TRACE_IDS", value: tracePrefix, keep: "trace-ids" },
       ];
       const allSecrets: SecretSet = [...secrets, ...worldSecrets];
-      const log = openProgramLog(path.join(dir, "program.log"), allSecrets);
-      const commands: RunWorldCommand[] = [];
-      const timings: Partial<Record<"build_ms" | "prepare_ms" | "serve_ms" | "setup_ms" | "lists_ms" | "stop_ms", number>> = {};
-      const listed: Partial<Record<ListKind, RunWorldList>> = {};
-      let url: string | undefined;
-      let server: ServeProcess | undefined;
-      let programLog: RunWorld["program_log"];
-      let inlet: EventsInlet | undefined;
-      let worldEvents: RunWorldEvents | null | undefined;
-
       const tree = options.tree ?? "head";
+      const worldLabel = tree === "head" ? name : `${name} (${tree})`;
+      // A world of one service reads as a world: its lines and its errors
+      // name no service, as before a program could name more than one.
+      const named = recipe.services.length > 1;
+      const runs: ServiceRun[] = recipe.services.map((service) => {
+        const dir = path.join(worldDir, service.name);
+        mkdirSync(dir, { recursive: true });
+        return {
+          recipe: service,
+          root: serviceRoot(service.code, options.rootDir),
+          dir,
+          log: openProgramLog(path.join(dir, "program.log"), allSecrets),
+          commands: [],
+          timings: {},
+          listed: {},
+          places: {},
+          url: undefined,
+          port: undefined,
+          server: undefined,
+          inlet: undefined,
+          env: {},
+          programLog: undefined,
+          events: undefined,
+          error: null,
+        };
+      });
+      const primary = runs.find((run) => run.recipe.name === recipe.primary)!;
+      const timings: Partial<Record<"setup_ms" | "stop_ms", number>> = {};
+
+      const serviceRecord = (run: ServiceRun): RunService => ({
+        name: run.recipe.name,
+        code: run.recipe.code.kind,
+        ...(run.recipe.code.kind === "external" ? {} : { root: run.recipe.code.kind === "tree" ? run.recipe.code.path : options.displayPath(run.root) }),
+        url: run.url === undefined ? null : redactString(run.url, allSecrets),
+        commands: run.commands.map((command) => ({ phase: command.phase, argv: command.argv.map((word) => redactString(word, allSecrets)) })),
+        timings: { ...run.timings },
+        log: run.log.written ? options.recordPath(run.log.path) : null,
+        error: run.error === null ? null : redactString(run.error, allSecrets),
+        ...(run.programLog === undefined ? {} : { program_log: run.programLog }),
+        ...(run.events === undefined ? {} : { events: run.events }),
+        ...(Object.keys(run.listed).length === 0
+          ? {}
+          : {
+              lists: Object.fromEntries(
+                Object.entries(run.listed).map(([kind, list]) => [kind, list.error === null ? list : { entries: null, error: redactString(list.error, allSecrets) }]),
+              ),
+            }),
+      });
       const record = (error: string | null): RunWorld => ({
         name,
         tree,
         ...(options.programFromHead === true ? { program_from_head: true as const } : {}),
-        url: url === undefined ? null : redactString(url, allSecrets),
-        commands: commands.map((command) => ({ phase: command.phase, argv: command.argv.map((word) => redactString(word, allSecrets)) })),
-        timings: { ...timings },
-        log: log.written ? options.recordPath(log.path) : null,
+        primary: recipe.primary,
+        url: primary.url === undefined ? null : redactString(primary.url, allSecrets),
         error: error === null ? null : redactString(error, allSecrets),
-        ...(programLog === undefined ? {} : { program_log: programLog }),
-        ...(worldEvents === undefined ? {} : { events: worldEvents }),
-        ...(Object.keys(listed).length === 0
-          ? {}
-          : {
-              lists: Object.fromEntries(
-                Object.entries(listed).map(([kind, list]) => [kind, list.error === null ? list : { entries: null, error: redactString(list.error, allSecrets) }]),
-              ),
-            }),
+        timings: { ...timings },
+        services: runs.map(serviceRecord),
       });
-      const run = (phase: RunWorldCommand["phase"], argv: readonly string[], timeoutMs: number, env: NodeJS.ProcessEnv): Promise<void> => {
-        commands.push({ phase, argv });
-        return runToEnd(phase, argv, timeoutMs, env, options.rootDir, log, abort);
+      const runCommand = (run: ServiceRun, phase: RunWorldCommand["phase"], argv: readonly string[], timeoutMs: number, env: NodeJS.ProcessEnv): Promise<void> => {
+        run.commands.push({ phase, argv });
+        return runToEnd(phase, argv, timeoutMs, env, run.root, run.log, abort);
       };
       // One line per phase as it starts, redacted: a `{token}` can be in a
       // command's words.
-      const announce = (text: string): void => {
-        options.progress.write(`${redactString(`world ${tree === "head" ? name : `${name} (${tree})`}: ${text}`, allSecrets)}\n`);
+      const announce = (run: ServiceRun | undefined, text: string): void => {
+        options.progress.write(`${redactString(`world ${worldLabel}: ${named && run !== undefined ? `${run.recipe.name}: ` : ""}${text}`, allSecrets)}\n`);
       };
-      // What `setup` or a `url` function prints, redacted, on the
-      // terminal and in the log.
-      const printed = createLineBuffer((line) => {
-        log.note(line);
-        options.progress.write(`${redactString(line, allSecrets)}\n`);
-      });
       // Runs `setup` or a `url` function under its own capture and its
-      // limit. One past its limit, or running when the start is aborted,
-      // is abandoned (module header): the capture ends, what it printed so
-      // far is flushed with a line that says so, and its signal is aborted.
-      const inProcess = async <T>(what: string, timeoutMs: number, fn: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+      // limit, what it prints redacted, on the terminal and in `log`. One
+      // past its limit, or running when the start is aborted, is abandoned
+      // (module header): the capture ends, what it printed so far is
+      // flushed with a line that says so, and its signal is aborted.
+      const inProcess = async <T>(log: ProgramLog, what: string, timeoutMs: number, fn: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+        const printed = createLineBuffer((line) => {
+          log.note(line);
+          options.progress.write(`${redactString(line, allSecrets)}\n`);
+        });
         const controller = new AbortController();
         const capture = captureOutput(
           (text) => printed.push(text),
@@ -396,125 +466,181 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           }
         }
       };
+      // A phase of one service: what fails names the service.
+      const inService = async <T>(run: ServiceRun, work: () => Promise<T>): Promise<T> => {
+        try {
+          return await work();
+        } catch (error) {
+          throw error instanceof ServiceStartError ? error : new ServiceStartError(run.recipe.name, error);
+        }
+      };
 
       try {
         // Refused before the build, which may be shared with a world that
         // has no gap: nothing of this world runs. The commands refuse it
         // earlier still, for every world they start (src/cli/run.ts).
-        const gap = placeholderGaps(recipe)[0];
+        const gap = recipeGaps(recipe)[0];
         if (gap !== undefined) throw new WorldStartError(describePlaceholderGap(gap));
         // Before the build, which a base world with a fixed URL would run
         // for nothing.
-        if (tree === "base" && recipe.reach.kind === "url" && typeof recipe.reach.url === "string") {
-          throw new WorldUnavailable("its url is a fixed URL, where head's code runs, and only a url function can say where the base's code runs");
-        }
-        const buildCommands = recipe.build.map((entry, index) => ({
-          argv: filledArgv(entry.command, { root: options.rootDir }, `build[${index}]`),
-          timeoutMs: entry.timeout_ms,
-        }));
-        if (buildCommands.length > 0) {
-          const key = JSON.stringify(buildCommands.map((command) => command.argv));
-          const earlier = builds.get(key);
-          if (earlier === undefined) {
-            const started = Date.now();
-            announce(`build started: ${buildCommands.map((command) => display(command.argv)).join("; ")}`);
-            const done = (async () => {
-              for (const command of buildCommands) await run("build", command.argv, command.timeoutMs, process.env);
-            })();
-            builds.set(key, { world: name, done });
-            await done;
-            timings.build_ms = Date.now() - started;
-          } else {
-            log.note(`# build: the same commands already ran for world ${earlier.world}`);
-            // The earlier world's build has its own limit; this world
-            // waits for it, or for its own abort.
-            const aborted = abortedBy(abort);
-            aborted.catch(() => {});
-            await Promise.race([
-              earlier.done.catch(() => {
-                throw new WorldStartError(`the build failed in world ${earlier.world}`);
-              }),
-              aborted,
-            ]);
+        for (const run of runs) {
+          const reach = run.recipe.reach;
+          if (tree === "base" && run.recipe.code.kind === "tree" && reach.kind === "url" && typeof reach.url === "string") {
+            throw new ServiceStartError(
+              run.recipe.name,
+              new WorldUnavailable("its url is a fixed URL, where head's code runs, and only a url function can say where the base's code runs"),
+            );
           }
         }
 
-        const reach = recipe.reach;
-        let port =
-          reach.kind !== "serve" ? undefined : reach.serve.port === "auto" ? await freePort() : await portNobodyAnswers(reach.serve.port);
+        for (const run of runs) {
+          await inService(run, async () => {
+            const buildCommands = run.recipe.build.map((entry, index) => ({
+              argv: filledArgv(entry.command, { root: run.root }, `build[${index}]`),
+              timeoutMs: entry.timeout_ms,
+            }));
+            if (buildCommands.length === 0) return;
+            const key = JSON.stringify([run.root, buildCommands.map((command) => command.argv)]);
+            const earlier = builds.get(key);
+            if (earlier === undefined) {
+              const started = Date.now();
+              announce(run, `build started: ${buildCommands.map((command) => display(command.argv)).join("; ")}`);
+              const done = (async () => {
+                for (const command of buildCommands) await runCommand(run, "build", command.argv, command.timeoutMs, process.env);
+              })();
+              builds.set(key, { world: name, done });
+              await done;
+              run.timings.build_ms = Date.now() - started;
+            } else {
+              run.log.note(`# build: the same commands already ran for world ${earlier.world}`);
+              // The earlier world's build has its own limit; this world
+              // waits for it, or for its own abort.
+              const aborted = abortedBy(abort);
+              aborted.catch(() => {});
+              await Promise.race([
+                earlier.done.catch(() => {
+                  throw new WorldStartError(`the build failed in world ${earlier.world}`);
+                }),
+                aborted,
+              ]);
+            }
+          });
+        }
+
+        // The address book: every service's port and URL before any of
+        // them runs a command, so each can name the others in its env and
+        // none waits on another to start. The free ports are held open
+        // together, so no two services get the same one.
+        const autos = runs.filter((run) => run.recipe.reach.kind === "serve" && run.recipe.reach.serve.port === "auto");
+        const free = await freePorts(autos.length);
+        autos.forEach((run, index) => {
+          run.port = free[index];
+        });
+        for (const run of runs) {
+          const reach = run.recipe.reach;
+          if (reach.kind !== "serve") continue;
+          if (reach.serve.port !== "auto") {
+            const fixed = reach.serve.port;
+            run.port = await inService(run, () => portNobodyAnswers(fixed));
+          }
+          run.url = `http://localhost:${run.port}`;
+        }
         // The old world runs head's code, so a `url` function answers
         // for it as for head.
-        const place = { name, root: options.rootDir, dir, tree: tree === "base" ? ("base" as const) : ("head" as const) };
-        if (reach.kind === "serve") {
-          url = `http://localhost:${port}`;
-        } else if (reach.kind === "url") {
-          const reachUrl = reach.url;
-          if (typeof reachUrl === "string") {
-            url = reachUrl;
-          } else {
-            const answer = await inProcess("the url function", reach.timeout_ms, async (signal) => reachUrl({ ...place, signal }));
-            if (answer === undefined || answer === null || answer === "") {
-              if (tree === "base") throw new WorldUnavailable("its url function gave no URL for the base");
-              throw new WorldStartError("the url function gave no URL");
+        const placeOf = (run: ServiceRun) => ({ name, root: run.root, dir: run.dir, tree: tree === "base" ? ("base" as const) : ("head" as const) });
+        for (const run of runs) {
+          const reach = run.recipe.reach;
+          if (reach.kind !== "url") continue;
+          await inService(run, async () => {
+            const reachUrl = reach.url;
+            let url: string;
+            if (typeof reachUrl === "string") {
+              url = reachUrl;
+            } else {
+              const answer = await inProcess(run.log, "the url function", reach.timeout_ms, async (signal) => reachUrl({ ...placeOf(run), signal }));
+              if (answer === undefined || answer === null || answer === "") {
+                if (tree === "base") throw new WorldUnavailable("its url function gave no URL for the base");
+                throw new WorldStartError("the url function gave no URL");
+              }
+              url = answer;
+              // A string `url` was checked at load; what a function returns
+              // is checked here, by the same rule, without quoting it.
+              const problem = programUrlProblem(String(url));
+              if (problem !== undefined) throw new WorldStartError(`the url function's answer ${problem}`);
+              const headUrl = options.headUrls?.get(name)?.get(run.recipe.name);
+              if (tree === "base" && headUrl !== undefined && new URL(url).href === new URL(headUrl).href) {
+                throw new WorldUnavailable("the url function returned head's URL for the base tree; branch on `tree`");
+              }
             }
-            url = answer;
-            // A string `url` was checked at load; what a function returns
-            // is checked here, by the same rule, without quoting it.
-            const problem = programUrlProblem(String(url));
-            if (problem !== undefined) throw new WorldStartError(`the url function's answer ${problem}`);
-            const headUrl = options.headUrls?.get(name);
-            if (tree === "base" && headUrl !== undefined && new URL(url).href === new URL(headUrl).href) {
-              throw new WorldUnavailable("the url function returned head's URL for the base tree; branch on `tree`");
-            }
-          }
-          // Every world with a URL has a port (src/program/placeholders.ts).
-          port = urlPort(url);
+            run.url = url;
+            // Every service with a URL has a port (src/program/placeholders.ts).
+            run.port = urlPort(url);
+          });
         }
         // Before `prepare`, which may name it too.
-        if (reach.kind === "serve" && namesPlaceholder(recipe, "events")) inlet = openEventsInlet();
-        const values: PlaceholderValues = {
-          root: options.rootDir,
-          dir,
-          world: name,
-          token,
-          ...(port === undefined ? {} : { port: String(port) }),
-          ...(url === undefined ? {} : { url }),
-          ...(inlet === undefined ? {} : { events: inlet.path }),
-          conditions: recipe.conditions,
-        };
-        const worldEnv: Record<string, string> = {};
-        for (const [key, value] of Object.entries(recipe.env)) worldEnv[key] = filledText(value, values, `env.${key}`);
-        const childEnv: NodeJS.ProcessEnv = { ...process.env, ...worldEnv };
-
-        if (recipe.prepare.length > 0) {
-          const started = Date.now();
-          const prepareCommands = recipe.prepare.map((entry: TimedCommand, index) => ({
-            argv: filledArgv(entry.command, values, `prepare[${index}]`),
-            timeoutMs: entry.timeout_ms,
-          }));
-          announce(`prepare started: ${prepareCommands.map((command) => display(command.argv)).join("; ")}`);
-          for (const command of prepareCommands) await run("prepare", command.argv, command.timeoutMs, childEnv);
-          timings.prepare_ms = Date.now() - started;
+        for (const run of runs) {
+          if (run.recipe.reach.kind === "serve" && namesPlaceholder(run.recipe, "events")) run.inlet = openEventsInlet();
+        }
+        const childEnvs = new Map<ServiceRun, NodeJS.ProcessEnv>();
+        const valuesOf = new Map<ServiceRun, PlaceholderValues>();
+        for (const run of runs) {
+          const values: PlaceholderValues = {
+            root: run.root,
+            dir: run.dir,
+            world: name,
+            token,
+            ...(run.port === undefined ? {} : { port: String(run.port) }),
+            ...(run.url === undefined ? {} : { url: run.url }),
+            ...(run.inlet === undefined ? {} : { events: run.inlet.path }),
+            conditions: recipe.conditions,
+          };
+          valuesOf.set(run, values);
+          for (const [key, value] of Object.entries(run.recipe.env)) run.env[key] = filledText(value, values, `env.${key}`);
+          childEnvs.set(run, { ...process.env, ...run.env });
         }
 
-        if (reach.kind === "serve") {
-          const argv = filledArgv(reach.serve.command, values, "serve.command");
-          commands.push({ phase: "serve", argv });
-          const started = Date.now();
-          const readyUrl = new URL(reach.serve.ready, url).href;
-          announce(`serve started: ${display(argv)}, waiting for ${readyUrl}`);
-          server = startServe(argv, childEnv, options.rootDir, log);
-          await waitUntilReady(server, readyUrl, reach.serve.timeout_ms, abort);
-          timings.serve_ms = Date.now() - started;
+        for (const run of runs) {
+          if (run.recipe.prepare.length === 0) continue;
+          await inService(run, async () => {
+            const started = Date.now();
+            const prepareCommands = run.recipe.prepare.map((entry: TimedCommand, index) => ({
+              argv: filledArgv(entry.command, valuesOf.get(run)!, `prepare[${index}]`),
+              timeoutMs: entry.timeout_ms,
+            }));
+            announce(run, `prepare started: ${prepareCommands.map((command) => display(command.argv)).join("; ")}`);
+            for (const command of prepareCommands) await runCommand(run, "prepare", command.argv, command.timeoutMs, childEnvs.get(run)!);
+            run.timings.prepare_ms = Date.now() - started;
+          });
         }
+
+        // Every served service starts at once, and each waits for its own
+        // `ready`: an order between them is never needed, since each knows
+        // the others' URLs already. The first to fail stops the start.
+        await Promise.all(
+          runs.map((run) => {
+            const reach = run.recipe.reach;
+            if (reach.kind !== "serve") return Promise.resolve();
+            return inService(run, async () => {
+              const argv = filledArgv(reach.serve.command, valuesOf.get(run)!, "serve.command");
+              run.commands.push({ phase: "serve", argv });
+              const started = Date.now();
+              const readyUrl = new URL(reach.serve.ready, run.url).href;
+              announce(run, `serve started: ${display(argv)}, waiting for ${readyUrl}`);
+              run.server = startServe(argv, childEnvs.get(run)!, run.root, run.log);
+              await waitUntilReady(run.server, readyUrl, reach.serve.timeout_ms, abort);
+              run.timings.serve_ms = Date.now() - started;
+            });
+          }),
+        );
 
         const setup = recipe.setup;
+        const place = placeOf(primary);
         if (setup !== undefined) {
           const started = Date.now();
-          announce("setup started");
-          log.note("# setup");
-          await inProcess("setup", setup.timeout_ms, async (signal) => {
-            const world: ProgramWorld = { ...place, signal, url, port, env: { ...worldEnv } };
+          announce(undefined, "setup started");
+          primary.log.note("# setup");
+          await inProcess(primary.log, "setup", setup.timeout_ms, async (signal) => {
+            const world: ProgramWorld = { ...place, signal, url: primary.url, port: primary.port, env: { ...primary.env } };
             try {
               await setup.run(world);
             } catch (error) {
@@ -524,57 +650,85 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           timings.setup_ms = Date.now() - started;
         }
 
-        let places: Partial<ListedPlaces> = {};
-        const wanted = recipe.lists.filter((list) => (list.kind === "tables" ? options.tables !== false : options.lists === true && tree === "head"));
-        if (inlet !== undefined && wanted.length > 0) {
+        for (const run of runs) {
+          const wanted = run.recipe.lists.filter((list) => (list.kind === "tables" ? options.tables !== false : options.lists === true && tree === "head"));
+          if (run.inlet === undefined || wanted.length === 0) continue;
           const started = Date.now();
-          const lists = wanted.map((list) => ({ kind: list.kind, argv: filledArgv(list.command, values, `lists.${list.kind}`), timeoutMs: list.timeout_ms }));
-          announce(`lists started: ${lists.map((list) => display(list.argv)).join("; ")}`);
+          const lists = wanted.map((list) => ({ kind: list.kind, argv: filledArgv(list.command, valuesOf.get(run)!, `lists.${list.kind}`), timeoutMs: list.timeout_ms }));
+          announce(run, `lists started: ${lists.map((list) => display(list.argv)).join("; ")}`);
           for (const list of lists) {
-            commands.push({ phase: "lists", argv: list.argv });
-            const read = await readList(list.kind, list.argv, list.timeoutMs, childEnv, options.rootDir, log, abort);
+            run.commands.push({ phase: "lists", argv: list.argv });
+            const read = await readList(list.kind, list.argv, list.timeoutMs, childEnvs.get(run)!, run.root, run.log, abort);
             if ("problem" in read) {
-              listed[list.kind] = { entries: null, error: read.problem };
+              run.listed[list.kind] = { entries: null, error: read.problem };
             } else {
-              listed[list.kind] = { entries: read.entries.length, error: null };
-              places = { ...places, [list.kind]: read.entries };
+              run.listed[list.kind] = { entries: read.entries.length, error: null };
+              run.places = { ...run.places, [list.kind]: read.entries };
             }
           }
-          timings.lists_ms = Date.now() - started;
+          run.timings.lists_ms = Date.now() - started;
         }
 
-        if (commands.length > 0 || recipe.setup !== undefined) announce(readyLine(timings, url, log.written ? options.displayPath(log.path) : null));
-        // A step that could find the events file could append a line the
-        // program never wrote, and a claim would read it as the program's.
-        const stepEnv = Object.fromEntries(Object.entries(worldEnv).filter(([key]) => !textNamesPlaceholder(recipe.env[key]!, "events")));
-        // A tables list the world did not read leaves every table's holding
-        // unknown, never state: a count cannot tell which lines it leaves out.
-        const tables: WorldTables = places.tables !== undefined ? tablesOf(places.tables) : listed.tables !== undefined ? { unread: true } : NO_MARKED_TABLES;
-        const view: WorldView = { name, url, env: stepEnv, secrets: worldSecrets, log: server === undefined ? null : log.path, dir, tracePrefix, events: inlet?.path ?? null, tables };
-        const running = server;
-        const events = inlet;
-        // A world at a URL has a log and events nukadoko cannot read; a
-        // world with no URL sends nothing to stamp.
-        if (url !== undefined && running === undefined) {
-          programLog = null;
-          worldEvents = null;
+        if (runs.some((run) => run.commands.length > 0) || recipe.setup !== undefined) {
+          announce(
+            undefined,
+            named
+              ? `${runs.map((run) => `${run.recipe.name} ${run.url ?? "with no url"}`).join(", ")}  (${options.displayPath(worldDir)})`
+              : readyLine({ ...primary.timings, ...timings }, primary.url, primary.log.written ? options.displayPath(primary.log.path) : null),
+          );
         }
+        const view: WorldView = {
+          name,
+          primary: recipe.primary,
+          secrets: worldSecrets,
+          tracePrefix,
+          services: runs.map((run) => ({
+            name: run.recipe.name,
+            url: run.url,
+            port: run.port,
+            root: run.root,
+            dir: run.dir,
+            // A step that could find the events file could append a line
+            // the program never wrote, and a claim would read it as the
+            // program's.
+            env: Object.fromEntries(Object.entries(run.env).filter(([key]) => !textNamesPlaceholder(run.recipe.env[key]!, "events"))),
+            log: run.server === undefined ? null : run.log.path,
+            events: run.inlet?.path ?? null,
+            // A tables list the world did not read leaves every table's
+            // holding unknown, never state: a count cannot tell which lines
+            // it leaves out.
+            tables: run.places.tables !== undefined ? tablesOf(run.places.tables) : run.listed.tables !== undefined ? { unread: true } : NO_MARKED_TABLES,
+          })),
+        };
+        // A service at a URL has a log and events nukadoko cannot read; a
+        // service with no URL sends nothing to stamp.
+        for (const run of runs) {
+          if (run.url !== undefined && run.server === undefined) {
+            run.programLog = null;
+            run.events = null;
+          }
+        }
+        const tables = view.services.find((service) => service.name === recipe.primary)!.tables;
         return {
           ok: true,
           view,
-          lists: places,
+          lists: primary.places,
           async stop(steps, recounts) {
             const started = Date.now();
-            const exitedEarly = running === undefined || running.exit === null ? null : `the program ${describeExit(running)} during the pass`;
-            await running?.stop();
-            log.close();
+            const exited = runs.flatMap((run) =>
+              run.server === undefined || run.server.exit === null ? [] : [`${named ? `service ${run.recipe.name}` : "the program"} ${describeExit(run.server)} during the pass; see ${options.displayPath(run.log.path)}`],
+            );
+            await Promise.all(runs.map((run) => run.server?.stop()));
+            for (const run of runs) run.log.close();
             timings.stop_ms = Date.now() - started;
+            // The steps' slices are the primary service's: each step reads
+            // that service's log and events.
             let late: ReadonlyMap<string, LateSlice> = new Map();
-            if (running !== undefined && steps !== undefined) {
-              const found = collectLateLines(log.path, tracePrefix, steps, allSecrets);
+            if (primary.server !== undefined && steps !== undefined) {
+              const found = collectLateLines(primary.log.path, tracePrefix, steps, allSecrets);
               late = found.late;
               const sum = (count: (step: WorldStep) => number): number => steps.reduce((total, step) => total + count(step), 0);
-              programLog = {
+              primary.programLog = {
                 stamped: sum((step) => step.stamped),
                 lines: sum((step) => step.lines),
                 late: [...late.values()].reduce((total, slice) => total + slice.lines, 0),
@@ -585,18 +739,21 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
             let paths: ReadonlyMap<string, StepPath> = new Map();
             let stateWrites: ReadonlyMap<string, readonly CountedGroup[]> = new Map();
             let recounted: readonly Recounted[] = [];
-            if (events !== undefined) {
+            for (const run of runs) {
+              const inlet = run.inlet;
+              if (inlet === undefined) continue;
               try {
-                const copy = path.join(dir, EVENTS_WORLD_FILE_NAME);
+                if (run !== primary) continue;
+                const copy = path.join(run.dir, EVENTS_WORLD_FILE_NAME);
                 const traced = (steps ?? []).flatMap(({ traceId, dir, events: slice }) =>
                   slice === undefined ? [] : [{ traceId, lines: slice.lines, dir, inputs: tallyInputsOfSlice(slice), replaced: slice.open.some((gap) => gap.gap === "file-replaced") }],
                 );
-                const found = collectWorldEvents(events.path, tracePrefix, traced, allSecrets, copy, recounts, tables, options.ownFields);
+                const found = collectWorldEvents(inlet.path, tracePrefix, traced, allSecrets, copy, recounts, tables, options.ownFields);
                 eventsLate = found.late;
                 paths = found.paths;
                 stateWrites = found.stateWrites;
                 recounted = found.recounted;
-                worldEvents = {
+                run.events = {
                   file: found.copied ? options.recordPath(copy) : null,
                   lines: found.lines,
                   owned: found.owned,
@@ -606,11 +763,11 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
                   undefined_kinds: found.undefinedKinds,
                 };
               } finally {
-                events.remove();
+                inlet.remove();
               }
             }
             return {
-              exitedEarly: exitedEarly === null ? null : redactString(`${exitedEarly}; see ${options.displayPath(log.path)}`, allSecrets),
+              exitedEarly: exited.length === 0 ? null : redactString(exited.join("; "), allSecrets),
               late,
               eventsLate,
               paths,
@@ -620,28 +777,37 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           },
           record: () => record(null),
         };
-      } catch (error) {
+      } catch (thrown) {
+        const failed = thrown instanceof ServiceStartError ? runs.find((run) => run.recipe.name === thrown.service) : undefined;
+        const error = thrown instanceof ServiceStartError ? thrown.inner : thrown;
+        const prefix = named && failed !== undefined ? `service ${failed.recipe.name}: ` : "";
         if (error instanceof WorldUnavailable) {
-          log.close();
-          return { ok: false, message: error.message, aborted: false, unavailable: true, record: () => record(error.message) };
+          if (failed !== undefined) failed.error = error.message;
+          for (const run of runs) run.log.close();
+          const message = `${prefix}${error.message}`;
+          return { ok: false, message, aborted: false, unavailable: true, record: () => record(message) };
         }
         const aborted = error instanceof WorldStartAborted || abort?.aborted === true;
-        if (aborted) server?.kill();
-        await server?.stop();
+        if (aborted) for (const run of runs) run.server?.kill();
+        await Promise.all(runs.map((run) => run.server?.stop()));
         // A world that did not start keeps no events: no step read any.
-        inlet?.remove();
+        for (const run of runs) run.inlet?.remove();
         const cause = aborted
           ? "the start was stopped before the program was ready"
           : error instanceof WorldStartError
             ? error.message
             : `nukadoko could not start it: ${error instanceof Error ? error.message : String(error)}`;
-        const tail = log.tail();
-        log.close();
+        if (failed !== undefined && !aborted) failed.error = cause;
+        // The log of the service that failed, or the primary's, which
+        // holds what `setup` printed.
+        const shown = failed ?? primary;
+        const tail = shown.log.tail();
+        for (const run of runs) run.log.close();
         const message = redactString(
-          `the program did not start for world ${tree === "head" ? name : `${name} (${tree})`}: ${cause}${tail === "" ? "" : `. The end of ${options.displayPath(log.path)}:\n${tail}`}`,
+          `the program did not start for world ${worldLabel}: ${prefix}${cause}${tail === "" ? "" : `. The end of ${options.displayPath(shown.log.path)}:\n${tail}`}`,
           allSecrets,
         );
-        return { ok: false, message, aborted, record: () => record(cause) };
+        return { ok: false, message, aborted, record: () => record(`${prefix}${cause}`) };
       }
     },
   };
@@ -951,17 +1117,27 @@ async function waitUntilReady(server: ServeProcess, readyUrl: string, timeoutMs:
   }
 }
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = net.createServer();
-    probe.unref();
-    probe.once("error", reject);
-    probe.listen(0, () => {
-      const address = probe.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
-      probe.close(() => resolve(port));
-    });
+/** `count` free ports, each held open until all are taken, so no two
+ * are the same. */
+async function freePorts(count: number): Promise<number[]> {
+  const probes = await Promise.all(
+    Array.from(
+      { length: count },
+      () =>
+        new Promise<net.Server>((resolve, reject) => {
+          const probe = net.createServer();
+          probe.unref();
+          probe.once("error", reject);
+          probe.listen(0, () => resolve(probe));
+        }),
+    ),
+  );
+  const ports = probes.map((probe) => {
+    const address = probe.address();
+    return typeof address === "object" && address !== null ? address.port : 0;
   });
+  await Promise.all(probes.map((probe) => new Promise<void>((resolve) => probe.close(() => resolve()))));
+  return ports;
 }
 
 /** `port`, once nothing answers on it: a server already there would take
@@ -993,7 +1169,7 @@ function delay(ms: number): Promise<void> {
 
 /** `build 2.1s, prepare 0.4s, serve 1.9s, lists 0.3s, http://localhost:41873  (log <path>)`,
  * after `world <name>: `. */
-function readyLine(timings: RunWorld["timings"], url: string | undefined, log: string | null): string {
+function readyLine(timings: Partial<Record<`${"build" | "prepare" | "serve" | "setup" | "lists"}_ms`, number>>, url: string | undefined, log: string | null): string {
   const phases = (["build", "prepare", "serve", "setup", "lists"] as const).flatMap((phase) => {
     const ms = timings[`${phase}_ms`];
     return ms === undefined ? [] : [`${phase} ${(ms / 1000).toFixed(1)}s`];

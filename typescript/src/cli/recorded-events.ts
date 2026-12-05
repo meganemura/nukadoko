@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { MAIN_SERVICE } from "../config/program-schema.js";
 import { EVENTS_LATE_FILE_NAME, EVENTS_WORLD_FILE_NAME } from "../context/events-file.js";
 import type { EventsProducer } from "../context/events-read.js";
 import type { RunDocument, RunEventsLate } from "../record/run-result.js";
@@ -53,11 +54,12 @@ export function recordedEventsProducer(rootDir: string, stateDir: string, record
   if (slice === null) return { source: "unread", of, gap: "world-unread" };
   if (slice === undefined) return { source: "unread", of, gap: record.observed.program_log === undefined || record.observed.program_log === null ? "world-unread" : "inlet-unnamed" };
   if (record.run_id === null) {
-    const world = path.join(dir, "world", EVENTS_WORLD_FILE_NAME);
+    const world = path.join(dir, "world", MAIN_SERVICE, EVENTS_WORLD_FILE_NAME);
     return { source: "recorded", of, dir, slice, lateTruncated: lateMayMiss(record.events_late, dir), ...(existsSync(world) ? { world } : {}) };
   }
-  const copy =
-    scenario === undefined ? undefined : run?.worlds?.find((world) => world.name === scenario.environment && world.tree === (scenario.world ?? "head"))?.events?.file;
+  const ran = scenario === undefined ? undefined : run?.worlds?.find((world) => world.name === scenario.environment && world.tree === (scenario.world ?? "head"));
+  // A run.json an earlier build wrote has no services: its copy is not found.
+  const copy = (ran?.services ?? []).find((service) => service.name === ran?.primary)?.events?.file;
   const world = copy === undefined || copy === null ? undefined : path.join(rootDir, runRelativeDir(stateDir, record.run_id), copy);
   return { source: "recorded", of, dir, slice, lateTruncated: lateMayMiss(step?.events_late, dir), ...(world === undefined ? {} : { world }) };
 }

@@ -478,6 +478,31 @@ const route = z.looseObject({
 // its routes list was read.
 const worldList = z.union([z.looseObject({ entries: count, error: z.null() }), z.looseObject({ entries: z.null(), error: z.string() })]);
 
+// One service of run.json's `worlds[]`: the summary reads its log, and
+// what its program log, its events, and its lists came to.
+const worldService = z.looseObject({
+  name: z.string(),
+  log: z.string().nullable().optional(),
+  error: z.string().nullable().optional(),
+  program_log: z
+    .looseObject({ stamped: z.number().int(), lines: z.number().int(), late: z.number().int(), tagged: z.number().int() })
+    .nullable()
+    .optional(),
+  events: z
+    .looseObject({
+      file: z.string().nullable(),
+      lines: z.number().int(),
+      owned: z.number().int(),
+      late: z.number().int(),
+      unowned: z.number().int(),
+      unreadable: z.number().int(),
+      undefined_kinds: z.record(z.string(), z.number().int()),
+    })
+    .nullable()
+    .optional(),
+  lists: z.looseObject({ routes: worldList.optional(), flags: worldList.optional(), tables: worldList.optional() }).optional(),
+});
+
 // run.json's `paths` (src/run/path-view.ts): the summary reads each
 // pair's sides and counts, and each criterion's steps and differences.
 const pathSide = z.looseObject({ world: worldName, environment: z.string() });
@@ -546,24 +571,9 @@ const document = z.looseObject({
       z.looseObject({
         name: z.string(),
         tree: worldName.optional(),
+        primary: z.string(),
         url: z.string().nullable(),
-        program_log: z
-          .looseObject({ stamped: z.number().int(), lines: z.number().int(), late: z.number().int(), tagged: z.number().int() })
-          .nullable()
-          .optional(),
-        events: z
-          .looseObject({
-            file: z.string().nullable(),
-            lines: z.number().int(),
-            owned: z.number().int(),
-            late: z.number().int(),
-            unowned: z.number().int(),
-            unreadable: z.number().int(),
-            undefined_kinds: z.record(z.string(), z.number().int()),
-          })
-          .nullable()
-          .optional(),
-        lists: z.looseObject({ routes: worldList.optional(), flags: worldList.optional(), tables: worldList.optional() }).optional(),
+        services: z.array(worldService),
       }),
     )
     .optional(),
