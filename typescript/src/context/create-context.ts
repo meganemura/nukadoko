@@ -67,8 +67,8 @@ import { readEvents, type EventsProducer, type EventsRequest } from "./events-re
 import { NO_MARKED_TABLES, type WorldTables } from "../execution-events/tables.js";
 import { createProgramLogReader, type ProgramLogReader } from "./program-log-slice.js";
 import { newTracePrefix, originOf, type TraceOrigin } from "./trace-context.js";
-import { MAIN_SERVICE, SERVICE_NAME_PATTERN, type ProgramService } from "../config/program-schema.js";
-import type { ServiceView } from "../program/world-view.js";
+import { MAIN_SERVICE, SERVICE_NAME_PATTERN } from "../config/program-schema.js";
+import type { ProgramService } from "../step/context.js";
 import { pollWithRecording } from "./poll.js";
 import { createPollsCollector } from "./polls.js";
 import { createSectionsCollector } from "./sections.js";
@@ -593,7 +593,7 @@ export interface CreateStepContextOptions {
    * a stamped one's origin carries the step's `traceparent`, and each
    * step's record slices each one's log. Without it, the world is one
    * service, `main`, at `baseURL` with `programLog`. */
-  services?: readonly ServiceView[] | undefined;
+  services?: readonly ContextService[] | undefined;
   /** The file the world's program appends its execution events to
    * (src/program/world-view.ts), which each step's record slices by trace
    * id: its path when the program names `{events}` and nukadoko
@@ -721,12 +721,26 @@ interface OpenedContext {
   chunkOpen: boolean;
 }
 
+/** One service of the world as this context reaches it. The world view in
+ * src/program/world-view.ts carries the same fields and more; this file
+ * names only what it reads, because the program layer sits above it. */
+interface ContextService {
+  readonly name: string;
+  readonly url: string | undefined;
+  readonly port: number | undefined;
+  readonly root: string;
+  readonly dir: string;
+  readonly env: Readonly<Record<string, string>>;
+  readonly log: string | null;
+  readonly stamped: boolean;
+}
+
 /** The `services` fixture: each service of the world as a step reads it.
  * Reading a name the program does not write throws
  * `UnknownServiceError`. `then` reads as absent, so the value can pass
  * through a promise, and a name that cannot be a service's (not lowercase
  * letters, digits, "_", or "-") reads as on any object. */
-function servicesFixture(services: readonly ServiceView[]): Readonly<Record<string, ProgramService>> {
+function servicesFixture(services: readonly ContextService[]): Readonly<Record<string, ProgramService>> {
   const known = Object.fromEntries(services.map((service) => [service.name, Object.freeze({ url: service.url, port: service.port, root: service.root, dir: service.dir, env: Object.freeze({ ...service.env }) })]));
   const names = services.map((service) => service.name);
   return new Proxy(Object.freeze(known), {

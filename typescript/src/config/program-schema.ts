@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ProgramService } from "../step/context.js";
 import { MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_REASON } from "../timer/max-delay.js";
 import { BOOLEAN_TEXTS, CONDITION_NAME_PATTERN, CONDITION_VALUE_PATTERN, type Conditions } from "../condition/condition.js";
 import { LIST_KINDS, type ListKind } from "../execution-events/lists.js";
@@ -124,19 +125,9 @@ export interface ProgramWorld extends ProgramWorldPlace {
   readonly services: Readonly<Record<string, ProgramService>>;
 }
 
-/** One service as `setup` and a step's `services` fixture read it. */
-export interface ProgramService {
-  /** Its URL, `undefined` for a service with neither `serve` nor `url`. */
-  readonly url: string | undefined;
-  /** The value of its `{port}`, `undefined` for a service with neither. */
-  readonly port: number | undefined;
-  /** The directory its commands run in. */
-  readonly root: string;
-  /** Its own directory under the world's. */
-  readonly dir: string;
-  /** Its env, placeholders filled. */
-  readonly env: Readonly<Record<string, string>>;
-}
+// One service as `setup` and a step's `services` fixture read it. It is
+// declared with the step contract, which sits below config.
+export type { ProgramService };
 
 /** What a `url` function gives back: a URL, or nothing, which only a base
  * world may be given. */

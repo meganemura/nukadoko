@@ -1,6 +1,5 @@
 import type { APIRequestContext, BrowserContext, BrowserContextOptions, Page } from "playwright";
 import type { z } from "zod";
-import type { ProgramService } from "../config/program-schema.js";
 import type { RunStep, Step } from "./define-step.js";
 
 // Responsibility: two related shapes, both types only — no implementation
@@ -133,6 +132,20 @@ import type { RunStep, Step } from "./define-step.js";
 // the directory itself is executor-only knowledge (create-context.ts's
 // `beginStep` is the only thing that ever moves it), so a step can name an
 // attachment but can never learn, or control, where it actually lands.
+
+/** One service as `setup` and a step's `services` fixture read it. */
+export interface ProgramService {
+  /** Its URL, `undefined` for a service with neither `serve` nor `url`. */
+  readonly url: string | undefined;
+  /** The value of its `{port}`, `undefined` for a service with neither. */
+  readonly port: number | undefined;
+  /** The directory its commands run in. */
+  readonly root: string;
+  /** Its own directory under the world's. */
+  readonly dir: string;
+  /** Its env, placeholders filled. */
+  readonly env: Readonly<Record<string, string>>;
+}
 
 export interface PollOptions {
   /** Total time budget for the whole poll, in milliseconds, including the
