@@ -396,7 +396,7 @@ export default defineStep({
   読み取り専用の step は `mutates: false` を宣言します。
 - step は、実行するか claim を宣言するかのどちらかです。
   上の例は実行する step で、`run` が操作して結果を返します。
-  Then は `run` の代わりに `claims` を宣言し、systemを読む省略可能な `observe` と、省略可能な `poll` を添えます。
+  Then は `run` の代わりに `claims` を宣言し、system を読む省略可能な `observe` と、省略可能な `poll` を添えます。
   各 claim は nukadoko が判定します(「Claims」を参照)。
   claim step には `returns`、`mutates`、`parts` がなく、claim step に結び付くのは Then の行だけです。
 - `parts`(デフォルトは `[]`)は、この step 自身の `run` が `call` fixture を通じて呼び出すことがある step を列挙します(「Parts」を参照)。
@@ -869,7 +869,7 @@ fixture の値は素の JavaScript オブジェクトであり、別のプロセ
 したがって、このスコープは常に「プロセスごとに 1 回」を意味します。
 `nuka run --concurrency <n>` の実行は `n` 個のプロセスを使うため、fixture を `n` 回構築します。
 2 つの寿命が一致するのは、既定の並行度 1 のときだけです。
-systemで正確に 1 回だけ実行する必要がある処理に `process` fixture を使わないでください。
+system で正確に 1 回だけ実行する必要がある処理に `process` fixture を使わないでください。
 例には、データベースのシード、マイグレーション、ポートを所有するモックサーバがあります。
 プロセスを追加するたびに、その処理が再び実行されます。
 
@@ -1683,7 +1683,7 @@ discovery は、`defineStep` が返したオブジェクトそのものである
   そのため run サマリは各 claim の比較とラベルを文の下に出力し、両者が同じことを言っているかを読み手が判断します。
 - **2 つ目の読み取り**: `{ observe: "<path>" }` で、`observe` が実際の値と並べて返した値です(「A は B の左にある」など)。
   record は `observe:<path>` と述べます。
-  systemの 2 つの読み取りを比べる claim は自分の値を述べないので、許可したうえでラベルを付けます。
+  system の 2 つの読み取りを比べる claim は自分の値を述べないので、許可したうえでラベルを付けます。
 
 `observe` のない claim step は、その行が述べるすべての値を判定します。
 どの claim も読まない(期待値としても、`where` の claim の中でも読まない)pattern のキャプチャは、行が step の判定より多くを述べることになるので、import の時点でそのキーを名指しして拒否されます。
@@ -2226,7 +2226,7 @@ nukadoko が判定できなかった `each` では、行の最後に、選ばれ
 #### observe
 
 `observe(fixtures, args)` は省略できます。
-前の step が値を返していないときにsystemを読み、claim が読むキーを持つオブジェクトを返します。
+前の step が値を返していないときに system を読み、claim が読むキーを持つオブジェクトを返します。
 その fixture の袋は step の袋と同じなので(「Context API」を参照)、`request`、`page`、プロジェクトの fixture を使えます。
 また、claim が期待値として名指しするキー(文から来るものと `from` から来るもの)と、期待値を `observe` から取る claim の actual が始まる `from` のキーを除く、すべての args キーのコピーを受け取ります。
 後者の例は "the strict gate exits 4 when a section did not answer" で、前の step が返した終了コードを、`observe` がレポートから導いた値と比べます。
@@ -2237,7 +2237,7 @@ nukadoko が判定できなかった `each` では、行の最後に、選ばれ
 それでも `observe` が定数や自分で導いた値を返すことは止められず、record はそのような値を `measured: none` として示します(「record」を参照)。
 
 `resultOf` は claim step の中では throw し、claim step の実行中にそれを呼ぶプロジェクトの fixture も throw します。
-`observe` はsystemを読みます。
+`observe` は system を読みます。
 前の step の値が claim step に届くのは `from` を通るときだけで、そのとき record は値が来た行を名指しします。
 同じ値を `resultOf` で読むと、`observe:` というラベルが付いてしまいます。
 claim step が始まる前に前の step の値を保持していたプロジェクトの fixture は、nukadoko からは見えず、そのときもラベルは `observe:` です。
@@ -2257,7 +2257,7 @@ throw した `observe` は、その step をエラーとともに `unobserved` �
 `observe` の中で throw するガードは、計測しなかったこととして見え、成り立った claim や成り立たなかった claim としては見えません。
 `unobserved` は、`observe` が throw したことだけを意味します。
 `observe` の実行中、または poll の読み取りの途中で step の締め切りが過ぎた場合は `timeout` で、各 claim は理由とともに `unjudged` です。
-締め切りは nukadoko の上限であってsystemの読み取りではないので、受け入れ基準については何もわからないからです。
+締め切りは nukadoko の上限であって system の読み取りではないので、受け入れ基準については何もわからないからです。
 poll の record は締め切りまでに読んだ読み取りを残し、そのどれかが値を読んでいれば `observation` は `observed` です。
 fixture を用意できなかった場合はどの step とも同じく step 自身のエラーであり、`observe` のない step が `unobserved` になることはありません。
 `observe` が返ったあとで nukadoko が claim を判定できないとき、その claim の `outcome` は理由とともに `unjudged` で、step は `claim_broken` でも claim を持たない step のエラーでもなく、`claim_unjudged` で失敗します。
@@ -5074,7 +5074,7 @@ worker はプロセスであるため、`"process"` スコープの fixture は 
 証明の回(「断定」を参照)も worker を起動するので、`BeforeAll` と `AfterAll` がもう一度実行されることがあります。
 「Fixtures」節はすでに `process` スコープを、1 つのアドレス空間ごとに 1 回と定義しています。
 このフラグは、その定義が姿を見せる場所です。
-データベースのシードやポートを所有するモックサーバのように、systemで正確に 1 回だけ起こる必要がある処理は、どの並行度でもこの 2 つの場所のどちらにも属しません。
+データベースのシードやポートを所有するモックサーバのように、system で正確に 1 回だけ起こる必要がある処理は、どの並行度でもこの 2 つの場所のどちらにも属しません。
 
 1 を超えると、意図して変わることが 2 つあります。
 親プロセスは worker が報告した瞬間に各 record を書くため、stdout はファイル順ではなく完了順に並びます。
@@ -6155,7 +6155,7 @@ claim step の `files` のキー(「前の step が変えたファイル」を�
 読み取りだけならこれは遅いだけで済みます。
 繰り返せない作業、たとえば一度しか開けないアカウントや二重に発行されてしまう請求書では、それすら不可能です。
 
-nukadoko は、そのためにsystemを開いたまま保持することはしません。
+nukadoko は、そのために system を開いたまま保持することはしません。
 agent のホストはすでに Playwright MCP サーバを動かせます。
 このサーバは呼び出しをまたいで 1 つのブラウザを開いたまま保ち、agent は直前の呼び出しが残したページの上で操作できます。
 nukadoko skill は、状態を繰り返せないブラウザのアプリについては agent をそちらへ向かわせ、そのサーバがつながっているかどうかの見分け方も示します。
@@ -6166,7 +6166,7 @@ nukadoko 自身のプロセスで同じことをすると、管理すべき 2 �
 step record も `run.json` も書きません。
 レビュアーが読む run サマリは `run.json` から組み立てられます(「レビュー」を参照)。
 だから探索からそのサマリへの道は、誰かが書いた feature と本物の `nuka run` を通るか、そもそも存在しないかのどちらかです。
-30 回の呼び出しを経たsystemは、誰にも再現できません。
+30 回の呼び出しを経た system は、誰にも再現できません。
 だからこそ、探索から出てくるのは、それをもとに書かれ、`nuka check` で確かめられ、ゼロからもう一度実行される scenario です。
 
 ### 人と一緒の walk

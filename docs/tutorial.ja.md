@@ -429,7 +429,7 @@ export default defineStep({
 
 注記は `mutates` については尋ねません。
 `run-greet` はプログラムを実行するだけなので、`false`(Ruby では `mutates false`)にしてかまいません。
-後の scenario が読むsystemを変える step がいつ `true` のままでなければならないかは、[step の契約](writing-scenarios.ja.md#step-の契約) が説明しています。
+後の scenario が読む system を変える step がいつ `true` のままでなければならないかは、[step の契約](writing-scenarios.ja.md#step-の契約) が説明しています。
 それから `nuka check` をもう一度実行します。
 
 ```text

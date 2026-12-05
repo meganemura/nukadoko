@@ -111,7 +111,7 @@ args { table :todos, "The data table's rows, one todo per row, the title in the 
 
 ## Claims
 
-Then の step は、`run` の代わりに `claims` と、systemを読む `observe` を宣言します。
+Then の step は、`run` の代わりに `claims` と、system を読む `observe` を宣言します。
 各 claim は nukadoko が判定します([spec](../spec.ja.md#claims) の「Claims」)。
 claim が比べる args のキーは、`observe` には渡りません。
 
