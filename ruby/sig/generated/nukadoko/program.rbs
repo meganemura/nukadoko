@@ -335,8 +335,12 @@ module Nukadoko
       # or a checkout (Program.service_code): found with git when absent.
       # `env_vars` is what the environment's env files define, which setup
       # reads under the program's own env, so setup and a step read one env.
-      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> System
-      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> System
+      # `head_urls` is the key (Program.url_key) of the URL each service of
+      # head's system of this environment reached: a base service of the
+      # tree whose url function answers with head's URL is unavailable, since
+      # the base's code runs nowhere.
+      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String], ?head_urls: Hash[String, String]) -> System
+      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String], ?head_urls: Hash[String, String]) -> System
 
       # Where `root` puts a service's code, as the TypeScript engine says
       # it: a directory inside the repository is part of the tree, which
@@ -522,6 +526,15 @@ module Nukadoko
       # The reason never quotes the URL, for that password.
       # : (String) -> String?
       def self.url_problem: (String) -> String?
+
+      # A URL as another tree's pass compares it: the same URL written two
+      # ways reads as one key, and the key says nothing of what the URL
+      # holds. A base tree learns head's URLs through a file in the run
+      # directory, and a URL can carry a token in its query, which every
+      # record redacts, so the key is a digest: the base needs only to know
+      # whether its own url function answered with head's.
+      # : (String) -> String
+      def self.url_key: (String) -> String
 
       # `count` free ports, each held open until all are taken, so no two
       # are the same.

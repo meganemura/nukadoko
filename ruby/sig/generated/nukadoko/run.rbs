@@ -33,6 +33,13 @@ module Nukadoko
       # : () -> Hash[String, [String, String?]]
       def builds: () -> Hash[String, [ String, String? ]]
 
+      # The key of the URL each service of each of this pass's systems
+      # reached (Program.url_key), by environment and then by service: a
+      # base service of the tree whose url function answers with head's URL
+      # is unavailable (Program#start).
+      # : () -> Hash[String, Hash[String, String]]
+      def service_url_keys: () -> Hash[String, Hash[String, String]]
+
       # : (Scenario, Environment) -> String
       def role_of: (Scenario, Environment) -> String
 
@@ -44,6 +51,12 @@ module Nukadoko
       # them alike.
       # : () -> void
       def read_intent: () -> void
+
+      # The key of the URL each service of head's system of `environment`
+      # reached, which head's run sent with this tree's plan, by service.
+      # Empty in head's own pass, which is what the keys are read from.
+      # : (Environment) -> Hash[String, String]
+      def head_url_keys: (Environment) -> Hash[String, String]
 
       # The fields a path counts each writer's own kind by: the intent's,
       # or, in a tree's pass, the ones head's run sent with it.

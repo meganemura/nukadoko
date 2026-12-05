@@ -90,4 +90,32 @@ class ProgramReadyTest < Minitest::Test
     end
     assert_match(/program\.serve\.ready: must be a path on the system's own server/, error.message)
   end
+
+  # A url function answers where the code of the tree at hand runs. One
+  # that answers the base with head's URL leaves the base nothing of its
+  # own to reach, so the base system is unavailable and its cells say why,
+  # as in the TypeScript engine (typescript/tests/run-base-systems.test.ts).
+  def url_program(url) = Nukadoko::Engine::Program.new(Nukadoko::Engine::ProgramShape.read({ url: url }, "nukadoko.config.rb"))
+
+  def test_a_url_function_that_answers_the_base_with_heads_url_leaves_the_base_unavailable
+    Dir.mktmpdir do |project|
+      program = url_program(->(_system) { "http://127.0.0.1:9/" })
+      head = program.start(program.environments.first, Dir.mktmpdir, project)
+      keys = head.services.to_h { [_1.name, Nukadoko::Engine::Program.url_key(_1.base_url.to_s)] }
+      assert_equal({ "main" => Nukadoko::Engine::Program.url_key("http://127.0.0.1:9") }, keys)
+      error = assert_raises(Nukadoko::Engine::Program::Unavailable) do
+        program.start(program.environments.first, Dir.mktmpdir, project, tree: "base", head_urls: keys)
+      end
+      assert_equal "the url function returned head's URL for the base tree; branch on `tree`", error.message
+    end
+  end
+
+  def test_a_url_function_that_branches_on_the_tree_starts_the_base_at_its_own_url
+    Dir.mktmpdir do |project|
+      program = url_program(->(system) { system.tree == "base" ? "http://127.0.0.1:8/" : "http://127.0.0.1:9/" })
+      keys = { "main" => Nukadoko::Engine::Program.url_key("http://127.0.0.1:9/") }
+      system = program.start(program.environments.first, Dir.mktmpdir, project, tree: "base", head_urls: keys)
+      assert_equal "http://127.0.0.1:8/", system.primary_service.base_url
+    end
+  end
 end

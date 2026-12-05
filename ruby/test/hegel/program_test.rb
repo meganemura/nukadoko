@@ -182,6 +182,21 @@ class ProgramPropertiesTest < Minitest::Test
     end
   end
 
+  # Two spellings of one URL are one key, so a base tree whose url
+  # function answers with head's URL is found whichever way either side
+  # wrote it; a URL that reaches another place is another key.
+  def test_a_url_key_is_the_same_for_two_spellings_of_one_url_and_differs_for_another_place
+    check do |tc|
+      host = tc.draw(sampled_from(["localhost", "example.com", "127.0.0.1"]))
+      scheme, port = tc.draw(sampled_from([["http", 80], ["https", 443]]))
+      path = tc.draw(sampled_from(["", "/", "/orders", "/orders?open=1"]))
+      plain = "#{scheme}://#{host}#{path}"
+      assert_equal P.url_key(plain), P.url_key("#{scheme.upcase}://#{host.upcase}:#{port}#{path}")
+      refute_equal P.url_key(plain), P.url_key("#{scheme}://#{host}:#{port + 1}#{path}")
+      refute_equal P.url_key(plain), P.url_key("#{plain}#{path.include?("?") ? "&" : "/"}other")
+    end
+  end
+
   # The one name an earlier release filled. {world} matches no placeholder
   # nukadoko knows, so it has no gap: nothing would report it, and the
   # program would be handed the characters as they stand.

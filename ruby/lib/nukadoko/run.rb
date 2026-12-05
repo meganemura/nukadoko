@@ -73,7 +73,8 @@ module Nukadoko
         if @base
           begin
             trees = TreePasses.new(@base, @scenarios, cells, @environments, @dir, @out, ->(scenario) { Run.then_judged_by(scenario, executions) }, head_root: @project,
-                                    writes_events: ->(environment) { @program.writes_events?(environment) }, own_fields: own_fields, builds: @program.builds)
+                                    writes_events: ->(environment) { @program.writes_events?(environment) }, own_fields: own_fields, builds: @program.builds,
+                                    urls: service_url_keys)
             tree_cells = trees.call(executions)
             @system_entries.concat(trees.systems)
           ensure
@@ -103,6 +104,13 @@ module Nukadoko
       #: () -> Hash[String, [String, String?]]
       def builds = @program.builds
 
+      # The key of the URL each service of each of this pass's systems
+      # reached (Program.url_key), by environment and then by service: a
+      # base service of the tree whose url function answers with head's URL
+      # is unavailable (Program#start).
+      #: () -> Hash[String, Hash[String, String]]
+      def service_url_keys = @service_url_keys || {}
+
       #: (Scenario, Environment) -> String
       def role_of(scenario, environment) = Table.role(Table.condition_tags(scenario.tags), environment.conditions)
 
@@ -119,6 +127,14 @@ module Nukadoko
         @change_intent = IntentFile.read(@project, @base.commit)
       rescue IntentFile::GitFailed => e
         @intent_unread = e.message
+      end
+
+      # The key of the URL each service of head's system of `environment`
+      # reached, which head's run sent with this tree's plan, by service.
+      # Empty in head's own pass, which is what the keys are read from.
+      #: (Environment) -> Hash[String, String]
+      def head_url_keys(environment)
+        ((@head&.dig(:urls) || {})[environment.name.to_sym] || {}).to_h { |service, key| [service.to_s, key.to_s] }
       end
 
       # The fields a path counts each writer's own kind by: the intent's,
@@ -157,6 +173,9 @@ module Nukadoko
       #: () -> [Array[Hash[Symbol, untyped]], Hash[Scenario, Array[Hash[Symbol, untyped]]]]
       def pass
         @base_urls = {}
+        # The URL each service of each system reached, as another tree
+        # compares it (Program.url_key).
+        @service_url_keys = {} #: Hash[String, Hash[String, String]]
         # What each of head's systems read of the program's lists, by
         # environment, for run.json's flags and routes.
         @listed_places = {} #: Hash[String, Hash[String, Array[Hash[Symbol, untyped]]]]
@@ -181,7 +200,7 @@ module Nukadoko
           roles = @scenarios.to_h { [_1, @system == "head" ? role_of(_1, environment) : "required"] }
           begin
             system = @program.start(environment, system_dir, @project, secrets: secrets, tree: @system, lists: true, progress: @out, head_root: head_root,
-                                   env_vars: @env_vars || {})
+                                   env_vars: @env_vars || {}, head_urls: head_url_keys(environment))
           rescue Program::Unavailable => e
             # A base with no URL of its own runs no cell, and nothing failed.
             @scenarios.each { cells[_1] << cell([], environment, roles[_1], _1).merge(reason: "the #{@system} system has no URL to reach: #{e.message}") }
@@ -211,6 +230,7 @@ module Nukadoko
           @primary_logged = !@program_logs[system.primary].nil?
           @events = system.primary_service.events_path && Events::Reader.new(system.primary_service.events_path, system.trace_prefix, -> { secrets })
           @base_urls[environment.name] = redact(system.primary_service.base_url)
+          @service_url_keys[environment.name] = system.services.to_h { [_1.name, _1.base_url && Program.url_key(_1.base_url)] }.compact
           @system_tables = system.primary_service.tables
           @listed_places[environment.name] = system.primary_service.places if @system == "head"
           warn_lists_unread(environment, system, system_dir)

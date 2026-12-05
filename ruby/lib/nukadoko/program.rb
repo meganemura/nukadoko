@@ -11,6 +11,7 @@ require "tmpdir"
 require "fileutils"
 require "open3"
 require "pathname"
+require "digest"
 
 # How the program under test starts, once per environment: an environment
 # is a system of its own, with its own port, directory, and process, so one
@@ -510,8 +511,13 @@ module Nukadoko
       # or a checkout (Program.service_code): found with git when absent.
       # `env_vars` is what the environment's env files define, which setup
       # reads under the program's own env, so setup and a step read one env.
-      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> System
-      def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil, head_root: nil, repository_root: nil, env_vars: {})
+      # `head_urls` is the key (Program.url_key) of the URL each service of
+      # head's system of this environment reached: a base service of the
+      # tree whose url function answers with head's URL is unavailable, since
+      # the base's code runs nowhere.
+      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String], ?head_urls: Hash[String, String]) -> System
+      def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil, head_root: nil, repository_root: nil, env_vars: {},
+                head_urls: {})
         recipe = self.recipe(environment)
         head_root ||= project
         repository_root ||= Program.repository_root_of(head_root)
@@ -596,6 +602,12 @@ module Nukadoko
             place = SetupSystem.new(name: environment.name, service: run.name, root: run.root, dir: run.dir, tree: tree, url: nil, port: nil, env: {}, services: {}, conditions: recipe.conditions.dup)
             in_service.(run) do
               url = reach_url(service.reach, place, tree, run.log, progress)
+              # Only a service of the tree runs other code for the base: a
+              # checkout's and an external service's are the same for both.
+              if tree == "base" && run.code[:kind] == "tree" && head_urls[run.name] == Program.url_key(url)
+                raise Unavailable, "the url function returned head's URL for the base tree; branch on `tree`"
+              end
+
               runs[index] = run.with(base_url: url, port: Program.url_port(url))
             end
           end
@@ -1086,6 +1098,19 @@ module Nukadoko
         "must not hold a user or a password: every record names the system's URL; a step sends credentials itself, from an env file"
       rescue URI::InvalidURIError
         http
+      end
+
+      # A URL as another tree's pass compares it: the same URL written two
+      # ways reads as one key, and the key says nothing of what the URL
+      # holds. A base tree learns head's URLs through a file in the run
+      # directory, and a URL can carry a token in its query, which every
+      # record redacts, so the key is a digest: the base needs only to know
+      # whether its own url function answered with head's.
+      #: (String) -> String
+      def self.url_key(url)
+        Digest::SHA256.hexdigest(URI.parse(url).normalize.to_s)
+      rescue URI::InvalidURIError
+        Digest::SHA256.hexdigest(url)
       end
 
       # `count` free ports, each held open until all are taken, so no two

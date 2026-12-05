@@ -29,8 +29,11 @@ module Nukadoko
       # `builds` are the builds head's pass ran (Program#builds): each pass
       # gets them with those of the passes before it, so a checkout outside
       # the repository builds once a run.
-      # : (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [String, String?]]) -> void
-      def initialize: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [ String, String? ]]) -> void
+      # `urls` is the key of the URL each service of head's system of each
+      # environment reached (Program.url_key), which the base's pass
+      # compares its own url function's answer with.
+      # : (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [String, String?]], ?urls: Hash[String, Hash[String, String]]) -> void
+      def initialize: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [ String, String? ]], ?urls: Hash[String, Hash[String, String]]) -> void
 
       # The systems each tree's passes started, as run.json names them.
       attr_reader systems: untyped

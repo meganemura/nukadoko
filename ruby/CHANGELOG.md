@@ -206,6 +206,13 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- A `url` function that answers the base tree with the URL head reached
+  leaves that base system unavailable, and the message says to branch on
+  `tree`, so a row the base cannot prove reads as unproven rather than as
+  proven against head's own code. The base's pass used to start at head's
+  URL and judge head's program as the base's. A service of a checkout or
+  an external service is the same code for both trees, so only a service
+  of the tree is compared. The same as the TypeScript engine.
 - `nuka do` names the lines of the program's log that carry its step's
   trace id and arrived after the step ended: a `program-log-late` note per
   service on stderr, with the file beside the record that holds them,

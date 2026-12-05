@@ -33,8 +33,13 @@ module Nukadoko
       # `builds` are the builds head's pass ran (Program#builds): each pass
       # gets them with those of the passes before it, so a checkout outside
       # the repository builds once a run.
-      #: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [String, String?]]) -> void
-      def initialize(base, scenarios, head_cells, environments, dir, out, judged_by = ->(_) {}, head_root: Dir.pwd, writes_events: ->(_) { false }, own_fields: {}, builds: {})
+      # `urls` is the key of the URL each service of head's system of each
+      # environment reached (Program.url_key), which the base's pass
+      # compares its own url function's answer with.
+      #: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [String, String?]], ?urls: Hash[String, Hash[String, String]]) -> void
+      def initialize(base, scenarios, head_cells, environments, dir, out, judged_by = ->(_) {}, head_root: Dir.pwd, writes_events: ->(_) { false }, own_fields: {}, builds: {},
+                     urls: {})
+        @urls = urls
         @head_root = head_root
         @builds = builds.dup
         @own_fields = own_fields
@@ -144,7 +149,7 @@ module Nukadoko
         for_paths = paths.map { |scenario| place(system, scenario).then { { feature: _1, line: _2 } } }
         config = Nukadoko.config_options.fetch(:secrets, {}) #: Hash[Symbol, untyped]
         head = { root: File.expand_path(@head_root), env_files: environment.env_files, public: (config[:public] || []).map(&:to_s), redact: (config[:redact] || []).map(&:to_s),
-                 own_fields: @own_fields, builds: @builds }
+                 own_fields: @own_fields, builds: @builds, urls: @urls }
         File.write(plan, JSON.generate(system: system, environment: environment.name, targets: targets, for_paths: for_paths, dir: @dir, result: result, head: head))
         output, status = Open3.capture2e(RbConfig.ruby, "-I", LIB, EXE, "__tree", plan, chdir: root)
         @out.write(output.gsub(@dir, File.join(".nukadoko", "runs", File.basename(@dir))))
