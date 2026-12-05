@@ -218,12 +218,35 @@ module Nukadoko
       #: Array[[String, String]]
       attr_reader :pairs
 
-      #: (?Hash[String, String] | Array[[String, String]]) -> void
-      def initialize(values = {})
+      # The trace id prefixes of the worlds whose ids redaction leaves as
+      # they are. nukadoko made those ids at random, so they hold no secret,
+      # and a short secret that happens to occur in one would otherwise
+      # change the id a line of program.log carries, and the step it
+      # belongs to.
+      #: Array[String]
+      attr_reader :keep
+
+      # `keep` is positional, so a Hash written without braces is still
+      # the values.
+      #: (?Hash[String, String] | Array[[String, String]], ?Array[String]) -> void
+      def initialize(values = {}, keep = [])
         @pairs = values.to_a.uniq
         @values = @pairs.to_h
+        @keep = keep.uniq
+        @kept = Secrets.trace_ids(@keep)
         @replacements = replacements
         @pattern = @replacements.empty? ? nil : Regexp.union((@replacements.keys + @replacements.values.uniq).sort_by { -_1.length })
+      end
+
+      # A world's trace ids, a prefix and then hexadecimal characters to 32
+      # in all, and the traceparent values that hold them, in either case,
+      # as a line's trace id is read.
+      #: (Array[String]) -> Regexp?
+      def self.trace_ids(prefixes)
+        hex = prefixes.select { _1.match?(/\A\h{1,31}\z/) }
+        return nil if hex.empty?
+
+        Regexp.union(hex.map { |prefix| /(?:00-)?#{prefix}\h{#{Trace::ID_LENGTH - prefix.length}}(?:-\h{16}-\h{2})?/i })
       end
 
       #: () -> bool
@@ -233,7 +256,7 @@ module Nukadoko
       # own, since the tree's config must not decide which of head's values
       # may print.
       #: (Secrets) -> Secrets
-      def with(other) = Secrets.new(@pairs + other.pairs)
+      def with(other) = Secrets.new(@pairs + other.pairs, @keep + other.keep)
 
       # Every loaded value, each once.
       #: () -> Array[String]
@@ -263,16 +286,43 @@ module Nukadoko
 
       # One pass over every spelling and every token, longest first, so a
       # token already in the text matches as itself and a second redaction
-      # changes nothing.
+      # changes nothing. A spelling that overlaps a kept trace id is still
+      # written as its token outside the id.
       #: (String) -> String
       def redact_string(text)
         pattern = @pattern
         return text unless pattern
 
-        text.gsub(pattern) { |found| @replacements.fetch(found, found) }
+        kept = @kept
+        spans = kept ? text.enum_for(:scan, kept).map { Regexp.last_match&.offset(0) || [0, 0] } : []
+        return text.gsub(pattern) { |found| @replacements.fetch(found, found) } if spans.empty?
+
+        text.gsub(pattern) do |found|
+          token = @replacements[found]
+          token ? keeping(found, Regexp.last_match&.begin(0).to_i, spans, token) : found
+        end
       end
 
       private
+
+      # `found`, at `offset` in its text, with each run of its characters
+      # outside every kept span written as `token`, and each character
+      # inside one left as it is.
+      #: (String, Integer, Array[[Integer, Integer]], String) -> String
+      def keeping(found, offset, spans, token)
+        outside = false
+        found.each_char.with_index.map do |char, index|
+          at = offset + index
+          if spans.any? { |from, to| at >= from && at < to }
+            outside = false
+            char
+          elsif outside then ""
+          else
+            outside = true
+            token
+          end
+        end.join
+      end
 
       # Each spelling a record can hold a value in: the value, its
       # percent-encoded forms (as encodeURIComponent writes it, and with `'`

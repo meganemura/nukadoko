@@ -172,7 +172,7 @@ module Nukadoko
           probe_version(environment)
           roles = @scenarios.to_h { [_1, @world == "head" ? role_of(_1, environment) : "required"] }
           begin
-            world = @program.start(environment, world_dir, @project, tree: @world, lists: true, progress: @out)
+            world = @program.start(environment, world_dir, @project, secrets: secrets, tree: @world, lists: true, progress: @out)
           rescue Program::Unavailable => e
             # A base with no URL of its own runs no cell, and nothing failed.
             @scenarios.each { cells[_1] << cell([], environment, roles[_1], _1).merge(reason: "the #{@world} world has no URL to reach: #{e.message}") }
@@ -183,18 +183,20 @@ module Nukadoko
             # cell is not run, saying why. Head's run fails outside them; a
             # base that did not start is a warning, as nothing of head failed.
             head = @world == "head"
-            (head ? @incomplete : @warnings) << { severity: head ? "failed" : "warning", code: "program-start-failed", message: redact(e.message), fix: Codes.fix("program-start-failed") }
-            @world_entries << { name: environment.name, tree: @world, url: e.world.base_url, commands: redact(e.world.commands), timings: {},
-                                log: e.world.log_path && File.join("worlds", File.basename(world_dir), "program.log"), error: redact(e.cause_text) }
+            # The world's {token} can be in a command and in what it printed.
+            shown = secrets.with(e.world.secrets)
+            (head ? @incomplete : @warnings) << { severity: head ? "failed" : "warning", code: "program-start-failed", message: shown.redact(e.message), fix: Codes.fix("program-start-failed") }
+            @world_entries << { name: environment.name, tree: @world, url: shown.redact(e.world.base_url), commands: shown.redact(e.world.commands), timings: {},
+                                log: e.world.log_path && File.join("worlds", File.basename(world_dir), "program.log"), error: shown.redact(e.cause_text) }
             reason = head ? "the program did not start for its world" : "the program did not start for the #{@world} world"
             @scenarios.each { cells[_1] << cell([], environment, roles[_1], _1).merge(reason: reason) }
             world = nil
             next
           end
-          @secrets = secrets.with(Secrets.new({ "WORLD_TOKEN" => world.token }))
+          @secrets = secrets.with(world.secrets)
           @program_log = world.pid && world.log_path && Trace::Log.new(world.log_path, world.trace_prefix)
           @events = world.events_path && Events::Reader.new(world.events_path, world.trace_prefix, -> { secrets })
-          @base_urls[environment.name] = world.base_url
+          @base_urls[environment.name] = redact(world.base_url)
           @world_tables = world.tables
           @listed_places[environment.name] = world.places if @world == "head"
           warn_lists_unread(environment, world, world_dir)
@@ -306,15 +308,16 @@ module Nukadoko
       # and its run.json entry names them.
       #: (Environment, World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
       def world_entry(environment, world, world_dir, executions)
-        entry = { name: environment.name, tree: @world, url: world.base_url, commands: redact(world.commands), timings: world.timings,
+        entry = { name: environment.name, tree: @world, url: redact(world.base_url), commands: redact(world.commands), timings: world.timings,
                   log: world.log_path && File.join("worlds", File.basename(world_dir), "program.log"), error: nil }
         return entry unless world.base_url
         # A world at a URL has a log and events nukadoko does not read.
-        return entry.merge(program_log: nil, events: nil) unless world.pid && world.log_path
+        log_path = world.log_path
+        return entry.merge(program_log: nil, events: nil) unless world.pid && log_path
 
         steps = executions.flat_map { _1[:json][:steps] || [] }.select { _1.dig(:observed, :program_log) }
         traced = steps.to_h { |step| [step[:observed][:program_log][:trace_id], [step[:observed][:program_log][:lines], File.join(@dir, step[:record])]] }
-        found = Trace::Log.new(world.log_path, world.trace_prefix).late(traced)
+        found = Trace::Log.new(log_path, world.trace_prefix).late(traced)
         steps.each do |step|
           late = found[:late][step[:observed][:program_log][:trace_id]]
           step[:program_log_late] = late if late
@@ -1276,10 +1279,10 @@ module Nukadoko
         world_dir = File.join(@dir, "world")
         FileUtils.mkdir_p(world_dir)
         # Its tables list is read only for a step that counts execution events.
-        world = @program.start(environment, world_dir, @project, tables: step.events.any?, progress: $stderr)
+        world = @program.start(environment, world_dir, @project, secrets: secrets, tables: step.events.any?, progress: $stderr)
         @world_tables = world.tables
         warn_do_lists_unread(world)
-        @secrets = secrets.with(Secrets.new({ "WORLD_TOKEN" => world.token }))
+        @secrets = secrets.with(world.secrets)
         @program_log = world.pid && world.log_path && Trace::Log.new(world.log_path, world.trace_prefix)
         @events = world.events_path && Events::Reader.new(world.events_path, world.trace_prefix, -> { secrets })
         @scratch = Scratch.new(@project)
