@@ -786,7 +786,7 @@ describe("the program log lines of the summary", () => {
     expect(limitsSection(markdown)).toEqual([
       "- **The program's log** (`unrecorded-log`, 3): what of it no step's record holds",
       "  - world untagged: carries no trace ids, so each step's slice of it is empty",
-      "  - world buffered: 8 lines carrying a step's trace id arrived after that step ended (`program-log-late.txt`), and none in time, " +
+      "  - world buffered: 8 lines carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`), and none in time, " +
         "which is what a program that buffers its output on a pipe looks like; " +
         "fix: if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python",
       "  - world staging: not read, since the program runs at https://staging.example.test, which nukadoko did not start",
@@ -815,8 +815,8 @@ describe("the program log lines of the summary", () => {
         scenarios: [
           scenario("features/a.feature", 3, "slow", "passed", 1, {
             steps: [
-              step("the step calls slow", { line: 4, record: "steps/step-1", observed, program_log_late: { lines: 2, file: "program-log-late.txt" } }),
-              step("the step calls slow again", { line: 5, record: "steps/step-2", observed, program_log_late: { lines: 1, file: null } }),
+              step("the step calls slow", { line: 4, record: "steps/step-1", observed, program_log_late: { main: { lines: 2, file: "program-log-late.main.txt" } } }),
+              step("the step calls slow again", { line: 5, record: "steps/step-2", observed, program_log_late: { main: { lines: 1, file: null } } }),
               step("the step waits", { line: 6, record: "steps/step-3", observed }),
             ],
           }),
@@ -825,7 +825,7 @@ describe("the program log lines of the summary", () => {
     );
     expect(limitsSection(markdown)).toEqual([
       "- **After a step's record was written** (`after-record`, 2): each step below started an action, or has lines of the program's log or events, after its record was written: they are in that step's own files, and not in its record",
-      "  - `features/a.feature:4` the step calls slow: 2 lines of the program's log after the step ended, in `program-log-late.txt`; record `steps/step-1`",
+      "  - `features/a.feature:4` the step calls slow: 2 lines of the program's log after the step ended, in `program-log-late.main.txt`; record `steps/step-1`",
       "  - `features/a.feature:5` the step calls slow again: 1 line of the program's log after the step ended, which could not be written; record `steps/step-2`",
     ]);
   });
@@ -864,7 +864,7 @@ describe("the execution events lines of the summary", () => {
           scenario("features/a.feature", 3, "late", "passed", 1, {
             steps: [
               step("the client gets late", { line: 4, record: "steps/step-1", observed, events_late: { lines: 1, file: "events-late.jsonl" } }),
-              step("the client gets late again", { line: 5, record: "steps/step-2", observed, events_late: { lines: 2, file: null }, program_log_late: { lines: 1, file: "program-log-late.txt" } }),
+              step("the client gets late again", { line: 5, record: "steps/step-2", observed, events_late: { lines: 2, file: null }, program_log_late: { main: { lines: 1, file: "program-log-late.main.txt" } } }),
             ],
           }),
         ],
@@ -873,7 +873,7 @@ describe("the execution events lines of the summary", () => {
     expect(limitsSection(markdown)).toEqual([
       "- **After a step's record was written** (`after-record`, 2): each step below started an action, or has lines of the program's log or events, after its record was written: they are in that step's own files, and not in its record",
       "  - `features/a.feature:4` the client gets late: 1 line of the program's events after the step ended, in `events-late.jsonl`; record `steps/step-1`",
-      "  - `features/a.feature:5` the client gets late again: 1 line of the program's log after the step ended, in `program-log-late.txt`, " +
+      "  - `features/a.feature:5` the client gets late again: 1 line of the program's log after the step ended, in `program-log-late.main.txt`, " +
         "2 lines of the program's events after the step ended, which could not be written; record `steps/step-2`",
     ]);
   });
@@ -889,7 +889,7 @@ describe("the execution events lines of the summary", () => {
     );
     expect(limitsSection(markdown)).toEqual([
       "- **The program's log** (`unrecorded-log`, 1): what of it no step's record holds",
-      "  - world default (base): 1 line carrying a step's trace id arrived after that step ended (`program-log-late.txt`)",
+      "  - world default (base): 1 line carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`)",
       "- **The program's execution events** (`unrecorded-events`, 1): what of them no step's record holds",
       "  - world default (base): 3 lines carrying a step's trace id arrived after that step ended (`events-late.jsonl`); the whole file is in `worlds/default/events.jsonl`",
     ]);

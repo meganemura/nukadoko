@@ -39,6 +39,24 @@ export class MissingEnvError extends Error {
   }
 }
 
+/** Thrown when a step reads `services.<name>` for a name the program does
+ * not write: `undefined` there would fail later, at a request to
+ * "undefined/orders", far from the mistake. The message names the
+ * services the world has. */
+export class UnknownServiceError extends Error {
+  readonly service: string;
+
+  constructor(service: string, known: readonly string[]) {
+    super(
+      known.length === 0
+        ? `services.${service}: this run has no program, so it has no services`
+        : `services.${service}: the program has no service "${service}" (${known.length === 1 ? "its one service is" : "its services are"} ${known.join(", ")})`,
+    );
+    this.name = "UnknownServiceError";
+    this.service = service;
+  }
+}
+
 /** Thrown by `ctx.resultOf(step)` (docs/spec.md "Context API"/"Chaining
  * steps") or `ctx.call(part, args)` (docs/spec.md "Parts") when the `Step`
  * given is one discovery never registered. Unlike `from` (whose own
@@ -173,8 +191,9 @@ export class InvalidEvidenceNameError extends Error {
 
 /** Thrown by `ctx.evidence.attach(name, body)`/`ctx.evidence.path(name)`
  * when `name` is a file the harness writes in the same directory
- * (`record.json`, `final.png`, `trace.zip`, `http.jsonl`, `program-log.txt`,
- * `program-log-late.txt`, or a name the caller reserved), including a
+ * (`record.json`, `final.png`, `trace.zip`, `http.jsonl`,
+ * `program-log.<service>.txt`, `program-log-late.<service>.txt`, or a name
+ * the caller reserved), including a
  * spelling that differs only by case. Refused rather than given a `-2`
  * suffix: a quietly renamed copy would not be the file the step asked
  * for, and writing the name as given would replace the harness file a
@@ -188,7 +207,7 @@ export class ReservedEvidenceNameError extends Error {
     super(
       `ctx.evidence name ${JSON.stringify(name)} is reserved for a file the harness writes ` +
         "itself (record.json, final.png, trace.zip, http.jsonl, the step's lines of the program's log " +
-        "in program-log.txt and program-log-late.txt, the trace.<name>.zip and " +
+        "in program-log.<service>.txt and program-log-late.<service>.txt, the trace.<name>.zip and " +
         "final.<name>.png files of a pageAs() context, the process-<n>.stdout.txt, " +
         "process-<n>.stderr.txt, process-<n>.stdin.txt, and process-<n>.json files that keep what a runCommand " +
         "process printed and was given, or, under nuka do, the world directory, world). A name that differs only " +

@@ -14,6 +14,12 @@ import {
   writeUrlProgram,
 } from "./helpers/fixtures.js";
 
+// The slice of a world at a URL: one trace, and the one service, main,
+// whose log nukadoko does not read.
+function logAtUrl(stamped: number): unknown {
+  return { trace_id: expect.stringMatching(/^[0-9a-f]{32}$/), stamped, services: { main: null } };
+}
+
 // Responsibility: measured mutates end to end against tests/fixtures/
 // observed-project — a real local http server, exercised through both
 // `nuka do` and `nuka run`: `observed` landing on a
@@ -73,7 +79,7 @@ describe("measured mutates: request-side observed counts", () => {
     expect(stderr.text()).toBe("");
     const stepRecord = JSON.parse(stdout.text());
     expect(stepRecord.status).toBe("passed");
-    expect(stepRecord.observed).toEqual({ processes: null, http: 2, files: null, unmeasured: [], program_log: null, events: null });
+    expect(stepRecord.observed).toEqual({ processes: null, http: 2, files: null, unmeasured: [], program_log: logAtUrl(2), events: null });
   });
 
   it("nuka run: each step record carries the step record schema version and its observed", async () => {
@@ -94,9 +100,9 @@ describe("measured mutates: request-side observed counts", () => {
       }),
     );
     expect(observed).toEqual([
-      [4, "setup-step", { processes: null, http: null, files: null, unmeasured: [], program_log: null, events: null }],
-      [4, "only-a-read-happens", { processes: null, http: 1, files: null, unmeasured: [], program_log: null, events: null }],
-      [4, "a-fetch-read-happens", { processes: null, http: 1, files: null, unmeasured: [], program_log: null, events: null }],
+      [4, "setup-step", { processes: null, http: null, files: null, unmeasured: [], program_log: logAtUrl(0), events: null }],
+      [4, "only-a-read-happens", { processes: null, http: 1, files: null, unmeasured: [], program_log: logAtUrl(1), events: null }],
+      [4, "a-fetch-read-happens", { processes: null, http: 1, files: null, unmeasured: [], program_log: logAtUrl(1), events: null }],
     ]);
   });
 
@@ -149,7 +155,7 @@ describe("measured mutates: request-side observed counts", () => {
       ),
     );
     expect(stepRecord.status).toBe("passed");
-    expect(stepRecord.observed).toEqual({ processes: null, http: 1, files: null, unmeasured: [], program_log: null, events: null });
+    expect(stepRecord.observed).toEqual({ processes: null, http: 1, files: null, unmeasured: [], program_log: logAtUrl(1), events: null });
   });
 
   // The "lie backstop": a declared `mutates: false` step that actually
@@ -168,7 +174,7 @@ describe("measured mutates: request-side observed counts", () => {
     expect(exitCode).toBe(0);
     const stepRecord = JSON.parse(stdout.text());
     expect(stepRecord.status).toBe("passed");
-    expect(stepRecord.observed).toEqual({ processes: null, http: 1, files: null, unmeasured: [], program_log: null, events: null });
+    expect(stepRecord.observed).toEqual({ processes: null, http: 1, files: null, unmeasured: [], program_log: logAtUrl(1), events: null });
     expect(httpLogLines(rootDir, stepRecord.step_record_id).map((line) => [line.method, line.via, line.status])).toEqual([["POST", "request", 200]]);
   });
 
@@ -227,6 +233,6 @@ describe("measured mutates: request-side observed counts", () => {
       ),
     );
     expect(stepRecord.status).toBe("passed");
-    expect(stepRecord.observed).toEqual({ processes: null, http: 1, files: null, unmeasured: [], program_log: null, events: null });
+    expect(stepRecord.observed).toEqual({ processes: null, http: 1, files: null, unmeasured: [], program_log: logAtUrl(1), events: null });
   });
 });

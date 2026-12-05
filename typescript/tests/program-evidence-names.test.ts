@@ -7,7 +7,7 @@ import { copyFixtureToTempDir, createCaptureSink, removeTempDir } from "./helper
 // Responsibility: a step's evidence cannot take the name of a file or
 // directory nukadoko writes beside the step record when it serves the
 // program, against tests/fixtures/late-log-project: the step's lines of
-// the program's log (program-log.txt, program-log-late.txt) and, under
+// the program's log (program-log.main.txt, program-log-late.main.txt) and, under
 // nuka do, the world's directory (world). Each is refused at the call,
 // so the program's lines never replace what the step attached, and what
 // the step attached never replaces them.
@@ -23,7 +23,7 @@ interface DoRecord {
   readonly step_record_id: string;
   readonly status: string;
   readonly error?: { readonly name?: string; readonly message: string };
-  readonly observed: { readonly program_log: { readonly lines: number; readonly file: string | null } };
+  readonly observed: { readonly program_log: { readonly services: { readonly main: { readonly lines: number; readonly file: string | null } } } };
 }
 
 describe("evidence names beside a world", () => {
@@ -37,7 +37,7 @@ describe("evidence names beside a world", () => {
     await removeTempDir(rootDir);
   });
 
-  it.each(["program-log.txt", "Program-Log-Late.txt", "world"])("refuses a step's evidence named %s under nuka do", async (name) => {
+  it.each(["program-log.main.txt", "Program-Log-Late.Main.txt", "world"])("refuses a step's evidence named %s under nuka do", async (name) => {
     const { exitCode, stdout } = await cli(rootDir, ["do", "attach-named", "--args", JSON.stringify({ name })]);
 
     expect(exitCode).toBe(1);
@@ -53,7 +53,7 @@ describe("evidence names beside a world", () => {
     const record = JSON.parse(stdout) as DoRecord;
     const dir = path.join(rootDir, ".nukadoko", "do", record.step_record_id);
     expect(readFileSync(path.join(dir, "notes.txt"), "utf8")).toBe("the step's own evidence\n");
-    expect(record.observed.program_log).toMatchObject({ lines: 2, file: "program-log.txt" });
-    expect(readFileSync(path.join(dir, "program-log.txt"), "utf8")).toMatch(/started GET \/fast\n.*completed \/fast\n$/);
+    expect(record.observed.program_log.services.main).toMatchObject({ lines: 2, file: "program-log.main.txt" });
+    expect(readFileSync(path.join(dir, "program-log.main.txt"), "utf8")).toMatch(/started GET \/fast\n.*completed \/fast\n$/);
   });
 });

@@ -262,7 +262,7 @@ output (`evidence`/`environment`/timestamps trimmed for space):
   "status": "passed",
   "observed": {
     "processes": null, "http": 2, "files": null, "unmeasured": [],
-    "program_log": { "lines": 2, "file": "program-log.txt", "stamped": 2 }
+    "program_log": { "stamped": 2, "services": { "main": { "lines": 2, "file": "program-log.main.txt", "stamped": 2 } } }
   },
   "world": { "reads": [], "writes": ["seededCount"] }
 }
@@ -380,7 +380,7 @@ and `step-...-f602`), trimmed the same way:
   "status": "passed",
   "observed": {
     "processes": null, "http": 1, "files": null, "unmeasured": [],
-    "program_log": { "lines": 1, "file": "program-log.txt", "stamped": 1 }
+    "program_log": { "stamped": 1, "services": { "main": { "lines": 1, "file": "program-log.main.txt", "stamped": 1 } } }
   }
 }
 ```
@@ -392,7 +392,7 @@ and `step-...-f602`), trimmed the same way:
   "status": "passed",
   "observed": {
     "processes": null, "http": null, "files": null, "unmeasured": [],
-    "program_log": { "lines": 0, "file": null, "stamped": 0 }
+    "program_log": { "stamped": 0, "services": { "main": { "lines": 0, "file": null, "stamped": 0 } } }
   },
   "used": [{ "step_record_id": "step-20261024-091719-x9fp", "step": "create-todo" }],
   "claims": [

@@ -20,8 +20,10 @@ import { randomBytes } from "node:crypto";
 // the same id from the same line, so a line is never one step's in a
 // slice and another step's afterwards.
 //
-// Only the world's own origin gets the header. A request to another
-// origin is a third party's (a CDN, a payment provider), and a header it
+// Only the origins of the world's own services get the header: each
+// service nukadoko serves, and each it reaches at a `url` whose code is in
+// the tree or a checkout. A request to another origin, a service with
+// `external: true` among them, is a third party's (a CDN, a payment provider), and a header it
 // did not expect can change what it does: a browser sends a CORS preflight
 // before a cross-origin request with a header outside the safelisted set,
 // and a server that answers only simple CORS requests then refuses it.
@@ -131,6 +133,21 @@ export function stampsUrl(origin: string, target: string, base?: string): boolea
   }
   if (url.origin === origin) return true;
   return world.hostname === "localhost" && url.hostname.endsWith(".localhost") && url.protocol === world.protocol && url.port === world.port;
+}
+
+/** One origin of the world's services: the service at it, and whether a
+ * request there gets a `traceparent` (module header). */
+export interface TraceOrigin {
+  readonly origin: string;
+  readonly service: string;
+  readonly stamped: boolean;
+}
+
+/** The service of the world a request to `target` reaches, the first of
+ * `origins` whose origin `stampsUrl` accepts, or `undefined` for a
+ * request to no service's origin. */
+export function originServiceOf(origins: readonly TraceOrigin[], target: string, base?: string): TraceOrigin | undefined {
+  return origins.find((entry) => stampsUrl(entry.origin, target, base));
 }
 
 /** The complete lines in `bytes`, decoded as UTF-8, and how many bytes

@@ -52,9 +52,9 @@ module Nukadoko
       # : [T] (Hash[Symbol, untyped]) { () -> T } -> T
       def self.sending_as: [T] (Hash[Symbol, untyped]) { () -> T } -> T
 
-      # The header an MCP call's own HTTP request to the world takes: the
-      # call's traceparent, so the header and `params._meta` carry one
-      # value. Nil outside a call, or to another origin.
+      # The header an MCP call's own HTTP request to a service of the world
+      # takes: the call's traceparent, so the header and `params._meta`
+      # carry one value. Nil outside a call, or to another origin.
       # : (String) -> String?
       def self.traceparent_for: (String) -> String?
 

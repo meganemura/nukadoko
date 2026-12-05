@@ -194,7 +194,8 @@ module Nukadoko
             next
           end
           @secrets = secrets.with(world.secrets)
-          @program_log = world.primary_service.pid && world.primary_service.log_path && Trace::Log.new(world.primary_service.log_path, world.trace_prefix)
+          @program_logs = world.program_logs
+          @primary_logged = !@program_logs[world.primary].nil?
           @events = world.primary_service.events_path && Events::Reader.new(world.primary_service.events_path, world.trace_prefix, -> { secrets })
           @base_urls[environment.name] = redact(world.primary_service.base_url)
           @world_tables = world.primary_service.tables
@@ -219,7 +220,7 @@ module Nukadoko
             play_in_workers(environment, roles, world, due, ran, runs)
           else
             @process_fixtures = FixtureCache.new
-            @browser = Browser.new(world.primary_service.base_url, Nukadoko.config_options.fetch(:browser, {}), secrets: -> { secrets })
+            @browser = browser_of(world)
             play_one = lambda do |scenario|
               @out.puts boundary(scenario.uri, scenario.line, scenario.name, roles[scenario])
               ran.(scenario, play(scenario, environment, roles[scenario], world))
@@ -248,7 +249,8 @@ module Nukadoko
             end
           end
           world&.remove_events
-          @browser = @process_fixtures = @program_log = @events = nil
+          @browser = @process_fixtures = @program_logs = @events = nil
+          @primary_logged = false
         end
         [executions, cells]
       end
@@ -310,30 +312,40 @@ module Nukadoko
         end
       end
 
-      # A stopped world as run.json names it. The lines of the program's log
-      # that came after their step's record was read go beside that record,
-      # and its run.json entry names them.
+      # A stopped world as run.json names it. The lines of each service's
+      # log that came after their step's record was read go beside that
+      # record, and its run.json entry names them by service: a request one
+      # service passed on to another carries the step's one trace.
       #: (Environment, World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
       def world_entry(environment, world, world_dir, executions)
         primary = world.primary_service
+        steps = executions.flat_map { _1[:json][:steps] || [] }.select { _1.dig(:observed, :program_log) }
         services = world.services.map do |service|
           entry = service_entry(service, world_dir)
-          # The steps' slices are the primary service's.
-          next entry unless service == primary && service.base_url && service.pid && service.log_path
-
-          steps = executions.flat_map { _1[:json][:steps] || [] }.select { _1.dig(:observed, :program_log) }
-          traced = steps.to_h { |step| [step[:observed][:program_log][:trace_id], [step[:observed][:program_log][:lines], File.join(@dir, step[:record])]] }
-          found = Trace::Log.new(service.log_path.to_s, world.trace_prefix).late(traced)
-          steps.each do |step|
-            late = found[:late][step[:observed][:program_log][:trace_id]]
-            step[:program_log_late] = late if late
+          if service.base_url && service.pid && service.log_path
+            own = ->(step) { step[:observed][:program_log][:services][service.name] }
+            traced = steps.to_h { |step| [step[:observed][:program_log][:trace_id], [own.(step)&.dig(:lines) || 0, File.join(@dir, step[:record])]] }
+            found = Trace::Log.new(service.log_path.to_s, world.trace_prefix, service.name).late(traced)
+            steps.each do |step|
+              late = found[:late][step[:observed][:program_log][:trace_id]]
+              (step[:program_log_late] ||= {})[service.name] = late if late
+            end
+            sum = ->(key) { steps.sum { own.(_1)&.dig(key) || 0 } }
+            entry = entry.merge(program_log: { stamped: sum.(:stamped), lines: sum.(:lines), late: found[:late].values.sum { _1[:lines] }, tagged: found[:tagged] })
           end
-          sum = ->(key) { steps.sum { _1[:observed][:program_log][key] } }
-          entry = entry.merge(program_log: { stamped: sum.(:stamped), lines: sum.(:lines), late: found[:late].values.sum { _1[:lines] }, tagged: found[:tagged] })
-          entry = entry.merge(events: world_events(world, world_dir, executions)) if service.events_path
-          service.listed.empty? ? entry : entry.merge(lists: redact(service.listed))
+          # The steps' events are the primary service's.
+          service == primary && service.pid && service.events_path ? entry.merge(events: world_events(world, world_dir, executions)) : entry
         end
         { name: environment.name, tree: @world, primary: world.primary, url: redact(primary.base_url), error: nil, timings: world.timings, services: services }
+      end
+
+      # The browser of a world's pass: its pages resolve against the
+      # primary, and a page's request to any stamped service carries the
+      # step's traceparent.
+      #: (World) -> Browser
+      def browser_of(world)
+        Browser.new(world.primary_service.base_url, Nukadoko.config_options.fetch(:browser, {}), secrets: -> { secrets },
+                                                                                                 stamped: world.trace_origins.select { _1[:stamped] }.map { _1[:url] })
       end
 
       # One service of a world as run.json names it, before its stop reads
@@ -348,7 +360,8 @@ module Nukadoko
                else {}
                end
         entry = { name: service.name, code: code, **root, url: redact(service.base_url), commands: redact(service.commands), timings: service.timings,
-                  log: service.log_path && File.join("worlds", File.basename(world_dir), service.name, "program.log"), error: redact(service.error) }
+                  log: service.log_path && File.join("worlds", File.basename(world_dir), service.name, "program.log"), error: redact(service.error),
+                  **(service.listed.empty? ? {} : { lists: redact(service.listed) }) }
         return entry if service.base_url.nil? || service.pid
 
         entry.merge(program_log: nil, events: nil)
@@ -550,7 +563,7 @@ module Nukadoko
         @out = WorkerOut.new(pipe)
         @records = nil
         @process_fixtures = FixtureCache.new
-        @browser = Browser.new(world.primary_service.base_url, Nukadoko.config_options.fetch(:browser, {}), secrets: -> { secrets })
+        @browser = browser_of(world)
         passed = true
         list.each do |scenario|
           execution = play(scenario, environment, roles[scenario], world)
@@ -1226,7 +1239,7 @@ module Nukadoko
           if @events.nil?
             # A world nukadoko serves has a log; one whose program names no
             # {events} has no events file to read.
-            { source: "unread", of: of, gap: @program_log ? "inlet-unnamed" : "world-unread" }
+            { source: "unread", of: of, gap: @primary_logged ? "inlet-unnamed" : "world-unread" }
           elsif (start = @events.producer(trace_id))
             { source: "live", of: of, start: start, reader: @events }
           else { source: "unread", of: of, gap: "producer-not-run" }
@@ -1309,12 +1322,13 @@ module Nukadoko
         @world_tables = world.primary_service.tables
         warn_do_lists_unread(world)
         @secrets = secrets.with(world.secrets)
-        @program_log = world.primary_service.pid && world.primary_service.log_path && Trace::Log.new(world.primary_service.log_path, world.trace_prefix)
+        @program_logs = world.program_logs
+        @primary_logged = !@program_logs[world.primary].nil?
         @events = world.primary_service.events_path && Events::Reader.new(world.primary_service.events_path, world.trace_prefix, -> { secrets })
         @scratch = Scratch.new(@project)
         @scenario_fixtures = FixtureCache.new
         @process_fixtures = FixtureCache.new
-        @browser = Browser.new(world.primary_service.base_url, Nukadoko.config_options.fetch(:browser, {}), secrets: -> { secrets })
+        @browser = browser_of(world)
         record = { step_record_id: @id, step: step.step_name, started_at: now }
         version = @target_versions[environment.name]
         execute(step, record, @dir, world, then_line: true, at_line: nil, results: [], origins: origins, drops: drops) { [args, texts] }
@@ -1394,8 +1408,10 @@ module Nukadoko
         processes = []
         scratch_dirs = @scratch&.dirs || []
         scratch_before = @scratch&.snapshot || {}
-        # A world with a URL is one the step's requests can be traced into.
-        boundary = (url = world.primary_service.base_url) && Trace::Boundary.new(Trace.new_id(world.trace_prefix), url)
+        # A world with a service a request gets a traceparent at is one the
+        # step's requests can be traced into.
+        traced = world.trace_origins
+        boundary = traced.any? { _1[:stamped] } ? Trace::Boundary.new(Trace.new_id(world.trace_prefix), traced) : nil
         begin
           compat = Vocabulary.compat?(step)
           # A compat step declares nothing about what it changes.
@@ -1450,11 +1466,14 @@ module Nukadoko
           log.concat(@request_log.log) if @request_log
           @request_log = nil
           if boundary
-            # Both slices wait at once, so a step that stamped a request
-            # waits for the slower of the two, not for both in turn.
+            # Every slice waits at once, so a step that stamped a request
+            # waits for the slowest, not for each in turn: a line one
+            # service writes for a request another passed on can come after
+            # the first one's lines.
             events = @events && Thread.new { @events.slice(dir, boundary, processes) }
-            # A world at a URL has a log and events nukadoko does not read.
-            record[:program_log] = @program_log&.slice(dir, boundary)
+            # A service at a URL has a log nukadoko does not read: null.
+            logs = (@program_logs || {}).transform_values { |log| log && Thread.new { log.slice(dir, boundary) } }
+            record[:program_log] = { trace_id: boundary.trace_id, stamped: boundary.stamped, services: logs.transform_values { _1&.value } } unless logs.empty?
             record[:events] = events.value if events
             record[:events] = nil if !events && !world.primary_service.pid
           end
@@ -1775,6 +1794,20 @@ module Nukadoko
       #: (World) -> Hash[String, String]
       def step_env(world) = (@env_vars || {}).merge(world.primary_service.env)
 
+      # The `services` fixture of `world`: none without a program file, as
+      # in the TypeScript engine, and each service's env leaves out a
+      # variable that names its events file, which only the program may
+      # write.
+      #: (World) -> Services
+      def services_of(world)
+        return Services.new({}) unless @program.file?
+
+        Services.new(world.services.to_h do |service|
+          env = service.env.reject { |_, value| service.events_path && value.include?(service.events_path.to_s) }
+          [service.name, Program::Address.new(url: service.base_url, port: service.port, root: service.root, dir: service.dir, env: env.freeze)]
+        end)
+      end
+
       # Reads an environment's env files into the env fixture and the secret
       # set, from the same read, so the two agree on what was loaded.
       #: (Environment) -> void
@@ -1794,7 +1827,7 @@ module Nukadoko
         raise Refusal.new("env-file-unreadable", e.message)
       end
 
-      BUILTINS = %i[request baseURL env requireEnv scratch page context pageAs section poll evidence resultOf
+      BUILTINS = %i[request baseURL env requireEnv scratch page context pageAs section poll evidence resultOf services
                     base_url require_env page_as result_of].freeze
 
       # The snake_case spelling of each builtin a Ruby step may name instead,
@@ -1814,6 +1847,7 @@ module Nukadoko
             case name
             when :request then Request.new(world.primary_service.base_url)
             when :baseURL then world.primary_service.base_url
+            when :services then services_of(world)
             when :env then step_env(world)
             when :requireEnv then require_env(world, record)
             when :scratch then @scratch

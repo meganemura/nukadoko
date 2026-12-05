@@ -429,6 +429,8 @@ describe("a world nukadoko does not serve", () => {
           events: null,
           // A program with no tables list marks no table.
           tables: { marked: {} },
+          // Its code is the tree's, so its requests carry a traceparent.
+          stamped: true,
         },
       ],
     });

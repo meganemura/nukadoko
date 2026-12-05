@@ -427,7 +427,7 @@ async function openTracedContext(browser: Browser, options: TracedContextOptions
       as,
     );
     const pageOrder =
-      options.stamp === undefined || options.pageBoundary === undefined ? undefined : subscribePageOrder(context, options.stamp.origin, options.pageBoundary);
+      options.stamp === undefined || options.pageBoundary === undefined ? undefined : subscribePageOrder(context, options.stamp.origins, options.pageBoundary);
     await context.tracing.start({ screenshots: true, snapshots: true });
     const page = await context.newPage();
     const capture = pageCaptures(as, options.secrets);

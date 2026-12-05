@@ -50,7 +50,7 @@ export { finalizeOpenRequests, installChannelPatches, withoutChannelRecording };
 import { loadPlaywright } from "./load-playwright.js";
 import { cloneForCaller } from "./clone-stored.js";
 import { createEnvReadsCollector } from "./env-reads.js";
-import { MissingEnvError, PartNotDeclaredError, ReadOnlyMutatingPartError, ResultsWithheldError, UnregisteredStepError } from "./errors.js";
+import { MissingEnvError, PartNotDeclaredError, ReadOnlyMutatingPartError, ResultsWithheldError, UnknownServiceError, UnregisteredStepError } from "./errors.js";
 import { createEvidenceCollector, type EvidenceSnapshot } from "./evidence.js";
 import { createScratchCollector } from "./scratch.js";
 import { wrapRequestContextWithLogging } from "./http-log.js";
@@ -65,8 +65,10 @@ export type { BoundarySender, ContextPageAtReading, PageAtReading, PageBoundary,
 import { createEventsReader } from "./events-file.js";
 import { readEvents, type EventsProducer, type EventsRequest } from "./events-read.js";
 import { NO_MARKED_TABLES, type WorldTables } from "../execution-events/tables.js";
-import { createProgramLogReader } from "./program-log-slice.js";
-import { newTracePrefix, originOf } from "./trace-context.js";
+import { createProgramLogReader, type ProgramLogReader } from "./program-log-slice.js";
+import { newTracePrefix, originOf, type TraceOrigin } from "./trace-context.js";
+import { MAIN_SERVICE, SERVICE_NAME_PATTERN, type ProgramService } from "../config/program-schema.js";
+import type { ServiceView } from "../program/world-view.js";
 import { pollWithRecording } from "./poll.js";
 import { createPollsCollector } from "./polls.js";
 import { createSectionsCollector } from "./sections.js";
@@ -584,8 +586,14 @@ export interface CreateStepContextOptions {
    * step's record slices by trace context: its path when nukadoko serves
    * the program, `null` for a world at a `url`, whose log nukadoko does
    * not read. Absent, or ignored without `baseURL`, when there is no
-   * world URL. */
+   * world URL. With `services`, the primary's `log`, which only decides
+   * whether a step records `events: null`. */
   programLog?: string | null | undefined;
+  /** Every service of the world (src/program/world-view.ts): a request to
+   * a stamped one's origin carries the step's `traceparent`, and each
+   * step's record slices each one's log. Without it, the world is one
+   * service, `main`, at `baseURL` with `programLog`. */
+  services?: readonly ServiceView[] | undefined;
   /** The file the world's program appends its execution events to
    * (src/program/world-view.ts), which each step's record slices by trace
    * id: its path when the program names `{events}` and nukadoko
@@ -713,6 +721,22 @@ interface OpenedContext {
   chunkOpen: boolean;
 }
 
+/** The `services` fixture: each service of the world as a step reads it.
+ * Reading a name the program does not write throws
+ * `UnknownServiceError`. `then` reads as absent, so the value can pass
+ * through a promise, and a name that cannot be a service's (not lowercase
+ * letters, digits, "_", or "-") reads as on any object. */
+function servicesFixture(services: readonly ServiceView[]): Readonly<Record<string, ProgramService>> {
+  const known = Object.fromEntries(services.map((service) => [service.name, Object.freeze({ url: service.url, port: service.port, root: service.root, dir: service.dir, env: Object.freeze({ ...service.env }) })]));
+  const names = services.map((service) => service.name);
+  return new Proxy(Object.freeze(known), {
+    get(target, key, receiver) {
+      if (typeof key === "string" && !Object.hasOwn(target, key) && key !== "then" && SERVICE_NAME_PATTERN.test(key)) throw new UnknownServiceError(key, names);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+}
+
 export function createStepContext(options: CreateStepContextOptions): StepContextHandle {
   const {
     config,
@@ -767,8 +791,18 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
   // Created before `observed`, which counts a request line it could not
   // append into it.
   const httpLogFailed = createHttpLogFailedCollector();
-  const worldOrigin = originOf(baseURL);
-  const trace = worldOrigin === undefined ? undefined : { prefix: options.tracePrefix ?? newTracePrefix(), origin: worldOrigin };
+  // What `services` gives a step, by name; a name the program does not
+  // write throws rather than reading as `undefined`.
+  const servicesByName = servicesFixture(options.services ?? []);
+  // Each service's origin and log; a world of one service when the caller
+  // names none, whose log is unknown, not unread, when it names none.
+  const services: readonly { readonly name: string; readonly url: string | undefined; readonly log: string | null | undefined; readonly stamped: boolean }[] =
+    options.services ?? (baseURL === undefined ? [] : [{ name: MAIN_SERVICE, url: baseURL, log: options.programLog, stamped: true }]);
+  const origins: TraceOrigin[] = services.flatMap((service) => {
+    const origin = originOf(service.url);
+    return origin === undefined ? [] : [{ origin, service: service.name, stamped: service.stamped }];
+  });
+  const trace = origins.some((entry) => entry.stamped) ? { prefix: options.tracePrefix ?? newTracePrefix(), origins } : undefined;
   // `showRequests` (request-stage.ts): its page opens in the scenario's
   // browser, launched on the first request when no step has launched it.
   const requestStage = config.showRequests
@@ -795,8 +829,15 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
   setRunningRecorder(observed);
   // Created now, so it reads the log from its size at this moment: no line
   // before it can carry a trace id this handle makes.
-  const programLog =
-    trace !== undefined && typeof options.programLog === "string" ? createProgramLogReader(options.programLog, trace.prefix, secrets) : undefined;
+  // One reader per service whose log nukadoko reads, `null` for one with
+  // a URL whose log it does not; a service with no URL has no entry.
+  const programLogs = new Map<string, ProgramLogReader | null>();
+  if (trace !== undefined) {
+    for (const service of services) {
+      if (originOf(service.url) === undefined || service.log === undefined) continue;
+      programLogs.set(service.name, typeof service.log === "string" ? createProgramLogReader(service.name, service.log, trace.prefix, secrets) : null);
+    }
+  }
   // The same rule for the program's events.
   const eventsReader = trace !== undefined && typeof options.events === "string" ? createEventsReader(options.events, trace.prefix, secrets) : undefined;
   // Same lifetime rule as `observed`, for provenance instead of network
@@ -1055,6 +1096,7 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
       return value;
     },
     baseURL,
+    services: servicesByName,
     async page(): Promise<Page> {
       return pageOf(undefined, undefined);
     },
@@ -1225,7 +1267,7 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
         httpLogFailed,
         ...(trace === undefined ? {} : {
               stamp: {
-                origin: trace.origin,
+                origins: trace.origins.filter((entry) => entry.stamped).map((entry) => entry.origin),
                 traceparentFor: (url: string) => observed.traceparentFor(url),
                 unstamped: (detail: string) => observed.markUnmeasured({ kind: "page_request", detail }),
               },
@@ -1414,10 +1456,15 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
     if (boundaryTrace === undefined) return counts;
     // Both slices wait at once, so a step that stamped a request waits for
     // the slower of the two, not for both in turn.
-    const [programLogSlice, eventsSlice] = await Promise.all([programLog?.slice(boundaryDir, boundaryTrace), eventsReader?.slice(boundaryDir, boundaryTrace)]);
+    // Each service's log is read at once: a line one service writes for a
+    // request another passed on can come after the first one's lines.
+    const [logSlices, eventsSlice] = await Promise.all([
+      Promise.all([...programLogs].map(async ([name, reader]) => [name, reader === null ? null : await reader.slice(boundaryDir, boundaryTrace)] as const)),
+      eventsReader?.slice(boundaryDir, boundaryTrace),
+    ]);
     return {
       ...counts,
-      ...(programLogSlice !== undefined ? { program_log: programLogSlice } : options.programLog === null ? { program_log: null } : {}),
+      ...(programLogs.size === 0 ? {} : { program_log: { trace_id: boundaryTrace.traceId, stamped: boundaryTrace.stamped, services: Object.fromEntries(logSlices) } }),
       ...(eventsSlice !== undefined ? { events: eventsSlice } : options.programLog === null ? { events: null } : {}),
     };
   }
@@ -1649,6 +1696,9 @@ export async function buildStepFixtures(
         break;
       case "baseURL":
         fixtures.baseURL = ctx.baseURL;
+        break;
+      case "services":
+        fixtures.services = ctx.services;
         break;
       case "resultOf":
         fixtures.resultOf = ctx.resultOf;

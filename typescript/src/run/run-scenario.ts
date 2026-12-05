@@ -962,6 +962,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
     config,
     baseURL: primary?.url,
     programLog: primary?.log,
+    services: programWorld?.services,
     events: primary?.events,
     tracePrefix: programWorld?.tracePrefix,
     tables: primary?.tables,

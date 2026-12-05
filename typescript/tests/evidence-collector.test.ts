@@ -128,13 +128,14 @@ describe("EvidenceCollector", () => {
 
   // The evidence directory also holds files the harness writes itself
   // (record.json, final.png, trace.zip, http.jsonl, and the step's lines
-  // of the program's log, program-log.txt and program-log-late.txt). A step name that
+  // of each service's log, program-log.<service>.txt and
+  // program-log-late.<service>.txt, whatever the service). A step name that
   // matches one of those, or differs only by case, would replace that file
   // on a case-insensitive volume. Linux keeps the two cases apart, so the
   // assertion compares the case-folded names rather than the raw paths.
   // `judged` is the directory a claim step's view of its judged reading
   // goes in.
-  const harnessFiles = ["record.json", "final.png", "trace.zip", "http.jsonl", "program-log.txt", "program-log-late.txt", "judged"] as const;
+  const harnessFiles = ["record.json", "final.png", "trace.zip", "http.jsonl", "program-log.main.txt", "program-log-late.billing-2.txt", "judged"] as const;
 
   it.each(harnessFiles)(
     "refuses to attach or allocate a harness file name, including a different case: %s",

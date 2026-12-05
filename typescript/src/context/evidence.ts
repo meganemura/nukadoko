@@ -6,7 +6,7 @@ import { isNamedContextHarnessFile } from "./context-name.js";
 import { InvalidEvidenceNameError, ReservedEvidenceNameError } from "./errors.js";
 import { EVENTS_LATE_FILE_NAME, EVENTS_SLICE_FILE_NAME } from "./events-file.js";
 import { EVENTS_READ_FILE_NAME } from "./events-read.js";
-import { PROGRAM_LOG_LATE_FILE_NAME, PROGRAM_LOG_SLICE_FILE_NAME } from "./program-log-slice.js";
+import { isProgramLogFileName } from "./program-log-slice.js";
 import { MCP_LOG_FILE_NAME } from "./mcp-call.js";
 import { WEBSOCKET_LOG_FILE_NAME } from "./websocket-line.js";
 import { isProcessOutputFileName } from "./process-output.js";
@@ -47,7 +47,8 @@ import { isProcessOutputFileName } from "./process-output.js";
 //
 // Those harness files (`record.json`, `final.png`, `trace.zip`,
 // `http.jsonl`, `mcp.jsonl`, the step's lines of the program's log,
-// `program-log.txt` and `program-log-late.txt`, and of its execution
+// `program-log.<service>.txt` and `program-log-late.<service>.txt` for
+// each service, whatever its name, and of its execution
 // events, `events.jsonl` and `events-late.jsonl`, and the `judged`
 // directory a claim step's view goes in) are refused up front,
 // including a spelling that differs only by case
@@ -92,8 +93,6 @@ const HARNESS_EVIDENCE_FILE_NAMES = [
   "http.jsonl",
   MCP_LOG_FILE_NAME,
   WEBSOCKET_LOG_FILE_NAME,
-  PROGRAM_LOG_SLICE_FILE_NAME,
-  PROGRAM_LOG_LATE_FILE_NAME,
   EVENTS_SLICE_FILE_NAME,
   EVENTS_LATE_FILE_NAME,
   EVENTS_READ_FILE_NAME,
@@ -168,7 +167,8 @@ function assertSafeEvidenceName(name: string, reservedNames: readonly string[]):
   if (
     [...HARNESS_EVIDENCE_FILE_NAMES, ...reservedNames].some((reserved) => evidenceNameKey(reserved) === key) ||
     isNamedContextHarnessFile(name) ||
-    isProcessOutputFileName(name)
+    isProcessOutputFileName(name) ||
+    isProgramLogFileName(name)
   ) {
     throw new ReservedEvidenceNameError(name);
   }

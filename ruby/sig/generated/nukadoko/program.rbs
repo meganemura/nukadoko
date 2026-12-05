@@ -303,9 +303,11 @@ module Nukadoko
       # : (Array[[String, Recipe]], String, String) -> Refusal?
       def self.service_root_refusal: (Array[[ String, Recipe ]], String, String) -> Refusal?
 
-      # One service as setup reads it, as the TypeScript engine's
-      # ProgramWorldService names it.
-      class SetupService < Data
+      # One service as setup and a step's `services` read it, its entry in
+      # the world's address book: where it answers, the directory its
+      # commands run in, its own directory, and its env, placeholders
+      # filled. The TypeScript engine names it ProgramService.
+      class Address < Data
         attr_reader url(): String?
 
         attr_reader port(): Integer?
@@ -346,10 +348,10 @@ module Nukadoko
 
         attr_reader env(): Hash[String, String]
 
-        attr_reader services(): Hash[String, SetupService]
+        attr_reader services(): Hash[String, Address]
 
-        def self.new: (String name, String service, String root, String dir, String tree, String? url, Integer? port, Hash[String, String] env, Hash[String, SetupService] services) -> instance
-                    | (name: String, service: String, root: String, dir: String, tree: String, url: String?, port: Integer?, env: Hash[String, String], services: Hash[String, SetupService]) -> instance
+        def self.new: (String name, String service, String root, String dir, String tree, String? url, Integer? port, Hash[String, String] env, Hash[String, Address] services) -> instance
+                    | (name: String, service: String, root: String, dir: String, tree: String, url: String?, port: Integer?, env: Hash[String, String], services: Hash[String, Address]) -> instance
 
         def self.members: () -> [ :name, :service, :root, :dir, :tree, :url, :port, :env, :services ]
 
@@ -553,6 +555,18 @@ module Nukadoko
       # The service the steps reach.
       # : () -> Service
       def primary_service: () -> Service
+
+      # Each service with a URL as a step's trace reaches it, in the
+      # program's order: a request to a stamped one gets the step's
+      # traceparent. A service with `external: true` is a third party's,
+      # which nukadoko sends no header it did not expect.
+      # : () -> Array[Hash[Symbol, untyped]]
+      def trace_origins: () -> Array[Hash[Symbol, untyped]]
+
+      # Each service with a URL by name: the reader of its log, or nil for
+      # one at a `url`, whose log nukadoko does not read.
+      # : () -> Hash[String, Trace::Log?]
+      def program_logs: () -> Hash[String, Trace::Log?]
 
       # Every service's process group gets SIGTERM at once, and the stop
       # waits for each.

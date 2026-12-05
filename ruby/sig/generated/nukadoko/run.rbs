@@ -71,11 +71,18 @@ module Nukadoko
       # : (World) -> void
       def warn_do_lists_unread: (World) -> void
 
-      # A stopped world as run.json names it. The lines of the program's log
-      # that came after their step's record was read go beside that record,
-      # and its run.json entry names them.
+      # A stopped world as run.json names it. The lines of each service's
+      # log that came after their step's record was read go beside that
+      # record, and its run.json entry names them by service: a request one
+      # service passed on to another carries the step's one trace.
       # : (Environment, World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
       def world_entry: (Environment, World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+
+      # The browser of a world's pass: its pages resolve against the
+      # primary, and a page's request to any stamped service carries the
+      # step's traceparent.
+      # : (World) -> Browser
+      def browser_of: (World) -> Browser
 
       # One service of a world as run.json names it, before its stop reads
       # its log: a service at a URL has a log and events nukadoko does not
@@ -416,6 +423,12 @@ module Nukadoko
       # What the env fixture holds: the env files, then the world's own env.
       # : (World) -> Hash[String, String]
       def step_env: (World) -> Hash[String, String]
+
+      # The `services` fixture of `world`: each service's env leaves out a
+      # variable that names its events file, which only the program may
+      # write.
+      # : (World) -> Services
+      def services_of: (World) -> Services
 
       # Reads an environment's env files into the env fixture and the secret
       # set, from the same read, so the two agree on what was loaded.

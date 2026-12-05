@@ -24,7 +24,7 @@ async function sliceOf(dir: string, texts: readonly string[], spans: readonly st
   const reader = createEventsReader(file, PREFIX, []);
   appendFileSync(file, texts.map((text) => `${text}\n`).join(""));
   const stepDir = path.join(dir, "step");
-  const { unowned: _unowned, ...slice } = await reader.slice(stepDir, { traceId: T, stamped: spans.length, lastStampAt: undefined, spans, spansNotKept: 0, processes: "none", processSpans: [] });
+  const { unowned: _unowned, ...slice } = await reader.slice(stepDir, { traceId: T, stamped: spans.length, stampedBy: { main: spans.length }, lastStampAt: undefined, spans, spansNotKept: 0, processes: "none", processSpans: [] });
   const kept = path.join(stepDir, "events.jsonl");
   return { slice, kept: existsSync(kept) ? readFileSync(kept, "utf8") : null };
 }

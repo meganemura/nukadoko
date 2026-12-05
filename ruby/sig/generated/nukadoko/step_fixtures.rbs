@@ -37,6 +37,45 @@ module Nukadoko
   class ContextOptionsConflictError < ArgumentError
   end
 
+  # A step read `services[name]` for a name the program does not write:
+  # nil there would fail later, at a request to a URL with no host, far
+  # from the mistake. The message names the services the world has.
+  class UnknownServiceError < KeyError[untyped, untyped]
+    attr_reader service: String
+
+    # : (String, Array[String]) -> void
+    def initialize: (String, Array[String]) -> void
+  end
+
+  # The `services` fixture: every service of the world by name, the
+  # primary among them, as Engine::Program::Address holds it. A step sends
+  # to another service at its absolute `url`, and runs that service's
+  # command line with run_command in its `root` with its `env`. The same
+  # values in every scenario of the world.
+  class Services
+    include Enumerable[[ String, untyped ]]
+
+    # : (Hash[String, untyped]) -> void
+    def initialize: (Hash[String, untyped]) -> void
+
+    # The service named `name`, a String or a Symbol; a name the program
+    # does not write raises UnknownServiceError.
+    # : (String | Symbol) -> untyped
+    def []: (String | Symbol) -> untyped
+
+    # : (String | Symbol) -> bool
+    def key?: (String | Symbol) -> bool
+
+    # : () -> Array[String]
+    def names: () -> Array[String]
+
+    # : () { ([String, untyped]) -> void } -> void
+    def each: () { ([ String, untyped ]) -> void } -> void
+
+    # : () -> Hash[String, untyped]
+    def to_h: () -> Hash[String, untyped]
+  end
+
   module Engine
     # : () -> String
     def self.now_iso: () -> String

@@ -537,12 +537,16 @@ module Nukadoko
                    *("#{count_of(started[:mcp], "MCP call", "MCP calls")} in #{code_span("mcp.jsonl")}" if started[:mcp].to_i.positive?)]
           items << "started after the step ended: #{parts.join(", ")}" if parts.any?
         end
-        { program_log_late: "log", events_late: "events" }.each do |key, what|
-          late = step[key]
+        # A step of a world of more than one service names the service whose
+        # log a late line is in.
+        named = (step.dig(:observed, :program_log, :services) || {}).size > 1
+        lates = [*(step[:program_log_late] || {}).map { |service, late| [late, named ? "service #{service}'s log" : "the program's log"] },
+                 [step[:events_late], "the program's events"]]
+        lates.each do |late, what|
           next unless late
 
           lines = count_of(late[:lines], "line", "lines")
-          items << (late[:file].nil? ? "#{lines} of the program's #{what} after the step ended, which could not be written" : "#{lines} of the program's #{what} after the step ended, in #{code_span(late[:file])}")
+          items << (late[:file].nil? ? "#{lines} of #{what} after the step ended, which could not be written" : "#{lines} of #{what} after the step ended, in #{code_span(late[:file])}")
         end
         items
       end
@@ -565,7 +569,7 @@ module Nukadoko
         at = { environment: world[:name], world: tree, **(named ? { service: service[:name] } : {}) }
         limits = [] #: Array[Hash[Symbol, untyped]]
         not_read = "not read, since the program runs at #{service[:url] || "a URL"}, which nukadoko did not start"
-        late_log = ->(count) { "#{count_of(count, "line", "lines")} carrying a step's trace id arrived after that step ended (#{code_span("program-log-late.txt")})" }
+        late_log = ->(count) { "#{count_of(count, "line", "lines")} carrying a step's trace id arrived after that step ended (#{code_span(Trace::Log.late_file(service[:name].to_s))})" }
         if service.key?(:program_log) && service[:program_log].nil?
           limits << { kind: "unrecorded-log", **at, detail: not_read }
         elsif (log = service[:program_log]) && log[:stamped].positive?

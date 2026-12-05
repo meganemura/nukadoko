@@ -81,10 +81,11 @@ export interface RunStep {
   /** The step record's scenario entry's `after_step_end`: actions the step
    * started after its record was written. */
   readonly after_step_end?: AfterStepEndCounts;
-  /** The lines of the program's log that carry the step's trace id and
-   * arrived after its record was written, found when the world stopped.
-   * Present only when there is one. */
-  readonly program_log_late?: RunProgramLogLate;
+  /** The lines of each service's log that carry the step's trace id and
+   * arrived after its record was written, found when the world stopped,
+   * by service: only a service with such a line. Present only when there
+   * is one. */
+  readonly program_log_late?: Readonly<Record<string, RunProgramLogLate>>;
   /** The lines of the program's execution events that carry the step's
    * trace id and arrived after its record was written, found when the
    * world stopped. Present only when there is one. */
@@ -161,7 +162,7 @@ export interface RunPageErrorGroup {
 /** A step's late lines of the program's log. */
 export interface RunProgramLogLate {
   readonly lines: number;
-  /** `program-log-late.txt` in the step record's directory, or `null`
+  /** `program-log-late.<service>.txt` in the step record's directory, or `null`
    * when it could not be written. */
   readonly file: string | null;
   /** The lines came to more than 16 MiB, so the file holds the first of
@@ -860,7 +861,7 @@ export interface RunWorldProgramLog {
   /** The lines that went into a step's slice. */
   readonly lines: number;
   /** The lines that carry a step's trace id and arrived after its record
-   * was written: each step's `program-log-late.txt`. */
+   * was written: each step's `program-log-late.<service>.txt`. */
   readonly late: number;
   /** Every line that carries a trace id of the world, whichever step or
    * hook it belongs to. 0 when the program does not tag its lines. */

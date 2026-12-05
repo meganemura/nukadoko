@@ -50,7 +50,7 @@ beforeEach(async () => {
   dir = await createEmptyTempDir();
   observed = createObservedCollector({
     outputDir: () => path.join(dir, "record"),
-    trace: { prefix: PREFIX, origin: base },
+    trace: { prefix: PREFIX, origins: [{ origin: base, service: "main", stamped: true }] },
   });
 });
 
@@ -202,5 +202,49 @@ describe("node:http", () => {
   it("stamps nothing outside a step", async () => {
     await get(`${base}/outside`);
     expect(received.get("/outside")).toBeUndefined();
+  });
+});
+
+describe("a world of several services", () => {
+  it("stamps a request to each stamped service with the step's one trace id, counts it under that service, and sends none to an external one", async () => {
+    const external = http.createServer((req, res) => {
+      const traceparent = req.headers.traceparent;
+      received.set(`external${req.url ?? ""}`, typeof traceparent === "string" ? traceparent : undefined);
+      res.end("ok");
+    });
+    await new Promise<void>((resolve) => external.listen(0, "127.0.0.1", resolve));
+    const crm = `http://127.0.0.1:${(external.address() as net.AddressInfo).port}`;
+    // The one server answers as shop at 127.0.0.1 and as billing at
+    // localhost: two origins, two services.
+    const billing = base.replace("127.0.0.1", "localhost");
+    try {
+      const several = createObservedCollector({
+        outputDir: () => path.join(dir, "record"),
+        trace: {
+          prefix: PREFIX,
+          origins: [
+            { origin: base, service: "shop", stamped: true },
+            { origin: billing, service: "billing", stamped: true },
+            { origin: crm, service: "crm", stamped: false },
+          ],
+        },
+      });
+      await withProcessRecording(several.openRun([]), async () => {
+        await (await fetch(`${base}/shop`)).text();
+        await (await fetch(`${billing}/billing-1`)).text();
+        await get(`${billing}/billing-2`);
+        await (await fetch(`${crm}/contacts`)).text();
+      });
+      await several.flush();
+      const trace = several.boundaryTrace()!;
+      expect(["/shop", "/billing-1", "/billing-2"].map((at) => TRACEPARENT.exec(received.get(at) ?? "")?.[1])).toEqual([trace.traceId, trace.traceId, trace.traceId]);
+      expect(received.has("external/contacts")).toBe(true);
+      expect(received.get("external/contacts")).toBeUndefined();
+      expect(trace.stamped).toBe(3);
+      expect(trace.stampedBy).toEqual({ shop: 1, billing: 2 });
+    } finally {
+      external.closeAllConnections();
+      await new Promise((resolve) => external.close(resolve));
+    }
   });
 });

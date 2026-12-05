@@ -43,7 +43,7 @@ Feature: env files fill the env fixture, and what a secret source holds is redac
     Then it exits with 0
     And no file under ".nukadoko" holds "sekrit123"
     And one file named "program.log" under ".nukadoko" holds "GET /todos?api_key={{secret.API_KEY}}"
-    And one file named "program-log.txt" under ".nukadoko" holds "served GET /todos?api_key={{secret.API_KEY}}"
+    And one file named "program-log.main.txt" under ".nukadoko" holds "served GET /todos?api_key={{secret.API_KEY}}"
     And one file named "program.log" under ".nukadoko" holds "seeded the admin with {{secret.WORLD_TOKEN}}"
 
   Scenario: nuka do writes the program's output with the secret redacted too
@@ -51,7 +51,7 @@ Feature: env files fill the env fixture, and what a secret source holds is redac
     When nuka runs 'do ask-for-the-todos --args {}'
     Then it exits with 0
     And no file under ".nukadoko" holds "sekrit123"
-    And one file named "program-log.txt" under ".nukadoko" holds "GET /todos?api_key={{secret.API_KEY}}"
+    And one file named "program-log.main.txt" under ".nukadoko" holds "GET /todos?api_key={{secret.API_KEY}}"
 
   Scenario: a world whose prepare fails names its command with the world's token redacted
     Given the project "secret-log"

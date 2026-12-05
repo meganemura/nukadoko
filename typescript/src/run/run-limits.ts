@@ -1,6 +1,7 @@
-import { RED_VERDICTS, type RunFields, type RunLimit, type RunLimitKind, type RunScenario, type RunStep, type RunService, type RunTableRow, type RunWorld } from "../record/run-result.js";
+import { RED_VERDICTS, type RunFields, type RunLimit, type RunLimitKind, type RunScenario, type RunStep, type RunService, type RunTableRow, type RunWorld, type RunEventsLate, type RunProgramLogLate } from "../record/run-result.js";
 import { codeSpan, countOf } from "./summary-markdown.js";
 import { cellText as cellWord, leftOutText } from "./verdict-table.js";
+import { programLogLateFileName } from "../context/program-log-slice.js";
 
 // Responsibility: what one run does not show (docs/spec.md "Records"),
 // gathered from the fields run.json already holds into one list: a
@@ -259,16 +260,20 @@ function lateItems(step: RunStep): string[] {
     ];
     if (parts.length > 0) items.push(`started after the step ended: ${parts.join(", ")}`);
   }
-  for (const [late, what] of [
-    [step.program_log_late, "log"],
-    [step.events_late, "events"],
-  ] as const) {
+  // A step of a world of more than one service names the service whose
+  // log a late line is in.
+  const named = Object.keys(step.observed?.program_log?.services ?? {}).length > 1;
+  const lates: [RunProgramLogLate | RunEventsLate | undefined, string][] = [
+    ...Object.entries(step.program_log_late ?? {}).map(([service, late]): [RunProgramLogLate, string] => [late, named ? `service ${service}'s log` : "the program's log"]),
+    [step.events_late, "the program's events"],
+  ];
+  for (const [late, what] of lates) {
     if (late === undefined) continue;
     const lines = countOf(late.lines, "line", "lines");
     items.push(
       late.file === null
-        ? `${lines} of the program's ${what} after the step ended, which could not be written`
-        : `${lines} of the program's ${what} after the step ended, in ${codeSpan(late.file)}`,
+        ? `${lines} of ${what} after the step ended, which could not be written`
+        : `${lines} of ${what} after the step ended, in ${codeSpan(late.file)}`,
     );
   }
   return items;
@@ -299,12 +304,12 @@ function serviceLimits(world: RunWorld, service: RunService): RunLimit[] {
         kind: "unrecorded-log",
         ...at,
         detail:
-          `${countOf(log.late, "line", "lines")} carrying a step's trace id arrived after that step ended (${codeSpan("program-log-late.txt")}), and none in time, ` +
+          `${countOf(log.late, "line", "lines")} carrying a step's trace id arrived after that step ended (${codeSpan(programLogLateFileName(service.name))}), and none in time, ` +
           "which is what a program that buffers its output on a pipe looks like",
         fix: "if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python",
       });
     } else if (log.late > 0 && tree !== "head") {
-      limits.push({ kind: "unrecorded-log", ...at, detail: `${countOf(log.late, "line", "lines")} carrying a step's trace id arrived after that step ended (${codeSpan("program-log-late.txt")})` });
+      limits.push({ kind: "unrecorded-log", ...at, detail: `${countOf(log.late, "line", "lines")} carrying a step's trace id arrived after that step ended (${codeSpan(programLogLateFileName(service.name))})` });
     }
   }
   const events = service.events;

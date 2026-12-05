@@ -570,10 +570,15 @@ export async function runDo(options: RunDoOptions): Promise<number> {
         // names it, and a later --use reads whether every line is there.
         eventsLateOfStep = [...eventsLate.values()][0];
         if (exitedEarly !== null) warnings("program-exited").write(`world ${started.view.name}: ${exitedEarly}\n`);
-        for (const slice of late.values()) {
-          const where = slice.file === null ? "they could not be written beside the record" : `see ${path.relative(rootDir, path.join(evidenceDir, slice.file))}`;
-          const message = `world ${started.view.name}: ${slice.lines} line(s) of the program's log carry the step's trace id and arrived after the step ended; ${where}`;
-          stderr.write(formatFinding(withHint({ severity: "note", code: "program-log-late", message })));
+        // A world of more than one service names the service whose log
+        // the lines are in.
+        const named = started.view.services.length > 1;
+        for (const byService of late.values()) {
+          for (const [service, slice] of Object.entries(byService)) {
+            const where = slice.file === null ? "they could not be written beside the record" : `see ${path.relative(rootDir, path.join(evidenceDir, slice.file))}`;
+            const message = `world ${started.view.name}: ${slice.lines} line(s) of ${named ? `service ${service}'s log` : "the program's log"} carry the step's trace id and arrived after the step ended; ${where}`;
+            stderr.write(formatFinding(withHint({ severity: "note", code: "program-log-late", message })));
+          }
         }
         for (const slice of eventsLate.values()) {
           const where = slice.file === null ? "they could not be written beside the record" : `see ${path.relative(rootDir, path.join(evidenceDir, slice.file))}`;
@@ -595,6 +600,7 @@ export async function runDo(options: RunDoOptions): Promise<number> {
       onRequestScreenFailed: createRequestScreenWarner(warnings("show-requests-failed")),
       baseURL: primary?.url,
       programLog: primary?.log,
+      services: world?.view.services,
       events: primary?.events,
       tracePrefix: world?.view.tracePrefix,
       tables: primary?.tables,
@@ -773,14 +779,13 @@ export async function runDo(options: RunDoOptions): Promise<number> {
     // `observed` below still records what actually happened, for a report
     // to catch a wrong declaration after the fact.
     const observed = await contextHandle.observedSnapshot();
-    if (observed.program_log !== undefined && observed.program_log !== null) {
+    if (observed.program_log !== undefined) {
       const slice = observed.program_log;
       const events = observed.events;
       tracedSteps = [
         {
           traceId: slice.trace_id,
-          lines: slice.lines,
-          stamped: slice.stamped,
+          programLog: slice,
           dir: evidenceDir,
           ...(events === undefined || events === null ? {} : { events }),
         },

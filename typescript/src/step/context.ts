@@ -1,5 +1,6 @@
 import type { APIRequestContext, BrowserContext, BrowserContextOptions, Page } from "playwright";
 import type { z } from "zod";
+import type { ProgramService } from "../config/program-schema.js";
 import type { RunStep, Step } from "./define-step.js";
 
 // Responsibility: two related shapes, both types only — no implementation
@@ -199,6 +200,17 @@ export interface StepFixtures {
    * neither; `request`'s own construction is what raises the error for a
    * relative URL then, not this type. */
   readonly baseURL: string | undefined;
+  /** Every service of the world by name, the primary among them: where
+   * it answers (`url`, `undefined` for one with neither `serve` nor
+   * `url`), its `port`, the directory its commands run in (`root`), its
+   * own directory (`dir`), and its `env`, placeholders filled. A step
+   * sends to another service at its absolute `url` with `request` or
+   * `page`, and runs that service's command line with `runCommand` in its
+   * `root` with its `env`. A name the program does not write throws
+   * `UnknownServiceError`, which names the ones it does. The same values in
+   * every scenario of the world, so a fixture of `scope: "process"` may
+   * read it. */
+  readonly services: Readonly<Record<string, ProgramService>>;
   /** The validated `result` of `step`'s most recent successful execution in
    * the current scenario, matched by the Step object's own identity — not
    * by name (docs/spec.md "Context API"). `undefined` under `nuka do`, or
@@ -255,7 +267,7 @@ export interface StepFixtures {
    * context/errors.ts) for a `name` containing a path separator or equal to
    * `"."`/`".."`/`""`, and `ReservedEvidenceNameError` for a harness file
    * name (`record.json`, `final.png`, `trace.zip`, `http.jsonl`, `mcp.jsonl`,
-   * `program-log.txt`, `program-log-late.txt`, and under `nuka do` the
+   * `program-log.<service>.txt`, `program-log-late.<service>.txt`, and under `nuka do` the
    * world directory `world`, any case):
    * refused, never silently rewritten. Capped at 100
    * attachments per execution, the true total reported on
@@ -319,6 +331,7 @@ const FIXTURE_NAME_MEMBERSHIP: Record<keyof FixtureBag, true> = {
   env: true,
   requireEnv: true,
   baseURL: true,
+  services: true,
   resultOf: true,
   section: true,
   poll: true,
@@ -362,6 +375,8 @@ export interface StepContext {
   requireEnv(name: string): string;
   /** The world's base URL; see `StepFixtures.baseURL`. */
   readonly baseURL: string | undefined;
+  /** Every service of the world by name; see `StepFixtures.services`. */
+  readonly services: Readonly<Record<string, ProgramService>>;
   /** The validated `result` of `step`'s most recent successful execution in
    * the current scenario, matched by the Step object's own identity — not
    * by name (docs/spec.md "Context API"). `undefined` under `nuka do`, or

@@ -556,7 +556,7 @@ module Nukadoko
             primary.log.note "# setup"
             within("setup", setup[:timeout_ms]) do
               printing_to(primary.log, progress) do
-                services = world.services.to_h { [_1.name, SetupService.new(url: _1.base_url, port: _1.port, root: _1.root, dir: _1.dir, env: _1.env.dup)] }
+                services = world.services.to_h { [_1.name, Address.new(url: _1.base_url, port: _1.port, root: _1.root, dir: _1.dir, env: _1.env.dup)] }
                 setup[:run].call(SetupWorld.new(name: environment.name, service: primary.name, root: primary.root, dir: primary.dir, tree: tree, url: primary.base_url, port: primary.port,
                                                 env: primary.env.dup, services: services))
               end
@@ -725,9 +725,11 @@ module Nukadoko
                     fix: missing_service_root_fix(missing.first, file))
       end
 
-      # One service as setup reads it, as the TypeScript engine's
-      # ProgramWorldService names it.
-      SetupService = Data.define(
+      # One service as setup and a step's `services` read it, its entry in
+      # the world's address book: where it answers, the directory its
+      # commands run in, its own directory, and its env, placeholders
+      # filled. The TypeScript engine names it ProgramService.
+      Address = Data.define(
         :url, #: String?
         :port, #: Integer?
         :root, #: String
@@ -749,7 +751,7 @@ module Nukadoko
         :url, #: String?
         :port, #: Integer?
         :env, #: Hash[String, String]
-        :services, #: Hash[String, SetupService]
+        :services, #: Hash[String, Address]
       )
 
       # Why a world did not start, in the TypeScript engine's words.
@@ -1105,6 +1107,23 @@ module Nukadoko
       # The service the steps reach.
       #: () -> Service
       def primary_service = services.find { _1.name == primary } || raise("no service #{primary} in the world")
+
+      # Each service with a URL as a step's trace reaches it, in the
+      # program's order: a request to a stamped one gets the step's
+      # traceparent. A service with `external: true` is a third party's,
+      # which nukadoko sends no header it did not expect.
+      #: () -> Array[Hash[Symbol, untyped]]
+      def trace_origins = services.select(&:base_url).map { { url: _1.base_url.to_s, service: _1.name, stamped: _1.code[:kind] != "external" } }
+
+      # Each service with a URL by name: the reader of its log, or nil for
+      # one at a `url`, whose log nukadoko does not read.
+      #: () -> Hash[String, Trace::Log?]
+      def program_logs
+        services.select(&:base_url).to_h do |service|
+          path = service.pid && service.log_path
+          [service.name, path ? Trace::Log.new(path, trace_prefix, service.name) : nil]
+        end
+      end
 
       # Every service's process group gets SIGTERM at once, and the stop
       # waits for each.
