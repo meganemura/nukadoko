@@ -175,7 +175,7 @@ end
 ## Context
 
 `run` と `observe` のキーワード引数が、step の必要とする fixture です。
-名前は `page`、`context`、`page_as`、`request`、`env`、`require_env`、`base_url`、`scratch`、`section`、`poll`、`evidence`、`result_of`、`call` です。
+名前は `page`、`context`、`page_as`、`request`、`env`、`require_env`、`base_url`、`services`、`scratch`、`section`、`poll`、`evidence`、`result_of`、`call` です。
 `baseURL`、`requireEnv`、`pageAs`、`resultOf` と TypeScript の名前で書いても、同じ fixture に届きます。
 `nuka check` は本体を呼ばずに `Method#parameters` でこれを読みます([spec](../spec.ja.md#context-api) の「Context API」)。
 `scratch.dir` は新しいディレクトリで、scenario が終わると消えます。

@@ -519,6 +519,12 @@ fixture の名前:
   tree にプログラムが無いとき、またはその world に `serve` も `url` も無いときは `undefined` です。
   絶対 URL だけを使うスイートでは、これは正当な状態です。
   エラー状態ではありません。
+- `services`: world のプログラムの各サービスを名前で引けるもので、それぞれ `url`、`port`、`root`、`dir`、`env` を持ちます(「テスト対象のプログラム」の「サービス」を参照)。
+  primary のサービス以外に届く step のためのもので、`services.billing.url` のように使います。
+  URL の無いサービスは `url` と `port` が undefined です。
+  プログラムが書いていない名前は `UnknownServiceError` を投げ、プログラムが書いているサービスを名指します。
+  `undefined` として読まれ、host の無い request で後から失敗することはありません。
+  値は world のどの scenario でも同じです。
 - `resultOf(stepModule)`: 現在の scenario で、その step が直近に成功した実行のバリデーション済み result を返します。
   `nuka do` の下、またはその step がまだ成功していない場合は `undefined` を返します。
   これは scenario 経路のデータチャネルです。
@@ -592,7 +598,7 @@ fixture の名前:
   step が一方のメソッドを必要とする頻度は、もう一方を必要とする頻度とほぼ同じです。
   パス区切りを含む `name` は拒否されます。
   `.`、`..`、空文字列のいずれかと等しい `name` も拒否されます。
-  `record.json`、`final.png`、`trace.zip`、`http.jsonl`、`program-log.txt`、`program-log-late.txt`、`events.jsonl`、`events-late.jsonl`、`events-read.jsonl`、`mcp.jsonl` と等しい `name` も拒否されます。
+  `record.json`、`final.png`、`trace.zip`、`http.jsonl`、`program-log.<service>.txt`、`program-log-late.<service>.txt`、`events.jsonl`、`events-late.jsonl`、`events-read.jsonl`、`mcp.jsonl` と等しい `name` も拒否されます。
   claim step の `judged_view` が入るディレクトリの名前 `judged` も拒否されます。
   `nuka do` では、record の隣にある world の directory の名前 `world` も拒否されます。
   `process-<n>.stdout.txt`、`process-<n>.stderr.txt`、`process-<n>.stdin.txt`、`process-<n>.json` という形の `name` も拒否されます。
@@ -703,7 +709,7 @@ nukadoko は現在この shadowing 自体を検出しないため、上の説明
 ### Fixtures
 
 「Context API」の fixture bag は閉じています。
-含まれるのは、`page`、`context`、`pageAs`、`request`、`env`、`requireEnv`、`baseURL`、`resultOf`、`call`、`section`、`poll`、`evidence`、`scratch`だけです。
+含まれるのは、`page`、`context`、`pageAs`、`request`、`env`、`requireEnv`、`baseURL`、`services`、`resultOf`、`call`、`section`、`poll`、`evidence`、`scratch`だけです。
 `page`、`context`、`request` は Playwright 自身のオブジェクトで、`pageAs` はそれを返し、`playwright` はこのパッケージの optional な peer dependency です。
 プロジェクトがそれをインストールするのは、step か fixture がこの 4 つのどれかを使うときだけです。
 パッケージが読み込まれるのはそのどれかが初めて構築されるときで、コマンドの開始時ではないので、`nuka init`、`nuka check`、そうした step の無い run はそれ無しで動きます。
@@ -798,7 +804,7 @@ declare module "nukadoko" {
 fixture は step と同じ方法で第一引数を分割代入します。
 `check` は fixture を呼ばずに、ソーステキストから fixture の依存名を読みます。
 step の依存も同じ方法で読みます。
-fixture は builtin の依存として `page`、`context`、`pageAs`、`request`、`env`、`requireEnv`、`baseURL` を名指せます。
+fixture は builtin の依存として `page`、`context`、`pageAs`、`request`、`env`、`requireEnv`、`baseURL`、`services` を名指せます。
 scenario fixture は、加えて `resultOf`、`section`、`poll`、`evidence`、`scratch` を名指せます。
 これらは、その fixture を構築させた step の記録に載り、step の境界が開いている必要はありません。
 `call` はこれらに含まれません。
@@ -845,7 +851,7 @@ worker はプロセスであるため、`worker` スコープは存在しませ�
 `nuka do` では、1 回の実行に両方の完全な寿命が含まれます。
 したがって、このコマンドでは `process` fixture は `scenario` fixture と同じように動きます。
 
-`process` fixture が依存できるのは、別の `process` fixture と、`env`、`requireEnv`、`baseURL` の 3 つの builtin だけです。
+`process` fixture が依存できるのは、別の `process` fixture と、`env`、`requireEnv`、`baseURL`、`services` の 4 つの builtin だけです。
 これらの builtin の値は scenario context に依存しません。
 `fixture-scope-violation` は、`page`、`context`、`pageAs`、`request`、`resultOf`、`call`、`section`、`poll`、`evidence`、`scratch`、`scenario` fixture への依存を拒否します。
 `call` への依存は `process` fixture に限らず、すべての fixture で拒否されます。
@@ -2755,6 +2761,8 @@ run の前の検査は、どの build よりも先に head の step ファイル
 | `setup` | `(world) => unknown`。`serve` が答えたあと、最初の scenario の前に world ごとに 1 回実行し、データを用意したりフラグを切り替えたりする。`world` は `{ name, root, dir, signal, url, port, env }`(専用の持ち時間を与えるには `{ run, timeout_ms }`、下記) |
 | `environments` | 上のどのフィールドも上書きする名前付きの設定。加えて `policy`、`envFiles`、`version`、`conditions`(下記) |
 | `defaultEnvironments` | `--env` の無い run が起動する environment をこの順に並べたもの。`environments` の名前か `default`(下記) |
+| `services` | プログラムのサービスを名前で並べたもの。それぞれが自分の `build`、`prepare`、`serve` か `url`、`env`、`lists` と、`root`、`external` を持つ(「サービス」を参照) |
+| `primary` | step が届くサービス。`services` が 2 つ以上を名指すときは必須(「サービス」を参照) |
 
 `serve` と `url` はプログラムに届く 2 つの方法なので、両方を書くと拒否されます。
 どちらも無いプログラムも有効です。
@@ -2781,6 +2789,122 @@ Windows では、`npm` のような裸のプログラム名は `PATH` と `PATHE
 `nuka check` も含みます。
 以前のリリースのプログラムのファイル(`nukadoko.program.ts`、`nukadoko.program.mts`、`nukadoko.program.rb`)がプロジェクトのルートにあると、`program-file-moved` で拒否します。
 そのファイルが書くプログラムを、何も言わずに起動しないままにしないためです。
+
+### サービス
+
+2 つ以上のサービスを動かすプログラムは、それぞれを `services` の下に名前で書き、`primary` で step が届くサービスを名指します。
+サービスは、1 つのプログラムが自分のコードのために持つフィールド(`build`、`prepare`、`serve` か `url`、`env`、`lists`)と、コードのあるディレクトリ `root` を持ちます。
+`root` はプロジェクトのルートからの相対パスか、絶対パスです。
+`setup`、`environments`、`defaultEnvironments` は上の段にとどまり、上の段の `env` はどのサービスにも、サービス自身の `env` の下で届きます。
+`services` を書かないプログラムは、`main` という名前のサービス 1 つです。
+1 つのプログラムは、これまでどおりに読まれます。
+
+```ruby
+# nukadoko.config.rb
+Nukadoko.config(
+  program: lambda {
+    {
+      primary: "shop",
+      services: {
+        shop: {
+          root: "../shop",
+          build: ["npm ci"],
+          serve: { command: "npm start", ready: "/health" },
+          env: { PORT: "{port}", BILLING_URL: "{service.billing.url}" }
+        },
+        billing: {
+          serve: { command: "bin/rails server -p {port}", ready: "/up" },
+          env: { RAILS_ENV: "test", SHOP_URL: "{service.shop.url}" }
+        },
+        crm: { external: true, url: "https://sandbox.crm.example" }
+      },
+      environments: {
+        local: {},
+        staging: {
+          services: {
+            shop: { url: "https://shop.staging.acme.example" },
+            billing: { url: "https://billing.staging.acme.example" }
+          }
+        }
+      },
+      defaultEnvironments: ["local"]
+    }
+  },
+)
+```
+
+```ts
+// nukadoko.config.ts
+import { defineConfig } from "nukadoko";
+
+export default defineConfig({
+  program: () => ({
+    primary: "shop",
+    services: {
+      shop: {
+        root: "../shop",
+        build: ["npm ci"],
+        serve: { command: "npm start", ready: "/health" },
+        env: { PORT: "{port}", BILLING_URL: "{service.billing.url}" },
+      },
+      billing: {
+        serve: { command: "bin/rails server -p {port}", ready: "/up" },
+        env: { RAILS_ENV: "test", SHOP_URL: "{service.shop.url}" },
+      },
+      crm: { external: true, url: "https://sandbox.crm.example" },
+    },
+    environments: {
+      local: {},
+      staging: {
+        services: {
+          shop: { url: "https://shop.staging.acme.example" },
+          billing: { url: "https://billing.staging.acme.example" },
+        },
+      },
+    },
+    defaultEnvironments: ["local"],
+  }),
+});
+```
+
+この例では、`nuka run` はリポジトリの隣にあるクローンで shop を build し、互いに届く shop と billing を起動して、shop に対して scenario を走らせます。
+`nuka run --env staging` は同じ scenario と同じ step を、デプロイ済みの 2 つのサービスに対して走らせ、何も起動しません。
+
+- `primary` は、`services` が 2 つ以上を名指すときに必須で、そのどれかを名指します。
+  step の `page`、`context`、`pageAs`、`request`、`baseURL` はその URL を使い、`setup` もそのサービスに対して実行します。
+  step はほかのサービスに、`services` fixture から名前で届きます(「Context API」を参照)。
+- サービスの名前は、英小文字、数字、`_`、`-` です。
+- どのサービスもコマンドを実行する前に、全サービスのポートと URL が決まります。
+  そのため `{service.<名前>.url}` と `{service.<名前>.port}` で、`env` と `prepare`、`serve`、`lists` のコマンドの中からほかのサービスのものを名指せます(「プレースホルダー」を参照)。
+- サービスの `build` と `prepare` のコマンドは、`services` に並べた順に、サービスを 1 つずつ実行します。
+  そのあと、すべての `serve` を同時に起動し、それぞれが自分の `ready` を待ちます。
+  最初に失敗したものが world を止め、残りも一緒に止まります。
+- 各サービスは、自分の状態とログを自分のディレクトリ `worlds/<environment>/<サービス>/` に置きます。
+  これがそのサービスの `{dir}` で、`program.log` もそこにあります。
+- 起動しなかった world は、どのサービスが起動を止めたかを言います。
+  `program-start-failed` のメッセージは `service <名前>:` で始まり、そのサービスのログの最後の行で終わります。
+  `run.json` の world のエントリと、そのサービスのエントリは、同じ理由を `error` に持ちます。
+- environment は、サービスのフィールドを自分の `services` の下に名前で書き、上の段のものの上に重ねます(「Environment」を参照)。
+  1 つのプログラムは、これまでどおりフィールドを上の段に書きます。
+
+`nuka run --base` がサービスをどう build するかは、サービスのコードがどこにあるかで決まり、それを `root` が言います:
+
+| `code` | いつ | `--base` では |
+| --- | --- | --- |
+| `tree` | `root` がリポジトリの中にあるか、書いていない(プロジェクトのルート) | base の tree の同じ場所から build し直す |
+| `checkout` | `root` がリポジトリの外にある。たとえば隣に置いた別サービスのクローン | head の world でも base の world でも同じディレクトリで、build は 1 run に 1 回 |
+| `external` | `external: true` | nukadoko はそのコードを知らないので、同じ `url` に届く |
+
+サービスの `root` は、どの tree でも head のプロジェクトから読みます。
+そのため `../shop` は、head の world でも base の world でも同じクローンを指します。
+`external: true` のサービスは `url` を書き、nukadoko が実行するものは書きません。
+`root`、`build`、`prepare`、`serve`、`env`、`lists` は `config-invalid` で拒否します。
+外部のサービスへの request には `traceparent` を付けません(「trace context とプログラムのログ」を参照)。
+
+ディレクトリを指さない `root` は、`nuka check` のエラー `program-service-root-missing` です。
+`nuka run` と `nuka do` は、`--no-check` でも、何かを build する前に同じコードで拒否します。
+そのため、別サービスのクローンを用意し忘れた CI の run は、存在しないディレクトリで失敗した build ではなく、この名前で止まります。
+サービスに `url` で届く environment には、クローンは要りません。
 
 ### serve
 
@@ -2914,19 +3038,24 @@ world はそれを待たずに失敗し、`program.log` は、関数が持ち時
 
 | プレースホルダー | 値 |
 | --- | --- |
-| `{port}` | world のポート。nukadoko が `serve` に与えたポート、または `url` のポート(書かれたもの、無ければスキームのもの。`https:` は 443、`http:` は 80) |
-| `{url}` | world の URL。`http://localhost:{port}`、またはファイルが名指す `url` |
-| `{dir}` | world のディレクトリ `.nukadoko/runs/<run_id>/worlds/<environment>/` の絶対パス |
-| `{root}` | プログラムを build する tree のルートの絶対パス |
+| `{port}` | サービスのポート。nukadoko が `serve` に与えたポート、または `url` のポート(書かれたもの、無ければスキームのもの。`https:` は 443、`http:` は 80) |
+| `{url}` | サービスの URL。`http://localhost:{port}`、またはファイルが名指す `url` |
+| `{service.<name>.url}`、`{service.<name>.port}` | 同じ world のサービス `<name>` の URL とポート(「サービス」を参照) |
+| `{dir}` | サービスのディレクトリ `.nukadoko/runs/<run_id>/worlds/<environment>/<service>/` の絶対パス |
+| `{root}` | サービスのコマンドを実行するディレクトリの絶対パス。プログラムを build する tree の中の、そのサービスの `root`。書いていなければ tree のルート |
 | `{world}` | world の名前。それが実行する environment |
 | `{token}` | その world のために作った 32 文字のランダムな 16 進数 |
 | `{events}` | nukadoko が serve する world が、そのプログラムの実行イベントのために受け取る空のファイルの絶対パス。run ディレクトリの外にあります(「実行イベント」を参照) |
 | `{condition.<name>}` | world の environment が `conditions` でその condition に宣言する値のテキスト。`true`、`false`、または文字列 |
 
+各サービスは自分のフィールドを自分の値で埋めます。
+そのため billing の `env` の `{port}` は billing のポートで、billing が shop の URL を名指すには `{service.shop.url}` と書きます。
 `build` は tree ごとに 1 回、どの world よりも前に実行するので、`build` のコマンドが名指せるのは `{root}` だけです。
 `lists` のコマンドは nukadoko が起動する world でだけ実行します。
 その world は、environment が宣言しない `{condition.<name>}` のほかは、すべての値を持ちます。
 URL を持つ world はどれもポートを持つので、`serve` を `url` に替える environment も、トップレベルの `PORT: "{port}"` をそのまま使えます。
+プログラムが書いていないサービスや、URL の無いサービスを名指す `{service.<name>.url}` と `.port` も同じように拒否され、サービスが値を持たないプレースホルダーも拒否されます。
+外部のサービスは何も埋めないので、確かめません。
 world が値を持たないプレースホルダーは、何かを実行する前に名前を挙げて拒否されます。
 `serve` も `url` も無い world の `{port}` や `{url}`、nukadoko が serve しない world の `{events}`、そして environment がその condition を宣言しない world の `{condition.<name>}` です。
 default の world は condition を 1 つも宣言しないので、これに含まれます。
@@ -2993,7 +3122,7 @@ pass のすべての scenario は同じプログラムに届くので、ある s
   world のディレクトリは、step record のディレクトリの中の `world/` です。
 - world が起動しなかったとき、run は上のメッセージとともに `program-start-failed` を報告し、その environment ではどの scenario も、BeforeAll と AfterAll のどの hook も実行せず、1 で終わります。
   `nuka do` は同じ所見を報告し、1 で終わり、`record.json` を書きません。
-  record のディレクトリには world の `program.log` が残ります。
+  record のディレクトリには、各サービスの `program.log` が `world/<サービス>/` の下に残ります。
 - world の起動中にシグナル(SIGINT、SIGTERM、SIGHUP)が来ると、起動はすぐに止まります。
   `nuka run` と `nuka do` はシグナルの処理を通って終了し、その処理がまだ動いているプログラムをすべて kill します。
   そのため、まだ答えていないサーバが残されることはありません。
@@ -3008,10 +3137,20 @@ pass のすべての scenario は同じプログラムに届くので、ある s
 world default: build started: npm run build
 world default: prepare started: node dist/migrate.js
 world default: serve started: node dist/server.js, waiting for http://localhost:41873/
-world default: build 2.1s, prepare 0.4s, serve 1.9s, http://localhost:41873  (log .nukadoko/runs/run-20261024-101500-a1b2/worlds/default/program.log)
+world default: build 2.1s, prepare 0.4s, serve 1.9s, http://localhost:41873  (log .nukadoko/runs/run-20261024-101500-a1b2/worlds/default/main/program.log)
+```
+
+サービスが 2 つ以上の world では、各段階の行がサービスを名指し、最後の行が各サービスの URL と world のディレクトリを名指します:
+
+```text
+world default: shop: build started: npm ci
+world default: shop: serve started: npm start, waiting for http://localhost:41874/health
+world default: billing: serve started: bin/rails server -p 41875, waiting for http://localhost:41875/up
+world default: shop http://localhost:41874, billing http://localhost:41875  (.nukadoko/runs/run-20261024-101500-a1b2/worlds/default)
 ```
 
 `setup` と `url` の関数が `console` を通して、または stdout や stderr へ直接出力したものは、stderr と `program.log` に行きます。
+`setup` の出力は primary のサービスの `program.log` に、`url` の関数の出力はそのサービス自身の `program.log` に行きます。
 `setup` の出力は `# setup` の行のあとに続きます。
 これらの関数は nukadoko 自身のプロセスで動き、何もしなければ出力が redact されないまま端末に書かれるので、これらの行はどれも先に redact されます。
 `{token}` も含みます。
@@ -3019,12 +3158,13 @@ world default: build 2.1s, prepare 0.4s, serve 1.9s, http://localhost:41873  (lo
 step、同時に起動している別の world、nukadoko 自身は、いつもの場所に出力します。
 関数が終わるか見捨てられたあとに、その処理がまだ出力するものは、書かれた先へ同じように redact されて行き、`program.log` には決して行きません。
 
-world の URL は `page`、`context`、`pageAs`、`request` の base URL であり、`baseURL` fixture です。
+world の URL は primary のサービスの URL です。
+それが `page`、`context`、`pageAs`、`request` の base URL であり、`baseURL` fixture です。
 `run.json` の `environments[].base_url` がそれを名指します。
 
-`program.log` は、world のすべてのコマンドが出力したもの(stdout と stderr)を持ち、各行は書かれるときに redact されます。
+各サービスの `program.log` は、そのサービスのすべてのコマンドが出力したもの(stdout と stderr)を持ち、各行は書かれるときに redact されます。
 各コマンドの前には `$ <command>` の行があります。
-同じ tree のより前の world ですでに実行した `build` は、その world を名指す 1 行を書きます。
+同じディレクトリで run のより前の world がすでに実行した `build` は、その world を名指す 1 行を書きます。
 
 `run.json` は、run が起動した順に、すべての world を `worlds` で名指します:
 
@@ -3033,40 +3173,69 @@ world の URL は `page`、`context`、`pageAs`、`request` の base URL であ�
   {
     "name": "default",
     "tree": "head",
+    "primary": "main",
     "url": "http://localhost:41873",
-    "commands": [
-      { "phase": "build", "argv": ["npm", "run", "build"] },
-      { "phase": "prepare", "argv": ["node", "dist/migrate.js"] },
-      { "phase": "serve", "argv": ["node", "dist/server.js"] }
-    ],
-    "timings": { "build_ms": 2104, "prepare_ms": 412, "serve_ms": 1893, "stop_ms": 37 },
-    "log": "worlds/default/program.log",
     "error": null,
-    "program_log": { "stamped": 12, "lines": 31, "late": 2, "tagged": 33 },
-    "events": { "file": "worlds/default/events.jsonl", "lines": 140, "owned": 131, "late": 1, "unowned": 9, "unreadable": 0, "undefined_kinds": {} }
+    "timings": { "setup_ms": 120, "stop_ms": 37 },
+    "services": [
+      {
+        "name": "main",
+        "code": "tree",
+        "root": ".",
+        "url": "http://localhost:41873",
+        "commands": [
+          { "phase": "build", "argv": ["npm", "run", "build"] },
+          { "phase": "prepare", "argv": ["node", "dist/migrate.js"] },
+          { "phase": "serve", "argv": ["node", "dist/server.js"] }
+        ],
+        "timings": { "build_ms": 2104, "prepare_ms": 412, "serve_ms": 1893 },
+        "log": "worlds/default/main/program.log",
+        "error": null,
+        "program_log": { "stamped": 12, "lines": 31, "late": 2, "tagged": 33 },
+        "events": { "file": "worlds/default/main/events.jsonl", "lines": 140, "owned": 131, "late": 1, "unowned": 9, "unreadable": 0, "undefined_kinds": {} }
+      }
+    ]
   }
 ]
 ```
 
 - `tree` はプログラムを build した tree で、run を始めた tree を表す `head`、または `--base` のもとでは `base` か `old` です(「断定」を参照)。
   基点にプログラムが無く、head のものから build して起動した base の world は `program_from_head: true` を持ちます。
-- `commands` は world が実行したものを、プレースホルダーを埋め、redact して並べます。
-  `build` は、それを実行した最初の world に現れます。
-- `timings` は、実行した段階ごとにキーを持ちます。
-  `build_ms`、`prepare_ms`、`serve_ms`、`setup_ms`、`lists_ms`、`stop_ms` です。
-- `log` は run ディレクトリからの相対パスで、world が何のコマンドも実行しなかったときは `null` です。
+- `primary` は step が届いたサービスを名指し、`url` はその URL です。
 - `error` はプログラムが起動しなかった理由で、起動したときは `null` です。
-- `program_log` は、world が止まるときに数えます(「trace context とプログラムのログ」を参照)。
-  `stamped` は step たちが `traceparent` を付けて world へ送ったリクエストの数です。
-  `lines` は step の切り出しに入った行の数です。
-  `late` は、step の trace id を持ち、その record を書いたあとに届いた行の数です。
-  `tagged` は、hook の分も含めて、world の trace id を持つログの行すべての数です。
-  `url` の world では `null` で、URL の無い world と起動しなかった world には現れません。
-- `events` は、world が止まるときに `{events}` が名指すファイルを数えます(「実行イベント」を参照)。
-  すべての行、step の trace id を持つ行、そのうち step の record のあとに届いた行、それを持たない行、読めなかった行、そして形式が定めない種類の行を数えます。
-  `url` の world では `null` で、プログラムが `{events}` を名指さない world と起動しなかった world には現れません。
-- `lists` は、world が読んだ各一覧を種類ごとに持ちます。
-  それぞれ、持つ項目の数か、読まなかった理由です(「一覧」を参照)。
+  サービスが 2 つ以上の world では `service <name>:` で始まります。
+- `timings` は、world 全体の段階のうち実行したものごとにキーを持ちます。
+  `setup_ms` と `stop_ms` です。
+- `services` は、プログラムが書いた順に各サービスを並べます。
+  サービスが 1 つのプログラムでは `main` だけです(「サービス」を参照):
+  - `code` はコードのある場所で、`tree`、`checkout`、`external` のどれかです。
+    `root` はそのコマンドが動くディレクトリです。
+    `tree` では tree のルートからの相対パス(ルートなら `.`)、`checkout` ではプログラムが名指したとおりで、`external` には現れません。
+  - `checkout` は、world が起動したときにそのディレクトリがチェックアウトしていたコミット `commit` と、そのときリポジトリに未コミットの変更(追跡されていないファイルも含む)があったかどうか `dirty` も持ちます。
+    ディレクトリがどの git リポジトリにも無いか、まだコミットが無いときは、どちらも `null` です。
+    変更のあるチェックアウトは何も失敗させません。
+    run のサマリーは各チェックアウトを 1 行ずつ、短いコミットとともに名指し、変更があったときは `with uncommitted changes` を添えます。
+  - `url` はサービスが答えた場所で、URL の無いサービスでは `null` です。
+  - `commands` はサービスが実行したものを、プレースホルダーを埋め、redact して並べます。
+    `build` は、それを実行した最初の world に現れます。
+  - `timings` は、サービスの段階のうち実行したものごとにキーを持ちます。
+    `build_ms`、`prepare_ms`、`serve_ms`、`lists_ms` です。
+  - `log` は run ディレクトリからの相対パスで、サービスが何のコマンドも実行しなかったときは `null` です。
+  - `error` は、このサービスのせいで world が起動しなかった理由で、そうでないときは `null` です。
+  - `program_log` は、world が止まるときに数えます(「trace context とプログラムのログ」を参照)。
+    `stamped` は step たちが `traceparent` を付けてサービスへ送ったリクエストの数です。
+    `lines` は step の切り出しに入った行の数です。
+    `late` は、step の trace id を持ち、その record を書いたあとに届いた行の数です。
+    `tagged` は、hook の分も含めて、world の trace id を持つログの行すべての数です。
+    `url` のサービスでは `null` で、URL の無いサービスと起動しなかった world には現れません。
+  - `events` は、world が止まるときに `{events}` が名指すファイルを数えます(「実行イベント」を参照)。
+    すべての行、step の trace id を持つ行、そのうち step の record のあとに届いた行、それを持たない行、読めなかった行、そして形式が定めない種類の行を数えます。
+    `url` のサービスでは `null` で、`{events}` を名指さないサービスと起動しなかった world には現れません。
+    読むのは primary のサービスのファイルだけです。
+    step の `observed.events`、実行イベントについての claim、`path` は primary のサービスの行を読みます。
+    `{events}` を名指すほかのサービスは、書き込むファイルを受け取りますが、`events` のエントリを持ちません。
+  - `lists` は、サービスが読んだ各一覧を種類ごとに持ちます。
+    それぞれ、持つ項目の数か、読まなかった理由です(「一覧」を参照)。
 
 各 step record は、自分の world を `world_name` で名指します。
 `worlds` のエントリの `name` か、world が動かなかったときは `null` です。
@@ -3097,8 +3266,12 @@ environment が書いたフィールドはトップレベルのものを置き�
 そのため、変数を 1 つ変える environment が残りを繰り返す必要はありません。
 `serve` と `url` は 1 つの選択です。
 どちらかを書いた environment は、トップレベルのものを置き換えます。
-`build` と `prepare` はほかのフィールドと同じく引き継がれます。
-そのため、`url` を持ち実行するコマンドが無い environment は、`build: []` と `prepare: []` を書きます。
+`url` を書いた environment は、トップレベルの `build`、`prepare`、`root` をどれも引き継ぎません。
+それらはトップレベルが起動するコードのためのもので、`url` は nukadoko が起動しないコードに届くからです。
+そのため、配備されたサーバに対する run は何も build せず、そのコードの clone も要りません。
+そこでコマンドを実行したい environment は、自分の `build` か `prepare` を書きます。
+environment は、サービスのフィールドを自分の `services` の下に名前で書き、同じ規則がサービスごとに当てはまります。
+`staging: { services: { shop: { url: "https://shop.staging.acme.example" } } }` は、そこでは shop にその URL で届き、ほかのサービスはトップレベルが書いたとおりのままにします。
 `--env <name>` が environment を選びます。
 プログラムがトップレベルに `defaultEnvironments` を書いていれば、`--env` の無い run はそれが名指す environment をその順に走らせます。
 それぞれはファイルの environment か `default` で、定義していない名前、繰り返した名前、空のリストは、ファイルを読むときに拒否されます。
@@ -3171,6 +3344,8 @@ gem は `signal` を除く同じ項目を渡し、持ち時間を過ぎた関数
 そのセルも同じことを述べ、何も build しません。
 同じ environment の head の world が届いた URL を base にも返す関数は `tree` で分岐していないので、base の world はそのときも何も起動しません。
 そのセルは `` the url function returned head's URL for the base tree; branch on `tree` `` と述べます。
+これらは、コードが tree の中にあるサービスに当てはまります。
+チェックアウトのコードと外部のサービスのコードは head と基点で同じなので、その固定の `url` や head が届いた URL は base の world にも使えます(「サービス」を参照)。
 head では、何も返さない関数は world を `program-start-failed` で失敗させます。
 
 `url` は、ユーザーもパスワードも含まない `http:` か `https:` の URL です。
@@ -3183,7 +3358,7 @@ head では、何も返さない関数は world を `program-start-failed` で�
 そうした world は何も起動しないので、その `program.log` が持つのは、`url` の関数、`setup`、`prepare` のコマンドが出力したものだけで、プログラム自身のログは決して持ちません。
 nukadoko は自分が動かしていないプログラムのログを読めないからです。
 そのどれも何も出力しなかったとき、world の `log` は `null` です。
-そのリクエストはそれでも `traceparent` を運び、各 step の `observed.program_log` は `null` です(「trace context とプログラムのログ」を参照)。
+そのリクエストはそれでも `traceparent` を運び、各 step の `observed.program_log.services` の中のそのエントリは `null` です(「trace context とプログラムのログ」を参照)。
 実行イベントのファイルもありません。
 `{events}` は名前を挙げて拒否され、各 step の `observed.events` は `null` です(「実行イベント」を参照)。
 `env` はそれでも step に届き、`{token}` もそれでも作られます。
@@ -3210,8 +3385,11 @@ BeforeAll と AfterAll はどの scenario の外でも、どの step や hook �
   `observed.processes` のプロセスのエントリは、nukadoko が設定した値を `traceparent` として名指します。
 - `measureMcp` が包んだ transport を通して step が送る MCP の呼び出しは、その呼び出しのために作った span id で、step の trace context を `params._meta.traceparent` に入れて運びます。
   world への HTTP では、同じ値をヘッダとしても運びます(「MCP の呼び出し」を参照)。
-- 付くのは、world のオリジン、つまり URL のスキーム、ホスト、ポートへのリクエストだけです。
+- 付くのは、world のサービスのどれかのオリジン、つまりその URL のスキーム、ホスト、ポートへのリクエストだけです。
+  外部のサービスを除く world のどのサービスも数に入ります。
+  step が届くすべてのサービスを 1 つの trace が通るので、shop がヘッダごと billing へ渡したリクエストは、billing のログでもその step のものです。
   ほかのオリジンへのリクエストは CDN や決済事業者のような第三者のもので、予期しないヘッダはその振る舞いを変えうるからです。
+  外部のサービスにも付けないのは、そのためです(「サービス」を参照)。
   `localhost` の world では、同じポートの `localhost` の下の名前も world のものです。
   そうした名前はループバックアドレスに解決される(RFC 6761)ので、nukadoko がプログラムに与えたポートに届きます。
   プロジェクトは、scenario の人ごとの cookie を分けるために、そこで人ごとにホスト名を与えます。
@@ -3262,7 +3440,7 @@ world は単純な CORS リクエストにだけ答えます。
 代わりに nukadoko が使う DevTools Protocol の接続は、画像を 1 回だけ読み込み、クロスオリジンの fetch をプリフライトなしで送り、page の cookie を保ち、step 自身が足した route を動かしたままにしました。
 ヘッダを付けるリクエスト 1 つにつき 2 から 3 ms かかるので、画像、スクリプト、スタイルシートには付けません。
 
-nukadoko がプログラムを serve するとき、各 step record は、step の trace id を持つ `program.log` の行を受け取ります。
+nukadoko がプログラムを serve するとき、各 step record は、各サービスの `program.log` のうち step の trace id を持つ行を受け取ります。
 行は、ログのどこにいつ現れても、その行が持つ trace id の step のものです。
 行が持つ trace id は、world の 8 文字が 16 進数 32 文字を始める、行の中で最初の場所です(大文字と小文字は区別しません)。
 そのため、行は多くとも 1 つの step のものです。
@@ -3273,19 +3451,33 @@ redact は、world の trace id と、それを持つ `traceparent` の値を、
 nukadoko がそれらの id をランダムに作ったので secret を含まず、短い secret がたまたまその中に現れると、行が持つ id が変わってしまうからです。
 id に重なる secret の綴りも、id の外の部分は redact されます。
 そのため、行はプログラムが出力したときと同じ trace id で読まれます。
-行は redact されて step record の隣の `program-log.txt` に入り、`observed.program_log` がそれを数えます:
+各サービスの行は redact されて step record の隣の `program-log.<service>.txt` に入ります。
+サービスが 1 つのプログラムでは `program-log.main.txt` です。
+`observed.program_log` がそれらを数えます:
 
 ```json
-"program_log": { "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "lines": 33, "file": "program-log.txt", "stamped": 3 }
+"program_log": {
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "stamped": 3,
+  "services": {
+    "shop": { "lines": 33, "file": "program-log.shop.txt", "stamped": 3 },
+    "billing": { "lines": 4, "file": "program-log.billing.txt", "stamped": 0 },
+    "crm": null
+  }
+}
 ```
 
 - `trace_id` は step の trace id です。
   step が world へ送ったリクエストはどれもこれを運びます。
-- `lines` は、step の record を書いたときにそれを持っていた行の数で、無ければ 0 です。
-- `file` は、`lines` が 0 のとき `null` です。
-- `stamped` は、step が `traceparent` を付けて world へ送ったリクエストの数です。
-- `truncated: true` は、step の行が 16 MiB を超えたときに現れます。
-  そのときファイルはその大きさまでの行を持ち、`lines` はすべてを数えます。
+- `stamped` は、step が `traceparent` を付けて world へ送ったリクエストの、全サービスを合わせた数です。
+- `services` は、URL を持つすべてのサービスを名前で持ちます。
+  nukadoko が起動しないサービスはそのログを読めないので `null` で、それ以外はそのサービスの切り出しです:
+  - `lines` は、step の record を書いたときに trace id を持っていた行の数で、無ければ 0 です。
+    shop が渡したリクエストについて billing が書いた行は同じ trace id を持つので、billing の切り出しに入ります。
+  - `file` は、`lines` が 0 のとき `null` です。
+  - `stamped` は、step が `traceparent` を付けてこのサービスへ送ったリクエストの数です。
+  - `truncated: true` は、そのサービスの行が 16 MiB を超えたときに現れます。
+    そのときファイルはその大きさまでの行を持ち、`lines` はすべてを数えます。
 
 行は、step がレスポンスを読んだあとにログに届くことがあります。
 プログラムはその行を答えるころに書き、行はパイプを通って来るからです。
@@ -3294,6 +3486,7 @@ step が終わった時点と、自分の trace id を持つ最後の行のう�
 静かな時間を step の終わりから数えるので、答えるのに 30 ms より長くかかったリクエストでも、プログラムが答えるときに書いた行を待つ時間が残ります。
 リクエストに `traceparent` を付けた step は、どれも少なくともその 30 ms をかけます。
 待つのは全部で 300 ms までで、そのあと、それまでに step の trace id を持つ行から切り出しを書きます。
+各サービスのログはこのように同時に読むので、サービスが 2 つ以上の world が step を待たせる時間は、サービスが 1 つの world と変わりません。
 数えるのは step 自身の行だけなので、ほかの処理(hook やほかの worker のリクエスト、バックグラウンドのジョブ)が忙しくしているログでも、step が 300 ms すべてを待たされることはありません。
 `runCommand` のプロセスに、上で述べた trace context を渡した step も、同じように待ちます。
 クライアントが去ったリクエストの行は、プログラムがそれに気づいたときに書くので、プロセスが終わったあとになることがあるからです。
@@ -3304,8 +3497,8 @@ step の trace id を持ち、step の切り出しを書いたあとに届いた
 ボディをストリームしたあとにリクエストの最後の行を書くサーバや、リクエストが動かしたままにした仕事の行です。
 step の record は確定していて書き直しません。
 step が終わったあとに始まったリクエストと同じ規則です(「Records」を参照)。
-world が止まるとき、プログラムが止まったあとに、`program.log` 全体を 1 回読んでそうした行を見つけ、redact して step record の隣の `program-log-late.txt` に書きます。
-`run.json` の step は `"program_log_late": { "lines", "file" }` を持ち、16 MiB を超えたときは `"truncated": true` も持ちます。
+world が止まるとき、プログラムが止まったあとに、各サービスの `program.log` 全体を 1 回ずつ読んでそうした行を見つけ、redact して step record の隣の `program-log-late.<service>.txt` に書きます。
+`run.json` の step は、サービスごとの `program_log_late` を `"program_log_late": { "billing": { "lines", "file" } }` の形で持ち、16 MiB を超えたときは `"truncated": true` も持ちます。
 run サマリは、「What this run does not show」のその step の `after-record` の要素で、その行たちを一度名指します(「Records」を参照)。
 `nuka do` は同じファイルを書き、stderr の `program-log-late` の注記でそれを名指します。
 
@@ -3326,13 +3519,14 @@ step たちの行が 1 つも間に合わなかったときは、world がその
 Ruby と Python は、標準出力が端末でないときにそれをバッファし、ブロックごとに、あるいはプログラムが止まるときに書きます。
 
 ```text
-  - world default: 6 lines carrying a step's trace id arrived after that step ended (`program-log-late.txt`), and none in time, which is what a program that buffers its output on a pipe looks like; fix: if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python
+  - world default: 6 lines carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`), and none in time, which is what a program that buffers its output on a pipe looks like; fix: if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python
 ```
 
 自分の要素を持つのは head の step だけなので、基点の木や old の木の world は、遅れた行も自分の要素で数えます。
+サービスが 2 つ以上の world では、各サービスのログを別々に読むので、各要素は `world default, service billing:` のようにサービスも名指します。
 
-`url` の world には、nukadoko が読めるログがありません。
-各 step の `observed.program_log` は `null` で、`run.json` の world の `program_log` も `null` です。
+`url` のサービスには、nukadoko が読めるログがありません。
+各 step の `observed.program_log.services` の中のそのエントリは `null` で、`run.json` のそのサービスの `program_log` も `null` です。
 その要素はこう言います:
 
 ```text
@@ -5363,6 +5557,9 @@ features ディレクトリの外のコードはプログラムのもので、�
 依存も変えた変更では、基点を head の版で build します。
 リポジトリの中から `node_modules` にリンクされたワークスペースのパッケージは、head の写しを基点のコードとして走らせてしまうので、そのとき `--base` は base の world を作りません(後述)。
 プロジェクトの外の依存(Ruby の gem、システムのツール)はマシンのものです。
+コードがリポジトリの外のチェックアウトにあるサービスは、どの tree でも同じディレクトリです。
+その `build` は run ごとに 1 回、それを必要とする最初の world で走り、各 world はそれを自分のディレクトリと自分のポートで起動します。
+各 world のエントリの `commit` と `dirty`、そして run のサマリーの 1 行が、head の world と base の world のどちらもが走らせたコードを示します(「サービス」を参照)。
 tree の world のディレクトリは `worlds/<environment>@base` か `worlds/<environment>@old` で、`url` の関数はどの tree のために答えるのかを知ります(「テスト対象のプログラム」を参照)。
 tree の scenario は、`--concurrency` にかかわらず、その tree で始めた worker プロセスで走ります。
 各 worker は、`--no-check` でなければ、まず tree のファイルに `nuka check` を走らせます。
@@ -6412,7 +6609,7 @@ scenario record は独立したファイルではなく、その run の `run.js
   ディスク上に存在すると確認できたファイルだけが載るという、`evidence.http`/`evidence.trace` がすでに従っている「証跡は存在するファイルだけを指す」規則と同じです。
   `path()` で払い出したファイルが実際に書かれたかどうかは、harness が確認して決めるのであって、fixture 自身が呼び出しを覚えておいて決めるのではありません。
   パス区切りを含む、あるいは `.`/`..`/空文字列のいずれかと等しい `name` は、何も書き込む前に拒否され、黙って安全な形に書き換えられることはありません。
-  `record.json`、`final.png`、`trace.zip`、`http.jsonl`、`program-log.txt`、`program-log-late.txt`、`events.jsonl`、`events-late.jsonl`、`events-read.jsonl`、`mcp.jsonl`、`judged`(claim step の `judged_view` が入るディレクトリ)と等しい `name`、`nuka do` での `world` という `name`、有効な `pageAs` の名前についての `trace.<name>.zip` と `final.<name>.png` という形の `name`、そして `process-<n>.stdout.txt`、`process-<n>.stderr.txt`、`process-<n>.stdin.txt`、`process-<n>.json` という形の `name` も、同じように拒否されます(`ReservedEvidenceNameError`)。
+  `record.json`、`final.png`、`trace.zip`、`http.jsonl`、どのサービス名についても `program-log.<service>.txt` と `program-log-late.<service>.txt`、`events.jsonl`、`events-late.jsonl`、`events-read.jsonl`、`mcp.jsonl`、`judged`(claim step の `judged_view` が入るディレクトリ)と等しい `name`、`nuka do` での `world` という `name`、有効な `pageAs` の名前についての `trace.<name>.zip` と `final.<name>.png` という形の `name`、そして `process-<n>.stdout.txt`、`process-<n>.stderr.txt`、`process-<n>.stdin.txt`、`process-<n>.json` という形の `name` も、同じように拒否されます(`ReservedEvidenceNameError`)。
   大文字小文字だけが違う綴りも拒否されます。
   それらは harness がこの directory に自分で書くファイルです。
   100 件で上限を設け、`at` で並べ替えます。

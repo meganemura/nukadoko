@@ -114,7 +114,7 @@ the first. A name that differs only by case counts as the same name, so
 the second call is suffixed the same way (`Report.txt`, then
 `report-2.txt`) and the two do not share one path. A harness file name is
 refused with `ReservedEvidenceNameError`: `record.json`, `final.png`,
-`trace.zip`, `http.jsonl`, `program-log.txt`, `program-log-late.txt`,
+`trace.zip`, `http.jsonl`, `program-log.<service>.txt`, `program-log-late.<service>.txt`,
 `events.jsonl`, `events-late.jsonl`, `events-read.jsonl`, `mcp.jsonl`, `judged` (a
 claim step's `judged_view`), `world` under `nuka do`, and `process-<n>.stdout.txt`,
 `process-<n>.stderr.txt`, `process-<n>.stdin.txt`, and

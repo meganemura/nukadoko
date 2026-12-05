@@ -514,7 +514,7 @@
     {
       "en": ["slice (of the program's log)", "a step's slice"],
       "ja": "切り出し",
-      "note": "program.log のうち、ある step の span id(または trace id)を持つ行だけを集めたもの。step record の `observed.program_log` とファイル program-log.txt に対応する。動詞は 切り出す"
+      "note": "program.log のうち、ある step の span id(または trace id)を持つ行だけを集めたもの。step record の `observed.program_log` と、サービスごとのファイル program-log.<service>.txt に対応する。動詞は 切り出す"
     },
     {
       "en": ["stamp (a request)", "stamped"],
@@ -1061,6 +1061,26 @@
       "en": ["fold (a line into a finding)", "folded"],
       "ja": "まとめる / まとめられた",
       "note": "同じ持ち主に同じ state を必要とする後の line を、最初の state-missing にまとめること。1 つの fix がどちらも片づける"
+    },
+    {
+      "en": ["service (of a program)", "services"],
+      "ja": "サービス",
+      "note": "program の `services` が名前で並べる 1 つ。それぞれが build、prepare、serve か url、env、lists を持ち、world は全サービスを起動するか、届く URL を知る。サービスを書かない program は `main` という名前のサービス 1 つとして読む。フィールド名 `services` とサービス名はコードスパンで英語のまま"
+    },
+    {
+      "en": ["primary (service)", "the primary service"],
+      "ja": "primary のサービス",
+      "note": "program の `primary` が名指すサービス。ステップの `page`、`request`、`baseURL` がその URL を使う。`primary` はコードスパンで英語のまま"
+    },
+    {
+      "en": ["checkout (a service's code outside the repository)"],
+      "ja": "チェックアウト",
+      "note": "サービスの `root` がリポジトリの外を指すときのコードの置き場所で、run.json では `code: \"checkout\"`。どの tree の world でも同じディレクトリなので、`nuka run --base` でも作り直さず、build は 1 run で 1 回。git の checkout コマンドのことではない"
+    },
+    {
+      "en": ["external service", "external: true"],
+      "ja": "外部のサービス",
+      "note": "`external: true` を書いたサービス。nukadoko はそのコードを知らず、`url` で届くだけ。traceparent を付けず、run.json では `code: \"external\"`"
     }
   ],
   "keep_english": [

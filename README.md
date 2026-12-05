@@ -508,7 +508,7 @@ afterward. The result is a step record, not a pass/fail line.
   "status": "passed",
   "observed": {
     "processes": null, "http": 1, "files": null, "unmeasured": [],
-    "program_log": { "trace_id": "9c41d07e5b2a4f60b1e83d7c2a90f415", "lines": 1, "file": "program-log.txt", "stamped": 1 }
+    "program_log": { "trace_id": "9c41d07e5b2a4f60b1e83d7c2a90f415", "stamped": 1, "services": { "main": { "lines": 1, "file": "program-log.main.txt", "stamped": 1 } } }
   }
 }
 ```
@@ -526,8 +526,9 @@ line in the step record's `http.jsonl`, with its request body and
 response body), `files` (the files the step changed in a scratch
 directory or wrote through `node:fs`, with their content), `program_log`
 (when nukadoko starts the program, the lines of its log that carry the
-step's trace id: each request to it carries a `traceparent` the program
-can write into its lines; `null` for a program at a `url`), `events`
+step's trace id, by service: each request to it carries a `traceparent`
+the program can write into its lines; `null` for a service at a `url`),
+`events`
 (when the program names `{events}`, the program's own report of
 what it did inside the step, one line per statement, job, or call, in
 the format of [docs/execution-events.md](docs/execution-events.md)), and

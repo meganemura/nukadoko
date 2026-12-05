@@ -129,7 +129,7 @@ nuka do add-todo --args '{"title":"Buy milk"}'
   "status": "passed",
   "observed": {
     "processes": null, "http": 1, "files": null, "unmeasured": [],
-    "program_log": { "lines": 1, "file": "program-log.txt", "stamped": 1 }
+    "program_log": { "trace_id": "0d1e44a7c2b94f8a9e51d3b07f6a2c18", "stamped": 1, "services": { "main": { "lines": 1, "file": "program-log.main.txt", "stamped": 1 } } }
   }
 }
 ```
@@ -140,7 +140,7 @@ for space; the real step record on your terminal has them too.)
 `observed.http` counts the one request the step made, and the step record's
 `http.jsonl` holds it with its request body and response body.
 `observed.program_log` counts the app's own log line for that request, in
-`program-log.txt` beside the record: the app writes the request's
+`program-log.main.txt` beside the record: the app writes the request's
 `traceparent` at the start of each line, so nukadoko knows the line is this
 step's. Read `result`,
 decide the next call: that loop is what `nuka do` is for, and it's the same

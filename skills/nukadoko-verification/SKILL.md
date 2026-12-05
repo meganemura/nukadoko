@@ -199,9 +199,14 @@ file. When the scenario lives outside the product's repository, `--base`
 compares the scenario project's commits, not the product's, so showing
 both takes two checkouts: put the commit before the fix and the fix commit
 in separate worktrees and run the same scenario against each. The run's
-`commit` is then the scenario project's; bind the evidence to the product
-by returning the product's `git rev-parse HEAD` from the environment's
-`version` probe, which the summary shows as the target version.
+`commit` is then the scenario project's. A program whose service names the
+product's clone as its `root` binds the evidence to the product by itself:
+run.json and the summary name the commit that clone had checked out, and
+`with uncommitted changes` when it was dirty
+(`skills/nukadoko/references/program.md`, "Several services"). For a
+product the run reaches at a `url`, return the product's
+`git rev-parse HEAD` from the environment's `version` probe, which the
+summary shows as the target version.
 
 When the fix sits behind a switch the program reads (a flag, a setting),
 one run shows both sides instead: declare the switch in `conditions` on

@@ -100,7 +100,7 @@ Feature: items API
   `count-off`. `ITEM_COUNT` is `{condition.item_count}`, so the server
   reads the side its environment declares. The server starts each log line with
   the request's `traceparent`, so each step record holds the server's
-  lines for its own requests in `program-log.txt`.
+  lines for its own requests in `program-log.main.txt`.
 - `an-item-exists` (Given): POSTs a name and returns the `id` the API
   assigned and the `body` it answered.
 - `create-item` (When): `I POST this body to \/items`; sends the docstring

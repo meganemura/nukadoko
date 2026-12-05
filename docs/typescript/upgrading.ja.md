@@ -38,6 +38,37 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   たとえば 0.13.0、0.13.1、0.14.0 のプロジェクトは、「0.14.0 から 0.14.1 へ」から読み始めます。
   0.18.0、0.19.0、0.20.0 のプロジェクトは、「0.20.0 から 0.21.0 へ」から読み始めます。
 
+## 0.29.0 から 0.30.0 へ
+
+- **world のプログラムはサービスの並びになり、その記録も一緒に動きます。**
+  `services` を書かないプログラムは `main` という名前のサービス 1 つなので、config を変える必要はありません。
+  動くのは、そのサービスがしたことを記録が置く場所です:
+
+  - `run.json` の `worlds[]` は `name`、`tree`、`url`、`error` を保ち、`primary` を加え、`timings` には `setup_ms` と `stop_ms` だけを残します。
+    `commands`、`log`、`program_log`、`events`、`lists`、そして `build_ms`、`prepare_ms`、`serve_ms`、`lists_ms` の時間は `worlds[].services[]` に移り、そこでは `main` が唯一のエントリです。
+    `worlds[0].log` を読んでいたスクリプトは `worlds[0].services[0].log` を読みます。
+  - world のログは `worlds/<environment>/program.log` から `worlds/<environment>/main/program.log` に、実行イベントの写しは `worlds/<environment>/events.jsonl` から `worlds/<environment>/main/events.jsonl` に移り、`{dir}` は `worlds/<environment>/main/` を名指します。
+    `nuka do` は、ログを record の隣の `world/main/program.log` に置きます。
+  - step の `observed.program_log` は `{ trace_id, stamped, services: { main: { lines, file, stamped } } }` になり、record の隣の切り出しは `program-log.txt` ではなく `program-log.main.txt` になります。
+    遅れて届いた行は `program-log-late.main.txt` に入り、`run.json` の step は `program_log_late: { main: { lines, file } }` を持ちます。
+  - `url` の world は、`observed.program_log` を `null` ではなく `{ trace_id, stamped, services: { main: null } }` として記録します。
+    そのため、step が付けたリクエストの数もそこにあります。
+  - step は `program-log.txt` という名前の evidence を書けるようになります。
+    代わりに、どのサービス名についても、`program-log.<service>.txt` と `program-log-late.<service>.txt` という形の名前が `ReservedEvidenceNameError` で拒否されます。
+
+  これらのファイルをパスで開く読み手(`program.log` をアップロードする CI の手順や、`program-log.txt` を読むスクリプト)は、新しいパスを使います。
+- **`url` を書いた environment は、トップレベルの `build`、`prepare`、`root` を引き継がなくなります。**
+  それらはトップレベルが起動するコードのためのもので、`url` は nukadoko が起動しないコードに届くので、配備されたサーバに対する run は何も build しません。
+  それを止めるためにそうした environment が書いていた `build: []` と `prepare: []` は消してかまいません。
+  書いたままでも読めます。
+  トップレベルの `prepare` に頼っていた `url` の environment(たとえば配備されたサーバにデータを入れるもの)は、自分の `prepare` を書きます。
+  environment が自分の `services` の下で `url` に移したサービスも同じです。
+- 新しく加わったもので、することはありません。
+  プログラムは複数のサービス(`services`、`primary`、`root`、`external`)を名指し、`{service.<name>.url}` と `{service.<name>.port}` で互いに届き、step は `services` fixture でそれらを読みます。
+  `nuka check` は、`root` がディレクトリでないサービスについて `program-service-root-missing` を報告します。
+  コードがリポジトリの外のチェックアウトにあるサービスは、`nuka run --base` で head の world と base の world のために 1 回だけ build され、run はそれがチェックアウトしていたコミットを記録します。
+  docs/spec.ja.md の「サービス」を参照してください。
+
 ## 0.26.0 から 0.27.0 へ
 
 - **プログラムは config に移ります。**

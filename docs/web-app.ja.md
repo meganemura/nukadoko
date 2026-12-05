@@ -71,7 +71,7 @@ nukadoko は、プログラムが求めない変数を何も設定しません�
 
 ```text
 world default: serve started: node app/server.ts --port 37139, waiting for http://localhost:37139/todos
-world default: serve 0.1s, http://localhost:37139  (log .nukadoko/runs/run-20261203-235017-2z3j/worlds/default/program.log)
+world default: serve 0.1s, http://localhost:37139  (log .nukadoko/runs/run-20261203-235017-2z3j/worlds/default/main/program.log)
 ```
 
 `program.log` は、プログラムが出力したものを持ちます。
@@ -135,8 +135,9 @@ step record は `http.jsonl` を残します。
 {"method":"POST","url":"http://localhost:37139/todos","declared_url":"/todos","status":201,"duration_ms":5,"via":"request","traceparent":"00-1d8d9d3a57209c5506c4e9241e3497db-e7cefde795943ba6-01","traceparent_sent_to":["http://localhost:37139"],"request_body":{"text":"{\"title\":\"Walk the dog\"}","bytes":24},"response_body":{"text":"{\"id\":\"d6590efc-47bf-43ae-87da-c24b8beb7a4e\",\"title\":\"Walk the dog\",\"done\":false}","bytes":81}}
 ```
 
-step record は `program-log.txt` も残します。
+step record は `program-log.main.txt` も残します。
 これは `program.log` の行のうち、この step の trace id を持つ行です。
+`main` は、プログラムの 1 つだけのサービスの名前です。
 ここでは `[00-1d8d9d3a57209c5506c4e9241e3497db-e7cefde795943ba6-01] POST /todos` です。
 
 [`nuka scaffold`](commands.ja.md#nuka-scaffold) に `--request "<METHOD> <path>"` を付けると、リクエストを 1 つ送って `status` と `body` を返す step を、プロジェクトのエンジンの言語で書きます。
@@ -434,7 +435,7 @@ step は、コントローラが期待するものを送ります。
 bundle exec nuka run
 world default: prepare started: bin/rails db:prepare
 world default: serve started: bin/rails server -p 38195, waiting for http://localhost:38195/up
-world default: prepare 1.3s, serve 1.6s, http://localhost:38195  (log .nukadoko/runs/run-20261204-001418-pufs/worlds/default/program.log)
+world default: prepare 1.3s, serve 1.6s, http://localhost:38195  (log .nukadoko/runs/run-20261204-001418-pufs/worlds/default/main/program.log)
 scenario 1/1  features/todos.feature:3  an added todo is in the list
   step 1/2  passed  0.1s  a todo titled "Buy milk" is added
   step 2/2  passed  0.1s  the todo list includes "Buy milk"
@@ -443,6 +444,88 @@ scenario 1/1  features/todos.feature:3  an added todo is in the list
 test 環境では、Rails はリクエストのログを `program.log` ではなく `log/test.log` に書きます。
 `bin/rails server` に `-d` フラグを付けないでください。
 付けると、コマンドは `ready` が答える前に終了し、world は `program-start-failed` で失敗し、サーバは run のあともバックグラウンドに残ります。
+
+## 複数のサービス
+
+プログラムは、billing のサービスを呼ぶ shop のように、2 つ以上のサーバでもかまいません。
+`services` はそれぞれを、自分の `serve`、`env` などのフィールドと、コマンドが動くディレクトリ `root` とともに名指します。
+`primary` は、step が `page`、`request`、`baseURL` で届くサービスを名指します。
+どのポートもサービスが起動する前に決まるので、`{service.<name>.url}` はあるサービスにもう一方のアドレスを渡します:
+
+```ruby
+# nukadoko.config.rb
+Nukadoko.config(program: lambda {
+  {
+    primary: "shop",
+    services: {
+      shop: {
+        serve: { command: "node relay.mjs --port {port}", ready: "/whoami" },
+        env: { NAME: "shop", PEER_URL: "{service.billing.url}" }
+      },
+      billing: {
+        root: "billing",
+        serve: { command: "node ../relay.mjs --port {port}", ready: "/whoami" },
+        env: { NAME: "billing", PEER_URL: "{service.shop.url}" }
+      }
+    },
+    environments: {
+      local: {},
+      staging: { services: { shop: { url: "https://shop.staging.acme.example" }, billing: { url: "https://billing.staging.acme.example" } } }
+    },
+    defaultEnvironments: ["local"]
+  }
+})
+```
+
+```ts
+// nukadoko.config.ts
+import { defineConfig } from "nukadoko";
+
+export default defineConfig({
+  program: () => ({
+    primary: "shop",
+    services: {
+      shop: {
+        serve: { command: "node relay.mjs --port {port}", ready: "/whoami" },
+        env: { NAME: "shop", PEER_URL: "{service.billing.url}" },
+      },
+      billing: {
+        root: "billing",
+        serve: { command: "node ../relay.mjs --port {port}", ready: "/whoami" },
+        env: { NAME: "billing", PEER_URL: "{service.shop.url}" },
+      },
+    },
+    environments: {
+      local: {},
+      staging: { services: { shop: { url: "https://shop.staging.acme.example" }, billing: { url: "https://billing.staging.acme.example" } } },
+    },
+    defaultEnvironments: ["local"],
+  }),
+});
+```
+
+step は、primary 以外のサービスに `services` fixture を通して名前で届き、自分では URL を書きません:
+
+```ruby
+def run(request:, services:)
+  { name: request.get("#{services[:billing].url}/whoami").json["name"] }
+end
+```
+
+```ts
+async run({ request, services }) {
+  const response = await request.get(`${services.billing!.url}/whoami`);
+  return { name: ((await response.json()) as { name: string }).name };
+},
+```
+
+そのため、`nuka run` は両方のサービスを起動し、`nuka run --env staging` は同じ scenario と step を、何も起動せずに配備されたサービスに対して走らせます。
+各サービスは `worlds/<environment>/<service>/` の下に自分の `program.log` を持ちます。
+各 step record は、それぞれのうち自分の trace id を持つ行を `program-log.<service>.txt` に残します。
+shop が `traceparent` ごと billing へ渡したリクエストは、billing のログでもその step のものです。
+隣に置いた clone を指す `../billing` のように、リポジトリの外の `root` はチェックアウトです。
+`nuka run --base` はそれを head の world と base の world のために 1 回だけ build し、run のサマリーはそれが持っていたコミットを名指します。
+[spec](spec.ja.md#サービス) の「サービス」に、すべての規則があります。
 
 ## 次に読むもの
 

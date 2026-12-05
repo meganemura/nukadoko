@@ -26,9 +26,65 @@ Each release's notes come from the section below whose heading starts with `## [
   scenario time is noise and gets no note, and a note never changes the
   exit code. It is in run.json's findings, in the summary, and in the text
   at the end of the run. The same as the TypeScript engine.
+- A program can start several services in one world. `services:` names
+  each one, with its own `build`, `prepare`, `serve` or `url`, `env`,
+  `lists`, and `root`, the directory its commands run in: a path under the
+  project, or one outside it, such as another repository's checkout beside
+  it. `external: true` names a service nukadoko only reaches at its `url`,
+  and `primary:` names the service the steps reach. Every port is chosen
+  before any service starts, so `{service.<name>.url}` and
+  `{service.<name>.port}` hand one service another's address, and the
+  `services` fixture gives a step each service by name
+  (`services[:billing].url`, with `port`, `root`, `dir`, and `env`); a
+  name the program does not write raises `Nukadoko::UnknownServiceError`,
+  a `KeyError` that names the ones it does. Every request a step sends to
+  a service that is not external carries the step's `traceparent`, so one
+  trace runs through every service the step reaches, and each service's
+  log is sliced into `program-log.<service>.txt` beside the step record.
+  An environment moves services to URLs under its own `services:`, so one
+  set of scenarios and steps runs against local services and against
+  deployed ones alike. A program that writes no `services` is one service
+  named `main`. The same as the TypeScript engine.
+- `nuka check`, `nuka run`, and `nuka do` report
+  `program-service-root-missing` for a service whose `root` is no
+  directory, before anything builds.
+- Under `nuka run --base`, a service whose code is a checkout outside the
+  repository is the same directory for head's world and the base's, so
+  its `build` runs once a run, and each world starts it in a directory and
+  on a port of its own. run.json names the commit the checkout had and
+  whether it held an uncommitted change, and the run summary names each
+  checkout on a line of its own. A dirty checkout fails nothing.
 
 ### Changed
 
+- Breaking: run.json's world entry holds its services, the same as the
+  TypeScript engine's. `worlds[]` keeps `name`, `tree`, `url`, and
+  `error`, gains `primary`, and keeps the `setup_ms` and `stop_ms`
+  timings; `commands`, `log`, `program_log`, `events`, `lists`, and the
+  other timings move to `worlds[].services[]`, where a program of one
+  service has the one entry `main`. To upgrade, read
+  `worlds[0].services[0].log` where you read `worlds[0].log`. The world's
+  log moves from `worlds/<environment>/program.log` to
+  `worlds/<environment>/main/program.log`, its events copy to
+  `worlds/<environment>/main/events.jsonl`, and `{dir}` names
+  `worlds/<environment>/main/`; `nuka do` keeps the log at
+  `world/main/program.log`. A step's `observed.program_log` is
+  `{ trace_id, stamped, services: { main: { lines, file, stamped } } }`,
+  its slice is in `program-log.main.txt` rather than `program-log.txt`,
+  its late lines in `program-log-late.main.txt`, and run.json's
+  `program_log_late` is keyed by service. A world at a `url` records
+  `observed.program_log` with `services: { main: null }` where it was
+  `nil`. A CI step or a script that opens these files by path takes the
+  new path. A step may now attach evidence named `program-log.txt`, and a
+  name of the shape `program-log.<service>.txt` or
+  `program-log-late.<service>.txt` is refused instead.
+- Breaking: an environment that writes `url` no longer takes the top
+  level's `build`, `prepare`, or `root`. They are for the code the top
+  level starts, and a `url` reaches code nukadoko does not start, so an
+  environment at a deployed server had to write `build: []` and
+  `prepare: []`. To upgrade, those two can go; an environment at a `url`
+  that counted on the top level's `prepare`, to seed the deployed server
+  for one, writes its own.
 - The JSON Schema `nuka describe` and `nuka steps --json` print for a
   `null: true` field is a type list, `"type": ["string", "null"]`, written
   after the field's `default` and `description`, when the field has no

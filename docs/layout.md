@@ -293,14 +293,14 @@ The TypeScript project, after the same three commands, has the same files, with 
 ```text
 .nukadoko/do/step-20261203-230708-b08b/record.json
 .nukadoko/do/step-20261203-230708-b08b/process-1.stdout.txt
-.nukadoko/do/step-20261203-230708-b08b/world/program.log
+.nukadoko/do/step-20261203-230708-b08b/world/main/program.log
 .nukadoko/export/allure-results/
 .nukadoko/runs/run-20261203-230707-urk6/exports
 .nukadoko/runs/run-20261203-230707-urk6/run.json
 .nukadoko/runs/run-20261203-230707-urk6/sources.json
 .nukadoko/runs/run-20261203-230707-urk6/summary.md
 .nukadoko/runs/run-20261203-230707-urk6/steps/step-20261203-230707-b621/
-.nukadoko/runs/run-20261203-230707-urk6/worlds/default/program.log
+.nukadoko/runs/run-20261203-230707-urk6/worlds/default/main/program.log
 ```
 
 In the TypeScript engine, the `stateDir` key moves the directory.
@@ -308,12 +308,12 @@ The Ruby engine always uses `.nukadoko/`.
 The directory holds these entries:
 
 - `runs/<run_id>/` holds one run: `run.json` (the result), `summary.md` (the run summary), and `sources.json` (the text of each feature file that the run read). `nuka report` can draw a run from this directory alone.
-- `runs/<run_id>/steps/<id>/` holds one step record: what the tool measured for one step ([Records](spec.md#records)). The directory holds `record.json` and its evidence, such as `http.jsonl`, `program-log.txt`, a trace, or the output of a process.
+- `runs/<run_id>/steps/<id>/` holds one step record: what the tool measured for one step ([Records](spec.md#records)). The directory holds `record.json` and its evidence, such as `http.jsonl`, `program-log.main.txt`, a trace, or the output of a process.
 - `runs/<run_id>/scenarios/<id>/` holds evidence of one scenario: its last screenshot, and a trace of each hook that used the browser. A scenario that writes no evidence of its own has no directory, so the first listing has none.
-- `runs/<run_id>/worlds/<environment>/` holds `program.log`, the log of the program that the run started. A run starts one world for each environment that it selects ([Environments](spec.md#environments)). When the program writes execution events, the redacted `events.jsonl` of the world is there too ([Execution events](execution-events.md)).
+- `runs/<run_id>/worlds/<environment>/<service>/` holds `program.log`, the log of one service of the program that the run started, `main` for a program of one ([Services](spec.md#services)). A run starts one world for each environment that it selects ([Environments](spec.md#environments)). When the program writes execution events, the redacted `events.jsonl` of the world is there too ([Execution events](execution-events.md)).
 - `runs/<run_id>/exports` lists each file that `nuka report` wrote for the run under the state directory. In the TypeScript engine, retention and `nuka clean` remove these files together with the run. The Ruby engine has no retention, and its `nuka clean` does not read this file (see the table below).
 - `runs/<run_id>/pauses/<n>/` and `runs/<run_id>/answers/<n>.json` are in a run of `nuka run --step` only. `pauses/<n>/` holds the views of the open pages at pause n, and the requests that these pages sent while the walk was paused. With no open page, the directory is empty. `answers/<n>.json` is the answer that `nuka step` gave to pause n.
-- `do/<id>/` holds the record of one `nuka do` call, in the same shape as `steps/<id>/`, plus `world/program.log`, the log of the program that the call started. It is outside every run directory, because a `nuka do` call is not part of a run.
+- `do/<id>/` holds the record of one `nuka do` call, in the same shape as `steps/<id>/`, plus `world/<service>/program.log`, the log of each service of the program that the call started. It is outside every run directory, because a `nuka do` call is not part of a run.
 - `export/` holds what `nuka report` writes. `export/allure-results/` is the default output of `nuka report --format allure`. `export/allure-history.jsonl` is the only file in the state directory that a new run cannot make again.
 - `walk.json` and `walk.lock/<n>` hold the state of the newest walk of `nuka run --step`. The next walk replaces them.
 - `walks-reported/<n>` is a file for each walk whose end `nuka step` reported. These files stay, so the walk numbers keep counting up.
@@ -332,7 +332,7 @@ The TypeScript project, after the same walk, has the same files, with other ids.
 .nukadoko/runs/run-20261204-002030-9s07/steps/step-20261204-002030-dd9w/
 .nukadoko/runs/run-20261204-002030-9s07/steps/step-20261204-002034-gkrj/
 .nukadoko/runs/run-20261204-002030-9s07/summary.md
-.nukadoko/runs/run-20261204-002030-9s07/worlds/default/program.log
+.nukadoko/runs/run-20261204-002030-9s07/worlds/default/main/program.log
 .nukadoko/walk.json
 .nukadoko/walk.lock/1
 .nukadoko/walks-reported/1

@@ -21,6 +21,46 @@ export default defineConfig({
 });
 ```
 
+## Several services
+
+Each service is an entry of `services`, with its own fields and `root`,
+and `primary` names the one the steps reach. An environment moves a
+service to a URL under its own `services`, so the same steps run there:
+
+```ts
+export default defineConfig({
+  program: () => ({
+    primary: "shop",
+    services: {
+      shop: {
+        serve: { command: "node relay.mjs --port {port}", ready: "/whoami" },
+        env: { NAME: "shop", PEER_URL: "{service.billing.url}" },
+      },
+      billing: {
+        root: "billing",
+        serve: { command: "node ../relay.mjs --port {port}", ready: "/whoami" },
+        env: { NAME: "billing", PEER_URL: "{service.shop.url}" },
+      },
+    },
+    environments: {
+      local: {},
+      staging: { services: { shop: { url: "https://shop.staging.acme.example" }, billing: { url: "https://billing.staging.acme.example" } } },
+    },
+    defaultEnvironments: ["local"],
+  }),
+});
+```
+
+A step destructures `services` and reads a service by name; a name the
+program does not write throws `UnknownServiceError`:
+
+```ts
+async run({ request, services }) {
+  const response = await request.get(`${services.billing!.url}/whoami`);
+  return { name: ((await response.json()) as { name: string }).name };
+},
+```
+
 ## Environments
 
 An entry of `environments` overrides any field of the program, and
