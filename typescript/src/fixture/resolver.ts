@@ -1,5 +1,6 @@
 import type { FixtureBag, StepContext } from "../step/context.js";
 import { buildStepFixtures } from "../context/create-context.js";
+import { withStepsReachPlace } from "../context/steps-reach.js";
 import { closeFixtureNames, resolveDependencyEdge, type FixtureGraph, type FixtureNode } from "./graph.js";
 import { startFixture, type FixtureInstance } from "./lifecycle.js";
 
@@ -144,7 +145,11 @@ export async function resolveFixtures(
 
     const timeoutMs = node.timeoutMs ?? defaultTimeoutMs;
     const cache = node.scope === "process" ? processCache : scenarioCache;
-    const built = await getOrBuild(cache, name, node, deps as FixtureDeps, timeoutMs);
+    // A fixture that reaches for the program's command line in a world
+    // that declares `stepsReach: "url"` is refused where it is written,
+    // not somewhere inside the step that needed it
+    // (src/context/steps-reach.ts).
+    const built = await withStepsReachPlace({ kind: "fixture", name }, () => getOrBuild(cache, name, node, deps as FixtureDeps, timeoutMs));
     resolvedValues[name] = built.value;
     usage.push({
       name,

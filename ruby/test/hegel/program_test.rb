@@ -16,10 +16,10 @@ class ProgramPropertiesTest < Minitest::Test
 
   def check(&) = Hegel.test(test_cases: 300, verbosity: :quiet, &)
 
-  def recipe(build: [], prepare: [], env: {}, reach: { kind: "none" }, conditions: {})
+  def recipe(build: [], prepare: [], env: {}, reach: { kind: "none" }, conditions: {}, steps_reach: "any")
     service = Nukadoko::Engine::ServiceRecipe.new(name: "main", root: ".", build: build.map { { command: _1, timeout_ms: 1 } },
                                                   prepare: prepare.map { { command: _1, timeout_ms: 1 } }, reach: reach, env: env, lists: [])
-    Nukadoko::Engine::Recipe.new(services: [service], primary: "main", setup: nil, conditions: conditions)
+    Nukadoko::Engine::Recipe.new(services: [service], primary: "main", setup: nil, conditions: conditions, steps_reach: steps_reach)
   end
 
   def test_text_with_no_placeholder_is_left_as_written

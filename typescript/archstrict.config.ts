@@ -213,6 +213,7 @@ export default {
         "events-read.ts",
         "http-log-read.ts",
         "program-log-slice.ts",
+        "steps-reach.ts",
         "trace-context.ts",
         "used.ts",
       ],
@@ -325,6 +326,7 @@ export default {
       glob: "src/run/**",
       surface: [
         "base-run.ts",
+        "command-refused.ts",
         "events-after-stop.ts",
         "execute-typed-step.ts",
         "flag-rows.ts",

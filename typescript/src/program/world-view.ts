@@ -1,9 +1,12 @@
+import type { JsonValue } from "../record/types.js";
 import { NO_MARKED_TABLES, type WorldTables } from "../execution-events/tables.js";
+import type { StepsReach } from "../config/program-schema.js";
 import type { SecretSet } from "../secrets/types.js";
 
 // Responsibility: what the steps of a world see of it, as one plain value
 // that crosses to a `--concurrency` worker as JSON: its name, the values
-// made for it that every record redacts, the prefix of its trace ids, and
+// made for it that every record redacts, the prefix of its trace ids, what
+// its `setup` gave back, how far its steps may reach into the program, and
 // each service of its program: where it answers, the env its processes
 // got, its program log when nukadoko serves it, the file it appends
 // execution events to when it asks for one, and what its tables list
@@ -60,6 +63,15 @@ export interface WorldView {
   readonly tracePrefix: string;
   /** Every service, in the program's order. */
   readonly services: readonly ServiceView[];
+  /** What the world's `setup` gave back, which the `setupResult` fixture
+   * hands a step (src/program/setup-result.ts); `null` for a world whose
+   * program declares no `setup`, or whose `setup` gave nothing back. One
+   * value per world, so every `--concurrency` worker reads the same. */
+  readonly setupResult: JsonValue | null;
+  /** How far the code that runs with the scenarios may reach into the
+   * program (src/context/steps-reach.ts): `"url"` refuses `runCommand`
+   * for every process of this world's pass. */
+  readonly stepsReach: StepsReach;
 }
 
 /** The service the steps reach by default. A view names its primary
@@ -92,6 +104,8 @@ export function parseWorldView(text: string): WorldView {
     primary: value.primary,
     secrets: value.secrets,
     tracePrefix: value.tracePrefix,
+    setupResult: value.setupResult ?? null,
+    stepsReach: value.stepsReach === "url" ? "url" : "any",
     services: value.services.map((service: Partial<ServiceView>) => {
       if (typeof service.name !== "string" || typeof service.dir !== "string" || typeof service.root !== "string" || typeof service.env !== "object") {
         throw new Error(`not a world view: ${text.slice(0, 200)}`);

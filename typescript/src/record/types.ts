@@ -241,6 +241,13 @@ import type { CountedGroup, LeftOutGroup } from "../execution-events/counted.js"
 import type { EventSelection } from "../execution-events/selection.js";
 import type { EventsGap, MaybeCounts, TraceGap } from "../execution-events/tally.js";
 
+/** A value JSON carries as it is. What a world's `setup` gives back is
+ * one (src/program/setup-result.ts): it crosses to each `--concurrency`
+ * worker as JSON and lands in run.json's `worlds[].setup_result`, so this
+ * is the whole of what it may be. It lives here, with the records, so the
+ * record shape and the program's schema read one definition. */
+export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
+
 /** Dropped-request counts by Playwright's own `request.resourceType()`
  * (`"image"`, `"stylesheet"`, `"script"`, ...) — the step record's own
  * `http_omitted` shape, e.g. `{ "image": 34, "stylesheet": 5 }`. */
@@ -563,8 +570,14 @@ export interface ProcessEntry {
   readonly command: readonly string[];
   /** The absolute working directory the process ran in. */
   readonly cwd: string;
-  /** The exit code, or `null` when a signal ended the process. */
-  readonly exit_code: number | null;
+  /** Why nothing ran: the world declares `stepsReach: "url"`, so
+   * `runCommand` was refused before the spawn (docs/spec.md "Steps
+   * reach"). Present only then, and then `exit_code` and `duration_ms`
+   * are absent: no process ran to have either. */
+  readonly refused?: "steps-reach-url";
+  /** The exit code, or `null` when a signal ended the process. Absent for
+   * a `refused` entry. */
+  readonly exit_code?: number | null;
   /** The signal that ended the process. Present only when one did. */
   readonly signal?: string;
   /** `true` when `runCommand`'s own `timeout` stopped the process. Present
@@ -575,7 +588,8 @@ export interface ProcessEntry {
    * another request, `"running"` when one did. Present only for a process
    * run inside a step on POSIX, where it gets a group of its own. */
   readonly group?: "ended" | "running";
-  readonly duration_ms: number;
+  /** How long the process took. Absent for a `refused` entry. */
+  readonly duration_ms?: number;
   /** What changed under `cwd` between the spawn and the close. Present
    * only for a process run inside a step. */
   readonly files?: ProcessFiles;

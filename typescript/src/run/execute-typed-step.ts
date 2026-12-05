@@ -6,6 +6,7 @@ import type { NukadokoConfig } from "../config/schema.js";
 import type { PageAtReadingOf, PageRequest, StepContextHandle } from "../context/create-context.js";
 import type { EventsProducer, EventsRequest } from "../context/events-read.js";
 import { JUDGED_VIEW_DIR } from "../context/evidence.js";
+import { withStepsReachPlace } from "../context/steps-reach.js";
 import { describeSelection, resolveSelection } from "../execution-events/selection.js";
 import type { FixtureGraph } from "../fixture/graph.js";
 import { resolveFixtures, type FixtureCache } from "../fixture/resolver.js";
@@ -397,7 +398,7 @@ async function runRunStep(input: RunValidatedStepInput, step: RunStep): Promise<
     // `Promise.resolve`: `run` may return its value synchronously, and the
     // deadline races a real promise.
     const runResult = await runWithTimeout(
-      () => handle.recordingProcesses(() => Promise.resolve(step.run(resolved.fixtures, input.args))),
+      () => withStepsReachPlace({ kind: "step", name }, () => handle.recordingProcesses(() => Promise.resolve(step.run(resolved.fixtures, input.args)))),
       deadline.ms,
       "Step",
       name,
@@ -864,7 +865,7 @@ async function runClaimStep(input: RunValidatedStepInput, step: ClaimStep): Prom
     let value: Reader;
     try {
       value = await runWithTimeout(
-        () => handle.recordingProcesses(() => Promise.resolve(callObserve())),
+        () => withStepsReachPlace({ kind: "step", name }, () => handle.recordingProcesses(() => Promise.resolve(callObserve()))),
         deadline.ms,
         "Step",
         name,
@@ -919,7 +920,7 @@ async function runClaimStep(input: RunValidatedStepInput, step: ClaimStep): Prom
   let polled: { readonly last: Reading; readonly attempts: number; readonly stop: PollStop };
   try {
     polled = await runWithTimeout(
-      () => handle.recordingProcesses(() => pollReadings(read, judgeReading, pollTimeout, clock)),
+      () => withStepsReachPlace({ kind: "step", name }, () => handle.recordingProcesses(() => pollReadings(read, judgeReading, pollTimeout, clock))),
       deadline.ms,
       "Step",
       name,

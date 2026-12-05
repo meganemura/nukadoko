@@ -9,7 +9,7 @@ import type { CountRange } from "../execution-events/count.js";
 import type { PathKey, StepPath } from "../execution-events/path.js";
 import type { MarkedHolds } from "../execution-events/tables.js";
 import type { TraceGap } from "../execution-events/tally.js";
-import type { ClaimReadingValue, ClaimRecord, ErrorKind, EventsReadRecord, HttpVia, JudgedView, ObservedCounts, PageReadingRecord, PageRequestRecord, SettledRecord } from "./types.js";
+import type { ClaimReadingValue, ClaimRecord, ErrorKind, EventsReadRecord, HttpVia, JsonValue, JudgedView, ObservedCounts, PageReadingRecord, PageRequestRecord, SettledRecord } from "./types.js";
 
 // Responsibility: run.json, the one document a `nuka run` leaves in its
 // own directory, `<stateDir>/runs/<run_id>/`, and what `nuka run --json`
@@ -780,6 +780,11 @@ export interface RunWorld {
   readonly error: string | null;
   /** Milliseconds of the phases the whole world runs once, for those that ran. */
   readonly timings: Readonly<Partial<Record<"setup_ms" | "stop_ms", number>>>;
+  /** What the world's `setup` gave back, redacted: which test tenant, or
+   * whatever else it made, the world's scenarios ran against. Absent for
+   * a world whose program declares no `setup`, or whose `setup` gave
+   * nothing back. */
+  readonly setup_result?: JsonValue;
   /** Every service of the program, in the order the program writes them. */
   readonly services: readonly RunService[];
 }

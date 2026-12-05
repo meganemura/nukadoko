@@ -21,7 +21,10 @@ module Nukadoko
       SERVICE_NAME = /\A[a-z0-9_-]+\z/
 
       SERVE_KEYS = %i[command port ready timeout_ms].freeze
-      PROGRAM_KEYS = %i[build prepare serve url env setup lists].freeze
+      PROGRAM_KEYS = %i[build prepare serve url env setup lists stepsReach].freeze
+      # How far the code that runs with the scenarios may reach into the
+      # program: a service URL only, or the program's command line too.
+      STEPS_REACH = %w[url any].freeze
       LIST_KEYS = %i[routes flags tables].freeze
       TOP_KEYS = [*PROGRAM_KEYS, :services, :primary, :environments, :defaultEnvironments].freeze
       ENVIRONMENT_KEYS = [*PROGRAM_KEYS, :conditions, :policy, :envFiles, :version, :services].freeze
@@ -84,6 +87,9 @@ module Nukadoko
           issues << "#{at.(:url)}: serve and url are two ways to reach the program: serve starts it, url names one nukadoko does not start. Keep one."
         end
         issues << %(#{at.(:policy)}: must be "read-only") if level.key?(:policy) && level[:policy].to_s != "read-only"
+        if level.key?(:stepsReach) && !STEPS_REACH.include?(level[:stepsReach].to_s)
+          issues << %(#{at.(:stepsReach)}: must be "url" (a step reaches each service only at its URL) or "any")
+        end
         issues << "#{at.(:version)}: must be a lambda returning a String" if level.key?(:version) && !level[:version].respond_to?(:call)
         env(level[:env], at.(:env), issues) if level.key?(:env)
         conditions(level[:conditions], at.(:conditions), issues) if level.key?(:conditions)

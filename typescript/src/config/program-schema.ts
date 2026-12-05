@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ProgramService } from "../step/context.js";
+import type { ProgramService, SetupResult } from "../step/context.js";
 import { MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_REASON } from "../timer/max-delay.js";
 import { BOOLEAN_TEXTS, CONDITION_NAME_PATTERN, CONDITION_VALUE_PATTERN, type Conditions } from "../condition/condition.js";
 import { LIST_KINDS, type ListKind } from "../execution-events/lists.js";
@@ -119,10 +119,20 @@ export interface ProgramWorld extends ProgramWorldPlace {
    * `serve`, or the port of `url` (written, or 443 for `https:` and 80 for
    * `http:`); `undefined` for a world with neither. */
   readonly port: number | undefined;
-  /** `env` with its placeholders filled: what the program's processes and the steps' process get. */
+  /** What the steps' `env` fixture holds: the environment's env files,
+   * then the primary service's `env` with its placeholders filled, minus
+   * the variables whose value names `{events}`. `setup` is the program's
+   * first client, so it reads what a step reads, down to a test API token
+   * an env file keeps for a shared environment. */
   readonly env: Readonly<Record<string, string>>;
   /** Every service of the world by name, the primary among them. */
   readonly services: Readonly<Record<string, ProgramService>>;
+  /** The environment's `conditions`, the facts a scenario's `@with:` and
+   * `@without:` tags name (src/condition/condition.ts). `setup` switches
+   * each one for the world it is making, so a scenario names a switch
+   * with a tag and no step branches on the environment. Empty for an
+   * environment that declares none. */
+  readonly conditions: Readonly<Record<string, boolean | string>>;
 }
 
 // One service as `setup` and a step's `services` fixture read it. It is
@@ -133,7 +143,25 @@ export type { ProgramService };
  * world may be given. */
 export type ProgramUrlAnswer = string | undefined | null;
 export type ProgramUrl = string | ((world: ProgramWorldPlace) => ProgramUrlAnswer | Promise<ProgramUrlAnswer>);
-export type ProgramSetup = (world: ProgramWorld) => unknown;
+
+/** What `setup` gives back, declared with the step contract that reads
+ * it (src/step/context.ts), and re-exported here so one import names the
+ * program's own shapes. */
+export type { SetupResult };
+
+export type ProgramSetup = (world: ProgramWorld) => SetupResult | void | Promise<SetupResult | void>;
+
+/** How far the code that runs with the scenarios may reach into the
+ * program: `"url"` for a world where a service URL is the only way, so
+ * `runCommand` is refused (src/context/steps-reach.ts); `"any"`, the
+ * default, where a step may also run the program's command line. */
+export type StepsReach = "url" | "any";
+
+/** The one value `stepsReach` may not be is a word that is neither, and a
+ * program that writes it says so where the file is read. */
+const stepsReachSchema = z.enum(["url", "any"], {
+  message: 'must be "url" (a step reaches each service only at its URL) or "any"',
+});
 
 const HTTP_URL = 'must be an http: or https: URL, such as "http://localhost:3000"';
 
@@ -253,6 +281,9 @@ const programFields = {
   ...serviceFields,
   /** A function, or one with a `timeout_ms` of its own as `run`. */
   setup: z.union([setupFunctionSchema, z.object({ run: setupFunctionSchema, timeout_ms: timeoutSchema.optional() }).strict()]).optional(),
+  /** How far the code that runs with the scenarios may reach into the
+   * program; `"any"` when the program writes none. */
+  stepsReach: stepsReachSchema.optional(),
 };
 
 /** The directory a service's commands run in: relative to the tree's
@@ -546,6 +577,10 @@ export interface ProgramRecipe {
   /** The environment's `conditions`, which fill `{condition.<name>}`
    * (src/program/placeholders.ts); `undefined` when it declares none. */
   readonly conditions: Conditions | undefined;
+  /** How far the code that runs with the scenarios may reach into this
+   * world's program: the environment's `stepsReach`, else the top
+   * level's, else `"any"`. */
+  readonly stepsReach: StepsReach;
 }
 
 /** The service `recipe` names as its primary. */
@@ -612,17 +647,20 @@ function layerService(name: string, top: ServiceLayer, overlay: ServiceLayer | u
  * `prepare`, or `root` (`layerService`). An environment's `lists`
  * replaces the top level's whole, so `lists: {}` reads none there. A
  * program that writes no `services` is one service, `main`, which its
- * top level and each environment write the fields of. Pure. */
+ * top level and each environment write the fields of. `stepsReach` is the
+ * world's, not a service's: an environment that writes it replaces the
+ * top level's. Pure. */
 export function layerProgram(program: Program, environment: ProgramEnvironment | undefined): ProgramRecipe {
   const env = { ...(program.env ?? {}), ...(environment?.env ?? {}) };
   const setup = setupOf(environment?.setup ?? program.setup);
+  const stepsReach = environment?.stepsReach ?? program.stepsReach ?? "any";
   if (program.services === undefined) {
     // Their env is the program's, which `env` already layers.
     const fieldsOf = (layer: ServiceLayer): ServiceLayer => ({ build: layer.build, prepare: layer.prepare, serve: layer.serve, url: layer.url, lists: layer.lists });
     const overlay = environment === undefined ? undefined : fieldsOf(environment);
-    return { services: [layerService(MAIN_SERVICE, fieldsOf(program), overlay, env)], primary: MAIN_SERVICE, setup, conditions: environment?.conditions };
+    return { services: [layerService(MAIN_SERVICE, fieldsOf(program), overlay, env)], primary: MAIN_SERVICE, setup, conditions: environment?.conditions, stepsReach };
   }
   const overlays = environment?.services ?? {};
   const services = Object.entries(program.services).map(([name, service]) => layerService(name, service, Object.hasOwn(overlays, name) ? overlays[name] : undefined, env));
-  return { services, primary: program.primary ?? services[0]?.name ?? MAIN_SERVICE, setup, conditions: environment?.conditions };
+  return { services, primary: program.primary ?? services[0]?.name ?? MAIN_SERVICE, setup, conditions: environment?.conditions, stepsReach };
 }

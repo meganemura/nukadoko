@@ -17,6 +17,7 @@ import { applyWorldEnv, primaryOf } from "../program/world-view.js";
 import { loadEnvFiles } from "../context/env.js";
 import { parseHttpLog } from "../context/http-log-read.js";
 import { createRequestScreenWarner, createTraceVersionWarner } from "../context/trace-actions.js";
+import { setStepsReach } from "../context/steps-reach.js";
 import { discoverSteps, type DiscoveryResult } from "../discover/discover-steps.js";
 import { buildFixtureGraph } from "../fixture/graph.js";
 import { createFixtureCache, teardownFixtureCache } from "../fixture/resolver.js";
@@ -75,6 +76,7 @@ import { changedJudgmentFiles, judgmentEntriesAtCommit, judgmentFileOf, readJudg
 import { buildRunScenario, gherkinStepLines, pickleStepLines } from "../run/run-document.js";
 import { judgedEarlyFindings, readingsToRecount, withAfterWorldStop } from "../run/events-after-stop.js";
 import { demotingFailure, unexpectedFailureFindings, unseenExpectationNotes } from "../run/underneath.js";
+import { commandRefusedFindings } from "../run/command-refused.js";
 import { undeclaredWriteFindings } from "../run/undeclared-writes.js";
 import { RUN_FILE_DIRS, relativeToRun, runRelativeDir, stepRecordRelativeDir } from "../record/state-layout.js";
 import { readStepRecordsForScenario } from "../report/step-records.js";
@@ -1142,7 +1144,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     };
     const startWorld = async (pass: EnvironmentPass, abort?: AbortSignal): Promise<StartedWorld | "failed" | null> => {
       if (pass.resolvedEnv.program === null) return null;
-      const started = await worldStarter.start(pass.resolvedEnv.name, pass.resolvedEnv.program, pass.secrets, abort);
+      const started = await worldStarter.start(pass.resolvedEnv.name, pass.resolvedEnv.program, pass.secrets, abort, pass.envVars);
       if (started.ok) {
         redactOutput(started.view.secrets);
         headUrls.set(pass.resolvedEnv.name, new Map(started.view.services.flatMap((service) => (service.url === undefined ? [] : [[service.name, service.url] as const]))));
@@ -1657,6 +1659,9 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       // So may a cell a failure underneath made broke, and a tag that
       // accepted nothing is set beside the scenario that carries it.
       rows.push(...unexpectedFailureFindings(runScenarios, conditionsOf), ...unseenExpectationNotes(runScenarios, conditionsOf));
+      // A command a world that declares stepsReach: "url" refused makes
+      // its cell broke too, whether or not the step raised the refusal.
+      rows.push(...commandRefusedFindings(runScenarios, conditionsOf));
       // A step that declares it changes nothing and whose trace holds a
       // committed write to state is set beside that write.
       rows.push(...undeclaredWriteFindings(runScenarios, (traceId) => stateWrites.get(traceId), conditionsOf));
@@ -2109,7 +2114,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
           let started: StartedWorld | null = null;
           if (recipe !== null) {
             const abort = new AbortController();
-            const starting = starter.start(environment, recipe, pass.secrets, abort.signal);
+            const starting = starter.start(environment, recipe, pass.secrets, abort.signal, pass.envVars);
             treeStart = { abort, starting };
             const result = await starting;
             treeStart = null;
@@ -2342,6 +2347,11 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         const started = world === null || world === "failed" ? null : world;
         const primary = started === null ? null : primaryOf(started.view);
         const restoreEnv = primary === null ? () => {} : applyWorldEnv(primary.env);
+        // What the world declared with `stepsReach`, for every step,
+        // fixture, and hook of this pass (src/context/steps-reach.ts).
+        // Each `--concurrency` worker declares it again for itself
+        // (src/run/run-worker-entry.ts).
+        const restoreReach = started === null ? () => {} : setStepsReach({ reach: started.view.stepsReach, environment: started.view.name });
         if (started !== null) {
           processSignal.setProcessCleanup(async () => {
             await tearDownProcessFixtures();
@@ -2514,6 +2524,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
           await stopWorld(started);
         }
         restoreEnv();
+        restoreReach();
         if (!passPassed) allPassed = false;
       }
 

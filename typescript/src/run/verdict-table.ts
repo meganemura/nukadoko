@@ -79,6 +79,16 @@ export function executionOutcome(execution: Execution, inThen: (index: number) =
     const line = execution.steps[tooEarly]!.line ?? execution.line;
     return { kind: "broke", line, reason: `a claim at line ${line} was judged before every execution event it counts had arrived` };
   }
+  // A world that declares `stepsReach: "url"` refused a command the
+  // execution tried to run (src/context/steps-reach.ts). Whatever the
+  // execution came to, nothing it did reached the program the way the
+  // world says it must, and a step that caught the refusal would
+  // otherwise pass.
+  const refused = execution.steps.findIndex((step) => (step.observed?.processes ?? []).some((entry) => entry.refused !== undefined));
+  if (refused !== -1) {
+    const line = execution.steps[refused]!.line ?? execution.line;
+    return { kind: "broke", line, reason: `the step at line ${line} was refused a command: the environment declares stepsReach: "url"` };
+  }
   if (execution.status === "passed") {
     // Claims that held over a program that failed underneath them, in a
     // way the criterion does not name, prove nothing about it.

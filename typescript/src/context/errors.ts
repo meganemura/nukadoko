@@ -57,6 +57,24 @@ export class UnknownServiceError extends Error {
   }
 }
 
+/** Thrown when a step or a fixture destructures `setupResult` in a world
+ * whose program declares no `setup`, or whose `setup` gave nothing back:
+ * there is no value to hand over, and `undefined` would break later, at
+ * the first field read, far from the mistake. `nuka check`'s
+ * `setup-result-missing` names the same thing before anything runs, for a
+ * destructuring the vocabulary already shows. */
+export class SetupResultMissingError extends Error {
+  constructor(hasWorld: boolean) {
+    super(
+      hasWorld
+        ? "setupResult: nothing made a value for it in this world: the program declares no setup, or its setup returned nothing. " +
+          "Write setup in the program in nukadoko.config.ts and return what the steps read, such as { tenant }."
+        : "setupResult: this run has no program, so no setup made a value for it",
+    );
+    this.name = "SetupResultMissingError";
+  }
+}
+
 /** Thrown by `ctx.resultOf(step)` (docs/spec.md "Context API"/"Chaining
  * steps") or `ctx.call(part, args)` (docs/spec.md "Parts") when the `Step`
  * given is one discovery never registered. Unlike `from` (whose own

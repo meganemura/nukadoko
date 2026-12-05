@@ -10,6 +10,7 @@ import type { WritableSink } from "../sink/writable-sink.js";
 import { loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
 import { applyWorldEnv, parseWorldView, primaryOf, type WorldView } from "../program/world-view.js";
+import { setStepsReach } from "../context/steps-reach.js";
 import { loadEnvFiles } from "../context/env.js";
 import { createRequestScreenWarner, createTraceVersionWarner } from "../context/trace-actions.js";
 import { discoverSteps } from "../discover/discover-steps.js";
@@ -233,6 +234,10 @@ async function main(): Promise<void> {
   // imports them before it starts the world: a module reads the same
   // environment at import in both modes, and the world's env at step time.
   if (world !== null) applyWorldEnv(primaryOf(world).env);
+  // The world's own rule, declared again in this process: a worker runs
+  // steps of the same world, so `runCommand` is refused there as in the
+  // parent (src/context/steps-reach.ts).
+  if (world !== null) setStepsReach({ reach: world.stepsReach, environment: world.name });
 
   const bindings: readonly StepBinding[] = buildStepBindings(vocabulary, config.parameterTypes, compatParameterTypes);
   const { patterns } = checkBindings(vocabulary, config.parameterTypes, compatParameterTypes);

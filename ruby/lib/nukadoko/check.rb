@@ -35,7 +35,7 @@ module Nukadoko
       end
     end
 
-    FIXTURES = %w[baseURL base_url call context env evidence page pageAs page_as poll request requireEnv require_env resultOf result_of scratch section services].freeze
+    FIXTURES = %w[baseURL base_url call context env evidence page pageAs page_as poll request requireEnv require_env resultOf result_of scratch section services setupResult setup_result].freeze
 
     class Check
       attr_reader :findings #: Array[Finding]
@@ -49,6 +49,7 @@ module Nukadoko
       #: (Array[singleton(Step)], Array[Scenario], ?features: bool, ?full: bool, ?conditions: Array[String]?, ?environments: Array[Environment]?, ?problems: Array[FeatureProblem], ?config: Array[Finding], ?worlds: (Array[Hash[Symbol, untyped]] | false | nil)) -> void
       def initialize(steps, scenarios, features: true, full: false, conditions: nil, environments: nil, problems: [], config: [], worlds: false)
         @worlds = worlds
+        @full = full
         @steps = steps
         @scenarios = scenarios
         @conditions = conditions
@@ -517,6 +518,138 @@ module Nukadoko
         end
       end
 
+      # `setup-result-missing` (errors) and `steps-reach-command` (notes)
+      # for the worlds a run starts, judged only for steps a selected line
+      # binds: a step nothing runs stops no run.
+      #
+      # setup-result-missing is an error because a bag is a declaration
+      # rather than a branch: a step whose bag names setup_result builds it
+      # every time it runs, so in a world whose program declares no setup it
+      # can only raise. The bag is closed over the project's fixtures, so a
+      # fixture that reads setup_result for its step is judged with it.
+      #
+      # steps-reach-command is a note because the text says only that the
+      # call is written, never that it is reached: a branch, or a world the
+      # project does not select, may leave it alone. The run refuses the
+      # call itself (command-refused), which is what catches a call made
+      # through a helper. A job that must not ship such a call runs
+      # nuka check --fail-on steps-reach-command.
+      #: (Array[[singleton(Step), String, Integer]]) -> void
+      def check_steps_reach(bound_at)
+        worlds = @worlds || []
+        without_setup = worlds.reject { _1[:setup] }.map { _1[:name].to_s }
+        # A note of a whole-project check only: a check of one target reads
+        # the lines it was given, and the body's text is the project's.
+        url_only = @full ? worlds.select { _1[:steps_reach] == "url" }.map { _1[:name].to_s } : []
+        return if without_setup.empty? && url_only.empty?
+
+        missing = [] #: Array[String]
+        called = [] #: Array[String]
+        bound_at.each do |step, uri, line|
+          name = step.step_name
+          if without_setup.any? && !missing.include?(name) && reads_setup_result?(step)
+            missing << name
+            findings << Finding.new("error", "setup-result-missing", uri, line, name,
+                                    %(step "#{name}", or a fixture it needs, requires setup_result, and #{Check.named_worlds(without_setup)} declares no setup, ) +
+                                    "so nothing makes a value for it: reading it raises there, every time",
+                                    "Write setup in the program in #{CONFIG} for #{Check.named_worlds(without_setup)} and return what the steps read, such as { tenant: tenant }, " \
+                                    "or stop the step and its fixtures requiring setup_result.", nil)
+          end
+          next if url_only.empty? || called.include?(name)
+          next unless Check.calls_run_command?(File.exist?(step.file) ? File.read(step.file) : "")
+
+          called << name
+          findings << Finding.new("note", "steps-reach-command", uri, line, name,
+                                  Check.command_message(%(step "#{name}"), url_only), COMMAND_FIX, nil)
+        end
+        return if url_only.empty?
+
+        check_fixtures_reach(bound_at.map(&:first).uniq, url_only)
+      end
+
+      COMMAND_FIX = "Send the request to the service's URL instead (base_url, or services[:<name>].url), such as its test API, " \
+                    "and create and read the state the scenario needs through that API."
+      RUN_COMMAND = /\bNukadoko\.run_command\b/
+
+      # Whether `source` calls the helper that starts a process, comments
+      # left out, as the MCP check reads a file. The qualified spelling only:
+      # a project's own run_command is not this helper, and naming it would
+      # teach a reader to ignore the note.
+      #: (String) -> bool
+      def self.calls_run_command?(source)
+        source.lines.map { _1.sub(/(?<![\w"'])#.*$/, "") }.join.match?(RUN_COMMAND)
+      end
+
+      #: (String, Array[String]) -> String
+      def self.command_message(subject, worlds)
+        "the body of #{subject} calls Nukadoko.run_command, which starts a process, and #{named_worlds(worlds)} declares stepsReach: \"url\", " \
+          "so that world refuses the call and the cell is broke (command-refused)"
+      end
+
+      # The worlds a finding names: world staging-on, or every one of them.
+      #: (Array[String]) -> String
+      def self.named_worlds(names) = names.size == 1 ? "world #{names.first}" : "worlds #{names.join(", ")}"
+
+      # A project fixture a bound step needs, whose own lines call the
+      # helper: the fixture's text says nothing about which worlds would
+      # build it, so a step that needs it is what brings it into the check.
+      #: (Array[singleton(Step)], Array[String]) -> void
+      def check_fixtures_reach(steps, url_only)
+        fixtures = Nukadoko.project_fixtures
+        needed = closed_bag(steps.flat_map(&:bag)).select { fixtures.key?(_1) }
+        return if needed.empty?
+
+        places = [] #: Array[[Symbol, String, Integer]]
+        fixtures.each_value do |fixture|
+          at = fixture.block.source_location
+          places << [fixture.name, at[0], at[1]] if at
+        end
+        needed.each do |name|
+          place = places.find { _1.first == name }
+          next unless place
+
+          _, file, line = place
+          next unless File.exist?(file)
+
+          ends = places.filter_map { |_, other, start| start if other == file && start > line }.min
+          lines = File.readlines(file)[(line - 1)...(ends ? ends - 1 : nil)] || []
+          next unless Check.calls_run_command?(lines.join)
+
+          findings << Finding.new("note", "steps-reach-command", CONFIG, nil, nil,
+                                  Check.command_message(%(fixture "#{name}"), url_only), COMMAND_FIX, nil)
+        end
+      end
+
+      # Whether the step's bag, closed over the project's fixtures, builds
+      # the setup_result builtin. A project fixture of that name replaces
+      # the builtin unless it names itself, as the resolver reads it.
+      #: (singleton(Step)) -> bool
+      def reads_setup_result?(step)
+        fixtures = Nukadoko.project_fixtures
+        closed_bag(step.bag).any? do |name|
+          next false unless %i[setupResult setup_result].include?(name)
+
+          !fixtures.key?(name) || fixtures[name].dependencies.include?(name)
+        end
+      end
+
+      # Every fixture name a bag reaches, its project fixtures' own
+      # dependencies included.
+      #: (Array[Symbol]) -> Array[Symbol]
+      def closed_bag(names)
+        fixtures = Nukadoko.project_fixtures
+        reached = [] #: Array[Symbol]
+        pending = names.dup
+        until pending.empty?
+          name = pending.shift
+          next if reached.include?(name)
+
+          reached << name
+          pending.concat(fixtures[name].dependencies) if fixtures.key?(name)
+        end
+        reached
+      end
+
       # A reading of an earlier step that a claim step declares by key,
       # each with an `of`: what the findings call it, and what is left
       # unjudged.
@@ -583,7 +716,7 @@ module Nukadoko
                                 "If #{which} is meant to run #{steps_phrase.(held.flat_map { _1[:candidates] }.uniq)}, reword that line to match that step's pattern. Otherwise fix the undefined-step finding first, then run nuka check again: a held-back finding that still applies is reported then.", nil)
       end
 
-      SCENARIO_ONLY = FIXTURES - %w[env requireEnv require_env baseURL base_url services]
+      SCENARIO_ONLY = FIXTURES - %w[env requireEnv require_env baseURL base_url services setupResult setup_result]
 
       # Fixture definitions that can never resolve.
       #: () -> void
@@ -836,6 +969,7 @@ module Nukadoko
       def check_lines
         undefined = []
         bound = [] #: Array[singleton(Step)]
+        bound_at = [] #: Array[[singleton(Step), String, Integer]]
         @scenarios.each do |scenario|
           scenario.steps.each do |line|
             matches = Engine.matches(@usable, line.text)
@@ -844,6 +978,7 @@ module Nukadoko
             when 1
               step, captures = matches.first
               bound << step
+              bound_at << [step, scenario.uri, line.line]
               next check_compat_line(scenario, line, step) if step.respond_to?(:compat?)
 
               check_fill(scenario, line, step, captures)
@@ -864,6 +999,7 @@ module Nukadoko
           judging_nothing(scenario)
         end
         check_events_worlds(bound.uniq) unless @worlds == false
+        check_steps_reach(bound_at) unless @worlds == false || @worlds.nil?
         bound.uniq.each { check_transformed(_1) }
         check_state_order
         suppress_undefined(undefined)

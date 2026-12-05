@@ -130,7 +130,7 @@ module Nukadoko
       # starts; a selection --env names is a choice of where to run.
       selected = (Engine::Program.new(Nukadoko.program_options).environments if Array(@options["--env"]).empty?) rescue nil
       check = Engine::Check.new(steps, scenarios, features: Dir.exist?(File.join(@project, "features")), full: @command == "check" && targets.empty?,
-                                conditions: declared, environments: selected, problems: problems, config: env_findings, worlds: events_worlds)
+                                conditions: declared, environments: selected, problems: problems, config: env_findings, worlds: started_worlds)
       findings = check.findings.map { relative(_1).to_h }
       # steps and describe print what they could read and name the step
       # files they could not, never the rest of what check reports.
@@ -297,7 +297,7 @@ module Nukadoko
       default = @options["--env"].empty?
       declared = program.declared.values.flat_map { (_1[:conditions] || {}).keys.map(&:to_s) }
       check = Engine::Check.new(steps, default ? selection.scenarios : kept, conditions: declared,
-                                environments: (environments if default), problems: selection.problems, config: env_findings, worlds: events_worlds)
+                                environments: (environments if default), problems: selection.problems, config: env_findings, worlds: started_worlds)
       # The TypeScript engine refuses a declaration as its step file loads, so
       # such a step file stops its run even under --no-check, naming the
       # first one.
@@ -1053,17 +1053,19 @@ module Nukadoko
     # A placeholder a world this invocation starts has no value for fails
     # that world before its program starts, and the program alone says so.
     # The worlds a run with this invocation's --env starts, each with how
-    # it is reached and whether its program names {events}; nil with no
+    # it is reached, whether its program names {events}, whether it
+    # declares setup, and what it declares with stepsReach; nil with no
     # program, and none when --env names no environment.
     #: () -> Array[Hash[Symbol, untyped]]?
-    def events_worlds
+    def started_worlds
       program = Engine::Program.new(Nukadoko.program_options)
       return nil unless program.file?
 
       program.environments(Array(@options["--env"])).map do |environment|
         recipe = program.recipe(environment)
         primary = recipe.primary_service
-        { name: environment.name, kind: primary.reach[:kind], events: Engine::Program.names_placeholder?(primary, "events") }
+        { name: environment.name, kind: primary.reach[:kind], events: Engine::Program.names_placeholder?(primary, "events"),
+          setup: !recipe.setup.nil?, steps_reach: recipe.steps_reach }
       end
     rescue Engine::Refusal
       []

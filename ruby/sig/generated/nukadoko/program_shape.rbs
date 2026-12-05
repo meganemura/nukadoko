@@ -28,6 +28,10 @@ module Nukadoko
 
       PROGRAM_KEYS: untyped
 
+      # How far the code that runs with the scenarios may reach into the
+      # program: a service URL only, or the program's command line too.
+      STEPS_REACH: untyped
+
       LIST_KEYS: untyped
 
       TOP_KEYS: untyped

@@ -28,6 +28,7 @@ import { EnvFileUnreadableError, loadEnvFiles } from "../context/env.js";
 import { evidenceMetaFields, mergeTruncated } from "../context/evidence.js";
 import { collectTraceEvidence, createRequestScreenWarner, createTraceVersionWarner } from "../context/trace-actions.js";
 import { omitUsedResults } from "../context/used.js";
+import { setStepsReach } from "../context/steps-reach.js";
 import { discoverSteps } from "../discover/discover-steps.js";
 import { probeVersion } from "../environment/probe-version.js";
 import { buildFixtureGraph } from "../fixture/graph.js";
@@ -540,7 +541,7 @@ export async function runDo(options: RunDoOptions): Promise<number> {
         // The tables list decides only what a count of execution events
         // counts, so a step that counts none is spared its command.
         ...(isClaimStep(entry.step) && Object.keys(entry.step.events).length > 0 ? {} : { tables: false as const }),
-      }).start(resolvedEnv.name, resolvedEnv.program, secrets, startAbort.signal);
+      }).start(resolvedEnv.name, resolvedEnv.program, secrets, startAbort.signal, envVars);
       processSignal.setProcessCleanup(async () => {
         startAbort.abort();
         await starting;
@@ -589,6 +590,9 @@ export async function runDo(options: RunDoOptions): Promise<number> {
     }
     const primary = world === null ? null : primaryOf(world.view);
     const restoreEnv = primary === null ? () => {} : applyWorldEnv(primary.env);
+    // `nuka do` runs one step of the world it started, so the same rule
+    // holds here (src/context/steps-reach.ts).
+    if (world !== null) setStepsReach({ reach: world.view.stepsReach, environment: world.view.name });
     const stepEnv = primary === null ? envVars : { ...envVars, ...primary.env };
     if (world !== null) {
       secrets = [...secrets, ...world.view.secrets];
@@ -601,6 +605,8 @@ export async function runDo(options: RunDoOptions): Promise<number> {
       baseURL: primary?.url,
       programLog: primary?.log,
       services: world?.view.services,
+      setupResult: world?.view.setupResult,
+      hasWorld: world !== null && world !== undefined,
       events: primary?.events,
       tracePrefix: world?.view.tracePrefix,
       tables: primary?.tables,

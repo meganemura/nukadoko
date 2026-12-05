@@ -204,10 +204,11 @@ module Nukadoko
     # A placeholder a world this invocation starts has no value for fails
     # that world before its program starts, and the program alone says so.
     # The worlds a run with this invocation's --env starts, each with how
-    # it is reached and whether its program names {events}; nil with no
+    # it is reached, whether its program names {events}, whether it
+    # declares setup, and what it declares with stepsReach; nil with no
     # program, and none when --env names no environment.
     # : () -> Array[Hash[Symbol, untyped]]?
-    def events_worlds: () -> Array[Hash[Symbol, untyped]]?
+    def started_worlds: () -> Array[Hash[Symbol, untyped]]?
 
     # A world no command of this invocation starts is not checked.
     # : () -> Array[Engine::Finding]

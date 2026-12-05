@@ -24,12 +24,23 @@ module Nukadoko
   # `unbundled: true` runs the command with the environment from before
   # Bundler set up nuka (no BUNDLE_GEMFILE, no -rbundler/setup in RUBYOPT),
   # for a command in another Ruby project, which has a Gemfile of its own.
+  # A world whose program declares stepsReach: "url" refuses the call
+  # before anything starts, with CommandRefused: there, a service URL is
+  # the only way the code that runs with the scenarios reaches the program.
   #: (String, ?Array[String], ?cwd: String, ?env: Hash[String | Symbol, String], ?input: String?, ?stdin: String?, ?timeout: Numeric?, ?redact: Hash[String | Symbol, String], ?files: bool, ?unbundled: bool) -> Hash[Symbol, untyped]
   def self.run_command(command, args = [], cwd: Dir.pwd, env: {}, input: nil, stdin: nil, timeout: nil, redact: {}, files: false, unbundled: false)
     stdin = input.nil? ? stdin : input
     held = Engine::Secrets.new(redact.to_h { |name, value| [name.to_s, value.to_s] })
     recording = Engine::Processes.current
     cwd = File.expand_path(cwd)
+    # Refused before the spawn, in a world that declares stepsReach: "url".
+    # The entry is pushed even so, and with no exit code: a step that
+    # rescues the error still leaves the reason in its record, so no
+    # refusal passes silently.
+    if (refused = Engine::Reach.refusal("Nukadoko.run_command"))
+      recording&.push({ command: held.redact([command, *args]), cwd: cwd, refused: "steps-reach-url" })
+      raise refused
+    end
     # A tool that copies TRACEPARENT into its requests makes the program's
     # log lines for them the step's. A value the step chose is kept.
     env = env.transform_keys(&:to_s)
@@ -54,7 +65,92 @@ module Nukadoko
     { exitCode: status.exitstatus, signal: signal, stdout: stdout, stderr: stderr, **(changes ? { files: changes } : {}) }
   end
 
+  # Raised instead of starting a process, in a world whose program declares
+  # stepsReach: "url". There, a service URL is the only way the code that
+  # runs with the scenarios reaches the program, so one set of steps runs
+  # against services nukadoko starts and against services that are only
+  # URLs. `code` is the finding a run reports for it, so a step that
+  # rescues the error can tell it from a program that failed.
+  class CommandRefused < StandardError
+    #: () -> String
+    def code = "command-refused"
+
+    attr_reader :environment #: String
+    attr_reader :place #: String?
+
+    #: (String, String, String?) -> void
+    def initialize(helper, environment, place)
+      @environment = environment
+      @place = place
+      super(Engine::Reach.refusal_text(helper, environment, place))
+    end
+  end
+
+  # A step or a fixture read setup_result where nothing made a value for it.
+  class SetupResultMissing < StandardError; end
+
   module Engine
+    # The rule a world declares with stepsReach, and where in the pass the
+    # code that called runs, which together decide whether
+    # Nukadoko.run_command may start a process. The rule is the world's, so
+    # it is held for the process that runs its steps; the place is per
+    # thread, like the processes a step records.
+    #
+    # Only the helper that starts a process is refused. A step's browser is
+    # how it reaches a URL, and a bare Kernel#system is out of this
+    # module's sight: nukadoko never saw it, so it can neither refuse nor
+    # record it.
+    module Reach
+      @rule = nil #: Hash[Symbol, String]?
+
+      #: () -> Hash[Symbol, String]?
+      def self.rule = @rule
+
+      # Declares `reach` for `environment` from the start of the world's
+      # setup until it stops, and gives back what takes it away again.
+      #: (String, String) -> ^() -> void
+      def self.declare(reach, environment)
+        previous = @rule
+        @rule = { reach: reach, environment: environment }
+        -> { @rule = previous }
+      end
+
+      #: () -> String?
+      def self.place = Thread.current[:nukadoko_reach_place]
+
+      # Runs the block so that a refusal in it names `place`: `setup`,
+      # `step "..."`, `fixture "..."`, or a hook.
+      #: [T] (String) { () -> T } -> T
+      def self.at(place)
+        previous = Thread.current[:nukadoko_reach_place]
+        Thread.current[:nukadoko_reach_place] = place
+        yield
+      ensure
+        Thread.current[:nukadoko_reach_place] = previous
+      end
+
+      # The error that refuses `helper` here, or nil where it may run: no
+      # world, or a world whose stepsReach is "any".
+      #: (String) -> CommandRefused?
+      def self.refusal(helper)
+        held = @rule
+        return nil unless held && held[:reach] == "url"
+
+        CommandRefused.new(helper, held[:environment].to_s, place)
+      end
+
+      # What a refusal says: the helper, where it was called, the
+      # environment that declared the rule, and the request to send
+      # instead. The TypeScript engine's words, with its own helper name.
+      #: (String, String, String?) -> String
+      def self.refusal_text(helper, environment, place)
+        where = place || "in code that runs with the scenarios"
+        %(#{helper} is refused #{where}: environment "#{environment}" declares stepsReach: "url", ) +
+          "so code that runs with the scenarios reaches the program only through a service URL. " \
+          "Send the request to the service's URL instead (base_url, or services[:<name>].url), such as its test API."
+      end
+    end
+
     # The processes the running step started, kept per thread so a step
     # that calls run_command from a helper is still measured.
     module Processes

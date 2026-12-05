@@ -8,6 +8,7 @@ import type { SecretSet } from "../secrets/types.js";
 import { withoutChannelRecording } from "./channels.js";
 import { type EnvDifference, envDifference } from "./env-difference.js";
 import { diffSnapshots, takeSnapshot } from "./file-snapshot.js";
+import { commandRefusal } from "./steps-reach.js";
 import { windowsSpawnPlan } from "./windows-command.js";
 import { groupAlive } from "../process-group/process-group.js";
 import { MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_REASON } from "../timer/max-delay.js";
@@ -17,6 +18,14 @@ import { MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_REASON } from "../timer/max-delay.j
 // ran to the step record's `observed.processes` (docs/spec.md "Records").
 // It does not decide a verdict: a nonzero exit is a result the step reads,
 // never a failure this module raises.
+//
+// A world whose program declares `stepsReach: "url"` refuses it
+// (src/context/steps-reach.ts): there, a service URL is the only way the
+// code that runs with the scenarios reaches the program, so the same steps
+// run against services nukadoko starts and against services that are only
+// URLs. The refusal is thrown before the spawn, and the step record keeps
+// the command with `refused` and no exit code, so a step that swallows the
+// error still says what it tried.
 //
 // It is an import, not a member of `ctx`: running a process needs nothing
 // the executor injects. The executor only opens a scope around a step's
@@ -217,6 +226,16 @@ export async function runCommand(
     throw new RangeError(`runCommand: timeout is ${options.timeout} ms; it must be ${MAX_TIMER_DELAY_REASON}`);
   }
   const cwd = resolve(options.cwd ?? process.cwd());
+  // Refused before the spawn, in a world that declares stepsReach: "url"
+  // (src/context/steps-reach.ts). The entry is added even so, and with no
+  // exit code: a step that swallows the error still leaves the reason in
+  // its record, so no refusal passes silently.
+  const refusal = commandRefusal("runCommand");
+  if (refusal !== undefined) {
+    const named = Object.entries(options.redact ?? {}).map(([name, value]) => ({ name, value }));
+    scope().getStore()?.startProcess()({ command: [command, ...args].map((part) => redactString(part, named)), cwd, refused: "steps-reach-url" });
+    throw refusal;
+  }
   // Taken at call time, so the position in `observed.processes` is the
   // call order even when calls overlap.
   const recorder = scope().getStore();

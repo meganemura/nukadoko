@@ -39,6 +39,7 @@ import type { StepContext } from "../step/context.js";
 import { createStepContext, type DisposeResult } from "../context/create-context.js";
 import { evidenceMetaFields, mergeTruncated } from "../context/evidence.js";
 import { collectTraceEvidence, traceFileFields, type TraceEvidence } from "../context/trace-actions.js";
+import { withStepsReachPlace } from "../context/steps-reach.js";
 import { omitUsedResults } from "../context/used.js";
 import { ReadOnlyEnvironmentError } from "../environment/resolve-environment.js";
 import type { Vocabulary } from "../discover/discover-steps.js";
@@ -963,6 +964,8 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
     baseURL: primary?.url,
     programLog: primary?.log,
     services: programWorld?.services,
+    setupResult: programWorld?.setupResult,
+    hasWorld: programWorld !== null,
     events: primary?.events,
     tracePrefix: programWorld?.tracePrefix,
     tables: primary?.tables,
@@ -1604,7 +1607,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
         // lines for it belong to no step. BeforeAll and AfterAll run in no
         // boundary, so their requests go without one.
         const returnValue = await runWithTimeout(
-          () => contextHandle.recordingProcesses(() => Promise.resolve(hook.fn.call(world, hookParameter))),
+          () => withStepsReachPlace({ kind: "hook", name: title }, () => contextHandle.recordingProcesses(() => Promise.resolve(hook.fn.call(world, hookParameter)))),
           hook.timeoutMs ?? defaultTimeoutMs,
           "Hook",
           title,
@@ -1759,7 +1762,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
       } else {
         try {
           const returnValue = await runWithTimeout(
-            () => contextHandle.recordingProcesses(() => Promise.resolve(hook.fn.call(world, hookParameter))),
+            () => withStepsReachPlace({ kind: "hook", name: title }, () => contextHandle.recordingProcesses(() => Promise.resolve(hook.fn.call(world, hookParameter)))),
             hook.timeoutMs ?? defaultTimeoutMs,
             "Hook",
             title,
@@ -2278,7 +2281,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
             // unbounded. `?? defaultTimeoutMs` only ever takes effect when
             // this step declared no `{ timeout }` of its own.
             const returnValue = await runWithTimeout(
-              () => contextHandle.recordingProcesses(() => Promise.resolve(entry.compat.fn.apply(world, positionalArgs))),
+              () => withStepsReachPlace({ kind: "step", name: outcome.stepName }, () => contextHandle.recordingProcesses(() => Promise.resolve(entry.compat.fn.apply(world, positionalArgs)))),
               entry.compat.timeoutMs ?? defaultTimeoutMs,
               "Step",
               outcome.stepName,
@@ -2543,7 +2546,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
     } else {
       try {
         const returnValue = await runWithTimeout(
-          () => contextHandle.recordingProcesses(() => Promise.resolve(hook.fn.call(world, hookParameter))),
+          () => withStepsReachPlace({ kind: "hook", name: title }, () => contextHandle.recordingProcesses(() => Promise.resolve(hook.fn.call(world, hookParameter)))),
           hook.timeoutMs ?? defaultTimeoutMs,
           "Hook",
           title,

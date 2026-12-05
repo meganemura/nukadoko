@@ -50,7 +50,7 @@ export { finalizeOpenRequests, installChannelPatches, withoutChannelRecording };
 import { loadPlaywright } from "./load-playwright.js";
 import { cloneForCaller } from "./clone-stored.js";
 import { createEnvReadsCollector } from "./env-reads.js";
-import { MissingEnvError, PartNotDeclaredError, ReadOnlyMutatingPartError, ResultsWithheldError, UnknownServiceError, UnregisteredStepError } from "./errors.js";
+import { MissingEnvError, PartNotDeclaredError, ReadOnlyMutatingPartError, ResultsWithheldError, SetupResultMissingError, UnknownServiceError, UnregisteredStepError } from "./errors.js";
 import { createEvidenceCollector, type EvidenceSnapshot } from "./evidence.js";
 import { createScratchCollector } from "./scratch.js";
 import { wrapRequestContextWithLogging } from "./http-log.js";
@@ -68,7 +68,8 @@ import { NO_MARKED_TABLES, type WorldTables } from "../execution-events/tables.j
 import { createProgramLogReader, type ProgramLogReader } from "./program-log-slice.js";
 import { newTracePrefix, originOf, type TraceOrigin } from "./trace-context.js";
 import { MAIN_SERVICE, SERVICE_NAME_PATTERN } from "../config/program-schema.js";
-import type { ProgramService } from "../step/context.js";
+import type { ProgramService, SetupResult } from "../step/context.js";
+import type { JsonValue } from "../record/types.js";
 import { pollWithRecording } from "./poll.js";
 import { createPollsCollector } from "./polls.js";
 import { createSectionsCollector } from "./sections.js";
@@ -594,6 +595,13 @@ export interface CreateStepContextOptions {
    * step's record slices each one's log. Without it, the world is one
    * service, `main`, at `baseURL` with `programLog`. */
   services?: readonly ContextService[] | undefined;
+  /** What the world's `setup` gave back (src/program/world-view.ts), which
+   * `setupResult` hands a step. `null` or absent when nothing made one, and
+   * reading the fixture then throws `SetupResultMissingError`. */
+  setupResult?: JsonValue | null | undefined;
+  /** `true` when the run has a world at all, which only decides which
+   * `SetupResultMissingError` a step reads. */
+  hasWorld?: boolean | undefined;
   /** The file the world's program appends its execution events to
    * (src/program/world-view.ts), which each step's record slices by trace
    * id: its path when the program names `{events}` and nukadoko
@@ -1111,6 +1119,13 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
     },
     baseURL,
     services: servicesByName,
+    // A getter, so nothing is read until a step names it: a world whose
+    // program declares no `setup` runs every step that does not.
+    get setupResult(): SetupResult {
+      const made = options.setupResult;
+      if (made === undefined || made === null) throw new SetupResultMissingError(options.hasWorld === true);
+      return made as SetupResult;
+    },
     async page(): Promise<Page> {
       return pageOf(undefined, undefined);
     },
@@ -1713,6 +1728,11 @@ export async function buildStepFixtures(
         break;
       case "services":
         fixtures.services = ctx.services;
+        break;
+      case "setupResult":
+        // Reading it is what throws when nothing made one, so the step
+        // fails at the name it demanded.
+        fixtures.setupResult = ctx.setupResult;
         break;
       case "resultOf":
         fixtures.resultOf = ctx.resultOf;

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { GherkinDocument, Pickle } from "@cucumber/messages";
 import { UnsupportedTagExpressionError } from "../compat/errors.js";
@@ -43,6 +43,7 @@ import { findTransformedExpected, findUnstatedPolls } from "./claim-check.js";
 import { checkFeatures, type UndefinedStepLine } from "./feature-check.js";
 import { findUnusedFixtures } from "./fixture-unused.js";
 import { findUnmeasuredMcpTransports } from "./mcp-unmeasured.js";
+import { findStepsReachIssues } from "./steps-reach.js";
 import { findUnusedFromDeclarations } from "./from-unused.js";
 import { findUndescribedFields } from "./missing-describe.js";
 import { missingTsSourceSentence } from "./missing-ts-source.js";
@@ -722,6 +723,31 @@ async function reportFor(
   // bound in a file it left out unbound, and `nuka run` refuses only over
   // errors, so it would pay for findings it never reads.
   const notes = selection ? [] : projectNotes(rootDir, config, vocabulary, bindingResult.patterns, features, fixtureGraph, walkedFiles);
+  // How far the selected worlds let the code that runs with the scenarios
+  // reach into the program: the error is judged for a target too, since
+  // reading a value no setup makes throws whichever lines a run selects.
+  const stepsReach = findStepsReachIssues({
+    boundSteps: featureResult.boundSteps,
+    vocabulary,
+    graph: fixtureGraph,
+    fixtures: config.fixtures,
+    program,
+    envs,
+    configFile: resolveConfigFileName(rootDir),
+    readSource: (filePath) => {
+      try {
+        // A step file's path is the vocabulary's, which is absolute; the
+        // config's is the project's own name, which is not.
+        return readFileSync(path.resolve(rootDir, filePath), "utf8");
+      } catch {
+        // A file the check cannot read reports nothing: a step file that
+        // did not load is already its own finding.
+        return "";
+      }
+    },
+  });
+  errors.push(...stepsReach.errors);
+  if (!selection) notes.push(...stepsReach.notes);
 
   // A step-scoped finding is raised with the step's name only; the file
   // that defines the step is what an agent opens to fix it.

@@ -69,12 +69,14 @@ module Nukadoko
 
       attr_reader conditions(): Hash[String, untyped]
 
-      def self.new: (Array[ServiceRecipe] services, String primary, Hash[Symbol, untyped]? setup, Hash[String, untyped] conditions) -> instance
-                  | (services: Array[ServiceRecipe], primary: String, setup: Hash[Symbol, untyped]?, conditions: Hash[String, untyped]) -> instance
+      attr_reader steps_reach(): String
 
-      def self.members: () -> [ :services, :primary, :setup, :conditions ]
+      def self.new: (Array[ServiceRecipe] services, String primary, Hash[Symbol, untyped]? setup, Hash[String, untyped] conditions, String steps_reach) -> instance
+                  | (services: Array[ServiceRecipe], primary: String, setup: Hash[Symbol, untyped]?, conditions: Hash[String, untyped], steps_reach: String) -> instance
 
-      def members: () -> [ :services, :primary, :setup, :conditions ]
+      def self.members: () -> [ :services, :primary, :setup, :conditions, :steps_reach ]
+
+      def members: () -> [ :services, :primary, :setup, :conditions, :steps_reach ]
     end
 
     class Recipe
@@ -243,6 +245,37 @@ module Nukadoko
       # : () -> String
       def self.open_events: () -> String
 
+      # What a step reads as the service's env: a variable whose value names
+      # the events file is left out, and so is it for what `setup` reads
+      # with it. A step that could find that file could append a line the
+      # program never wrote, and a claim would read it as the program's.
+      # : (Service) -> Hash[String, String]
+      def self.step_env: (Service) -> Hash[String, String]
+
+      # The path of the first part of `value` that JSON cannot carry, or nil
+      # when every part of it can. A setup's answer crosses a process
+      # boundary as JSON (a `--concurrency` worker reads it from the world
+      # it was handed), so a value that cannot make the crossing is named
+      # where it sits, not at the top level.
+      # : (untyped, ?String, ?Array[untyped]) -> String?
+      def self.not_json_at: (untyped, ?String, ?Array[untyped]) -> String?
+
+      # `.key` for a name a reader can write back, `["..."]` for one it
+      # cannot: the path is meant to be pasted into the setup that wrote it.
+      # : (untyped) -> String
+      def self.key_step: (untyped) -> String
+
+      # The message a setup gets when its answer is not JSON, or nil when it
+      # is.
+      # : (untyped) -> String?
+      def self.setup_result_problem: (untyped) -> String?
+
+      # A copy of the setup's answer that no later write of the setup's own
+      # object can change, in the shape a worker reads it in: the JSON round
+      # trip is the crossing itself, so a step and a worker read one value.
+      # : (untyped) -> untyped
+      def self.frozen_setup_result: (untyped) -> untyped
+
       # The events directories still to remove, however nukadoko ends.
       EVENTS_DIRS: Array[String]
 
@@ -268,8 +301,10 @@ module Nukadoko
       # `repository_root` is the root of the repository `head_root` is in,
       # which decides whether a service's root is a directory of the tree
       # or a checkout (Program.service_code): found with git when absent.
-      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?) -> World
-      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?) -> World
+      # `env_vars` is what the environment's env files define, which setup
+      # reads under the program's own env, so setup and a step read one env.
+      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> World
+      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> World
 
       # Where `root` puts a service's code, as the TypeScript engine says
       # it: a directory inside the repository is part of the tree, which
@@ -361,6 +396,15 @@ module Nukadoko
       # `service` is the service it answers for: the primary for setup.
       # `services` is every service of the world by name, empty for a url
       # function, which runs before every address is known.
+      # `env` is what the steps' env fixture holds: the environment's env
+      # files, then the primary service's env with its placeholders filled,
+      # minus the variables whose value names {events}. setup is the
+      # program's first client, so it reads what a step reads, down to a
+      # test API key an env file keeps for a shared environment.
+      # `conditions` are the facts a scenario's @with: and @without: tags
+      # name, which setup switches for the world it is making, so a
+      # scenario names a switch with a tag and no step branches on the
+      # environment.
       class SetupWorld < Data
         attr_reader name(): String
 
@@ -380,12 +424,14 @@ module Nukadoko
 
         attr_reader services(): Hash[String, Address]
 
-        def self.new: (String name, String service, String root, String dir, String tree, String? url, Integer? port, Hash[String, String] env, Hash[String, Address] services) -> instance
-                    | (name: String, service: String, root: String, dir: String, tree: String, url: String?, port: Integer?, env: Hash[String, String], services: Hash[String, Address]) -> instance
+        attr_reader conditions(): Hash[String, untyped]
 
-        def self.members: () -> [ :name, :service, :root, :dir, :tree, :url, :port, :env, :services ]
+        def self.new: (String name, String service, String root, String dir, String tree, String? url, Integer? port, Hash[String, String] env, Hash[String, Address] services, Hash[String, untyped] conditions) -> instance
+                    | (name: String, service: String, root: String, dir: String, tree: String, url: String?, port: Integer?, env: Hash[String, String], services: Hash[String, Address], conditions: Hash[String, untyped]) -> instance
 
-        def members: () -> [ :name, :service, :root, :dir, :tree, :url, :port, :env, :services ]
+        def self.members: () -> [ :name, :service, :root, :dir, :tree, :url, :port, :env, :services, :conditions ]
+
+        def members: () -> [ :name, :service, :root, :dir, :tree, :url, :port, :env, :services, :conditions ]
       end
 
       # Why a world did not start, in the TypeScript engine's words.
@@ -573,12 +619,16 @@ module Nukadoko
 
       attr_reader services(): Array[Service]
 
-      def self.new: (String trace_prefix, Hash[Symbol, Integer] timings, Secrets secrets, String primary, Array[Service] services) -> instance
-                  | (trace_prefix: String, timings: Hash[Symbol, Integer], secrets: Secrets, primary: String, services: Array[Service]) -> instance
+      attr_reader setup_result(): untyped
 
-      def self.members: () -> [ :trace_prefix, :timings, :secrets, :primary, :services ]
+      attr_reader steps_reach(): String
 
-      def members: () -> [ :trace_prefix, :timings, :secrets, :primary, :services ]
+      def self.new: (String trace_prefix, Hash[Symbol, Integer] timings, Secrets secrets, String primary, Array[Service] services, untyped setup_result, String steps_reach) -> instance
+                  | (trace_prefix: String, timings: Hash[Symbol, Integer], secrets: Secrets, primary: String, services: Array[Service], setup_result: untyped, steps_reach: String) -> instance
+
+      def self.members: () -> [ :trace_prefix, :timings, :secrets, :primary, :services, :setup_result, :steps_reach ]
+
+      def members: () -> [ :trace_prefix, :timings, :secrets, :primary, :services, :setup_result, :steps_reach ]
     end
 
     class World

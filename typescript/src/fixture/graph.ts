@@ -74,10 +74,10 @@ export interface FixtureGraph {
  * before any one scenario's own resources are guaranteed to still exist by
  * the time a later scenario tears them down, must never depend on one of
  * these (`findFixtureScopeViolations` below). `env`/`requireEnv`/`baseURL`/
- * `services` are the same values regardless of which scenario's `ctx`
- * happens to read them off, so a `process`-scope fixture may depend on any
- * of them. */
-const PROCESS_SAFE_BUILTIN_NAMES = new Set(["env", "requireEnv", "baseURL", "services"]);
+ * `services`/`setupResult` are the same values regardless of which
+ * scenario's `ctx` happens to read them off, so a `process`-scope fixture
+ * may depend on any of them. */
+const PROCESS_SAFE_BUILTIN_NAMES = new Set(["env", "requireEnv", "baseURL", "services", "setupResult"]);
 
 function builtinScope(name: string): FixtureScope {
   return PROCESS_SAFE_BUILTIN_NAMES.has(name) ? "process" : "scenario";

@@ -14,8 +14,9 @@ import type { OwnFields, StepPath } from "../execution-events/path.js";
 import type { CountedGroup } from "../execution-events/counted.js";
 import { NO_MARKED_TABLES, tablesOf, type WorldTables } from "../execution-events/tables.js";
 import type { RunService, RunWorld, RunWorldCommand, RunWorldEvents, RunWorldList, RunWorldName } from "../record/run-result.js";
-import type { EventsSlice, ProgramLogSlice } from "../record/types.js";
-import { redactString } from "../secrets/redact.js";
+import type { EventsSlice, JsonValue, ProgramLogSlice } from "../record/types.js";
+import { setStepsReach, withStepsReachPlace } from "../context/steps-reach.js";
+import { redact, redactString } from "../secrets/redact.js";
 import type { SecretSet } from "../secrets/types.js";
 import { shellWord } from "../shell/shell-word.js";
 import { createLineBuffer } from "../sink/line-buffer.js";
@@ -27,6 +28,7 @@ import { groupAlive } from "../process-group/process-group.js";
 import { readCheckoutState, type CheckoutState } from "./checkout-state.js";
 import { openProgramLog, type ProgramLog } from "./program-log.js";
 import { serviceCode, serviceDirectory } from "./service-code.js";
+import { frozenSetupResult, setupResultProblem } from "./setup-result.js";
 import type { WorldView } from "./world-view.js";
 
 // Responsibility: own the program under test for one world (docs/spec.md
@@ -250,8 +252,10 @@ export type WorldBuilds = Map<string, { readonly world: string; readonly done: P
 
 export interface WorldStarter {
   /** Starts world `name`. `abort` stops the start at once (module
-   * header). */
-  start(name: string, recipe: ProgramRecipe, secrets: SecretSet, abort?: AbortSignal): Promise<StartedWorld | FailedWorld>;
+   * header). `envVars` is what the environment's env files define, which
+   * `setup` reads under the program's own `env`, so `setup` and a step
+   * read one env (`ProgramWorld.env`). */
+  start(name: string, recipe: ProgramRecipe, secrets: SecretSet, abort?: AbortSignal, envVars?: Readonly<Record<string, string>>): Promise<StartedWorld | FailedWorld>;
 }
 
 const READY_POLL_MS = 100;
@@ -440,7 +444,7 @@ export function repositoryRootOf(treeRoot: string): string {
 export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
   const builds: WorldBuilds = options.builds ?? new Map();
   return {
-    async start(name, recipe, secrets, abort) {
+    async start(name, recipe, secrets, abort, envVars) {
       const worldDir = options.worldDir(name);
       const token = randomBytes(16).toString("hex");
       const tracePrefix = newTracePrefix();
@@ -496,6 +500,9 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
       );
       const primary = runs.find((run) => run.recipe.name === recipe.primary)!;
       const timings: Partial<Record<"setup_ms" | "stop_ms", number>> = {};
+      // What `setup` gave back, once it has: the steps read it through
+      // `setupResult`, and run.json keeps it.
+      let setupResult: JsonValue | null = null;
 
       const serviceRecord = (run: ServiceRun): RunService => ({
         name: run.recipe.name,
@@ -525,6 +532,11 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
         url: primary.url === undefined ? null : redactString(primary.url, allSecrets),
         error: error === null ? null : redactString(error, allSecrets),
         timings: { ...timings },
+        // Which test tenant, or whatever else `setup` made, this world
+        // ran against: the one fact that says what a failed run was
+        // looking at on a shared environment. Redacted like every other
+        // recorded value, so a `{token}` in it reads as its name.
+        ...(setupResult === null ? {} : { setup_result: redact(setupResult, allSecrets) as JsonValue }),
         services: runs.map(serviceRecord),
       });
       const runCommand = (run: ServiceRun, phase: RunWorldCommand["phase"], argv: readonly string[], timeoutMs: number, env: NodeJS.ProcessEnv): Promise<void> => {
@@ -748,21 +760,49 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
 
         const setup = recipe.setup;
         const place = placeOf(primary);
+        // A variable whose value names the events file is left out of what
+        // a step reads, and of what `setup` reads with it: only the
+        // program may write that file.
+        const stepEnvOf = (run: ServiceRun): Record<string, string> =>
+          Object.fromEntries(Object.entries(run.env).filter(([key]) => !textNamesPlaceholder(run.recipe.env[key]!, "events")));
         if (setup !== undefined) {
           const started = Date.now();
           announce(undefined, "setup started");
           primary.log.note("# setup");
-          await inProcess(primary.log, "setup", setup.timeout_ms, async (signal) => {
-            const services: Record<string, ProgramService> = Object.fromEntries(
-              runs.map((run) => [run.recipe.name, { url: run.url, port: run.port, root: run.root, dir: run.dir, env: { ...run.env } }]),
-            );
-            const world: ProgramWorld = { ...place, signal, url: primary.url, port: primary.port, env: { ...primary.env }, services };
-            try {
-              await setup.run(world);
-            } catch (error) {
-              throw new WorldStartError(`setup threw: ${error instanceof Error ? error.message : String(error)}`);
-            }
-          });
+          // The rule holds from the start of `setup`, the world's first
+          // client, so a `setup` that reaches for the program's command
+          // line is refused where a step would be. The pass that follows
+          // declares it again, for every process that runs steps
+          // (src/cli/run.ts).
+          const releaseReach = setStepsReach({ reach: recipe.stepsReach, environment: name });
+          try {
+            await inProcess(primary.log, "setup", setup.timeout_ms, async (signal) => {
+              const services: Record<string, ProgramService> = Object.fromEntries(
+                runs.map((run) => [run.recipe.name, { url: run.url, port: run.port, root: run.root, dir: run.dir, env: { ...run.env } }]),
+              );
+              const world: ProgramWorld = {
+                ...place,
+                signal,
+                url: primary.url,
+                port: primary.port,
+                env: { ...envVars, ...stepEnvOf(primary) },
+                services,
+                conditions: { ...recipe.conditions },
+              };
+              let answer: unknown;
+              try {
+                answer = await withStepsReachPlace({ kind: "setup" }, () => setup.run(world));
+              } catch (error) {
+                throw new WorldStartError(`setup threw: ${error instanceof Error ? error.message : String(error)}`);
+              }
+              if (answer === undefined || answer === null) return;
+              const problem = setupResultProblem(answer);
+              if (problem !== undefined) throw new WorldStartError(problem);
+              setupResult = frozenSetupResult(answer as JsonValue);
+            });
+          } finally {
+            releaseReach();
+          }
           timings.setup_ms = Date.now() - started;
         }
 
@@ -807,7 +847,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
             // A step that could find the events file could append a line
             // the program never wrote, and a claim would read it as the
             // program's.
-            env: Object.fromEntries(Object.entries(run.env).filter(([key]) => !textNamesPlaceholder(run.recipe.env[key]!, "events"))),
+            env: stepEnvOf(run),
             log: run.server === undefined ? null : run.log.path,
             events: run.inlet?.path ?? null,
             // A tables list the world did not read leaves every table's
@@ -816,6 +856,8 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
             tables: run.places.tables !== undefined ? tablesOf(run.places.tables) : run.listed.tables !== undefined ? { unread: true } : NO_MARKED_TABLES,
             stamped: run.url !== undefined && run.code.kind !== "external",
           })),
+          setupResult,
+          stepsReach: recipe.stepsReach,
         };
         // A service at a URL has a log and events nukadoko cannot read; a
         // service with no URL sends nothing to stamp.

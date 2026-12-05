@@ -167,6 +167,60 @@ module Nukadoko
       # : (Array[singleton(Step)]) -> void
       def check_events_worlds: (Array[singleton(Step)]) -> void
 
+      # `setup-result-missing` (errors) and `steps-reach-command` (notes)
+      # for the worlds a run starts, judged only for steps a selected line
+      # binds: a step nothing runs stops no run.
+      #
+      # setup-result-missing is an error because a bag is a declaration
+      # rather than a branch: a step whose bag names setup_result builds it
+      # every time it runs, so in a world whose program declares no setup it
+      # can only raise. The bag is closed over the project's fixtures, so a
+      # fixture that reads setup_result for its step is judged with it.
+      #
+      # steps-reach-command is a note because the text says only that the
+      # call is written, never that it is reached: a branch, or a world the
+      # project does not select, may leave it alone. The run refuses the
+      # call itself (command-refused), which is what catches a call made
+      # through a helper. A job that must not ship such a call runs
+      # nuka check --fail-on steps-reach-command.
+      # : (Array[[singleton(Step), String, Integer]]) -> void
+      def check_steps_reach: (Array[[ singleton(Step), String, Integer ]]) -> void
+
+      COMMAND_FIX: ::String
+
+      RUN_COMMAND: ::Regexp
+
+      # Whether `source` calls the helper that starts a process, comments
+      # left out, as the MCP check reads a file. The qualified spelling only:
+      # a project's own run_command is not this helper, and naming it would
+      # teach a reader to ignore the note.
+      # : (String) -> bool
+      def self.calls_run_command?: (String) -> bool
+
+      # : (String, Array[String]) -> String
+      def self.command_message: (String, Array[String]) -> String
+
+      # The worlds a finding names: world staging-on, or every one of them.
+      # : (Array[String]) -> String
+      def self.named_worlds: (Array[String]) -> String
+
+      # A project fixture a bound step needs, whose own lines call the
+      # helper: the fixture's text says nothing about which worlds would
+      # build it, so a step that needs it is what brings it into the check.
+      # : (Array[singleton(Step)], Array[String]) -> void
+      def check_fixtures_reach: (Array[singleton(Step)], Array[String]) -> void
+
+      # Whether the step's bag, closed over the project's fixtures, builds
+      # the setup_result builtin. A project fixture of that name replaces
+      # the builtin unless it names itself, as the resolver reads it.
+      # : (singleton(Step)) -> bool
+      def reads_setup_result?: (singleton(Step)) -> bool
+
+      # Every fixture name a bag reaches, its project fixtures' own
+      # dependencies included.
+      # : (Array[Symbol]) -> Array[Symbol]
+      def closed_bag: (Array[Symbol]) -> Array[Symbol]
+
       # A reading of an earlier step that a claim step declares by key,
       # each with an `of`: what the findings call it, and what is left
       # unjudged.

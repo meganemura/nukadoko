@@ -149,6 +149,12 @@
     "description": "A claim step is bound in Given or When position, or on a * line, which Gherkin gives no position. Only a Then judges, so a broken claim there would read as a setup that broke instead of a criterion that failed.",
     "fix": "Move the line to Then position, or bind a step that runs (defineStep with run) at this line."
   },
+  "command-refused": {
+    "severity": "failed",
+    "source": "run",
+    "description": "A step, a fixture, or a hook of a world whose program declares stepsReach: \"url\" called runCommand, which starts a process: there, a service URL is the only way the code that runs with the scenarios reaches the program, so nothing was started. The cell is broke, whatever the execution came to, so a step that caught the refusal proves nothing.",
+    "fix": "Send the request to the service's URL instead (baseURL, or services.<name>.url), such as its test API, and create and read the state the scenario needs through that API. A world whose steps are meant to run the program's command line declares stepsReach: \"any\", the default."
+  },
   "compat-step-not-runnable": {
     "severity": "refused",
     "source": "refusal",
@@ -881,6 +887,12 @@
     "description": "A @nukadoko:serial tag is on a Scenario/Scenario Outline line; nuka run --concurrency only reads it from the Feature line, so it has no effect there.",
     "fix": "Move @nukadoko:serial to the Feature line."
   },
+  "setup-result-missing": {
+    "severity": "error",
+    "source": "check",
+    "description": "A step the run would run, or a fixture it needs, destructures setupResult, and a world the run starts declares no setup, so nothing makes a value for it. Reading it throws there, every time.",
+    "fix": "Write setup in the program in nukadoko.config.ts for the world the finding names, and return what the steps read, such as { tenant }; or stop the step and its fixtures destructuring setupResult."
+  },
   "show-requests-failed": {
     "severity": "warning",
     "source": "run",
@@ -946,6 +958,12 @@
     "source": "run",
     "description": "A step wrote a step record that could not be read back, so run.json and the summary have no declaration or measurement for it.",
     "fix": "Correct what the message names, such as a full disk or a process that removed the run directory during the run."
+  },
+  "steps-reach-command": {
+    "severity": "note",
+    "source": "check",
+    "description": "A world the run starts declares stepsReach: \"url\", and the body of a step it would run, or of a fixture it needs, calls runCommand, which starts a process that world refuses. Whether the call is reached depends on the body, so this is a note: the run refuses the call itself (command-refused).",
+    "fix": "Send the request to the service's URL instead (baseURL, or services.<name>.url), such as its test API. A job that must not ship such a call runs nuka check --fail-on steps-reach-command."
   },
   "summary-not-written": {
     "severity": "warning",

@@ -424,6 +424,12 @@ const CHECK_CODES = {
     severity: "error",
     fix: "Move @nukadoko:serial to the Feature line.",
   },
+  "setup-result-missing": {
+    description:
+      "A step the run would run, or a fixture it needs, destructures setupResult, and a world the run starts declares no setup, so nothing makes a value for it. Reading it throws there, every time.",
+    severity: "error",
+    fix: "Write setup in the program in nukadoko.config.ts for the world the finding names, and return what the steps read, such as { tenant }; or stop the step and its fixtures destructuring setupResult.",
+  },
   "state-missing": {
     description:
       "A step requires a state, and by what the steps of the earlier lines declare, the line can only be reached with that state not held: no step gives it, no earlier line gives it to that holder, or the last line that touched it ends it. nuka run refuses the scenario before any of its steps runs, --no-check included.",
@@ -456,6 +462,12 @@ const CHECK_CODES = {
       "A defineStep call passes a key that defineStep does not read, such as rationale, which was removed, so the key has no effect and its value is shown nowhere.",
     severity: "warning",
     fix: "Delete the key from the defineStep call. Move rationale text into a comment above defineStep first.",
+  },
+  "steps-reach-command": {
+    description:
+      'A world the run starts declares stepsReach: "url", and the body of a step it would run, or of a fixture it needs, calls runCommand, which starts a process that world refuses. Whether the call is reached depends on the body, so this is a note: the run refuses the call itself (command-refused).',
+    severity: "note",
+    fix: "Send the request to the service's URL instead (baseURL, or services.<name>.url), such as its test API. A job that must not ship such a call runs nuka check --fail-on steps-reach-command.",
   },
   "table-docstring-key-mismatch": {
     description:

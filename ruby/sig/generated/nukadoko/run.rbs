@@ -192,6 +192,16 @@ module Nukadoko
       # : (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def undeclared_writes: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
 
+      # A world that declares stepsReach: "url" refused a command: one
+      # finding per scenario and environment, naming every refused place of
+      # it, since a suite that reaches for the command line in several steps
+      # reads one line per scenario rather than one per call. It reads the
+      # step records, not the error a step raised, so a step that rescued
+      # the refusal and went on is reported too. Head's executions only: a
+      # row of another tree carries a finding of its own.
+      # : (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+      def refused_commands: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+
       # A scenario's name, and its environment in a run over several.
       # : (String, String) -> String
       def label: (String, String) -> String
@@ -262,6 +272,13 @@ module Nukadoko
 
       # : (Scenario, Environment, String, World) -> Hash[Symbol, untyped]
       def play: (Scenario, Environment, String, World) -> Hash[Symbol, untyped]
+
+      # A world that declares stepsReach: "url" refused a command the
+      # execution tried to run. Whatever the execution came to, nothing it
+      # did reached the program the way the world says it must, and a step
+      # that rescued the refusal would otherwise pass, so its cell is broke.
+      # : (Hash[Symbol, untyped]) -> Array[untyped]?
+      def refused_command: (Hash[Symbol, untyped]) -> Array[untyped]?
 
       # What a pass comes to once a failure underneath it that no tag of its
       # scenario accepts is known: broke, at that failure's step. Claims
@@ -425,9 +442,26 @@ module Nukadoko
       # : () -> Secrets
       def secrets: () -> Secrets
 
-      # What the env fixture holds: the env files, then the world's own env.
+      # What the env fixture holds: the env files, then the world's own env,
+      # minus a variable that names the events file, which only the program
+      # may write. The world's `setup` reads the same thing.
       # : (World) -> Hash[String, String]
       def step_env: (World) -> Hash[String, String]
+
+      # The `setup_result` fixture of `world`: what the world's setup gave
+      # back, read from the world the pass was handed, so a worker reads the
+      # same value the parent made. Its keys are strings, as every value the
+      # project hands the engine is, because the value crosses to a worker
+      # as JSON. Nothing made a value for it is a mistake in the step or the
+      # program, not an empty value: a step that reads it needs a tenant.
+      # : (World) -> untyped
+      def setup_result_of: (World) -> untyped
+
+      # Names which of the two mistakes it is: a run with no program at all
+      # cannot have a setup, and one with a program may have no setup or a
+      # setup that returned nothing.
+      # : () -> String
+      def setup_result_missing_message: () -> String
 
       # The `services` fixture of `world`: none without a program file, as
       # in the TypeScript engine, and each service's env leaves out a

@@ -116,10 +116,13 @@ const eachClaim = z.looseObject({
 const process = z.looseObject({
   command: z.array(z.string()),
   cwd: z.string(),
-  exit_code: z.number().int().nullable(),
+  // Absent together for a process a world's `stepsReach: "url"` refused:
+  // nothing ran to have either.
+  exit_code: z.number().int().nullable().optional(),
+  refused: z.literal("steps-reach-url").optional(),
   signal: z.string().optional(),
   timed_out: z.literal(true).optional(),
-  duration_ms: z.number(),
+  duration_ms: z.number().optional(),
   traceparent: z.string().optional(),
   stdout: z.string().optional(),
   stderr: z.string().optional(),

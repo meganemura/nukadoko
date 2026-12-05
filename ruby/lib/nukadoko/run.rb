@@ -180,7 +180,8 @@ module Nukadoko
           probe_version(environment)
           roles = @scenarios.to_h { [_1, @world == "head" ? role_of(_1, environment) : "required"] }
           begin
-            world = @program.start(environment, world_dir, @project, secrets: secrets, tree: @world, lists: true, progress: @out, head_root: head_root)
+            world = @program.start(environment, world_dir, @project, secrets: secrets, tree: @world, lists: true, progress: @out, head_root: head_root,
+                                   env_vars: @env_vars || {})
           rescue Program::Unavailable => e
             # A base with no URL of its own runs no cell, and nothing failed.
             @scenarios.each { cells[_1] << cell([], environment, roles[_1], _1).merge(reason: "the #{@world} world has no URL to reach: #{e.message}") }
@@ -202,6 +203,10 @@ module Nukadoko
             next
           end
           @secrets = secrets.with(world.secrets)
+          # What the world declared with stepsReach, for every step,
+          # fixture, and hook of this pass. A --concurrency worker is forked
+          # from this process, so it holds the same rule.
+          release_reach = Reach.declare(world.steps_reach, environment.name)
           @program_logs = world.program_logs
           @primary_logged = !@program_logs[world.primary].nil?
           @events = world.primary_service.events_path && Events::Reader.new(world.primary_service.events_path, world.trace_prefix, -> { secrets })
@@ -257,6 +262,7 @@ module Nukadoko
             end
           end
           world&.remove_events
+          release_reach&.call
           @browser = @process_fixtures = @program_logs = @events = nil
           @primary_logged = false
         end
@@ -344,7 +350,12 @@ module Nukadoko
           # The steps' events are the primary service's.
           service == primary && service.pid && service.events_path ? entry.merge(events: world_events(world, world_dir, executions)) : entry
         end
-        { name: environment.name, tree: @world, primary: world.primary, url: redact(primary.base_url), error: nil, timings: world.timings, services: services }
+        # Which test tenant, or whatever else setup made, this world ran
+        # against: the one fact that says what a failed run was looking at
+        # on a shared environment. Redacted like every other recorded
+        # value, so a {token} in it reads as its name.
+        { name: environment.name, tree: @world, primary: world.primary, url: redact(primary.base_url), error: nil, timings: world.timings,
+          **(world.setup_result.nil? ? {} : { setup_result: redact(world.setup_result) }), services: services }
       end
 
       # The browser of a world's pass: its pages resolve against the
@@ -718,7 +729,8 @@ module Nukadoko
           **(routes.nil? ? {} : { routes: routes }),
           **(paths.empty? ? {} : { paths: paths }),
           **(intent.nil? ? {} : { intent: intent }),
-          failures: @warnings + warnings + executions.filter_map { _1[:failure] } + judged_rows + @judged_early.values + underneath_findings(scenarios) + undeclared_writes(scenarios) + judged + intent_found + @incomplete +
+          failures: @warnings + warnings + executions.filter_map { _1[:failure] } + judged_rows + @judged_early.values + underneath_findings(scenarios) + undeclared_writes(scenarios) +
+                    refused_commands(scenarios) + judged + intent_found + @incomplete +
                     # Last, as in the TypeScript engine. Read from the run's
                     # own scenario entries and the step records they cite,
                     # which are on disk by now, so the notes reach run.json
@@ -774,6 +786,44 @@ module Nukadoko
               fix: Codes.fix("undeclared-write")
             }.compact
           end
+        end
+        found.values
+      end
+
+      # A world that declares stepsReach: "url" refused a command: one
+      # finding per scenario and environment, naming every refused place of
+      # it, since a suite that reaches for the command line in several steps
+      # reads one line per scenario rather than one per call. It reads the
+      # step records, not the error a step raised, so a step that rescued
+      # the refusal and went on is reported too. Head's executions only: a
+      # row of another tree carries a finding of its own.
+      #: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+      def refused_commands(scenarios)
+        found = {} #: Hash[String, Hash[Symbol, untyped]]
+        scenarios.each do |scenario|
+          next if scenario[:world]
+
+          key = "#{scenario[:feature]}:#{scenario[:line]}:#{scenario[:environment]}"
+          next if found.key?(key)
+
+          places = (scenario[:steps] || []).filter_map do |step|
+            commands = (step.dig(:observed, :processes) || []).select { _1[:refused] }
+            next if commands.empty?
+
+            line = step[:line] || scenario[:line]
+            [line, %(the step at line #{line}, "#{step[:text] || step[:step]}" (#{commands.map { _1[:command]&.first }.join(", ")}))]
+          end
+          next if places.empty?
+
+          criterion = @scenarios.find { _1.uri == scenario[:feature] && _1.line == scenario[:line] }
+          environment = @environments.find { _1.name == scenario[:environment] }
+          found[key] = {
+            severity: "failed", code: "command-refused", file: scenario[:feature], line: places.first.first,
+            message: %(#{label(scenario[:scenario], scenario[:environment])}: environment "#{scenario[:environment]}" declares stepsReach: "url", ) +
+                     "and Nukadoko.run_command was called, so nothing ran and the cell is broke: #{places.map(&:last).join("; ")}",
+            fix: Codes.fix("command-refused"),
+            do: criterion && environment ? again(criterion, environment) : nil
+          }.compact
         end
         found.values
       end
@@ -1047,7 +1097,20 @@ module Nukadoko
                       message: "#{scenario.name}: the walk was stopped after step #{where[:after_step]}#{at} with nuka step stop, so the steps after it did not run",
                       do: json[:do] }
                   end
-        { execution: demoted(execution, json), actual: stopped && stopped[3], json: json, failure: failure }
+        { execution: refused_command(json) || demoted(execution, json), actual: stopped && stopped[3], json: json, failure: failure }
+      end
+
+      # A world that declares stepsReach: "url" refused a command the
+      # execution tried to run. Whatever the execution came to, nothing it
+      # did reached the program the way the world says it must, and a step
+      # that rescued the refusal would otherwise pass, so its cell is broke.
+      #: (Hash[Symbol, untyped]) -> Array[untyped]?
+      def refused_command(json)
+        step = (json[:steps] || []).find { |entry| (entry.dig(:observed, :processes) || []).any? { _1[:refused] } }
+        return nil unless step
+
+        line = step[:line] || json[:line]
+        [:broke, line, %(the step at line #{line} was refused a command: the environment declares stepsReach: "url")]
       end
 
       # What a pass comes to once a failure underneath it that no tag of its
@@ -1073,12 +1136,12 @@ module Nukadoko
         ok = true
         chosen.each do |hook|
           entry = { type: type.to_s, **(step_index ? { step_index: step_index } : {}), status: "passed" } #: Hash[Symbol, untyped]
+          title = hook.name && !hook.name.empty? ? hook.name : { before: "Before", after: "After", after_step: "AfterStep hook (step #{step_index.to_i + 1})" }.fetch(type)
           begin
             next unless Compat.applies?(hook, @compat_tags)
 
-            @compat_world.instance_exec(*given, &hook.block)
+            Reach.at("in #{title}") { @compat_world.instance_exec(*given, &hook.block) }
           rescue Compat::Pending
-            title = hook.name || { before: "Before", after: "After", after_step: "AfterStep hook (step #{step_index.to_i + 1})" }.fetch(type)
             entry.merge!(status: "failed", error: { message: %(Hook "#{title}" called pending, which nukadoko does not interpret as pending or skipped (unlike cucumber-ruby). See docs/ruby/reference.md "Compat steps"), kind: "unsupported" })
           rescue Compat::Unsupported => e
             entry.merge!(status: "failed", error: { message: redact(e.message), kind: "unsupported" })
@@ -1328,7 +1391,9 @@ module Nukadoko
         world_dir = File.join(@dir, "world")
         FileUtils.mkdir_p(world_dir)
         # Its tables list is read only for a step that counts execution events.
-        world = @program.start(environment, world_dir, @project, secrets: secrets, tables: step.events.any?, progress: $stderr)
+        world = @program.start(environment, world_dir, @project, secrets: secrets, tables: step.events.any?, progress: $stderr, env_vars: @env_vars || {})
+        # One step of a world is held to its rule as a whole pass is.
+        release_reach = Reach.declare(world.steps_reach, environment.name)
         @world_tables = world.primary_service.tables
         warn_do_lists_unread(world)
         @secrets = secrets.with(world.secrets)
@@ -1364,6 +1429,7 @@ module Nukadoko
           record[:events_late] = late if late
         end
         world&.remove_events
+        release_reach&.call
       end
 
       # What `nuka do` writes its stdout and its record through.
@@ -1453,7 +1519,11 @@ module Nukadoko
             end
             HttpRecording.collect(log) do
               McpCalls.collect(mcp_log) do
-                Processes.collect(processes) { RedactedOutput.around(secrets) { within_deadline(step, record) { body(step, fixtures, args, [then_line, at_line], record, results, origins, drops, texts, dir) } } }
+                Processes.collect(processes) do
+                  Reach.at(%(in step "#{step.step_name}")) do
+                    RedactedOutput.around(secrets) { within_deadline(step, record) { body(step, fixtures, args, [then_line, at_line], record, results, origins, drops, texts, dir) } }
+                  end
+                end
               end
             end
           end
@@ -1783,7 +1853,9 @@ module Nukadoko
 
         at = now
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        cache.build(fixture, deps).tap { note_fixture(name, fixture.scope, Request.since(started), at) }
+        # A refusal in the fixture's own body names the fixture, not the
+        # step that asked for it: that is where the edit goes.
+        Reach.at(%(in fixture "#{name}")) { cache.build(fixture, deps) }.tap { note_fixture(name, fixture.scope, Request.since(started), at) }
       end
 
       # Each project fixture a step's bag touched, once, as the step record
@@ -1800,9 +1872,36 @@ module Nukadoko
       #: () -> Secrets
       def secrets = @secrets || Secrets.new
 
-      # What the env fixture holds: the env files, then the world's own env.
+      # What the env fixture holds: the env files, then the world's own env,
+      # minus a variable that names the events file, which only the program
+      # may write. The world's `setup` reads the same thing.
       #: (World) -> Hash[String, String]
-      def step_env(world) = (@env_vars || {}).merge(world.primary_service.env)
+      def step_env(world) = (@env_vars || {}).merge(Program.step_env(world.primary_service))
+
+      # The `setup_result` fixture of `world`: what the world's setup gave
+      # back, read from the world the pass was handed, so a worker reads the
+      # same value the parent made. Its keys are strings, as every value the
+      # project hands the engine is, because the value crosses to a worker
+      # as JSON. Nothing made a value for it is a mistake in the step or the
+      # program, not an empty value: a step that reads it needs a tenant.
+      #: (World) -> untyped
+      def setup_result_of(world)
+        value = world.setup_result
+        raise SetupResultMissing, setup_result_missing_message if value.nil?
+
+        value
+      end
+
+      # Names which of the two mistakes it is: a run with no program at all
+      # cannot have a setup, and one with a program may have no setup or a
+      # setup that returned nothing.
+      #: () -> String
+      def setup_result_missing_message
+        return "setup_result: this run has no program, so no setup made a value for it" unless @program.file?
+
+        "setup_result: nothing made a value for it in this world: the program declares no setup, or its setup returned nothing. " \
+          "Write setup in the program in nukadoko.config.rb and return what the steps read, such as { tenant: tenant }."
+      end
 
       # The `services` fixture of `world`: none without a program file, as
       # in the TypeScript engine, and each service's env leaves out a
@@ -1813,7 +1912,7 @@ module Nukadoko
         return Services.new({}) unless @program.file?
 
         Services.new(world.services.to_h do |service|
-          env = service.env.reject { |_, value| service.events_path && value.include?(service.events_path.to_s) }
+          env = Program.step_env(service)
           [service.name, Program::Address.new(url: service.base_url, port: service.port, root: service.root, dir: service.dir, env: env.freeze)]
         end)
       end
@@ -1842,12 +1941,12 @@ module Nukadoko
         raise Refusal.new("env-file-unreadable", e.message)
       end
 
-      BUILTINS = %i[request baseURL env requireEnv scratch page context pageAs section poll evidence resultOf services
-                    base_url require_env page_as result_of].freeze
+      BUILTINS = %i[request baseURL env requireEnv scratch page context pageAs section poll evidence resultOf services setupResult
+                    base_url require_env page_as result_of setup_result].freeze
 
       # The snake_case spelling of each builtin a Ruby step may name instead,
       # so a body passes RuboCop's naming cops. Both reach the same fixture.
-      ALIASES = { base_url: :baseURL, require_env: :requireEnv, page_as: :pageAs, result_of: :resultOf }.freeze
+      ALIASES = { base_url: :baseURL, require_env: :requireEnv, page_as: :pageAs, result_of: :resultOf, setup_result: :setupResult }.freeze
 
       #: (singleton(Step), String, Array[Hash[Symbol, untyped]], World, Hash[Symbol, untyped], Array[untyped]) -> [Hash[Symbol, untyped], (^() -> void)?]
       def build_fixtures(step, dir, log, world, record, results)
@@ -1863,6 +1962,7 @@ module Nukadoko
             when :request then Request.new(world.primary_service.base_url)
             when :baseURL then world.primary_service.base_url
             when :services then services_of(world)
+            when :setupResult then setup_result_of(world)
             when :env then step_env(world)
             when :requireEnv then require_env(world, record)
             when :scratch then @scratch

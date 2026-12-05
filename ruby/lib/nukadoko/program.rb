@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "json"
 require "socket"
 require "shellwords"
 require "net/http"
@@ -53,6 +54,11 @@ module Nukadoko
       :primary, #: String
       :setup, #: Hash[Symbol, untyped]?
       :conditions, #: Hash[String, untyped]
+      # How far the code that runs with the scenarios may reach into this
+      # world's program: "url" refuses Nukadoko.run_command for every
+      # process of the world's pass, "any" allows it. The environment's
+      # stepsReach, else the top level's, else "any".
+      :steps_reach, #: String
     )
 
     class Recipe
@@ -151,16 +157,20 @@ module Nukadoko
         e = declared[environment.name] || {}
         env = (@options[:env] || {}).merge(environment.env)
         setup = Program.setup_of(e.key?(:setup) ? e[:setup] : @options[:setup])
+        # stepsReach is the world's, not a service's: an environment that
+        # writes it replaces the top level's.
+        steps_reach = (e[:stepsReach] || @options[:stepsReach] || "any").to_s
         services = @options[:services]
         unless services.is_a?(Hash)
           # Its env is the program's, which `env` already layers.
           fields = ->(level) { level.slice(:build, :prepare, :serve, :url, :lists) }
           main = Program.layer_service(MAIN_SERVICE, fields.(@options), fields.(e), env)
-          return Recipe.new(services: [main], primary: MAIN_SERVICE, setup: setup, conditions: environment.conditions)
+          return Recipe.new(services: [main], primary: MAIN_SERVICE, setup: setup, conditions: environment.conditions, steps_reach: steps_reach)
         end
         overlays = (e[:services] || {}).transform_keys(&:to_s)
         layered = services.map { |name, service| Program.layer_service(name.to_s, service, overlays[name.to_s], env) }
-        Recipe.new(services: layered, primary: (@options[:primary] || layered.first&.name || MAIN_SERVICE).to_s, setup: setup, conditions: environment.conditions)
+        Recipe.new(services: layered, primary: (@options[:primary] || layered.first&.name || MAIN_SERVICE).to_s, setup: setup, conditions: environment.conditions,
+                   steps_reach: steps_reach)
       end
 
       # One service, `overlay` (its environment's fields) over `top`, with
@@ -371,6 +381,67 @@ module Nukadoko
         path
       end
 
+      # What a step reads as the service's env: a variable whose value names
+      # the events file is left out, and so is it for what `setup` reads
+      # with it. A step that could find that file could append a line the
+      # program never wrote, and a claim would read it as the program's.
+      #: (Service) -> Hash[String, String]
+      def self.step_env(service)
+        service.env.reject { |_, value| service.events_path && value.to_s.include?(service.events_path.to_s) }
+      end
+
+      # The path of the first part of `value` that JSON cannot carry, or nil
+      # when every part of it can. A setup's answer crosses a process
+      # boundary as JSON (a `--concurrency` worker reads it from the world
+      # it was handed), so a value that cannot make the crossing is named
+      # where it sits, not at the top level.
+      #: (untyped, ?String, ?Array[untyped]) -> String?
+      def self.not_json_at(value, path = "", seen = [])
+        case value
+        when nil, true, false, String then nil
+        when Integer then nil
+        when Float then value.finite? ? nil : (path.empty? ? "its top level" : path)
+        when Array, Hash
+          here = path.empty? ? "its top level" : path
+          return here if seen.any? { _1.equal?(value) }
+          return here if value.is_a?(Hash) && value.keys.any? { !_1.is_a?(String) && !_1.is_a?(Symbol) }
+
+          parts = if value.is_a?(Array)
+                    value.each_with_index.map { |item, index| [item, "#{path}[#{index}]"] }
+                  else
+                    value.map { |key, item| [item, "#{path}#{key_step(key)}"] }
+                  end
+          parts.each do |item, at|
+            found = not_json_at(item, at, [*seen, value])
+            return found if found
+          end
+          nil
+        else path.empty? ? "its top level" : path
+        end
+      end
+
+      # `.key` for a name a reader can write back, `["..."]` for one it
+      # cannot: the path is meant to be pasted into the setup that wrote it.
+      #: (untyped) -> String
+      def self.key_step(key)
+        name = key.to_s
+        name.match?(/\A[A-Za-z_$][A-Za-z0-9_$]*\z/) ? ".#{name}" : "[#{name.inspect}]"
+      end
+
+      # The message a setup gets when its answer is not JSON, or nil when it
+      # is.
+      #: (untyped) -> String?
+      def self.setup_result_problem(value)
+        at = not_json_at(value)
+        at && "setup returned a value that is not JSON at #{at}"
+      end
+
+      # A copy of the setup's answer that no later write of the setup's own
+      # object can change, in the shape a worker reads it in: the JSON round
+      # trip is the crossing itself, so a step and a worker read one value.
+      #: (untyped) -> untyped
+      def self.frozen_setup_result(value) = JSON.parse(JSON.generate(value))
+
       # The events directories still to remove, however nukadoko ends.
       EVENTS_DIRS = [] #: Array[String]
       at_exit { EVENTS_DIRS.each { FileUtils.rm_rf(_1) } }
@@ -397,8 +468,10 @@ module Nukadoko
       # `repository_root` is the root of the repository `head_root` is in,
       # which decides whether a service's root is a directory of the tree
       # or a checkout (Program.service_code): found with git when absent.
-      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?) -> World
-      def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil, head_root: nil, repository_root: nil)
+      # `env_vars` is what the environment's env files define, which setup
+      # reads under the program's own env, so setup and a step read one env.
+      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> World
+      def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil, head_root: nil, repository_root: nil, env_vars: {})
         recipe = self.recipe(environment)
         head_root ||= project
         repository_root ||= Program.repository_root_of(head_root)
@@ -428,7 +501,7 @@ module Nukadoko
                       log: ProgramLog.new(File.join(service_dir, "program.log"), shown), env: {}, events_path: nil, commands: [], timings: {}, places: {}, listed: {},
                       tables: Events::NO_MARKED_TABLES, error: nil)
         end
-        world = World.new(trace_prefix: prefix, timings: {}, secrets: own, primary: recipe.primary, services: runs)
+        world = World.new(trace_prefix: prefix, timings: {}, secrets: own, primary: recipe.primary, services: runs, setup_result: nil, steps_reach: recipe.steps_reach)
         failing = nil #: Service?
         # A phase of one service: what fails names the service.
         # @type var in_service: ^(Service) { () -> untyped } -> untyped
@@ -474,7 +547,7 @@ module Nukadoko
             next unless service.reach[:kind] == "url"
 
             run = runs[index]
-            place = SetupWorld.new(name: environment.name, service: run.name, root: run.root, dir: run.dir, tree: tree, url: nil, port: nil, env: {}, services: {})
+            place = SetupWorld.new(name: environment.name, service: run.name, root: run.root, dir: run.dir, tree: tree, url: nil, port: nil, env: {}, services: {}, conditions: recipe.conditions.dup)
             in_service.(run) do
               url = reach_url(service.reach, place, tree, run.log, progress)
               runs[index] = run.with(base_url: url, port: Program.url_port(url))
@@ -574,17 +647,37 @@ module Nukadoko
             started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             announce.(nil, "setup started")
             primary.log.note "# setup"
-            within("setup", setup[:timeout_ms]) do
-              printing_to(primary.log, progress) do
-                services = world.services.to_h { [_1.name, Address.new(url: _1.base_url, port: _1.port, root: _1.root, dir: _1.dir, env: _1.env.dup)] }
-                setup[:run].call(SetupWorld.new(name: environment.name, service: primary.name, root: primary.root, dir: primary.dir, tree: tree, url: primary.base_url, port: primary.port,
-                                                env: primary.env.dup, services: services))
+            # The rule holds from the start of setup, the world's first
+            # client, so a setup that reaches for the program's command
+            # line is refused where a step would be. The pass that follows
+            # declares it again, for the process that runs the steps.
+            release_reach = Reach.declare(recipe.steps_reach, environment.name)
+            setup_result = nil #: untyped
+            begin
+              within("setup", setup[:timeout_ms]) do
+                printing_to(primary.log, progress) do
+                  services = world.services.to_h { [_1.name, Address.new(url: _1.base_url, port: _1.port, root: _1.root, dir: _1.dir, env: _1.env.dup)] }
+                  answer = Reach.at("in setup") do
+                    setup[:run].call(SetupWorld.new(name: environment.name, service: primary.name, root: primary.root, dir: primary.dir, tree: tree, url: primary.base_url,
+                                                    port: primary.port, env: env_vars.merge(Program.step_env(primary)), services: services,
+                                                    conditions: recipe.conditions.dup))
+                  end
+                  next if answer.nil?
+
+                  problem = Program.setup_result_problem(answer)
+                  raise StartError, problem if problem
+
+                  setup_result = Program.frozen_setup_result(answer)
+                end
+              rescue StartError, Timeout::Error
+                raise
+              rescue StandardError => e
+                raise StartError, "setup threw: #{e.message}"
               end
-            rescue StartError, Timeout::Error
-              raise
-            rescue StandardError => e
-              raise StartError, "setup threw: #{e.message}"
+            ensure
+              release_reach.call
             end
+            world = world.with(setup_result: setup_result)
             world.timings[:setup_ms] = Request.since(started)
           end
 
@@ -791,6 +884,15 @@ module Nukadoko
       # `service` is the service it answers for: the primary for setup.
       # `services` is every service of the world by name, empty for a url
       # function, which runs before every address is known.
+      # `env` is what the steps' env fixture holds: the environment's env
+      # files, then the primary service's env with its placeholders filled,
+      # minus the variables whose value names {events}. setup is the
+      # program's first client, so it reads what a step reads, down to a
+      # test API key an env file keeps for a shared environment.
+      # `conditions` are the facts a scenario's @with: and @without: tags
+      # name, which setup switches for the world it is making, so a
+      # scenario names a switch with a tag and no step branches on the
+      # environment.
       SetupWorld = Data.define(
         :name, #: String
         :service, #: String
@@ -801,6 +903,7 @@ module Nukadoko
         :port, #: Integer?
         :env, #: Hash[String, String]
         :services, #: Hash[String, Address]
+        :conditions, #: Hash[String, untyped]
       )
 
       # Why a world did not start, in the TypeScript engine's words.
@@ -1150,6 +1253,13 @@ module Nukadoko
       :secrets, #: Secrets
       :primary, #: String
       :services, #: Array[Service]
+      # What the world's setup gave back, which the setup_result fixture
+      # hands a step; nil for a world whose program declares no setup, or
+      # whose setup gave nothing back. One value per world.
+      :setup_result, #: untyped
+      # What the world declares with stepsReach, which the pass holds every
+      # step, fixture, and hook to: "url" or "any".
+      :steps_reach, #: String
     )
 
     class World

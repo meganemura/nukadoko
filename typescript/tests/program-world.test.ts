@@ -433,6 +433,9 @@ describe("a world nukadoko does not serve", () => {
           stamped: true,
         },
       ],
+      // No setup made a value, and the program declares no stepsReach.
+      setupResult: null,
+      stepsReach: "any",
     });
     expect(progress.text()).toBe("");
     await world.stop();

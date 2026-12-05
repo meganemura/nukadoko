@@ -147,6 +147,24 @@ export interface ProgramService {
   readonly env: Readonly<Record<string, string>>;
 }
 
+/** What a world's `setup` gives back, and what the `setupResult` fixture
+ * hands a step. Empty here: a project declares its own shape, so one
+ * place says what the world's `setup` makes and every step that reads it
+ * is checked against that.
+ *
+ * ```ts
+ * declare module "nukadoko" {
+ *   interface SetupResult {
+ *     tenant: string;
+ *   }
+ * }
+ * ```
+ *
+ * It lives beside the step contract, not beside the program's schema,
+ * because the contract is the lower layer: the schema's `ProgramSetup`
+ * reads it from here, and a step reads it from here too. */
+export interface SetupResult {}
+
 export interface PollOptions {
   /** Total time budget for the whole poll, in milliseconds, including the
    * attempt in flight. Must be a finite number greater than zero when
@@ -224,6 +242,17 @@ export interface StepFixtures {
    * every scenario of the world, so a fixture of `scope: "process"` may
    * read it. */
   readonly services: Readonly<Record<string, ProgramService>>;
+  /** What the world's `setup` gave back (docs/spec.md "Program"): one
+   * value per world, so a test tenant `setup` made, and the flags it
+   * switched for that tenant, reach every scenario of the world and every
+   * `--concurrency` worker. A project declares its shape by augmenting
+   * `SetupResult` (`declare module "nukadoko"`). Destructuring it in a
+   * world whose program declares no `setup`, or whose `setup` gave
+   * nothing back, throws `SetupResultMissingError`
+   * (src/context/errors.ts): `undefined` would break later, at the first
+   * field read. It is the same value in every scenario of the world, so a
+   * fixture of `scope: "process"` may read it. */
+  readonly setupResult: SetupResult;
   /** The validated `result` of `step`'s most recent successful execution in
    * the current scenario, matched by the Step object's own identity — not
    * by name (docs/spec.md "Context API"). `undefined` under `nuka do`, or
@@ -345,6 +374,7 @@ const FIXTURE_NAME_MEMBERSHIP: Record<keyof FixtureBag, true> = {
   requireEnv: true,
   baseURL: true,
   services: true,
+  setupResult: true,
   resultOf: true,
   section: true,
   poll: true,
@@ -390,6 +420,9 @@ export interface StepContext {
   readonly baseURL: string | undefined;
   /** Every service of the world by name; see `StepFixtures.services`. */
   readonly services: Readonly<Record<string, ProgramService>>;
+  /** What the world's `setup` gave back; see `StepFixtures.setupResult`.
+   * Reading it throws when nothing made one. */
+  readonly setupResult: SetupResult;
   /** The validated `result` of `step`'s most recent successful execution in
    * the current scenario, matched by the Step object's own identity — not
    * by name (docs/spec.md "Context API"). `undefined` under `nuka do`, or
