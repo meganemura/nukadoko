@@ -8,6 +8,13 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Added
 
+- `nuka check` reports `program-placeholder-renamed`, an error, for a
+  field of the program that writes `{world}`, what `{system}` was called
+  before, and `nuka run` and `nuka do` refuse before any command runs.
+  Such a field has no gap, since nukadoko fills no name it does not know,
+  so the program would be handed those characters as they stand; the
+  message names the field and the fix names `{system}`. The same as the
+  TypeScript engine, and a conformance case holds both to it.
 - `nuka steps <target>` lists the vocabulary of the scenarios a feature
   file, a `file:line`, or a directory selects: the steps their lines bind
   and the steps those call through `parts`. Each listed step names `lines`,
@@ -89,6 +96,25 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Changed
 
+- Breaking: one pass of a run against one program is a system, not a
+  world. The word was nukadoko's own for one pass of the scenarios against
+  one program, started for one environment and one tree, and cucumber-js
+  gives the same name to the per-scenario `this` object the compat door
+  carries: two different things under one word, and a program that starts
+  several services holds the system under test as started, not a bag of
+  scenario state. Nothing about how a run works changed. What a project
+  reads and writes does: write `{system}` in the program where it wrote
+  `{world}`, and read `systems` and `table.systems` in run.json, a cell's
+  and a scenario execution's `system`, a step record's `system_name`, and
+  a claim's `after_system_stop`. The run directory keeps
+  `systems/<environment>/`, and `nuka do` its record's `system/`; a
+  redacted record writes `{{secret.SYSTEM_TOKEN}}`; an unjudged events
+  claim's gap word is `system-unread`; and stderr opens those lines
+  `system <name>:`. A field that still writes `{world}` is refused by name
+  (`program-placeholder-renamed`, above), so nothing passes those
+  characters to the program in silence. cucumber-js's `World` keeps its
+  name wherever the compat door is what is being written about. The same
+  as the TypeScript engine.
 - Breaking: what a system's `setup` returns has to be a JSON value, because
   a `--concurrency` worker and run.json read it as JSON. A value that is
   not, such as a `Time` or an object of a class of the project's own, fails

@@ -48,6 +48,43 @@ This part does not change release to release.
 
 ## 0.29.0 to 0.30.0
 
+- **One pass of a run against one program is a system, not a world.** The
+  word was nukadoko's own for one pass of the scenarios against one
+  program, started for one environment and one tree, and cucumber-js gives
+  the same name to the per-scenario `this` object the compat door carries:
+  two different things under one word, and the reader who already knows
+  cucumber reads the wrong one. Nothing about how a run works changed.
+  What a project writes and reads did:
+
+  - `nukadoko.config.ts`: the `{world}` placeholder is `{system}`. A field
+    that still writes `{world}` is not a gap, since nothing fills a name
+    nukadoko does not know, so it has its own error:
+    `program-placeholder-renamed`, which `nuka check` reports and
+    `nuka run` and `nuka do` refuse with before any command runs, naming
+    the field and `{system}`.
+  - The types a program imports: `ProgramWorld` is `ProgramSystem`, and
+    `ProgramWorldPlace` is `ProgramSystemPlace`. What a `setup` or a `url`
+    function receives is the same value under the new name.
+  - `run.json`: `worlds[]` is `systems[]`, `table.worlds` is
+    `table.systems`, a cell's and a scenario execution's `world` is
+    `system`, a step record's `world_name` is `system_name`, and a claim's
+    `after_world_stop` is `after_system_stop`.
+  - The run directory: `worlds/<environment>/` is
+    `systems/<environment>/`, and `nuka do` keeps its record's program
+    files under `system/`, not `world/`.
+  - A redacted record writes `{{secret.SYSTEM_TOKEN}}` where it wrote
+    `{{secret.WORLD_TOKEN}}`, and an unjudged events claim's gap word is
+    `system-unread`, not `world-unread`.
+  - stderr opens those lines `system <name>:` where it opened
+    `world <name>:`.
+
+  A script that reads a run, a CI step that uploads a path under the run
+  directory, and an assertion on a redacted value take the new names.
+  cucumber-js's `World` keeps its name wherever the compat door is what is
+  being written about: the class and its constructor, `defineWorld`,
+  `setWorldConstructor`, `worldParameters`, the `world_invalid` failure
+  kind, the `duplicate-world` and `world-setup-failed` codes, and the step
+  record's own `world` field.
 - **A system's program is a list of services, and its record moves with
   it.** A program that writes no `services` is one service named `main`,
   so its config needs no change. What moves is where the record keeps

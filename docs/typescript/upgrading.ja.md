@@ -40,6 +40,28 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
 
 ## 0.29.0 から 0.30.0 へ
 
+- **1 つのプログラムに対する run の 1 回の pass は、world ではなく system です。**
+  この語は、1 つの environment と 1 つのツリーのために起動した、1 つのプログラムに対するシナリオの 1 回の pass を指す nukadoko 自身の語でした。
+  cucumber-js は、compat の扉が運ぶシナリオごとの `this` オブジェクトに同じ名前を付けています。
+  1 つの語の下に別のものが 2 つあり、cucumber を知っている読み手は間違ったほうを読みます。
+  run の動き方は何も変わりません。
+  変わったのは、プロジェクトが書くものと読むものです:
+
+  - `nukadoko.config.ts`: プレースホルダー `{world}` は `{system}` です。
+    `{world}` をまだ書いているフィールドは欠けではありません。
+    nukadoko が知らない名前を埋めるものは無いからです。
+    そのため専用の error があります。
+    `program-placeholder-renamed` で、`nuka check` が報告し、`nuka run` と `nuka do` はどのコマンドよりも前に、そのフィールドと `{system}` を名指して拒否します。
+  - プログラムが import する型: `ProgramWorld` は `ProgramSystem`、`ProgramWorldPlace` は `ProgramSystemPlace` です。
+    `setup` や `url` の関数が受け取るものは、新しい名前の下の同じ値です。
+  - `run.json`: `worlds[]` は `systems[]`、`table.worlds` は `table.systems`、セルとシナリオの実行の `world` は `system`、step record の `world_name` は `system_name`、claim の `after_world_stop` は `after_system_stop` です。
+  - run ディレクトリ: `worlds/<environment>/` は `systems/<environment>/` で、`nuka do` は record のプログラムのファイルを `world/` ではなく `system/` の下に置きます。
+  - redact した記録は、`{{secret.WORLD_TOKEN}}` と書いていたところに `{{secret.SYSTEM_TOKEN}}` と書き、判定しなかった実行イベントの claim の gap の語は `world-unread` ではなく `system-unread` です。
+  - stderr は、`world <name>:` で始めていた行を `system <name>:` で始めます。
+
+  run を読むスクリプト、run ディレクトリの下のパスをアップロードする CI の手順、redact した値に対するアサーションは、新しい名前を使います。
+  cucumber-js の `World` は、compat の扉そのものについて書いているところでは名前を保ちます。
+  クラスとそのコンストラクタ、`defineWorld`、`setWorldConstructor`、`worldParameters`、失敗の種類 `world_invalid`、コード `duplicate-world` と `world-setup-failed`、そして step record 自身の `world` フィールドです。
 - **system のプログラムはサービスの並びになり、その記録も一緒に動きます。**
   `services` を書かないプログラムは `main` という名前のサービス 1 つなので、config を変える必要はありません。
   動くのは、そのサービスがしたことを記録が置く場所です:
