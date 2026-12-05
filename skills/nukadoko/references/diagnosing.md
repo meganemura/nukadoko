@@ -53,9 +53,9 @@ need more than a glance.
 3. `page_events`, if the step opened a browser: a console error, an
    uncaught page error, or a failed request recorded there can explain a
    failure nothing else on the step record mentions.
-4. `program-log.txt` beside the record, when `observed.program_log` names it,
-   and `program-log-late.txt` when the run summary names one: the lines the
-   program under test wrote for this step's own requests, such as the error
+4. `program-log.<service>.txt` beside the record, when `observed.program_log`
+   names it, and `program-log-late.<service>.txt` when the summary names one:
+   the lines each service wrote for this step's own requests, such as the error
    behind a 500, and `events.jsonl` when `observed.events` names it: each
    statement, job, and call it made (`program.md`).
 5. `nuka do <step> --use <upstream-step-record-id>` when the record

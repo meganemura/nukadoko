@@ -76,10 +76,10 @@ measured there, not that nothing happened):
   on its own. A line's `traceparent` is the value the request went out with,
   nukadoko's or the step's own, and `traceparent_sent_to` the origins that
   received it; nukadoko's value names the id the program's log lines carry.
-- `program_log` counts the step's lines of the program's log, in
-  `program-log.txt` (late ones in `program-log-late.txt`): what the server
-  did for this step. `lines: 0` with `stamped` above 0 is explained by the
-  run summary's line for the world (`program.md`); `null`: a `url` world.
+- `program_log.services` counts each service's lines, in `program-log.<service>.txt`
+  (late ones in `program-log-late.<service>.txt`): what it did for this step.
+  `lines: 0` with `stamped` above 0 is explained by the run summary's line
+  for the world (`program.md`); a service's `null`: it runs at a `url`.
 - `events` counts the step's execution events by kind, in `events.jsonl`
   (late ones in `events-late.jsonl`); `open` names why `whole` is false.
 - `mcp` and `websocket` count the lines of `mcp.jsonl` and `websocket.jsonl` (`evidence.md`).

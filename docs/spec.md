@@ -607,6 +607,14 @@ The fixture names:
   It is `undefined` when the tree has no program, or when its world
   has neither `serve` nor `url`. This is valid for a suite that uses only
   absolute URLs. It is not an error state.
+- `services`: each service of the world's program by name (see "Services"
+  under "Program"), with its `url`, `port`, `root`, `dir`, and `env`, for
+  a step that reaches a service other than the primary one:
+  `services.billing.url`. A service with no URL has `url` and `port`
+  undefined. A name the program does not write throws
+  `UnknownServiceError`, which names the services it does write, instead
+  of reading as `undefined` and failing later at a request with no host.
+  Its values are the same in every scenario of a world.
 - `resultOf(stepModule)`: returns the validated result from that step's most
   recent successful execution in the current scenario. It returns `undefined`
   under `nuka do` or when the step has not succeeded yet. This is the scenario
@@ -687,8 +695,8 @@ The fixture names:
   evidence. A step needs one method about as often as it needs the other. A
   `name` that contains a path separator is refused. A `name` equal to `.`,
   `..`, or the empty string is also refused. A `name` of `record.json`,
-  `final.png`, `trace.zip`, `http.jsonl`, `program-log.txt`,
-  `program-log-late.txt`, `events.jsonl`, `events-late.jsonl`,
+  `final.png`, `trace.zip`, `http.jsonl`, `program-log.<service>.txt`,
+  `program-log-late.<service>.txt`, `events.jsonl`, `events-late.jsonl`,
   `events-read.jsonl`, `mcp.jsonl`, or `judged` (the directory a claim step's
   `judged_view` goes in), under `nuka do` a `name` of `world` (the world's
   directory beside the record), or a `name` of the shape
@@ -896,7 +904,8 @@ be read as a claim that it does.
 
 The fixture bag in "Context API" is closed.
 It contains only `page`, `context`, `pageAs`, `request`, `env`, `requireEnv`,
-`baseURL`, `resultOf`, `call`, `section`, `poll`, `evidence`, and `scratch`.
+`baseURL`, `services`, `resultOf`, `call`, `section`, `poll`, `evidence`, and
+`scratch`.
 `page`, `context`, and `request` are Playwright's own objects, `pageAs`
 returns one, and `playwright` is an optional peer dependency of this package.
 A project installs it only when a step or fixture uses one of the four.
@@ -1016,7 +1025,7 @@ A fixture destructures its first argument in the same way as a step.
 calling the fixture.
 It reads step dependencies in the same way.
 A fixture can name a builtin dependency: `page`, `context`, `pageAs`,
-`request`, `env`, `requireEnv`, or `baseURL`.
+`request`, `env`, `requireEnv`, `baseURL`, or `services`.
 A scenario fixture can also name `resultOf`, `section`, `poll`, `evidence`, or
 `scratch`.
 Those record on the step that caused the fixture to be built, and they do not
@@ -1077,8 +1086,8 @@ The `worker` scope does not exist because a worker is a process.
 Under `nuka do`, one execution contains both complete lifetimes.
 Therefore, a `process` fixture behaves like a `scenario` fixture in that command.
 
-A `process` fixture can depend only on other `process` fixtures and three
-builtins: `env`, `requireEnv`, and `baseURL`.
+A `process` fixture can depend only on other `process` fixtures and four
+builtins: `env`, `requireEnv`, `baseURL`, and `services`.
 The values of these builtins do not depend on a scenario context.
 `fixture-scope-violation` refuses a dependency on `page`, `context`, `pageAs`, `request`,
 `resultOf`, `call`, `section`, `poll`, `evidence`, `scratch`, or a `scenario` fixture.
@@ -3485,6 +3494,8 @@ both trees sit inside.
 | `setup` | `(world) => unknown`, run once per world after `serve` answers and before the first scenario, to seed data or switch a flag; `world` is `{ name, root, dir, signal, url, port, env }` (`{ run, timeout_ms }` to give it a limit of its own, below) |
 | `environments` | named overrides of any field above, plus `policy`, `envFiles`, `version`, and `conditions` (below) |
 | `defaultEnvironments` | the environments a run without `--env` starts, in this order: names of `environments`, or `default` (below) |
+| `services` | the program's services by name, each with its own `build`, `prepare`, `serve` or `url`, `env`, and `lists`, and `root` and `external` (see "Services") |
+| `primary` | the service whose URL the steps reach, required when `services` names two or more (see "Services") |
 
 `serve` and `url` are two ways to reach the program, so writing both is
 refused.
@@ -3518,6 +3529,145 @@ A program file of an earlier release (`nukadoko.program.ts`,
 `nukadoko.program.mts`, or `nukadoko.program.rb`) at the project root
 is refused with `program-file-moved`, so that a program it describes is
 never left unstarted without a word.
+
+### Services
+
+A program that runs more than one service names each under `services`,
+and `primary` names the one the steps reach.
+A service holds the fields a program of one holds for its own code
+(`build`, `prepare`, `serve` or `url`, `env`, and `lists`), and `root`,
+the directory its code is in, relative to the project root or absolute.
+`setup`, `environments`, and `defaultEnvironments` stay at the top
+level, and the top level's `env` reaches every service, under the
+service's own.
+A program that writes no `services` is one service named `main`, so a
+program of one reads as it always did.
+
+```ruby
+# nukadoko.config.rb
+Nukadoko.config(
+  program: lambda {
+    {
+      primary: "shop",
+      services: {
+        shop: {
+          root: "../shop",
+          build: ["npm ci"],
+          serve: { command: "npm start", ready: "/health" },
+          env: { PORT: "{port}", BILLING_URL: "{service.billing.url}" }
+        },
+        billing: {
+          serve: { command: "bin/rails server -p {port}", ready: "/up" },
+          env: { RAILS_ENV: "test", SHOP_URL: "{service.shop.url}" }
+        },
+        crm: { external: true, url: "https://sandbox.crm.example" }
+      },
+      environments: {
+        local: {},
+        staging: {
+          services: {
+            shop: { url: "https://shop.staging.acme.example" },
+            billing: { url: "https://billing.staging.acme.example" }
+          }
+        }
+      },
+      defaultEnvironments: ["local"]
+    }
+  },
+)
+```
+
+```ts
+// nukadoko.config.ts
+import { defineConfig } from "nukadoko";
+
+export default defineConfig({
+  program: () => ({
+    primary: "shop",
+    services: {
+      shop: {
+        root: "../shop",
+        build: ["npm ci"],
+        serve: { command: "npm start", ready: "/health" },
+        env: { PORT: "{port}", BILLING_URL: "{service.billing.url}" },
+      },
+      billing: {
+        serve: { command: "bin/rails server -p {port}", ready: "/up" },
+        env: { RAILS_ENV: "test", SHOP_URL: "{service.shop.url}" },
+      },
+      crm: { external: true, url: "https://sandbox.crm.example" },
+    },
+    environments: {
+      local: {},
+      staging: {
+        services: {
+          shop: { url: "https://shop.staging.acme.example" },
+          billing: { url: "https://billing.staging.acme.example" },
+        },
+      },
+    },
+    defaultEnvironments: ["local"],
+  }),
+});
+```
+
+Here `nuka run` builds shop in its clone next to the repository, starts
+shop and billing, each able to reach the other, and runs the scenarios
+against shop.
+`nuka run --env staging` runs the same scenarios and the same steps
+against the two deployed services and starts nothing.
+
+- `primary` is required when `services` names two or more, and names
+  one of them.
+  The steps' `page`, `context`, `pageAs`, `request`, and `baseURL` use
+  its URL, and `setup` runs against it.
+  A step reaches another service through the `services` fixture, by
+  name (see "Context API").
+- A service's name is lowercase letters, digits, `_`, and `-`.
+- Every service's port and URL are known before any of them runs a
+  command, so `{service.<name>.url}` and `{service.<name>.port}` name
+  another service's in `env` and in `prepare`, `serve`, and `lists`
+  commands (see "Placeholders").
+- The services' `build` and `prepare` commands run one service after
+  another, in the order `services` lists them.
+  Then every `serve` starts at once, and each waits for its own `ready`.
+  The first one to fail stops the world, and the rest with it.
+- Each service keeps its state and its log in a directory of its own,
+  `worlds/<environment>/<service>/`, which is its `{dir}`, with its own
+  `program.log` there.
+- A world that does not start says which service kept it from starting:
+  the message of `program-start-failed` starts with `service <name>:`,
+  and ends with the last lines of that service's log.
+  The world's entry in `run.json` and that service's carry the same
+  reason as `error`.
+- An environment writes a service's fields under its own `services`,
+  by name, over the top level's (see "Environments").
+  A program of one writes its fields at the top level, as before.
+
+Where a service's code is decides how `nuka run --base` builds it, and
+`root` says where it is:
+
+| `code` | When | Under `--base` |
+| --- | --- | --- |
+| `tree` | `root` is inside the repository, or not written (the project root) | built again from the base's tree, at the same place in it |
+| `checkout` | `root` is outside the repository, such as another service's clone next to it | the same directory for head's world and the base's, built once a run |
+| `external` | `external: true` | reached at the same `url`, since nukadoko knows no code of it |
+
+A service's `root` is read from head's project in every tree, so
+`../shop` names the same clone for head's world and the base's.
+A service with `external: true` writes `url` and nothing nukadoko would
+run: `root`, `build`, `prepare`, `serve`, `env`, and `lists` are refused
+with `config-invalid`.
+A request to it carries no `traceparent` (see "Trace context and the
+program's log").
+
+A `root` that names no directory is `program-service-root-missing`, an
+error of `nuka check`.
+`nuka run` and `nuka do` refuse with it before anything builds, even
+under `--no-check`, so a run in CI that has no clone of another service
+stops with that name rather than with a build that failed in a
+directory that is not there.
+An environment that reaches the service at a `url` needs no clone.
 
 ### serve
 
@@ -3686,21 +3836,29 @@ may name a placeholder:
 
 | Placeholder | Its value |
 | --- | --- |
-| `{port}` | the world's port: the one nukadoko gave `serve`, or the port of `url`, as written or the scheme's (443 for `https:`, 80 for `http:`) |
-| `{url}` | the world's URL: `http://localhost:{port}`, or the `url` the file names |
-| `{dir}` | the world's directory, `.nukadoko/runs/<run_id>/worlds/<environment>/`, as an absolute path |
-| `{root}` | the root of the tree the program is built from, as an absolute path |
+| `{port}` | the service's port: the one nukadoko gave `serve`, or the port of `url`, as written or the scheme's (443 for `https:`, 80 for `http:`) |
+| `{url}` | the service's URL: `http://localhost:{port}`, or the `url` the file names |
+| `{service.<name>.url}`, `{service.<name>.port}` | the URL and the port of the service `<name>` of the same world (see "Services") |
+| `{dir}` | the service's directory, `.nukadoko/runs/<run_id>/worlds/<environment>/<service>/`, as an absolute path |
+| `{root}` | the directory the service's commands run in, as an absolute path: its `root` in the tree the program is built from, the tree's root when it writes none |
 | `{world}` | the world's name: the environment it runs |
 | `{token}` | 32 random hexadecimal characters made for this world |
 | `{events}` | the absolute path of the empty file a world nukadoko serves gets for its program's execution events, outside the run directory (see "Execution events") |
 | `{condition.<name>}` | the value the world's environment declares for that condition under `conditions`, as text: `true`, `false`, or the string |
 
+Each service fills its own fields with its own values, so `{port}` in
+billing's `env` is billing's port, and `{service.shop.url}` is how
+billing names shop's.
 `build` runs once per tree, before any world exists, so a `build` command
 may name `{root}` alone.
 A `lists` command runs only in a world nukadoko serves, which has every
 value but a `{condition.<name>}` its environment does not declare.
 Every world with a URL has a port, so an environment that swaps `serve`
 for a `url` keeps a top-level `PORT: "{port}"`.
+`{service.<name>.url}` and `.port` that name a service the program does
+not write, or one with no URL, are refused the same way, as is a
+placeholder a service has no value for; an external service fills
+nothing, so it is not checked.
 A placeholder the world has no value for is refused by name before
 anything runs: `{port}` or `{url}` in a world with neither `serve` nor
 `url`, `{events}` in a world nukadoko does not serve, or
@@ -3791,7 +3949,8 @@ reads state creates it first and claims only on what it created.
   with the message above, runs no scenario and no BeforeAll or AfterAll
   hook in that environment, and exits 1.
   `nuka do` reports the same finding, exits 1, and writes no
-  `record.json`; the record's directory keeps the world's `program.log`.
+  `record.json`; the record's directory keeps each service's
+  `program.log`, under `world/<service>/`.
 - A signal (SIGINT, SIGTERM, or SIGHUP) while a world starts stops the
   start at once.
   `nuka run` and `nuka do` exit through their signal handling, which
@@ -3813,12 +3972,23 @@ reads state creates it first and claims only on what it created.
 world default: build started: npm run build
 world default: prepare started: node dist/migrate.js
 world default: serve started: node dist/server.js, waiting for http://localhost:41873/
-world default: build 2.1s, prepare 0.4s, serve 1.9s, http://localhost:41873  (log .nukadoko/runs/run-20261024-101500-a1b2/worlds/default/program.log)
+world default: build 2.1s, prepare 0.4s, serve 1.9s, http://localhost:41873  (log .nukadoko/runs/run-20261024-101500-a1b2/worlds/default/main/program.log)
+```
+
+In a world of several services, each phase's line names its service,
+and the last line names each service's URL and the world's directory:
+
+```text
+world default: shop: build started: npm ci
+world default: shop: serve started: npm start, waiting for http://localhost:41874/health
+world default: billing: serve started: bin/rails server -p 41875, waiting for http://localhost:41875/up
+world default: shop http://localhost:41874, billing http://localhost:41875  (.nukadoko/runs/run-20261024-101500-a1b2/worlds/default)
 ```
 
 What `setup` and a `url` function print, through `console` or straight
-to stdout or stderr, goes to stderr and to `program.log`, after a
-`# setup` line for `setup`.
+to stdout or stderr, goes to stderr and to `program.log` (the primary
+service's for `setup`, the service's own for its `url` function), after
+a `# setup` line for `setup`.
 Every one of these lines is redacted first, `{token}` included, since
 these functions run in nukadoko's own process and would otherwise write
 to the terminal as they are.
@@ -3829,15 +3999,15 @@ Once the function settles or is abandoned, what its work still prints
 goes where it was written, redacted the same way, and never to
 `program.log`.
 
-The world's URL is the base URL of `page`, `context`, `pageAs`, and
-`request`, and it is the `baseURL` fixture.
+The world's URL, its primary service's, is the base URL of `page`,
+`context`, `pageAs`, and `request`, and it is the `baseURL` fixture.
 `run.json`'s `environments[].base_url` names it.
 
-`program.log` holds what every command of the world printed, stdout and
-stderr, each line redacted as it is written, with a `$ <command>` line
-before each command.
-A `build` that ran for an earlier world of the same tree writes one line
-that names that world.
+Each service's `program.log` holds what every command of that service
+printed, stdout and stderr, each line redacted as it is written, with a
+`$ <command>` line before each command.
+A `build` that ran for an earlier world of the run in the same
+directory writes one line that names that world.
 
 `run.json` names every world in `worlds`, in the order the run started
 them:
@@ -3847,17 +4017,28 @@ them:
   {
     "name": "default",
     "tree": "head",
+    "primary": "main",
     "url": "http://localhost:41873",
-    "commands": [
-      { "phase": "build", "argv": ["npm", "run", "build"] },
-      { "phase": "prepare", "argv": ["node", "dist/migrate.js"] },
-      { "phase": "serve", "argv": ["node", "dist/server.js"] }
-    ],
-    "timings": { "build_ms": 2104, "prepare_ms": 412, "serve_ms": 1893, "stop_ms": 37 },
-    "log": "worlds/default/program.log",
     "error": null,
-    "program_log": { "stamped": 12, "lines": 31, "late": 2, "tagged": 33 },
-    "events": { "file": "worlds/default/events.jsonl", "lines": 140, "owned": 131, "late": 1, "unowned": 9, "unreadable": 0, "undefined_kinds": {} }
+    "timings": { "setup_ms": 120, "stop_ms": 37 },
+    "services": [
+      {
+        "name": "main",
+        "code": "tree",
+        "root": ".",
+        "url": "http://localhost:41873",
+        "commands": [
+          { "phase": "build", "argv": ["npm", "run", "build"] },
+          { "phase": "prepare", "argv": ["node", "dist/migrate.js"] },
+          { "phase": "serve", "argv": ["node", "dist/server.js"] }
+        ],
+        "timings": { "build_ms": 2104, "prepare_ms": 412, "serve_ms": 1893 },
+        "log": "worlds/default/main/program.log",
+        "error": null,
+        "program_log": { "stamped": 12, "lines": 31, "late": 2, "tagged": 33 },
+        "events": { "file": "worlds/default/main/events.jsonl", "lines": 140, "owned": 131, "late": 1, "unowned": 9, "unreadable": 0, "undefined_kinds": {} }
+      }
+    ]
   }
 ]
 ```
@@ -3866,30 +4047,56 @@ them:
   was started in, or under `--base`, `base` or `old` (see "Verdicts").
   A base world whose ref has no program, and was built and started
   from head's, has `program_from_head: true`.
-- `commands` lists what the world ran, placeholders filled and redacted.
-  A `build` appears in the first world that ran it.
-- `timings` holds a key for each phase that ran: `build_ms`,
-  `prepare_ms`, `serve_ms`, `setup_ms`, `lists_ms`, and `stop_ms`.
-- `log` is relative to the run directory, `null` when the world ran no
-  command.
-- `error` is why the program did not start, `null` when it did.
-- `program_log` is counted when the world stops (see "Trace context and
-  the program's log"): `stamped`, the requests the steps sent to the
-  world with a `traceparent`; `lines`, the lines that went into a
-  step's slice; `late`, the lines that carry a step's trace id and
-  arrived after its record was written; and `tagged`, every line of the
-  log that carries a trace id of the world, a hook's included.
-  It is `null` for a world at a `url`, and absent for a world with no
-  URL or one that did not start.
-- `events` counts the file `{events}` names when the world stops (see
-  "Execution events"): every line, the lines that carry a step's trace
-  id, those that arrived after their step's record, those that carry
-  none, those that did not read, and the lines of each kind the format
-  does not define.
-  It is `null` for a world at a `url`, and absent for a world whose
-  program does not name `{events}` or that did not start.
-- `lists` holds each list the world read, by kind, with how many
-  entries it holds or why it was not read (see "Lists").
+- `primary` names the service the steps reached, and `url` is its URL.
+- `error` is why the program did not start, `null` when it did; for a
+  world of several services it starts with `service <name>:`.
+- `timings` holds a key for each phase of the world as a whole that ran:
+  `setup_ms` and `stop_ms`.
+- `services` lists each service in the order the program writes them,
+  `main` alone for a program of one (see "Services"):
+  - `code` is where its code is, `tree`, `checkout`, or `external`, and
+    `root` is the directory its commands run in: relative to the tree's
+    root for `tree` (`.` for the root), as the program names it for
+    `checkout`, and absent for `external`.
+  - A `checkout` also has `commit`, the commit its directory had checked
+    out when the world started, and `dirty`, whether its repository had
+    an uncommitted change then, an untracked file included; both are
+    `null` when the directory is in no git repository or has no commit
+    yet.
+    A dirty checkout fails nothing: the run summary names each checkout
+    on a line of its own, with its short commit and `with uncommitted
+    changes` when it was dirty.
+  - `url` is where it answered, `null` for a service with no URL.
+  - `commands` lists what the service ran, placeholders filled and
+    redacted.
+    A `build` appears in the first world that ran it.
+  - `timings` holds a key for each of its phases that ran: `build_ms`,
+    `prepare_ms`, `serve_ms`, and `lists_ms`.
+  - `log` is relative to the run directory, `null` when the service ran
+    no command.
+  - `error` is why this service kept the world from starting, `null`
+    otherwise.
+  - `program_log` is counted when the world stops (see "Trace context
+    and the program's log"): `stamped`, the requests the steps sent to
+    the service with a `traceparent`; `lines`, the lines that went into
+    a step's slice; `late`, the lines that carry a step's trace id and
+    arrived after its record was written; and `tagged`, every line of
+    the log that carries a trace id of the world, a hook's included.
+    It is `null` for a service at a `url`, and absent for a service with
+    no URL or a world that did not start.
+  - `events` counts the file `{events}` names when the world stops (see
+    "Execution events"): every line, the lines that carry a step's
+    trace id, those that arrived after their step's record, those that
+    carry none, those that did not read, and the lines of each kind the
+    format does not define.
+    It is `null` for a service at a `url`, and absent for a service that
+    does not name `{events}` or a world that did not start.
+    Only the primary service's file is read: a step's `observed.events`,
+    its claims on execution events, and its `path` read the primary
+    service's lines, and another service that names `{events}` gets a
+    file to write to and no `events` entry.
+  - `lists` holds each list the service read, by kind, with how many
+    entries it holds or why it was not read (see "Lists").
 
 Each step record names its world in `world_name`, the `name` of a
 `worlds` entry, or `null` when no world ran.
@@ -3926,8 +4133,17 @@ whose keys merge with the environment's winning, so an environment that
 changes one variable does not repeat the rest.
 `serve` and `url` are one choice: an environment that writes either one
 replaces the top level's.
-`build` and `prepare` are inherited like any field, so an environment
-with a `url` and no command to run writes `build: []` and `prepare: []`.
+An environment that writes `url` keeps none of the top level's `build`,
+`prepare`, or `root`: they are for the code the top level starts, and a
+`url` reaches code nukadoko does not start, so a run against a deployed
+server builds nothing and needs no clone of its code.
+An environment that wants a command there writes its own `build` or
+`prepare`.
+An environment writes a service's fields under its own `services`, by
+name, by the same rules, service by service:
+`staging: { services: { shop: { url: "https://shop.staging.acme.example" } } }`
+reaches shop at that URL there and leaves the other services as the top
+level writes them.
 `--env <name>` selects an environment. A run without `--env` runs the
 environments the top-level `defaultEnvironments` names, in its order,
 when the program writes it; each is an environment of the program, or
@@ -4012,6 +4228,10 @@ A function that answers the base with the URL head's world of the same
 environment reached does not branch on `tree`, so the base world starts
 nothing there either, and its cells say `` the url function returned head's
 URL for the base tree; branch on `tree` ``.
+These hold for a service whose code is in the tree.
+A checkout's code and an external service's are the same for head and
+the base, so their fixed `url`, or the URL head reached, serves the
+base world too (see "Services").
 For head, a function that returns nothing fails the world with
 `program-start-failed`.
 
@@ -4030,9 +4250,9 @@ Such a world starts nothing, so its `program.log` holds only what its
 program's own log: nukadoko cannot read the log of a program it does not
 run.
 The world's `log` is `null` when none of them printed anything.
-Its requests still carry a `traceparent`, and each step's
-`observed.program_log` is `null` (see "Trace context and the program's
-log").
+Its requests still carry a `traceparent`, and its entry in each step's
+`observed.program_log.services` is `null` (see "Trace context and the
+program's log").
 It has no file of execution events either: `{events}` is refused by
 name, and each step's `observed.events` is `null` (see "Execution
 events").
@@ -4076,10 +4296,14 @@ hook's boundary, so their requests go without a `traceparent`.
   carries the step's trace context in `params._meta.traceparent`, with a
   span id made for the call, and over HTTP to the world the same value as
   its header (see "MCP calls").
-- Only a request to the world's origin, the scheme, host, and port of its
-  URL, gets one.
+- Only a request to the origin of one of the world's services, the
+  scheme, host, and port of its URL, gets one, and every service of the
+  world but an external one counts: one trace runs through every
+  service a step reaches, so a request shop passes on to billing with
+  the header is the step's in billing's log too.
   A request to another origin is a third party's, a CDN or a payment
-  provider, and a header it did not expect can change what it does.
+  provider, and a header it did not expect can change what it does,
+  which is why an external service gets none either (see "Services").
   For a world at `localhost`, a name below `localhost` at the same port
   is the world's too: such a name resolves to the loopback address
   (RFC 6761), so it reaches the port nukadoko gave the program, and a
@@ -4167,7 +4391,7 @@ It costs 2 to 3 ms for each request it stamps, which is why it leaves
 images, scripts, and stylesheets alone.
 
 When nukadoko serves the program, each step record gets the lines of
-`program.log` that carry the step's trace id.
+each service's `program.log` that carry the step's trace id.
 A line belongs to the step whose trace id it carries, wherever and
 whenever it appears in the log.
 The trace id a line carries is the first place in it, in either case,
@@ -4184,23 +4408,39 @@ secret, and a short secret that happens to occur in one would otherwise
 change the id a line carries.
 A secret's spelling that overlaps an id is still redacted outside it.
 So a line is read for the same trace id as the program printed it.
-The lines go to `program-log.txt` beside the step record, redacted, and
+The lines of each service go to `program-log.<service>.txt` beside the
+step record, redacted, `program-log.main.txt` for a program of one, and
 `observed.program_log` counts them:
 
 ```json
-"program_log": { "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "lines": 33, "file": "program-log.txt", "stamped": 3 }
+"program_log": {
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "stamped": 3,
+  "services": {
+    "shop": { "lines": 33, "file": "program-log.shop.txt", "stamped": 3 },
+    "billing": { "lines": 4, "file": "program-log.billing.txt", "stamped": 0 },
+    "crm": null
+  }
+}
 ```
 
 - `trace_id` is the step's trace id: every request the step sent to the
   world carries it.
-- `lines` is how many lines carried it when the step's record was
-  written, 0 when none did.
-- `file` is `null` when `lines` is 0.
 - `stamped` is how many requests the step sent to the world with a
-  `traceparent`.
-- `truncated: true` appears when the step's lines came to more than
-  16 MiB; the file then holds the lines up to that size, and `lines`
-  counts them all.
+  `traceparent`, to every service together.
+- `services` holds every service with a URL, by name: `null` for a
+  service nukadoko does not start, whose log it cannot read, and
+  otherwise the service's slice:
+  - `lines` is how many lines carried the trace id when the step's
+    record was written, 0 when none did.
+    A line billing wrote for a request shop passed on carries the same
+    trace id, so it is in billing's slice.
+  - `file` is `null` when `lines` is 0.
+  - `stamped` is how many requests the step sent to this service with a
+    `traceparent`.
+  - `truncated: true` appears when the service's lines came to more
+    than 16 MiB; the file then holds the lines up to that size, and
+    `lines` counts them all.
 
 A line can reach the log after the step read its response, since the
 program writes it around the time it answers and it comes through a
@@ -4209,6 +4449,8 @@ So a step that stamped a request reads the log as it waits, until no
 line carrying its own trace id has arrived for 30 ms after the later of
 the step's end and the last such line, and no longer than 300 ms in all,
 then writes its slice from the lines that carry its trace id so far.
+Each service's log is read at once this way, so a world of several
+services holds the step no longer than a world of one.
 The quiet counts from the step's end, so a request that took longer than
 30 ms to answer still leaves time for the line the program wrote as it
 answered; each step that stamped a request takes at least those 30 ms.
@@ -4228,13 +4470,14 @@ was written is still that step's: a server that logs a request's last
 line after it streamed the body, or work the request left running.
 The step's record is final and is not rewritten, the same rule as a
 request that starts after its step ended (see "Records").
-When the world stops, after the program has, one pass over the whole
-`program.log` finds those lines and writes them to
-`program-log-late.txt` beside the step record, redacted.
-The step in `run.json` carries `"program_log_late": { "lines", "file" }`,
-with `"truncated": true` past 16 MiB, and the run summary names the
-lines once, on the step's `after-record` entry under "What this run does
-not show" (see "Records").
+When the world stops, after the program has, one pass over each
+service's whole `program.log` finds those lines and writes them to
+`program-log-late.<service>.txt` beside the step record, redacted.
+The step in `run.json` carries `program_log_late`, by service:
+`"program_log_late": { "billing": { "lines", "file" } }`, with
+`"truncated": true` past 16 MiB, and the run summary names the lines
+once, on the step's `after-record` entry under "What this run does not
+show" (see "Records").
 `nuka do` writes the same file and names it in a `program-log-late`
 note on stderr.
 
@@ -4261,15 +4504,18 @@ a pipe looks like that: Ruby and Python buffer standard output when it
 is not a terminal, and write it in blocks, or when the program stops.
 
 ```text
-  - world default: 6 lines carrying a step's trace id arrived after that step ended (`program-log-late.txt`), and none in time, which is what a program that buffers its output on a pipe looks like; fix: if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python
+  - world default: 6 lines carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`), and none in time, which is what a program that buffers its output on a pipe looks like; fix: if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python
 ```
 
 A world of the base or the old tree counts its late lines on its own
 entry too, since only head's steps get entries of their own.
+In a world of several services, each entry names the service too, as
+`world default, service billing:`, since each service's log is read on
+its own.
 
-A world at a `url` has no log nukadoko can read.
-Each step's `observed.program_log` is `null`, the world's `program_log`
-in `run.json` is `null`, and the entry says:
+A service at a `url` has no log nukadoko can read.
+Its entry in each step's `observed.program_log.services` is `null`, its
+`program_log` in `run.json` is `null`, and the entry says:
 
 ```text
   - world staging: not read, since the program runs at https://staging.acme.example, which nukadoko did not start
@@ -6893,7 +7139,13 @@ the dependencies builds the base against head's versions. A workspace
 package, linked into `node_modules` from inside the repository, would
 run head's copy as the base's code, so `--base` does not build the base
 world then (below). A dependency
-outside the project (a Ruby gem, a system tool) is the machine's. A world
+outside the project (a Ruby gem, a system tool) is the machine's. A
+service whose code is a checkout outside the repository is the same
+directory in every tree: its `build` runs once a run, in the first world
+that needs it, and each world starts it in a directory and on a port of
+its own. Its `commit` and `dirty` in each world's entry, and a line of
+the run summary, say which code head's world and the base's both ran
+(see "Services"). A world
 of a tree has its directory at `worlds/<environment>@base` or
 `worlds/<environment>@old`, and a `url` function learns which tree it
 answers for (see "Program"). A tree's scenarios run in worker processes
@@ -8316,7 +8568,7 @@ its scenario record's id, so either record leads to the other.
   call. A `name` containing a path separator, or equal to `.`/`..`/the
   empty string, is refused before anything is written, never silently
   rewritten into something safe. A `name` of `record.json`, `final.png`,
-  `trace.zip`, `http.jsonl`, `program-log.txt`, `program-log-late.txt`,
+  `trace.zip`, `http.jsonl`, `program-log.<service>.txt` and `program-log-late.<service>.txt` for any service name,
   `events.jsonl`, `events-late.jsonl`, `events-read.jsonl`, `mcp.jsonl`, or `judged` (the directory a claim step's `judged_view` goes in), under `nuka do` a `name` of `world`, of the shape `trace.<name>.zip` or
   `final.<name>.png` for a valid `pageAs` name, or of the shape
   `process-<n>.stdout.txt`, `process-<n>.stderr.txt`, `process-<n>.stdin.txt`, or `process-<n>.json`, is refused the same way

@@ -17,6 +17,36 @@ just until 0.1.
   single step is an `undefined-step` or `ambiguous-step` finding, which
   makes the exit code 1. An agent that changes one scenario reads only the
   steps it uses.
+- A program can start several services in one world. `services` names
+  each one, with its own `build`, `prepare`, `serve` or `url`, `env`,
+  `lists`, and `root`, the directory its commands run in: a path under the
+  project, or one outside it, such as another repository's checkout beside
+  it. `external: true` names a service nukadoko only reaches at its `url`,
+  and `primary` names the service the steps reach. Every port is chosen
+  before any service starts, so `{service.<name>.url}` and
+  `{service.<name>.port}` hand one service another's address, and the
+  `services` fixture gives a step each service's `url`, `port`, `root`,
+  `dir`, and `env` by name; a name the program does not write throws
+  `UnknownServiceError`, which names the ones it does. Every request a
+  step sends to a service that is not external carries the step's
+  `traceparent`, so one trace runs through every service the step
+  reaches, and each service's log is sliced into
+  `program-log.<service>.txt` beside the step record. An environment moves
+  services to URLs under its own `services`, so one set of scenarios and
+  steps runs against local services and against deployed ones alike, and
+  a conformance case holds both engines to that. A program that writes no
+  `services` is one service named `main`.
+- `nuka check`, `nuka run`, and `nuka do` report
+  `program-service-root-missing` for a service whose `root` is no
+  directory, before anything builds: a checkout of another repository
+  that is not there would otherwise fail at its first command.
+- Under `nuka run --base`, a service whose code is a checkout outside the
+  repository is the same directory for head's world and the base's, so
+  its `build` runs once a run, and each world starts it in a directory and
+  on a port of its own. run.json names the commit the checkout had and
+  whether it held an uncommitted change, and the run summary names each
+  checkout on a line of its own, since that code is what head's world and
+  the base's both ran. A dirty checkout fails nothing.
 
 ### Fixed
 
@@ -55,6 +85,27 @@ just until 0.1.
 
 ### Changed
 
+- Breaking: run.json's world entry holds its services. `worlds[]` keeps
+  `name`, `tree`, `url`, and `error`, gains `primary`, and keeps the
+  `setup_ms` and `stop_ms` timings; `commands`, `log`, `program_log`,
+  `events`, `lists`, and the other timings move to
+  `worlds[].services[]`. The world's log moves to
+  `worlds/<environment>/main/program.log`, and its events to
+  `worlds/<environment>/main/events.jsonl`. A step's
+  `observed.program_log` is `{ trace_id, stamped, services }`, one slice
+  per service, in `program-log.main.txt` rather than `program-log.txt`,
+  and `program_log_late` is keyed by service. A world at a `url` records
+  `observed.program_log` with `services: { main: null }` where it was
+  `null`. A program of one service is recorded the same way as one of
+  several, so a reader needs one shape. docs/typescript/upgrading.md
+  names each move.
+- Breaking: an environment that writes `url` no longer takes the top
+  level's `build`, `prepare`, or `root`. They are for the code the top
+  level starts, and a `url` reaches code nukadoko does not start, so an
+  environment at a deployed server had to write `build: []` and
+  `prepare: []`, and with several services that was one more thing per
+  service to forget. An environment that wants a command there writes its
+  own.
 - A fixture teardown error whose message has more than one line is one
   `fixture-teardown-failed` warning on stderr, its message folded onto one
   line; each further line used to read as a warning of its own. The

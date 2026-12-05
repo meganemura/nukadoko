@@ -26,9 +26,10 @@ not followed, so name a path that answers 200 with no login (`/up`, `/health`).
 
 | Placeholder | Its value |
 | --- | --- |
-| `{port}`, `{url}` | the world's port (the one `serve` got, or the `url`'s, 443 or 80 when it names none) and URL |
-| `{dir}` | the world's own directory under the run: its database, its pid file |
-| `{root}` | the tree's root, the one placeholder `build` may name |
+| `{port}`, `{url}` | the service's port (the one `serve` got, or the `url`'s, 443 or 80 when it names none) and URL |
+| `{service.<name>.url}`, `{service.<name>.port}` | another service's URL and port in the same world |
+| `{dir}` | the service's own directory under the run, `worlds/<environment>/<service>/`: its database, its pid file |
+| `{root}` | the directory the service's commands run in, the one placeholder `build` may name |
 | `{world}` | the environment's name |
 | `{token}` | random per world, redacted as `{{secret.WORLD_TOKEN}}` in every record |
 | `{events}` | a private empty file a world nukadoko serves gets for its program's execution events |
@@ -62,31 +63,45 @@ a service that has to outlive `prepare`, such as a database, starts with
 daemonizes, as `rails server -d` does, exits before `ready` answers and fails
 the world, and the daemon keeps running, out of nukadoko's reach.
 
+## Several services
+
+`services` names each server of a program, with its own fields and `root`,
+where its code is (`../billing`, a clone beside the repository); `primary`
+names the one the steps reach, and `external: true` one only reached at its
+`url`. With no `services`, the program is one service, `main`.
+`{service.<name>.url}` names another service's address, and a step reaches one
+through the `services` fixture (`services.billing.url`), never a URL of its
+own, so the same scenarios run where an environment moves every service to a
+`url`. A `root` that is no directory is `program-service-root-missing`. Under
+`--base`, a `root` outside the repository builds once, and the summary names
+its commit. docs/spec.md "Services" has every rule.
+
 ## When it does not start
 
 A world that does not start fails the run with `program-start-failed`,
 which names the command, how it ended (a phase past its limit included),
-and the end of the world's `program.log`: read that file first, at
-`.nukadoko/runs/<run_id>/worlds/<environment>/program.log`. No scenario
-runs in that environment. A fixed `port` something else already answers
-on is refused the same way, since every request would reach a server
-nukadoko did not start. `program-exited` (a warning) says the program
-died during the run, which the failed steps alone would not.
+and the end of the failing service's `program.log`: read that file first,
+at `.nukadoko/runs/<run_id>/worlds/<environment>/<service>/program.log`
+(`main` for one service). No scenario runs in that environment. A fixed
+`port` something else already answers on is refused the same way, since
+every request would reach a server nukadoko did not start.
+`program-exited` (a warning) says the program died during the run, which
+the failed steps alone would not.
 
-`run.json`'s `worlds` names what each world ran, its URL, its timings,
-and its log; each step record names its world in `world_name`.
+`run.json`'s `worlds` names what each service ran (`services`), its URL,
+timings, and log; each step record names its world in `world_name`.
 
 ## Each step's lines of the program's log
 
-Every request a step sends to the world's origin (through `fetch`, `node:http`,
-`request`, and a Chromium page) carries a W3C `traceparent` with the step's own
-trace id. A request that sets its own keeps it. When the program writes the
-trace id into its log lines, each step record gets the lines that carry its
-trace id in `program-log.txt` beside it, counted in `observed.program_log`
-(`{ trace_id, lines, file, stamped }`). Read that file first when a step against
-the program fails: it holds what the server did for that step. A line that
-arrived after the step ended is still that step's, in `program-log-late.txt`
-beside the record; the run summary names it on the step's `after-record` entry.
+Every request a step sends to a service's origin, an external one aside
+(through `fetch`, `node:http`, `request`, and a Chromium page), carries a W3C
+`traceparent` with the step's own trace id. A request that sets its own keeps
+it. When the program writes the trace id into its log lines, each step record
+gets each service's lines that carry it in `program-log.<service>.txt`,
+counted in `observed.program_log.services`. Read that file first when a step
+against the program fails: it holds what the server did for that step. A line
+that arrived after the step ended is still that step's, in
+`program-log-late.<service>.txt`; the summary names it on `after-record`.
 
 `lines: 0` with `stamped` above 0 says only that no line carried the step's
 trace id by the time its record was written. Read the world's `unrecorded-log`
@@ -104,9 +119,9 @@ config.log_tags = [ ->(request) { request.headers["traceparent"] } ]
 
 with `RAILS_LOG_TO_STDOUT: "1"` in the program's `env`. A Node
 server prints `req.headers.traceparent` at the start of each line it
-writes for a request. A world at a `url` has no log nukadoko reads:
-`observed.program_log` is `null`, and the server's own log finds a
-step's requests by the `traceparent` on its `http.jsonl` lines, each
+writes for a request. A service at a `url` has no log nukadoko reads:
+its entry in `observed.program_log.services` is `null`, and the server's
+own log finds a step's requests by the `traceparent` on its `http.jsonl` lines, each
 with `traceparent_sent_to`, the origins that received it.
 
 ## Each step's execution events
@@ -140,7 +155,7 @@ or to another origin), `no-lines` (no writer, or a wrong variable),
 `request-unreported`, `jobs-pending` (with `job_ids`), `unreadable` (a line
 spliced or cut), `truncated`, `file-replaced`. A line that arrived later is in
 `events-late.jsonl`, and the run summary names it. The whole file, redacted, is
-in `worlds/<environment>/events.jsonl`; a world at a `url` has none, and
+in `worlds/<environment>/<service>/events.jsonl`; a world at a `url` has none, and
 `observed.events` is `null` there. run.json's step gets `path`, what its trace
 did, late lines included (writes, jobs, requests, flags; no reads); its flags
 and requests make run.json's `flags` and `routes`, and `lists` (docs/spec.md
@@ -172,9 +187,10 @@ cannot disagree. It says which side the environment is on for a scenario's
 `nuka run` without `--env` runs every environment that declares `conditions`,
 or the ones a top-level `defaultEnvironments` names, so a deployment target can
 declare its switches and stay out. `url` in place of `serve` names a program
-that runs elsewhere, such as a staging server, and starts nothing: give it
-`build: []` and `prepare: []` when the top level has them, and
-`policy: "read-only"` when the data there belongs to someone else. Under
+that runs elsewhere, such as a staging server, and starts nothing: it takes
+none of the top level's `build`, `prepare`, or `root`, so it writes its own
+only to run one there, and it wants `policy: "read-only"` when the data there
+belongs to someone else. Under
 `nuka run --base`, a `url` function receives `tree` and branches on it: one
 that answers the base world with head's URL leaves that world not run.
 

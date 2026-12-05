@@ -46,6 +46,61 @@ This part does not change release to release.
   0.14.1", and one on 0.18.0, 0.19.0, or 0.20.0 starts at "0.20.0 to
   0.21.0".
 
+## 0.29.0 to 0.30.0
+
+- **A world's program is a list of services, and its record moves with
+  it.** A program that writes no `services` is one service named `main`,
+  so its config needs no change. What moves is where the record keeps
+  what that service did:
+
+  - `run.json`'s `worlds[]` keeps `name`, `tree`, `url`, and `error`,
+    gains `primary`, and keeps only `setup_ms` and `stop_ms` in
+    `timings`. `commands`, `log`, `program_log`, `events`, `lists`, and
+    the `build_ms`, `prepare_ms`, `serve_ms`, and `lists_ms` timings move
+    to `worlds[].services[]`, where `main` is the only entry. A script
+    that read `worlds[0].log` reads `worlds[0].services[0].log`.
+  - The world's log moves from `worlds/<environment>/program.log` to
+    `worlds/<environment>/main/program.log`, its copy of the execution
+    events from `worlds/<environment>/events.jsonl` to
+    `worlds/<environment>/main/events.jsonl`, and `{dir}` names
+    `worlds/<environment>/main/`. `nuka do` keeps the log at
+    `world/main/program.log` beside its record.
+  - A step's `observed.program_log` is
+    `{ trace_id, stamped, services: { main: { lines, file, stamped } } }`,
+    and the slice beside the record is `program-log.main.txt`, not
+    `program-log.txt`. The late lines are in `program-log-late.main.txt`,
+    and `run.json`'s step carries `program_log_late: { main: { lines,
+    file } }`.
+  - A world at a `url` records `observed.program_log` as
+    `{ trace_id, stamped, services: { main: null } }`, where it was
+    `null`, so a step's count of stamped requests is there too.
+  - A step may now write evidence named `program-log.txt`. A name of the
+    shape `program-log.<service>.txt` or `program-log-late.<service>.txt`
+    is refused with `ReservedEvidenceNameError` instead, for any service
+    name.
+
+  A reader that opens these files by path, such as a CI step that uploads
+  `program.log` or a script that reads `program-log.txt`, takes the new
+  path.
+- **An environment that writes `url` no longer takes the top level's
+  `build`, `prepare`, or `root`.** Those are for the code the top level
+  starts, and a `url` reaches code nukadoko does not start, so a run
+  against a deployed server builds nothing. The `build: []` and
+  `prepare: []` such an environment wrote to stop them can go; they still
+  read. An environment at a `url` that counted on the top level's
+  `prepare`, to seed the deployed server for one, writes its own
+  `prepare` now. The same holds for a service an environment moves to a
+  `url` under its own `services`.
+- New, and nothing to do: a program can name several services (`services`,
+  `primary`, `root`, `external`), reach one from another through
+  `{service.<name>.url}` and `{service.<name>.port}`, and a step reads
+  them in the `services` fixture. `nuka check` reports
+  `program-service-root-missing` for a service whose `root` is no
+  directory. A service whose code is a checkout outside the repository is
+  built once for head's world and the base's under `nuka run --base`, and
+  the run records the commit it had checked out. See "Services" in
+  [docs/spec.md](../spec.md#services).
+
 ## 0.26.0 to 0.27.0
 
 - **The program moves into the config.** `nukadoko.program.ts` and

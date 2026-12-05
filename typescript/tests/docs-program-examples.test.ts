@@ -69,10 +69,20 @@ afterAll(async () => {
 
 function projectFor(block: ProgramBlock): string {
   mkdirSync(tempRoot, { recursive: true });
-  const rootDir = mkdtempSync(path.join(tempRoot, "docs-program-"));
-  made.push(rootDir);
-  // tests/.tmp-fixtures/<dir>/ is three levels below the repository root.
-  writeFileSync(path.join(rootDir, "nukadoko-shim.ts"), 'export * from "../../../src/index.js";\n');
+  const outer = mkdtempSync(path.join(tempRoot, "docs-program-"));
+  made.push(outer);
+  // The project sits one level down, so a service whose root is a clone
+  // beside it (`../shop`) lands in the temporary directory too.
+  const rootDir = path.join(outer, "project");
+  mkdirSync(rootDir);
+  // A service's root names another repository's checkout, which no example
+  // can carry, and nuka check would report it missing; every finding left
+  // is still the program's.
+  for (const match of block.body.matchAll(/\broot: "([^"]+)"/g)) {
+    if (!path.isAbsolute(match[1]!)) mkdirSync(path.resolve(rootDir, match[1]!), { recursive: true });
+  }
+  // tests/.tmp-fixtures/<dir>/project/ is four levels below the repository root.
+  writeFileSync(path.join(rootDir, "nukadoko-shim.ts"), 'export * from "../../../../src/index.js";\n');
   // One step and one feature that binds it, so the check has a project to
   // read and every finding left is the program's.
   mkdirSync(path.join(rootDir, "features", "steps"), { recursive: true });

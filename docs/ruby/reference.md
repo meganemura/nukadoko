@@ -203,8 +203,8 @@ end
 
 The keyword arguments of `run` and `observe` are the fixtures the step
 needs: `page`, `context`, `page_as`, `request`, `env`, `require_env`,
-`base_url`, `scratch`, `section`, `poll`, `evidence`, `result_of`, and
-`call`. `baseURL`, `requireEnv`, `pageAs`, and `resultOf` reach the same
+`base_url`, `services`, `scratch`, `section`, `poll`, `evidence`,
+`result_of`, and `call`. `baseURL`, `requireEnv`, `pageAs`, and `resultOf` reach the same
 fixtures under the TypeScript names. `nuka check` reads them with
 `Method#parameters`, without calling the body ("Context API" in
 [the spec](../spec.md#context-api)). `scratch.dir` is a fresh directory,
