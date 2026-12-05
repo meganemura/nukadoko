@@ -194,7 +194,7 @@ module Nukadoko
     class Evidence
       # The files and directories the engine writes into the same directory.
       HARNESS = %w[record.json final.png trace.zip requests.zip http.jsonl mcp.jsonl websocket.jsonl
-                   events.jsonl events-late.jsonl events-read.jsonl judged].freeze
+                   events-read.jsonl judged].freeze
       PROCESS_FILE = /\Aprocess-[1-9][0-9]*\.((stdout|stderr|stdin)\.txt|json)\z/
       NAMED_FILE = /\A(?:trace\.[a-z0-9][a-z0-9-]{0,63}\.zip|final\.[a-z0-9][a-z0-9-]{0,63}\.png)\z/
       MAX_ATTACHMENTS = 100
@@ -248,9 +248,11 @@ module Nukadoko
                                           %(and must not be ".", "..", or empty. Every attachment and path is written inside this step's own evidence directory.)
         end
         key = name.downcase
-        if (HARNESS + @reserved).any? { _1.downcase == key } || key.match?(PROCESS_FILE) || key.match?(NAMED_FILE) || Engine::Trace::Log.file?(key)
+        if (HARNESS + @reserved).any? { _1.downcase == key } || key.match?(PROCESS_FILE) || key.match?(NAMED_FILE) ||
+           Engine::Trace::Log.file?(key) || Engine::Events.events_file?(key)
           raise ReservedEvidenceNameError, "evidence name #{name.inspect} is reserved for a file the engine writes itself " \
                                            "(record.json, final.png, trace.zip, http.jsonl, the program's log lines in program-log.<service>.txt and program-log-late.<service>.txt, " \
+                                           "the program's execution events in events.<service>.jsonl and events-late.<service>.jsonl, " \
                                            "the trace.<name>.zip and " \
                                            "final.<name>.png files of a pageAs context, and the process-<n> files of a run_command). " \
                                            "A name that differs only by case is reserved too. Choose a different name."

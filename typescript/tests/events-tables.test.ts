@@ -295,8 +295,8 @@ describe("a path under the program's tables list", () => {
     expect(exitCode, stderr).toBe(0);
     const run = latestRunJson(rootDir) as { scenarios: { environment: string; steps: { path?: { entries: unknown[] } }[] }[]; paths: { counts: unknown; criteria: { result: string }[] }[] };
     expect(run.scenarios.find((scenario) => scenario.environment === "telemetry-on")!.steps[0]!.path!.entries).toEqual([
-      { kind: "db", table: "events", op: "insert", count: 1, holds: "bookkeeping" },
-      { kind: "db", table: "solid_cache_entries", op: "insert", count: 1, holds: "infrastructure" },
+      { kind: "db", service: "main", table: "events", op: "insert", count: 1, holds: "bookkeeping" },
+      { kind: "db", service: "main", table: "solid_cache_entries", op: "insert", count: 1, holds: "infrastructure" },
     ]);
     expect(run.paths[0]!.counts).toEqual({ changed: 0, open: 0, same_so_far: 0, marked_only: 1, same: 0, not_compared: 0 });
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8").split("\n");

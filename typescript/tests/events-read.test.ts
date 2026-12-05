@@ -53,8 +53,18 @@ const insertLine = (trace = T, extra: Record<string, unknown> = {}) => line(trac
 const parseReadable = (text: string): ReadableLine => parseEventLine(text) as ReadableLine;
 const jobLine = (phase: "enqueue" | "perform", trace = T) => line(trace, { kind: "job", name: "ScoreRecalcJob", phase, job_id: JOBS[0] });
 
-function trace(spans: readonly string[], over: Partial<StampedBoundaryTrace> = {}): StampedBoundaryTrace {
-  return { traceId: T, stamped: spans.length, lastStampAt: undefined, spans, spansNotKept: 0, processes: "none", processSpans: [], ...over } as StampedBoundaryTrace;
+function trace(spans: readonly string[], over: Partial<StampedBoundaryTrace> = {}, service = "main"): StampedBoundaryTrace {
+  return {
+    traceId: T,
+    stamped: spans.length,
+    stampedBy: { [service]: spans.length },
+    lastStampAt: undefined,
+    spans: { [service]: spans },
+    spansNotKept: {},
+    processes: "none",
+    processSpans: [],
+    ...over,
+  } as StampedBoundaryTrace;
 }
 
 /** An events file with `before` written, and a reader whose producer, the
@@ -62,9 +72,9 @@ function trace(spans: readonly string[], over: Partial<StampedBoundaryTrace> = {
 async function system(before: readonly string[] = [], producer: StampedBoundaryTrace = trace([SPANS[0]!])): Promise<{ file: string; reader: EventsReader; live: EventsProducer }> {
   const file = path.join(dir, "events.jsonl");
   writeFileSync(file, before.map((text) => `${text}\n`).join(""));
-  const reader = createEventsReader(file, PREFIX, []);
+  const reader = createEventsReader([{ service: "main", path: file }], PREFIX, []);
   await reader.slice(path.join(dir, "producer"), producer);
-  return { file, reader, live: { source: "live", of: OF, start: reader.producer(producer.traceId)!, file: reader.system } };
+  return { file, reader, live: { source: "live", of: OF, start: reader.producer(producer.traceId)!, files: reader.systems } };
 }
 
 const append = (file: string, texts: readonly string[]): void => appendFileSync(file, texts.map((text) => `${text}\n`).join(""));
@@ -72,7 +82,7 @@ const append = (file: string, texts: readonly string[]): void => appendFileSync(
 const requests = (producer: EventsProducer, selections: Readonly<Record<string, EventSelection>>): EventsRequest[] =>
   Object.entries(selections).map(([key, selection]) => ({ key, producer, selection }));
 
-const read = (into: string, list: readonly EventsRequest[], waitMs = 1500, secrets: SecretSet = []) => readEvents(list, { until: Date.now() + waitMs, dir: into, secrets, tables: NO_MARKED_TABLES });
+const read = (into: string, list: readonly EventsRequest[], waitMs = 1500, secrets: SecretSet = []) => readEvents(list, { until: Date.now() + waitMs, dir: into, secrets, tables: { main: NO_MARKED_TABLES } });
 
 describe("readEvents from the system's file", () => {
   it("waits for the job the producer enqueued, then counts exactly", async () => {
@@ -202,9 +212,9 @@ async function readingOf(first: Buffer, second: Buffer): Promise<{ readonly read
   try {
     const file = path.join(at, "events.jsonl");
     writeFileSync(file, `${insertLine(STRANGER)}\n`);
-    const reader = createEventsReader(file, PREFIX, []);
+    const reader = createEventsReader([{ service: "main", path: file }], PREFIX, []);
     await reader.slice(path.join(at, "producer"), trace([SPANS[0]!]));
-    const live: EventsProducer = { source: "live", of: OF, start: reader.producer(T)!, file: reader.system };
+    const live: EventsProducer = { source: "live", of: OF, start: reader.producer(T)!, files: reader.systems };
     appendFileSync(file, first);
     const later = new Promise<void>((resolve) =>
       setTimeout(() => {
@@ -212,7 +222,7 @@ async function readingOf(first: Buffer, second: Buffer): Promise<{ readonly read
         resolve();
       }, 15),
     );
-    const readings = await readEvents(requests(live, SELECTIONS), { until: Date.now() + 2000, dir: path.join(at, "then"), secrets: [], tables: NO_MARKED_TABLES });
+    const readings = await readEvents(requests(live, SELECTIONS), { until: Date.now() + 2000, dir: path.join(at, "then"), secrets: [], tables: { main: NO_MARKED_TABLES } });
     await later;
     const keptPath = path.join(at, "then", EVENTS_READ_FILE_NAME);
     const withoutWait = Object.fromEntries(Object.entries(readings).map(([key, value]) => [key, { ...value, waited_ms: 0 }]));
@@ -262,19 +272,24 @@ describe("readEvents from a finished record", () => {
   function recorded(lines: readonly string[], late: readonly string[], over: Partial<EventsSlice> = {}): EventsProducer {
     const producerDir = path.join(dir, "steps", "step-1");
     mkdirSync(producerDir, { recursive: true });
-    writeFileSync(path.join(producerDir, "events.jsonl"), lines.map((text) => `${text}\n`).join(""));
-    if (late.length > 0) writeFileSync(path.join(producerDir, "events-late.jsonl"), late.map((text) => `${text}\n`).join(""));
+    writeFileSync(path.join(producerDir, "events.main.jsonl"), lines.map((text) => `${text}\n`).join(""));
+    if (late.length > 0) writeFileSync(path.join(producerDir, "events-late.main.jsonl"), late.map((text) => `${text}\n`).join(""));
     const slice: EventsSlice = {
       trace_id: T,
-      lines: lines.length,
-      file: "events.jsonl",
-      kinds: {},
       stamped: 1,
-      stamped_spans: [SPANS[0]!],
-      unreadable: 0,
-      unowned: 0,
+      services: {
+        main: {
+          lines: lines.length,
+          file: "events.main.jsonl",
+          kinds: {},
+          stamped: 1,
+          stamped_spans: [SPANS[0]!],
+          unreadable: 0,
+          unowned: 0,
+          process_requests: 0,
+        },
+      },
       process_spans: [],
-      process_requests: 0,
       whole: false,
       open: [],
       ...over,
@@ -296,18 +311,28 @@ describe("readEvents from a finished record", () => {
       const reported = spans.filter(() => tc.draw(gs.booleans()));
       const readingOf = (inputs: Parameters<typeof createTraceTally>[0]) => {
         const tally = createTraceTally(inputs);
-        for (const span of reported) tally.owned(parseReadable(requestLine(T, span)));
-        return tally.reading({ truncated: false, replaced: false });
+        for (const span of reported) tally.owned(parseReadable(requestLine(T, span)), "main");
+        return tally.reading({ main: { truncated: false, replaced: false } });
       };
-      const live = readingOf({ spans, spansNotKept: 0, processes, processSpans: [] });
-      const slice = { trace_id: T, lines: live.lines, file: null, kinds: live.kinds, stamped: spans.length, stamped_spans: spans, unreadable: 0, unowned: 0, process_spans: [], process_requests: 0, whole: live.whole, open: live.open } satisfies EventsSlice;
+      const live = readingOf({ spans: { main: spans }, spansNotKept: {}, processes, processSpans: [] });
+      const slice = {
+        trace_id: T,
+        stamped: spans.length,
+        services: { main: { lines: live.services.main!.lines, file: null, kinds: live.services.main!.kinds, stamped: spans.length, stamped_spans: spans, unreadable: 0, unowned: 0, process_requests: 0 } },
+        process_spans: [],
+        whole: live.whole,
+        open: live.open,
+      } satisfies EventsSlice;
       expect(readingOf(tallyInputsOfSlice(slice)).open).toEqual(live.open);
     }));
 
   it("widens each count by the lines no step owned in the producer's slice, and matches no request of a record without its spans", async () => {
-    const widened = await read(path.join(dir, "widened"), requests(recorded([insertLine(), requestLine()], [], { unowned: 2 }), { inserts: INSERTS }));
+    const own = recorded([insertLine(), requestLine()], []) as Extract<EventsProducer, { source: "recorded" }>;
+    const unowned = { services: { main: { ...own.slice.services.main!, unowned: 2 } } };
+    const widened = await read(path.join(dir, "widened"), requests(recorded([insertLine(), requestLine()], [], unowned), { inserts: INSERTS }));
     expect(widened.inserts).toMatchObject({ range: { at_least: 1, at_most: 3 }, whole: true, unowned: 2, maybe: { unowned: 2 } });
-    const { stamped_spans: _spans, ...old } = (recorded([insertLine(), requestLine()], []) as Extract<EventsProducer, { source: "recorded" }>).slice;
+    const { stamped_spans: _spans, ...service } = own.slice.services.main!;
+    const old = { ...own.slice, services: { main: service } } as unknown as EventsSlice;
     const oldProducer: EventsProducer = { source: "recorded", of: OF, dir: path.join(dir, "steps", "step-1"), slice: old };
     const readings = await read(path.join(dir, "old"), requests(oldProducer, { inserts: INSERTS }));
     expect(readings.inserts).toMatchObject({ whole: false, open: [{ gap: "request-unreported", requests: 1 }] });

@@ -118,21 +118,33 @@ export function describeGap(gap: EventsGap): string {
         : `${gap.calls} MCP calls of the step went to their server by a way no line reports the end of (stdio, or another origin than the system's), and the server may still work for them`;
     case "processes-unbounded":
       return "a process the step ran may still send the system requests, and no line can say that every one reported";
+    case "service-unrecorded":
+      return `nukadoko reads no execution events of service ${gap.service}, which the step sent a request to, so no line says where its work ended`;
     case "no-lines":
-      return "no line carries the step's trace id";
-    case "request-unreported":
-      return gap.requests === 1 ? "1 of the step's requests has no request line" : `${gap.requests} of the step's requests have no request line`;
+      return `no line${serviceWords(gap)} carries the step's trace id`;
+    case "request-unreported": {
+      const to = gap.service === undefined ? "" : ` to service ${gap.service}`;
+      return gap.requests === 1 ? `1 of the step's requests${to} has no request line` : `${gap.requests} of the step's requests${to} have no request line`;
+    }
     case "jobs-pending":
-      return gap.job_ids.length === 1 ? `job ${gap.job_ids[0]} was enqueued and has not performed` : `jobs ${gap.job_ids.join(", ")} were enqueued and have not performed`;
+      return gap.job_ids.length === 1
+        ? `job ${gap.job_ids[0]}${serviceWords(gap)} was enqueued and has not performed`
+        : `jobs ${gap.job_ids.join(", ")}${serviceWords(gap)} were enqueued and have not performed`;
     case "kind-unreported":
       return `the program has reported no ${gap.kind} line in this system`;
     case "unreadable":
-      return `${lines(gap.lines)} of the trace could not be read`;
+      return `${lines(gap.lines)} of the trace${serviceWords(gap)} could not be read`;
     case "truncated":
-      return "the lines came to more than the record's file holds";
+      return `the lines${serviceWords(gap)} came to more than the record's file holds`;
     case "file-replaced":
-      return "the events file was replaced or made shorter while it was read";
+      return `the events file${serviceWords(gap)} was replaced or made shorter while it was read`;
   }
+}
+
+/** The service a gap is about, as its words name it; nothing for a gap of
+ * a record written before a system could hold several services. */
+function serviceWords(gap: { readonly service?: string }): string {
+  return gap.service === undefined ? "" : ` of service ${gap.service}`;
 }
 
 /** Each cause in words, for one line and for several. */

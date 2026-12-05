@@ -70,7 +70,15 @@ module Nukadoko
 
         attr_reader stamped_by: Hash[String, Integer]
 
-        attr_reader spans: Array[String]
+        # The span ids of the requests the step stamped, by the service each
+        # went to, in the order sent: each service's events file reports the
+        # requests it served, so a request with no line is told from one
+        # another service has yet to report.
+        attr_reader spans: Hash[String, Array[String]]
+
+        # Stamped requests past MAX_SPANS, whose span ids are not kept, by
+        # service.
+        attr_reader spans_not_kept: Hash[String, Integer]
 
         attr_reader process_spans: Array[String]
 
@@ -90,6 +98,12 @@ module Nukadoko
 
         # : (untyped) -> bool
         def stamps?: (untyped) -> bool
+
+        # The name of the service of the system a request to `url` reaches,
+        # stamped or not, or nil when it is no service's origin: what an
+        # http.jsonl line names.
+        # : (untyped) -> String?
+        def service_at: (untyped) -> String?
 
         # The URL of each service a request to gets the traceparent.
         # : () -> Array[String]
@@ -120,6 +134,12 @@ module Nukadoko
 
         # : (String) -> void
         def count: (String) -> void
+
+        # The span id of a request to `service`, under one cap over every
+        # service: a step that sends more requests than the cap is rare, and
+        # its events count the rest.
+        # : (String, String) -> void
+        def keep_span: (String, String) -> void
       end
 
       # A service's program.log read forward as the steps run: each step

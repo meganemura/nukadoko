@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { MAIN_SERVICE } from "../config/program-schema.js";
-import { EVENTS_LATE_FILE_NAME, EVENTS_SYSTEM_FILE_NAME } from "../context/events-file.js";
+import { eventsLateFileName, EVENTS_SYSTEM_FILE_NAME } from "../context/events-file.js";
 import type { EventsProducer } from "../context/events-read.js";
 import type { RunDocument, RunEventsLate } from "../record/run-result.js";
 import { runRelativeDir, stepRecordRelativeDir } from "../record/state-layout.js";
@@ -10,8 +9,9 @@ import type { StepRecord } from "../record/types.js";
 // Responsibility: where a finished step record's execution events are, so
 // that a claim step under `nuka do --use` reads them
 // (src/context/events-read.ts, "recorded"): the record's directory with
-// its `events.jsonl` and `events-late.jsonl`, whether the late lines are
-// all there, and the system's copy, whose kinds count as reported.
+// each service's `events.<service>.jsonl` and
+// `events-late.<service>.jsonl`, whether the late lines are all there,
+// and the system's copies, whose kinds count as reported.
 // Boundary: reads a record's place on disk and nothing a line says.
 //
 // A `nuka do` record names its late lines itself (`events_late`), since
@@ -34,11 +34,11 @@ function readRun(rootDir: string, stateDir: string, runId: string): RunDocument 
   }
 }
 
-/** Whether a reading of the late file can miss lines: past the cap, or
- * not written, or with no count to say. */
-function lateMayMiss(late: RunEventsLate | undefined, dir: string): boolean {
-  if (late === undefined) return existsSync(path.join(dir, EVENTS_LATE_FILE_NAME));
-  return late.truncated === true || (late.lines > 0 && late.file === null);
+/** Whether a reading of any service's late file can miss lines: past the
+ * cap, or not written, or with no count to say. */
+function lateMayMiss(late: Readonly<Record<string, RunEventsLate>> | undefined, dir: string, services: readonly string[]): boolean {
+  if (late === undefined) return services.some((service) => existsSync(path.join(dir, eventsLateFileName(service))));
+  return Object.values(late).some((slice) => slice.truncated === true || (slice.lines > 0 && slice.file === null));
 }
 
 /** The producer a reading of `record`'s execution events reads. */
@@ -54,13 +54,18 @@ export function recordedEventsProducer(rootDir: string, stateDir: string, record
   if (slice === null) return { source: "unread", of, gap: "system-unread" };
   const logRead = Object.values(record.observed.program_log?.services ?? {}).some((service) => service !== null);
   if (slice === undefined) return { source: "unread", of, gap: logRead ? "inlet-unnamed" : "system-unread" };
+  // Every service whose lines the record holds: its late file is beside
+  // the record under its name, and its copy under the system's.
+  const services = Object.keys(slice.services);
   if (record.run_id === null) {
-    const system = path.join(dir, "system", MAIN_SERVICE, EVENTS_SYSTEM_FILE_NAME);
-    return { source: "recorded", of, dir, slice, lateTruncated: lateMayMiss(record.events_late, dir), ...(existsSync(system) ? { system } : {}) };
+    const copies = services.map((service) => path.join(dir, "system", service, EVENTS_SYSTEM_FILE_NAME)).filter((copy) => existsSync(copy));
+    return { source: "recorded", of, dir, slice, lateTruncated: lateMayMiss(record.events_late, dir, services), ...(copies.length === 0 ? {} : { system: copies }) };
   }
   const ran = scenario === undefined ? undefined : run?.systems?.find((system) => system.name === scenario.environment && system.tree === (scenario.system ?? "head"));
-  // A run.json an earlier build wrote has no services: its copy is not found.
-  const copy = (ran?.services ?? []).find((service) => service.name === ran?.primary)?.events?.file;
-  const system = copy === undefined || copy === null ? undefined : path.join(rootDir, runRelativeDir(stateDir, record.run_id), copy);
-  return { source: "recorded", of, dir, slice, lateTruncated: lateMayMiss(step?.events_late, dir), ...(system === undefined ? {} : { system }) };
+  // A run.json an earlier build wrote has no services: its copies are not found.
+  const copies = (ran?.services ?? []).flatMap((service) => {
+    const copy = service.events?.file;
+    return copy === undefined || copy === null ? [] : [path.join(rootDir, runRelativeDir(stateDir, record.run_id!), copy)];
+  });
+  return { source: "recorded", of, dir, slice, lateTruncated: lateMayMiss(step?.events_late, dir, services), ...(copies.length === 0 ? {} : { system: copies }) };
 }

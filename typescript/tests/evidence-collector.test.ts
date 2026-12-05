@@ -135,7 +135,17 @@ describe("EvidenceCollector", () => {
   // assertion compares the case-folded names rather than the raw paths.
   // `judged` is the directory a claim step's view of its judged reading
   // goes in.
-  const harnessFiles = ["record.json", "final.png", "trace.zip", "http.jsonl", "program-log.main.txt", "program-log-late.billing-2.txt", "judged"] as const;
+  const harnessFiles = [
+    "record.json",
+    "final.png",
+    "trace.zip",
+    "http.jsonl",
+    "program-log.main.txt",
+    "program-log-late.billing-2.txt",
+    "events.main.jsonl",
+    "events-late.billing-2.jsonl",
+    "judged",
+  ] as const;
 
   it.each(harnessFiles)(
     "refuses to attach or allocate a harness file name, including a different case: %s",
@@ -168,6 +178,16 @@ describe("EvidenceCollector", () => {
     collector.reset();
     expect(() => collector.path("System")).toThrowError(expect.objectContaining({ name: "ReservedEvidenceNameError" }));
     expect(createEvidenceCollector(() => dir).path("system")).toBe(path.join(dir, "system"));
+  });
+
+  // The step's own slices carry the service, so the bare name is a step's
+  // to use: a service's name is never empty, and the system's copy is in
+  // the system's directory, not beside the record.
+  it("leaves events.jsonl and events-late.jsonl free, now that a step's own slices name their service", () => {
+    const collector = createEvidenceCollector(() => dir);
+    for (const name of ["events.jsonl", "events-late.jsonl", "events.shop.json", "events..jsonl"]) {
+      expect(() => collector.path(name), name).not.toThrow();
+    }
   });
 
   it("refuses the names a runCommand process's files and a late process's entry are written to, and leaves near names free", () => {

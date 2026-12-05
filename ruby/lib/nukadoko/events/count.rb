@@ -80,17 +80,31 @@ module Nukadoko
               "#{gap[:calls]} MCP calls of the step went to their server by a way no line reports the end of (stdio, or another origin than the system's), and the server may still work for them"
             end
           when "processes-unbounded" then "a process the step ran may still send the system requests, and no line can say that every one reported"
-          when "no-lines" then "no line carries the step's trace id"
-          when "request-unreported" then gap[:requests] == 1 ? "1 of the step's requests has no request line" : "#{gap[:requests]} of the step's requests have no request line"
+          when "service-unrecorded"
+            "nukadoko reads no execution events of service #{gap[:service]}, which the step sent a request to, so no line says where its work ended"
+          when "no-lines" then "no line#{service_words(gap)} carries the step's trace id"
+          when "request-unreported"
+            to = gap[:service] ? " to service #{gap[:service]}" : ""
+            if gap[:requests] == 1
+              "1 of the step's requests#{to} has no request line"
+            else
+              "#{gap[:requests]} of the step's requests#{to} have no request line"
+            end
           when "jobs-pending"
             ids = gap[:job_ids]
-            ids.size == 1 ? "job #{ids[0]} was enqueued and has not performed" : "jobs #{ids.join(", ")} were enqueued and have not performed"
+            ids.size == 1 ? "job #{ids[0]}#{service_words(gap)} was enqueued and has not performed" : "jobs #{ids.join(", ")}#{service_words(gap)} were enqueued and have not performed"
           when "kind-unreported" then "the program has reported no #{gap[:kind]} line in this system"
-          when "unreadable" then "#{lines(gap[:lines])} of the trace could not be read"
-          when "truncated" then "the lines came to more than the record's file holds"
-          else "the events file was replaced or made shorter while it was read"
+          when "unreadable" then "#{lines(gap[:lines])} of the trace#{service_words(gap)} could not be read"
+          when "truncated" then "the lines#{service_words(gap)} came to more than the record's file holds"
+          else "the events file#{service_words(gap)} was replaced or made shorter while it was read"
           end
         end
+
+        # The service a gap is about, as its words name it; nothing for a
+        # gap of a record written before a system could hold several
+        # services.
+        #: (Hash[Symbol, untyped]) -> String
+        def self.service_words(gap) = gap[:service] ? " of service #{gap[:service]}" : ""
 
         # The lines that may match, by cause.
         #: (Hash[String, Integer]) -> String

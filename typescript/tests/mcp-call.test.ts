@@ -97,7 +97,7 @@ describe("a trace's MCP calls", () => {
       const span = gs.text({ minSize: 16, maxSize: 16, alphabet: "0123456789abcdef" });
       const mcpSpans = [...new Set(tc.draw(gs.arrays(span, { minSize: 1, maxSize: 5 })))];
       const carried = mcpSpans.filter(() => tc.draw(gs.booleans()));
-      const reading = createTraceTally({ spans: carried, spansNotKept: 0, processes: "none", processSpans: [], mcpSpans }).reading({ truncated: false, replaced: false });
+      const reading = createTraceTally({ spans: { main: carried }, spansNotKept: {}, processes: "none", processSpans: [], mcpSpans }).reading({ main: { truncated: false, replaced: false } });
       const unbounded = mcpSpans.length - carried.length;
       expect(reading.open.filter((gap) => gap.gap === "mcp-unbounded")).toEqual(unbounded === 0 ? [] : [{ gap: "mcp-unbounded", calls: unbounded }]);
       expect(reading.open.some((gap) => gap.gap === "no-requests")).toBe(false);

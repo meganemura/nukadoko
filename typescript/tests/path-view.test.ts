@@ -118,7 +118,7 @@ const REQUESTS = [
   { method: "POST", route: "/reorders", status: 201 },
   { method: "POST", route: "/reorders", status: 403 },
 ] as const;
-const GAPS: readonly TraceGap[] = [{ gap: "jobs-pending", job_ids: ["3f2a9c41"] }, { gap: "no-lines" }, { gap: "unreadable", lines: 1 }];
+const GAPS: readonly TraceGap[] = [{ gap: "jobs-pending", service: "main", job_ids: ["3f2a9c41"] }, { gap: "no-lines", service: "main" }, { gap: "unreadable", service: "main", lines: 1 }];
 
 const stepPath: gs.Generator<StepPath> = gs
   .tuples(
@@ -325,11 +325,11 @@ describe("comparePaths", () => {
 
   it("reads both sides' pending jobs, with one count each, as the same so far, and one pending job against none as open", () => {
     const pending = whole({ requests: [REQUESTS[0]], entries: [{ kind: "db", table: "scores", op: "insert", count: 1 }], open: [GAPS[0]!] });
-    const later = whole({ requests: [REQUESTS[0]], entries: [{ kind: "db", table: "scores", op: "insert", count: 1 }], open: [{ gap: "jobs-pending", job_ids: ["77aa"] }] });
+    const later = whole({ requests: [REQUESTS[0]], entries: [{ kind: "db", table: "scores", op: "insert", count: 1 }], open: [{ gap: "jobs-pending", service: "main", job_ids: ["77aa"] }] });
     const alike = compare({ paths: [pending] }, { paths: [later] });
     expect(alike.counts).toEqual({ changed: 0, open: 0, same_so_far: 1, marked_only: 0, same: 0, not_compared: 0 });
     expect(alike.criteria[0]!.steps).toEqual([
-      { line: 4, text: "step 1", ran: "both", changed: [], open: [{ kind: "db", table: "scores", op: "insert", a: { at_least: 1, at_most: null }, b: { at_least: 1, at_most: null } }], gaps: { a: [GAPS[0]], b: [{ gap: "jobs-pending", job_ids: ["77aa"] }] } },
+      { line: 4, text: "step 1", ran: "both", changed: [], open: [{ kind: "db", table: "scores", op: "insert", a: { at_least: 1, at_most: null }, b: { at_least: 1, at_most: null } }], gaps: { a: [GAPS[0]], b: [{ gap: "jobs-pending", service: "main", job_ids: ["77aa"] }] } },
     ]);
     const more = whole({ requests: [REQUESTS[0]], entries: [{ kind: "db", table: "scores", op: "insert", count: 2 }], open: [GAPS[0]!] });
     expect(compare({ paths: [pending] }, { paths: [more] }).criteria[0]!.result).toBe("open");

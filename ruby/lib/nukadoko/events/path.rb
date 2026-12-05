@@ -13,6 +13,13 @@
 # order a reader ranks a difference by: what persists outside the process
 # first, then the route through it.
 #
+# Each service of the system writes its own file, and a step's trace runs
+# across all of them, so every entry and every request names the service
+# whose file held its lines: a write to one service's database is not the
+# same entry as a write to another's, and a request a service passed on
+# counts where it was served. A key with no service is one a record
+# written before a system could hold several services holds.
+#
 # A path leaves out what is too fine or too noisy to compare across two
 # runs of one criterion: a database read (a query count moves with every
 # cache), a `tx` line, a row's ids, and an actor. A write to a table the
@@ -77,13 +84,15 @@ module Nukadoko
       end
 
       # A key as one text, the same for equal keys: what two paths are
-      # joined by.
+      # joined by. The service comes first, so one service's entries are
+      # told from another's wherever a key is compared.
       #: (Hash[String, untyped]) -> String
       def self.path_key_text(key)
         fields = key_fields(key)
-        return JsJson.generate([key["kind"], *fields.flat_map { [_1, key[_1]] }]) if own_kind?(key["kind"])
+        service = key["service"]
+        return JsJson.generate([key["kind"], service, *fields.flat_map { [_1, key[_1]] }]) if own_kind?(key["kind"])
 
-        JsJson.generate([key["kind"], *fields.map { key[_1] }])
+        JsJson.generate([key["kind"], service, *fields.map { key[_1] }])
       end
 
       # Where a kind ranks: PATH_KINDS order, then every writer's own kind.
@@ -118,91 +127,104 @@ module Nukadoko
         "#{match[1]}#{match[2]}"
       end
 
-      # The entry a line counts toward, or nil for a line that is not in a
-      # coarse path.
-      #: (Line) -> Hash[String, untyped]?
-      def self.path_key_of(line)
+      # The entry a line of `service`'s file counts toward, or nil for a
+      # line that is not in a coarse path.
+      #: (Line, ?String?) -> Hash[String, untyped]?
+      def self.path_key_of(line, service = nil)
         return nil unless line.event? && PATH_KINDS.key?(line.kind)
 
         spec = PATH_KINDS.fetch(line.kind.to_s)
         object = line.object || {}
         return nil if spec[:writes_only] && object["op"] == "read"
 
-        key = { "kind" => line.kind, **spec[:fields].to_h { [_1, object[_1]] } }
+        key = { "kind" => line.kind, **(service ? { "service" => service } : {}), **spec[:fields].to_h { [_1, object[_1]] } }
         key["origin"] = path_origin(key["origin"]) if key["kind"] == "http" && key["origin"].is_a?(String)
         key
       end
 
       # The key a writer's own line counts toward, by the fields `reading`
       # names for its kind.
-      #: (String, Hash[String, untyped], Hash[Symbol, untyped]) -> Hash[String, untyped]
-      def self.own_key_of(kind, object, reading)
+      #: (String, Hash[String, untyped], Hash[Symbol, untyped], ?String?) -> Hash[String, untyped]
+      def self.own_key_of(kind, object, reading, service = nil)
         fields = reading[:fields][kind] || []
-        { "kind" => kind, **fields.sort.to_h { [_1, reading[:redact].(value_at(object, _1))] } }
+        { "kind" => kind, **(service ? { "service" => service } : {}), **fields.sort.to_h { [_1, reading[:redact].(value_at(object, _1))] } }
       end
 
       # The key alone of an entry, without its count and gates.
       #: (Hash[String, untyped]) -> Hash[String, untyped]
-      def self.key_only(entry) = { "kind" => entry["kind"], **key_fields(entry).to_h { [_1, entry[_1]] } }
+      def self.key_only(entry)
+        { "kind" => entry["kind"], **(entry["service"] ? { "service" => entry["service"] } : {}), **key_fields(entry).to_h { [_1, entry[_1]] } }
+      end
 
+      # The key of a served request: the service that served it, when the
+      # request names one.
       #: (Hash[String, untyped]) -> Hash[String, untyped]
-      def self.request_key(request) = { "kind" => "request", "method" => request["method"], "route" => request["route"], "status" => request["status"] }
+      def self.request_key(request)
+        { "kind" => "request", **(request["service"] ? { "service" => request["service"] } : {}),
+          "method" => request["method"], "route" => request["route"], "status" => request["status"] }
+      end
 
       # One trace's lines, folded into its path in any order.
       class PathFold
         #: (Hash[Symbol, untyped], ?Hash[Symbol, untyped]) -> void
         def initialize(inputs, own = NO_OWN_READING)
           @tally = Tally.new(inputs.merge(selections: []))
-          @tables = inputs[:tables] || NO_MARKED_TABLES
+          @tables = inputs[:tables] || {}
           @own = own
-          @sent = inputs[:spans].each_with_index.to_h #: Hash[String, Integer]
+          # The order the step sent its requests, across the services it
+          # sent them to: one trace, so a span id names one request wherever
+          # its line was written.
+          @sent = Events.spans_of(inputs).each_with_index.to_h #: Hash[String, Integer]
           @requests = [] #: Array[[Integer, Integer, Hash[String, untyped]]]
           @counted = {} #: Hash[String, Hash[Symbol, untyped]]
           @maybe = 0
         end
 
-        # A readable line whose trace is the fold's.
-        #: (Line) -> void
-        def owned(line)
-          @tally.owned(line)
+        # A readable line of `service`'s file whose trace is the fold's.
+        #: (Line, String) -> void
+        def owned(line, service)
+          @tally.owned(line, service)
           @maybe += 1 if %w[undefined-kind unknown-version].include?(line.state)
           if (request = Events.request_of(line))
             span = line.trace&.span
             order = span ? @sent.fetch(span, @sent.size) : @sent.size
-            @requests << [order, @requests.size, request.transform_keys(&:to_s)]
+            @requests << [order, @requests.size, request.transform_keys(&:to_s).merge("service" => service)]
             return
           end
-          key = if line.state == "extension" && Events.own_kind?(line.kind) then Events.own_key_of(line.kind.to_s, line.object || {}, @own)
-                else Events.path_key_of(line)
+          key = if line.state == "extension" && Events.own_kind?(line.kind) then Events.own_key_of(line.kind.to_s, line.object || {}, @own, service)
+                else Events.path_key_of(line, service)
                 end
           return unless key
 
-          entry = @counted[Events.path_key_text(key)] ||= { key: key, count: 0, gates: [] }
+          entry = @counted[Events.path_key_text(key)] ||= { key: key, service: service, count: 0, gates: [] }
           entry[:count] += 1
           flag = Events.flag_of(line)
           entry[:gates] << flag[:gate] if flag && !entry[:gates].include?(flag[:gate])
         end
 
-        # An unreadable line whose text carries the fold's trace id.
-        #: () -> void
-        def damaged
-          @tally.damaged
+        # An unreadable line of `service`'s file whose text carries the
+        # fold's trace id.
+        #: (String) -> void
+        def damaged(service)
+          @tally.damaged(service)
           @maybe += 1
         end
 
-        # The path of the lines folded so far.
-        #: (truncated: bool, replaced: bool) -> Hash[Symbol, untyped]
-        def path(truncated:, replaced:)
+        # The path of the lines folded so far, with what each service's
+        # reader knows of its file.
+        #: (Hash[String, Hash[Symbol, bool]]) -> Hash[Symbol, untyped]
+        def path(files)
           entries = @counted.values.sort { |a, b| Events.by_path_key(a[:key], b[:key]) }.map do |entry|
             key = entry[:key]
             next key.merge("count" => entry[:count]) if Events.own_kind?(key["kind"])
             next key.merge("count" => entry[:count], "gates" => entry[:gates].sort { |a, b| Events.by_gate(a, b) }) if key["kind"] == "flag"
 
-            holds = key["kind"] == "db" ? Events.mark_of(@tables, key["table"]) : nil
+            # A line is placed by the list of the service that wrote it.
+            holds = key["kind"] == "db" ? Events.mark_of(@tables[entry[:service]] || NO_MARKED_TABLES, key["table"]) : nil
             key.merge("count" => entry[:count], **(holds ? { "holds" => holds } : {}))
           end
           { requests: @requests.sort_by { [_1[0], _1[1]] }.map(&:last), entries: entries, maybe: @maybe,
-            open: @tally.reading(truncated: truncated, replaced: replaced)[:open] }
+            open: @tally.reading(files)[:open] }
         end
       end
 

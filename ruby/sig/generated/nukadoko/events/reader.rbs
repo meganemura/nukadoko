@@ -1,12 +1,19 @@
 # Generated from lib/nukadoko/events/reader.rb with RBS::Inline
 
-# The execution events a served system's program appends to the file
+# The execution events each service of a served system appends to the file
 # `{events}` names (docs/execution-events.md, docs/spec.md "Execution
 # events"): each step's slice of them, written beside its record when the
-# step ends, and, once the system has stopped, the system's redacted copy
+# step ends, and, once the system has stopped, each service's redacted copy
 # and each step's lines that arrived after its record. Boundary: owns no
 # file (the program writes it, Program makes and removes it), and decides
 # nothing a line says (Events, Selection, Tally do).
+#
+# One reader over every service: a step's trace runs across them, and one
+# wait reads them all, so a line one service wrote for a request another
+# service passed on closes work the first service's file leaves open. A
+# service whose events nukadoko does not read (one that names no
+# `{events}`, or one at a `url`) has no file here, and the steps that sent
+# it a request say so (`service-unrecorded`).
 #
 # A line belongs to the step whose trace id its parsed `trace` field
 # holds, never to one whose id merely appears in its text: a value inside
@@ -33,10 +40,6 @@
 module Nukadoko
   module Engine
     module Events
-      SLICE_FILE: ::String
-
-      LATE_FILE: ::String
-
       SYSTEM_FILE: ::String
 
       # The most one of a step's files holds; a step whose lines come to
@@ -50,6 +53,22 @@ module Nukadoko
       POLL: ::Float
 
       READ_CHUNK: untyped
+
+      # The file beside the step record that holds a service's lines of the
+      # step.
+      # : (String) -> String
+      def self.slice_file: (String) -> String
+
+      # The file beside the step record for a service's lines of the step
+      # that arrived after its record was written.
+      # : (String) -> String
+      def self.late_file: (String) -> String
+
+      # Whether `name` is a file a service's slice or late lines take beside
+      # a step record, whatever the service's name, in any case: a step may
+      # not attach one.
+      # : (String) -> bool
+      def self.events_file?: (String) -> bool
 
       # The line as a copy keeps it: the parsed object redacted and written
       # again, or the text redacted when there is no object.
@@ -68,17 +87,25 @@ module Nukadoko
       # : (Array[Hash[Symbol, untyped]]?) -> String
       def self.processes_state: (Array[Hash[Symbol, untyped]]?) -> String
 
-      # What a tally needs of a step's trace.
-      # : (Trace::Boundary, Array[Hash[Symbol, untyped]]?) -> Hash[Symbol, untyped]
-      def self.inputs_of: (Trace::Boundary, Array[Hash[Symbol, untyped]]?) -> Hash[Symbol, untyped]
+      # What a tally needs of a step's trace. `unread` names the services
+      # whose events nukadoko does not read, of which the ones the step sent
+      # a request to leave the trace open under their name.
+      # : (Trace::Boundary, Array[Hash[Symbol, untyped]]?, ?Array[String]) -> Hash[Symbol, untyped]
+      def self.inputs_of: (Trace::Boundary, Array[Hash[Symbol, untyped]]?, ?Array[String]) -> Hash[Symbol, untyped]
 
-      # The tally inputs of a recorded slice. The slice's own gaps say what
-      # its processes left open: `processes-unbounded` names one that may
-      # still send, and `no-requests` a step that ran none and stamped
-      # nothing. A step with no gap of either kind that stamped nothing ran
-      # processes that all ended.
+      # The tally inputs of a recorded slice: each service's stamped spans
+      # as its entry holds them. The slice's own gaps say what its processes
+      # left open: `processes-unbounded` names one that may still send, and
+      # `no-requests` a step that ran none and stamped nothing. A step with
+      # no gap of either kind that stamped nothing ran processes that all
+      # ended. A service whose events the run did not read is named by the
+      # slice's own `service-unrecorded`, since its entry is nil.
       # : (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
       def self.inputs_of_slice: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+
+      # Every service of a slice whose lines the run read, in its order.
+      # : (Hash[Symbol, untyped]) -> Array[String]
+      def self.services_of: (Hash[Symbol, untyped]) -> Array[String]
 
       # What one of a step's files may still hold, out of SLICE_CAP.
       class Kept
@@ -98,14 +125,19 @@ module Nukadoko
         def write: (String, String) -> String?
       end
 
-      # The events file of one system, read forward as its steps end.
-      class Reader
+      # One service's events file, as a claim step's reading reads it
+      # (Events.read).
+      class ServiceFile
+        attr_reader service: String
+
         attr_reader path: String
 
         attr_reader prefix: String
 
-        # : (String, String, ^() -> Secrets) -> void
-        def initialize: (String, String, ^() -> Secrets) -> void
+        # : (String, String, String) -> void
+        def initialize: (String, String, String) -> void
+
+        attr_accessor offset: Integer
 
         # Whether the file is still the one nukadoko made, asked before each
         # read from `offset`: once it answers false, it always does.
@@ -115,51 +147,79 @@ module Nukadoko
         # : () -> bool
         def replaced?: () -> bool
 
-        # The kinds the system's program has reported, through the end of
+        # The kinds this service's program has reported, through the end of
         # the file as it stands now.
         # : () -> KindsSeen
         def kinds_seen: () -> KindsSeen
+
+        private
+
+        # : () -> [Integer, Integer, Integer]?
+        def identity: () -> [ Integer, Integer, Integer ]?
+      end
+
+      # Every service's events file of one system, read forward as its steps
+      # end.
+      class Reader
+        attr_reader prefix: String
+
+        # One per service whose file this reader reads, in the program's
+        # order.
+        attr_reader systems: Array[ServiceFile]
+
+        # `services` is each service of the system with a URL: `service` and
+        # `path`, the file it appends its events to, or nil for a service
+        # whose events nukadoko does not read.
+        # : (Array[Hash[Symbol, untyped]], String, ^() -> Secrets) -> void
+        def initialize: (Array[Hash[Symbol, untyped]], String, ^() -> Secrets) -> void
 
         # Where the step whose trace is `trace_id` began, nil when this
         # reader sliced no such step.
         # : (String) -> Hash[Symbol, untyped]?
         def producer: (String) -> Hash[Symbol, untyped]?
 
-        # Reads what the file gained since the last call and writes the
-        # slice of `boundary`'s trace into `dir`.
+        # Reads what every service's file gained since the last call and
+        # writes the slice of `boundary`'s trace into `dir`.
         # : (String, Trace::Boundary, Array[Hash[Symbol, untyped]]?) -> Hash[Symbol, untyped]
         def slice: (String, Trace::Boundary, Array[Hash[Symbol, untyped]]?) -> Hash[Symbol, untyped]
 
-        # Once the system stopped: the system's redacted copy at `copy`, each
-        # step's lines past its slice in its LATE_FILE, and what the file
-        # holds. `steps` maps a trace id to [lines its slice read, its
-        # record's directory, its tally inputs]. With inputs, a step's path
-        # and its writes that persisted to a table that holds state are
-        # folded from every line of its trace, and each of `recounts`
-        # (`{ trace_id:, inputs:, selection:, replaced: }`) is counted again
-        # over every line of its trace, leaving out what `tables` leaves out.
+        # Once the system stopped: each service's redacted copy at
+        # `copies[service]`, each step's lines past its slice in its
+        # `Events.late_file(service)`, and what each file holds. `steps`
+        # maps a trace id to [lines its slice read per service, its record's
+        # directory, its tally inputs]. With inputs, a step's path and its
+        # writes that persisted to a table that holds state are folded from
+        # every line of its trace, across every service, and each of
+        # `recounts` (`{ trace_id:, inputs:, selection:, service:,
+        # replaced: }`) is counted again over every line of its trace,
+        # leaving out what `tables`, each service's tables list, leaves out.
         # A writer's own kind counts in a path by `own_fields`, the fields
         # the change's intent reads on it.
-        # : (String, Hash[String, Array[untyped]], ?recounts: Array[Hash[Symbol, untyped]], ?tables: Hash[Symbol, untyped], ?own_fields: Hash[String, Array[String]]) -> Hash[Symbol, untyped]
-        def collect: (String, Hash[String, Array[untyped]], ?recounts: Array[Hash[Symbol, untyped]], ?tables: Hash[Symbol, untyped], ?own_fields: Hash[String, Array[String]]) -> Hash[Symbol, untyped]
+        # : (Hash[String, String], Hash[String, Array[untyped]], ?recounts: Array[Hash[Symbol, untyped]], ?tables: Hash[String, Hash[Symbol, untyped]], ?own_fields: Hash[String, Array[String]]) -> Hash[Symbol, untyped]
+        def collect: (Hash[String, String], Hash[String, Array[untyped]], ?recounts: Array[Hash[Symbol, untyped]], ?tables: Hash[String, Hash[Symbol, untyped]], ?own_fields: Hash[String, Array[String]]) -> Hash[Symbol, untyped]
 
         private
 
-        # : (String, Array[String]) -> String?
-        def append: (String, Array[String]) -> String?
+        # Reads one service's whole file into the folds and tallies the stop
+        # shares across its services, and writes its copy and its steps'
+        # late lines.
+        # : (ServiceFile, String?, Hash[String, Array[untyped]], folds: Hash[String, PathFold], writes: Hash[String, Tally], kinds: KindsSeen, tallies_of: Hash[String, Array[Tally]]) -> Hash[Symbol, untyped]
+        def collect_service: (ServiceFile, String?, Hash[String, Array[untyped]], folds: Hash[String, PathFold], writes: Hash[String, Tally], kinds: KindsSeen, tallies_of: Hash[String, Array[Tally]]) -> Hash[Symbol, untyped]
 
-        # : () -> [Integer, Integer, Integer]?
-        def identity: () -> [ Integer, Integer, Integer ]?
+        # : (String, Array[String], String) -> String?
+        def append: (String, Array[String], String) -> String?
 
         # : () -> Float
         def now: () -> Float
 
-        # Reads what the file gained and hands each line to the block,
-        # which answers whether it is the ending step's; then, when the
-        # step stamped anything, keeps reading as it waits for the step's
-        # lines still on their way (module header).
-        # : (Float?) { (String) -> bool } -> void
-        def read_step: (Float?) { (String) -> bool } -> void
+        # Reads what every service's file gained and hands each line to
+        # `own`, which answers whether it is the ending step's; then, when
+        # the step stamped anything, keeps reading as it waits for the
+        # step's lines still on their way (module header). One wait over
+        # every file: a line a service wrote for a request another service
+        # passed on closes work the first service's file leaves open.
+        # : (Float?, ^(String, String) -> bool) -> void
+        def read_step: (Float?, ^(String, String) -> bool) -> void
       end
     end
   end

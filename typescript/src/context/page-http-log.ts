@@ -4,7 +4,7 @@ import { sentTraceparent } from "./browser-trace.js";
 import { appendHttpLogEntry, type HttpLogEntry } from "./http-log.js";
 import type { HttpLogFailedCollector } from "./http-log-failed.js";
 import type { HttpOmittedCollector } from "./http-omitted.js";
-import { originOf } from "./trace-context.js";
+import { originOf, originServiceOf, type TraceOrigin } from "./trace-context.js";
 
 // Responsibility: the page-origin half of http.jsonl — everything a step's
 // `ctx.page()` itself sends, as opposed to
@@ -110,6 +110,9 @@ export function subscribePageHttpLogging(
   httpOmitted: HttpOmittedCollector,
   httpLogFailed: HttpLogFailedCollector,
   as?: string,
+  /** The origins of the system's services, so a line names the one that
+   * answered it; none for a run with no system. */
+  origins: readonly TraceOrigin[] = [],
 ): PageHttpLogHandle {
   // `at` is the duration origin. `logPath` is that step's http.jsonl,
   // resolved now so a later step boundary cannot move the line.
@@ -147,6 +150,9 @@ export function subscribePageHttpLogging(
     // fallback this branch already uses when the start time is missing.
     const entryPath = start === undefined ? logPath() : start.logPath;
     const durationMs = start === undefined ? 0 : Math.round(performance.now() - start.at);
+    // Each hop of a redirect is a request and a line of its own, so the
+    // service that answered this one is the one at its own URL.
+    const at = originServiceOf(origins, request.url());
     const entry: HttpLogEntry = {
       method: request.method(),
       url: request.url(),
@@ -154,6 +160,7 @@ export function subscribePageHttpLogging(
       duration_ms: durationMs,
       via: "page",
       ...(as !== undefined ? { as } : {}),
+      ...(at === undefined ? {} : { service: at.service }),
     };
     const header = sentTraceparent(request);
     tail = tail

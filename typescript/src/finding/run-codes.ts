@@ -60,7 +60,7 @@ const RUN_CODES = {
   "events-late": {
     severity: "note",
     description:
-      "nuka do found lines of the program's execution events that carry the step's trace id and arrived after the step ended, when the system stopped. They are in events-late.jsonl beside the step record, and are not in its observed.events.",
+      "nuka do found lines of the program's execution events that carry the step's trace id and arrived after the step ended, when the system stopped. They are in events-late.<service>.jsonl beside the step record, under the name of the service that wrote them, and are not in its observed.events.",
     fix: "No change is necessary. A job the step enqueued that performed after the step ended writes its lines then; observed.events.open names a job that had not performed.",
   },
   "expects-unseen": {

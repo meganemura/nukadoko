@@ -12,6 +12,13 @@
 # order a reader ranks a difference by: what persists outside the process
 # first, then the route through it.
 #
+# Each service of the system writes its own file, and a step's trace runs
+# across all of them, so every entry and every request names the service
+# whose file held its lines: a write to one service's database is not the
+# same entry as a write to another's, and a request a service passed on
+# counts where it was served. A key with no service is one a record
+# written before a system could hold several services holds.
+#
 # A path leaves out what is too fine or too noisy to compare across two
 # runs of one criterion: a database read (a query count moves with every
 # cache), a `tx` line, a row's ids, and an actor. A write to a table the
@@ -60,7 +67,8 @@ module Nukadoko
       def self.key_fields: (Hash[String, untyped]) -> Array[String]
 
       # A key as one text, the same for equal keys: what two paths are
-      # joined by.
+      # joined by. The service comes first, so one service's entries are
+      # told from another's wherever a key is compared.
       # : (Hash[String, untyped]) -> String
       def self.path_key_text: (Hash[String, untyped]) -> String
 
@@ -84,20 +92,22 @@ module Nukadoko
       # : (String) -> String
       def self.path_origin: (String) -> String
 
-      # The entry a line counts toward, or nil for a line that is not in a
-      # coarse path.
-      # : (Line) -> Hash[String, untyped]?
-      def self.path_key_of: (Line) -> Hash[String, untyped]?
+      # The entry a line of `service`'s file counts toward, or nil for a
+      # line that is not in a coarse path.
+      # : (Line, ?String?) -> Hash[String, untyped]?
+      def self.path_key_of: (Line, ?String?) -> Hash[String, untyped]?
 
       # The key a writer's own line counts toward, by the fields `reading`
       # names for its kind.
-      # : (String, Hash[String, untyped], Hash[Symbol, untyped]) -> Hash[String, untyped]
-      def self.own_key_of: (String, Hash[String, untyped], Hash[Symbol, untyped]) -> Hash[String, untyped]
+      # : (String, Hash[String, untyped], Hash[Symbol, untyped], ?String?) -> Hash[String, untyped]
+      def self.own_key_of: (String, Hash[String, untyped], Hash[Symbol, untyped], ?String?) -> Hash[String, untyped]
 
       # The key alone of an entry, without its count and gates.
       # : (Hash[String, untyped]) -> Hash[String, untyped]
       def self.key_only: (Hash[String, untyped]) -> Hash[String, untyped]
 
+      # The key of a served request: the service that served it, when the
+      # request names one.
       # : (Hash[String, untyped]) -> Hash[String, untyped]
       def self.request_key: (Hash[String, untyped]) -> Hash[String, untyped]
 
@@ -106,17 +116,19 @@ module Nukadoko
         # : (Hash[Symbol, untyped], ?Hash[Symbol, untyped]) -> void
         def initialize: (Hash[Symbol, untyped], ?Hash[Symbol, untyped]) -> void
 
-        # A readable line whose trace is the fold's.
-        # : (Line) -> void
-        def owned: (Line) -> void
+        # A readable line of `service`'s file whose trace is the fold's.
+        # : (Line, String) -> void
+        def owned: (Line, String) -> void
 
-        # An unreadable line whose text carries the fold's trace id.
-        # : () -> void
-        def damaged: () -> void
+        # An unreadable line of `service`'s file whose text carries the
+        # fold's trace id.
+        # : (String) -> void
+        def damaged: (String) -> void
 
-        # The path of the lines folded so far.
-        # : (truncated: bool, replaced: bool) -> Hash[Symbol, untyped]
-        def path: (truncated: bool, replaced: bool) -> Hash[Symbol, untyped]
+        # The path of the lines folded so far, with what each service's
+        # reader knows of its file.
+        # : (Hash[String, Hash[Symbol, bool]]) -> Hash[Symbol, untyped]
+        def path: (Hash[String, Hash[Symbol, bool]]) -> Hash[Symbol, untyped]
       end
 
       # How many lines of `path` reported `key`.

@@ -225,7 +225,8 @@ export class ReservedEvidenceNameError extends Error {
     super(
       `ctx.evidence name ${JSON.stringify(name)} is reserved for a file the harness writes ` +
         "itself (record.json, final.png, trace.zip, http.jsonl, the step's lines of the program's log " +
-        "in program-log.<service>.txt and program-log-late.<service>.txt, the trace.<name>.zip and " +
+        "in program-log.<service>.txt and program-log-late.<service>.txt, its lines of the program's " +
+        "execution events in events.<service>.jsonl and events-late.<service>.jsonl, the trace.<name>.zip and " +
         "final.<name>.png files of a pageAs() context, the process-<n>.stdout.txt, " +
         "process-<n>.stderr.txt, process-<n>.stdin.txt, and process-<n>.json files that keep what a runCommand " +
         "process printed and was given, or, under nuka do, the system directory, system). A name that differs only " +

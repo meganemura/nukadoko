@@ -151,10 +151,10 @@ describe("--base on a change that declares its intent", () => {
       [7, "changed", null],
     ]);
     expect(base.criteria[0].steps[0].changed).toEqual([
-      { kind: "x_decision", "x_result.tier": "basic", "x_subject.room": 7, intent: 1, a: { at_least: 1, at_most: 1 }, b: { at_least: 0, at_most: 0 } },
-      { kind: "x_decision", "x_result.tier": "gold", "x_subject.room": 7, intent: 1, a: { at_least: 0, at_most: 0 }, b: { at_least: 1, at_most: 1 } },
+      { kind: "x_decision", service: "main", "x_result.tier": "basic", "x_subject.room": 7, intent: 1, a: { at_least: 1, at_most: 1 }, b: { at_least: 0, at_most: 0 } },
+      { kind: "x_decision", service: "main", "x_result.tier": "gold", "x_subject.room": 7, intent: 1, a: { at_least: 0, at_most: 0 }, b: { at_least: 1, at_most: 1 } },
     ]);
-    expect(base.criteria[1].steps[0].changed).toEqual([{ kind: "db", table: "audit_log", op: "insert", a: { at_least: 0, at_most: 0 }, b: { at_least: 1, at_most: 1 } }]);
+    expect(base.criteria[1].steps[0].changed).toEqual([{ kind: "db", service: "main", table: "audit_log", op: "insert", a: { at_least: 0, at_most: 0 }, b: { at_least: 1, at_most: 1 } }]);
   });
 
   it("fails the run on the undeclared difference and the row that did not happen, and on nothing else", () => {

@@ -4,13 +4,20 @@
 require "json"
 require "fileutils"
 
-# The execution events a served system's program appends to the file
+# The execution events each service of a served system appends to the file
 # `{events}` names (docs/execution-events.md, docs/spec.md "Execution
 # events"): each step's slice of them, written beside its record when the
-# step ends, and, once the system has stopped, the system's redacted copy
+# step ends, and, once the system has stopped, each service's redacted copy
 # and each step's lines that arrived after its record. Boundary: owns no
 # file (the program writes it, Program makes and removes it), and decides
 # nothing a line says (Events, Selection, Tally do).
+#
+# One reader over every service: a step's trace runs across them, and one
+# wait reads them all, so a line one service wrote for a request another
+# service passed on closes work the first service's file leaves open. A
+# service whose events nukadoko does not read (one that names no
+# `{events}`, or one at a `url`) has no file here, and the steps that sent
+# it a request say so (`service-unrecorded`).
 #
 # A line belongs to the step whose trace id its parsed `trace` field
 # holds, never to one whose id merely appears in its text: a value inside
@@ -37,8 +44,6 @@ require "fileutils"
 module Nukadoko
   module Engine
     module Events
-      SLICE_FILE = "events.jsonl"
-      LATE_FILE = "events-late.jsonl"
       SYSTEM_FILE = "events.jsonl"
       # The most one of a step's files holds; a step whose lines come to
       # more keeps the first of them, marked `truncated`.
@@ -48,6 +53,21 @@ module Nukadoko
       POLL = 0.01
       READ_CHUNK = 1024 * 1024
 
+      # The file beside the step record that holds a service's lines of the
+      # step.
+      #: (String) -> String
+      def self.slice_file(service) = "events.#{service}.jsonl"
+
+      # The file beside the step record for a service's lines of the step
+      # that arrived after its record was written.
+      #: (String) -> String
+      def self.late_file(service) = "events-late.#{service}.jsonl"
+
+      # Whether `name` is a file a service's slice or late lines take beside
+      # a step record, whatever the service's name, in any case: a step may
+      # not attach one.
+      #: (String) -> bool
+      def self.events_file?(name) = name.match?(/\Aevents(-late)?\.[a-z0-9_-]+\.jsonl\z/i)
 
       # The line as a copy keeps it: the parsed object redacted and written
       # again, or the text redacted when there is no object.
@@ -102,29 +122,42 @@ module Nukadoko
         processes.all? { _1[:group] == "ended" } ? "ended" : "unbounded"
       end
 
-      # What a tally needs of a step's trace.
-      #: (Trace::Boundary, Array[Hash[Symbol, untyped]]?) -> Hash[Symbol, untyped]
-      def self.inputs_of(boundary, processes)
-        { spans: boundary.spans.dup, spans_not_kept: [0, boundary.stamped - boundary.spans.size].max, processes: processes_state(processes),
-          process_spans: boundary.process_spans.dup, mcp_spans: boundary.mcp_spans.dup }
+      # What a tally needs of a step's trace. `unread` names the services
+      # whose events nukadoko does not read, of which the ones the step sent
+      # a request to leave the trace open under their name.
+      #: (Trace::Boundary, Array[Hash[Symbol, untyped]]?, ?Array[String]) -> Hash[Symbol, untyped]
+      def self.inputs_of(boundary, processes, unread = [])
+        unrecorded = unread.select { boundary.stamped_by.fetch(_1, 0).positive? }
+        { spans: boundary.spans.dup, spans_not_kept: boundary.spans_not_kept.dup, processes: processes_state(processes),
+          process_spans: boundary.process_spans.dup, mcp_spans: boundary.mcp_spans.dup,
+          **(unrecorded.empty? ? {} : { unrecorded: unrecorded }) }
       end
 
-      # The tally inputs of a recorded slice. The slice's own gaps say what
-      # its processes left open: `processes-unbounded` names one that may
-      # still send, and `no-requests` a step that ran none and stamped
-      # nothing. A step with no gap of either kind that stamped nothing ran
-      # processes that all ended.
+      # The tally inputs of a recorded slice: each service's stamped spans
+      # as its entry holds them. The slice's own gaps say what its processes
+      # left open: `processes-unbounded` names one that may still send, and
+      # `no-requests` a step that ran none and stamped nothing. A step with
+      # no gap of either kind that stamped nothing ran processes that all
+      # ended. A service whose events the run did not read is named by the
+      # slice's own `service-unrecorded`, since its entry is nil.
       #: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
       def self.inputs_of_slice(slice)
-        spans = slice[:stamped_spans] || []
+        read = (slice[:services] || {}).reject { |_, own| own.nil? }
         has = ->(word) { (slice[:open] || []).any? { _1[:gap] == word } }
         processes = if has.("processes-unbounded") then "unbounded"
                     elsif has.("no-requests") || slice[:stamped].to_i.positive? then "none"
                     else "ended"
                     end
-        { spans: spans, spans_not_kept: [0, slice[:stamped].to_i - spans.size].max, processes: processes, process_spans: slice[:process_spans] || [],
-          mcp_spans: slice[:mcp_spans] || [] }
+        unrecorded = (slice[:open] || []).filter_map { _1[:service] if _1[:gap] == "service-unrecorded" }
+        { spans: read.to_h { |service, own| [service.to_s, own[:stamped_spans] || []] },
+          spans_not_kept: read.to_h { |service, own| [service.to_s, [0, own[:stamped].to_i - (own[:stamped_spans] || []).size].max] },
+          processes: processes, process_spans: slice[:process_spans] || [], mcp_spans: slice[:mcp_spans] || [],
+          **(unrecorded.empty? ? {} : { unrecorded: unrecorded }) }
       end
+
+      # Every service of a slice whose lines the run read, in its order.
+      #: (Hash[Symbol, untyped]) -> Array[String]
+      def self.services_of(slice) = (slice[:services] || {}).filter_map { |service, own| service.to_s unless own.nil? }
 
       # What one of a step's files may still hold, out of SLICE_CAP.
       class Kept
@@ -163,23 +196,29 @@ module Nukadoko
         end
       end
 
-      # The events file of one system, read forward as its steps end.
-      class Reader
+      # One service's events file, as a claim step's reading reads it
+      # (Events.read).
+      class ServiceFile
+        attr_reader :service #: String
         attr_reader :path #: String
         attr_reader :prefix #: String
 
-        #: (String, String, ^() -> Secrets) -> void
-        def initialize(path, prefix, secrets)
+        #: (String, String, String) -> void
+        def initialize(service, path, prefix)
+          @service = service
           @path = path
           @prefix = prefix
-          @secrets = secrets
           @made = identity
           @replaced = @made.nil?
           @offset = @made ? @made[2] : 0
-          @producers = {} #: Hash[String, Hash[Symbol, untyped]]
+          # The service's kinds, read forward from the file's start the
+          # first time a reading asks: earlier scenarios' lines say what
+          # the program reports.
           @kinds = KindsSeen.new
           @kinds_read = 0
         end
+
+        attr_accessor :offset #: Integer
 
         # Whether the file is still the one nukadoko made, asked before each
         # read from `offset`: once it answers false, it always does.
@@ -195,7 +234,7 @@ module Nukadoko
         #: () -> bool
         def replaced? = @replaced
 
-        # The kinds the system's program has reported, through the end of
+        # The kinds this service's program has reported, through the end of
         # the file as it stands now.
         #: () -> KindsSeen
         def kinds_seen
@@ -203,77 +242,162 @@ module Nukadoko
           @kinds
         end
 
+        private
+
+        #: () -> [Integer, Integer, Integer]?
+        def identity
+          stat = File.stat(@path)
+          [stat.dev, stat.ino, stat.size]
+        rescue SystemCallError
+          nil
+        end
+      end
+
+      # Every service's events file of one system, read forward as its steps
+      # end.
+      class Reader
+        attr_reader :prefix #: String
+        # One per service whose file this reader reads, in the program's
+        # order.
+        attr_reader :systems #: Array[ServiceFile]
+
+        # `services` is each service of the system with a URL: `service` and
+        # `path`, the file it appends its events to, or nil for a service
+        # whose events nukadoko does not read.
+        #: (Array[Hash[Symbol, untyped]], String, ^() -> Secrets) -> void
+        def initialize(services, prefix, secrets)
+          @prefix = prefix
+          @secrets = secrets
+          @unread = services.filter_map { _1[:service].to_s if _1[:path].nil? }
+          @systems = services.filter_map { ServiceFile.new(_1[:service].to_s, _1[:path].to_s, prefix) if _1[:path] }
+          @producers = {} #: Hash[String, Hash[Symbol, untyped]]
+        end
+
         # Where the step whose trace is `trace_id` began, nil when this
         # reader sliced no such step.
         #: (String) -> Hash[Symbol, untyped]?
         def producer(trace_id) = @producers[trace_id]
 
-        # Reads what the file gained since the last call and writes the
-        # slice of `boundary`'s trace into `dir`.
+        # Reads what every service's file gained since the last call and
+        # writes the slice of `boundary`'s trace into `dir`.
         #: (String, Trace::Boundary, Array[Hash[Symbol, untyped]]?) -> Hash[Symbol, untyped]
         def slice(dir, boundary, processes)
-          inputs = Events.inputs_of(boundary, processes)
-          @producers[boundary.trace_id] = { trace_id: boundary.trace_id, from: @offset, inputs: inputs }
+          inputs = Events.inputs_of(boundary, processes, @unread)
+          @producers[boundary.trace_id] = { trace_id: boundary.trace_id, from: @systems.to_h { [_1.service, _1.offset] }, inputs: inputs }
           tally = Tally.new(inputs)
-          kept = Kept.new
+          kept = @systems.to_h { [_1.service, Kept.new] }
           secrets = @secrets.()
-          read_step(boundary.last_stamp_at) do |text|
+          fold = lambda do |service, text|
             line = Events.parse_line(text)
             if !line.readable?
               next false unless Trace.id_in(text, @prefix) == boundary.trace_id
 
-              tally.damaged
+              tally.damaged(service)
               next true
             end
             owner = Events.owner_of(line, @prefix)
-            tally.unowned(line) if owner.nil?
+            tally.unowned(line, service) if owner.nil?
             next false unless owner == boundary.trace_id
 
-            tally.owned(line)
-            kept.keep(Events.kept_line(text, line, secrets))
+            tally.owned(line, service)
+            kept.fetch(service).keep(Events.kept_line(text, line, secrets))
             true
           end
-          reading = tally.reading(truncated: kept.truncated, replaced: @replaced)
-          { trace_id: boundary.trace_id, lines: reading[:lines], file: kept.write(dir, SLICE_FILE), kinds: reading[:kinds], stamped: boundary.stamped,
-            stamped_spans: boundary.spans.dup, unreadable: reading[:unreadable], unowned: reading[:unowned], process_spans: boundary.process_spans.dup,
-            process_requests: reading[:process_requests], **(boundary.mcp_spans.empty? ? {} : { mcp_spans: boundary.mcp_spans.dup }),
+          read_step(boundary.last_stamp_at, fold)
+          reading = tally.reading(@systems.to_h { [_1.service, { truncated: kept.fetch(_1.service).truncated, replaced: _1.replaced? }] })
+          services = @systems.to_h do |file|
+            own = reading[:services].fetch(file.service)
+            [file.service, { lines: own[:lines], file: kept.fetch(file.service).write(dir, Events.slice_file(file.service)), kinds: own[:kinds],
+                             stamped: boundary.stamped_by.fetch(file.service, 0), stamped_spans: boundary.spans[file.service] || [],
+                             unreadable: own[:unreadable], unowned: own[:unowned], process_requests: own[:process_requests] }]
+          end
+          { trace_id: boundary.trace_id, stamped: boundary.stamped, services: services.merge(@unread.to_h { [_1, nil] }),
+            process_spans: boundary.process_spans.dup, **(boundary.mcp_spans.empty? ? {} : { mcp_spans: boundary.mcp_spans.dup }),
             whole: reading[:whole], open: reading[:open] }
         end
 
-        # Once the system stopped: the system's redacted copy at `copy`, each
-        # step's lines past its slice in its LATE_FILE, and what the file
-        # holds. `steps` maps a trace id to [lines its slice read, its
-        # record's directory, its tally inputs]. With inputs, a step's path
-        # and its writes that persisted to a table that holds state are
-        # folded from every line of its trace, and each of `recounts`
-        # (`{ trace_id:, inputs:, selection:, replaced: }`) is counted again
-        # over every line of its trace, leaving out what `tables` leaves out.
+        # Once the system stopped: each service's redacted copy at
+        # `copies[service]`, each step's lines past its slice in its
+        # `Events.late_file(service)`, and what each file holds. `steps`
+        # maps a trace id to [lines its slice read per service, its record's
+        # directory, its tally inputs]. With inputs, a step's path and its
+        # writes that persisted to a table that holds state are folded from
+        # every line of its trace, across every service, and each of
+        # `recounts` (`{ trace_id:, inputs:, selection:, service:,
+        # replaced: }`) is counted again over every line of its trace,
+        # leaving out what `tables`, each service's tables list, leaves out.
         # A writer's own kind counts in a path by `own_fields`, the fields
         # the change's intent reads on it.
-        #: (String, Hash[String, Array[untyped]], ?recounts: Array[Hash[Symbol, untyped]], ?tables: Hash[Symbol, untyped], ?own_fields: Hash[String, Array[String]]) -> Hash[Symbol, untyped]
-        def collect(copy, steps, recounts: [], tables: NO_MARKED_TABLES, own_fields: {})
+        #: (Hash[String, String], Hash[String, Array[untyped]], ?recounts: Array[Hash[Symbol, untyped]], ?tables: Hash[String, Hash[Symbol, untyped]], ?own_fields: Hash[String, Array[String]]) -> Hash[Symbol, untyped]
+        def collect(copies, steps, recounts: [], tables: {}, own_fields: {})
           own = { fields: own_fields, redact: ->(value) { @secrets.().redact(value) } }
           folds = steps.filter_map { |id, (_, _, inputs)| [id, PathFold.new(inputs.merge(tables: tables), own)] if inputs }.to_h
-          writes = steps.filter_map { |id, (_, _, inputs)| [id, Tally.new(inputs.merge(selections: [Selection::PERSISTED_WRITES], tables: tables))] if inputs }.to_h
-          kinds = KindsSeen.new
-          tallies = recounts.map { Tally.new(_1[:inputs].merge(selections: [_1[:selection]], tables: tables)) }
+          writes = steps.filter_map { |id, (_, _, inputs)| [id, Tally.new(inputs.merge(selections: [{ selection: Selection::PERSISTED_WRITES }], tables: tables))] if inputs }.to_h
+          # One per service: a kind one service reports says nothing about
+          # another's program.
+          kinds = @systems.to_h { [_1.service, KindsSeen.new] }
+          tallies = recounts.map do
+            Tally.new(_1[:inputs].merge(selections: [{ selection: _1[:selection], **(_1[:service] ? { service: _1[:service] } : {}) }], tables: tables))
+          end
           tallies_of = Hash.new { |h, k| h[k] = [] } #: Hash[String, Array[Tally]]
           recounts.each_with_index { |recount, index| tallies_of[recount[:trace_id]] << tallies.fetch(index) }
+          read = {} #: Hash[String, Hash[Symbol, untyped]]
+          late = {} #: Hash[String, Hash[String, Hash[Symbol, untyped]]]
+          @systems.each do |file|
+            found = collect_service(file, copies[file.service], steps, folds: folds, writes: writes, kinds: kinds.fetch(file.service), tallies_of: tallies_of)
+            read[file.service] = found[:counted]
+            found[:late].each { |id, slice| (late[id] ||= {})[file.service] = slice }
+          end
+          # Nothing is kept, so nothing is cut.
+          files_of = lambda do |replaced|
+            @systems.to_h { [_1.service, { truncated: false, replaced: replaced[_1.service] == true }] }
+          end
+          paths = folds.to_h { |id, fold| [id, fold.path(files_of.((steps.fetch(id)[3] || {})))] }
+          # Only a write the lines say persisted counts.
+          secrets = @secrets.()
+          state_writes = writes.filter_map do |id, tally|
+            counted = tally.reading(files_of.((steps.fetch(id)[3] || {})))[:counts][0][:counted]
+            [id, secrets.redact(counted)] if counted.any?
+          end.to_h
+          recounted = recounts.each_with_index.map do |recount, index|
+            reading = tallies.fetch(index).reading(files_of.(recount[:replaced] || {}))
+            count = reading[:counts][0]
+            # The kinds of the service the claim counted, or of every
+            # service it counted lines of.
+            seen = recount[:service] ? (kinds[recount[:service]] || KindsSeen.new) : AnyKindsSeen.new(kinds.values)
+            { lines: reading[:lines], unreadable: reading[:unreadable], count: count.merge(counted: secrets.redact(count[:counted])),
+              open: Events.reading_gaps(reading[:open], recount[:selection]["kind"], seen) }
+          end
+          { services: read, late: late, paths: paths, state_writes: state_writes, recounted: recounted }
+        end
+
+        private
+
+        # Reads one service's whole file into the folds and tallies the stop
+        # shares across its services, and writes its copy and its steps'
+        # late lines.
+        #: (ServiceFile, String?, Hash[String, Array[untyped]], folds: Hash[String, PathFold], writes: Hash[String, Tally], kinds: KindsSeen, tallies_of: Hash[String, Array[Tally]]) -> Hash[Symbol, untyped]
+        def collect_service(file, copy, steps, folds:, writes:, kinds:, tallies_of:)
+          service = file.service
           secrets = @secrets.()
           counts = { lines: 0, owned: 0, unowned: 0, unreadable: 0 }
           undefined_kinds = Hash.new(0) #: Hash[String, Integer]
           seen = Hash.new(0) #: Hash[String, Integer]
           late = {} #: Hash[String, Hash[Symbol, untyped]]
           late_kept = {} #: Hash[String, Kept]
-          copied = true
-          out = begin
-            FileUtils.mkdir_p(File.dirname(copy))
-            File.open(copy, "w")
-          rescue SystemCallError
-            copied = false
-            nil
-          end
-          Events.each_line(@path, 0) do |text, _|
+          copied = !copy.nil?
+          out = if copy.nil?
+                  nil
+                else
+                  begin
+                    FileUtils.mkdir_p(File.dirname(copy))
+                    File.open(copy, "w")
+                  rescue SystemCallError
+                    copied = false
+                    nil
+                  end
+                end
+          Events.each_line(file.path, 0) do |text, _|
             line = Events.parse_line(text)
             counts[:lines] += 1
             owner = Events.owner_of(line, @prefix)
@@ -286,14 +410,14 @@ module Nukadoko
             # text carries, a readable one by its `trace` field.
             if !line.readable?
               if (id = Trace.id_in(text, @prefix))
-                folds[id]&.damaged
-                writes[id]&.damaged
-                tallies_of.fetch(id, []).each(&:damaged)
+                folds[id]&.damaged(service)
+                writes[id]&.damaged(service)
+                tallies_of.fetch(id, []).each { _1.damaged(service) }
               end
             elsif owner
-              folds[owner]&.owned(line)
-              writes[owner]&.owned(line)
-              tallies_of.fetch(owner, []).each { _1.owned(line) }
+              folds[owner]&.owned(line, service)
+              writes[owner]&.owned(line, service)
+              tallies_of.fetch(owner, []).each { _1.owned(line, service) }
             end
             shown = Events.kept_line(text, line, secrets)
             begin
@@ -306,7 +430,7 @@ module Nukadoko
             counts[:owned] += 1
             step = steps[owner] or next
             seen[owner] += 1
-            next if seen[owner] <= step[0]
+            next if seen[owner] <= (step[0].is_a?(Hash) ? (step[0][service] || 0) : step[0].to_i)
 
             (late_kept[owner] ||= Kept.new).keep(shown)
             late[owner] = { lines: (late.dig(owner, :lines) || 0) + 1 }
@@ -314,41 +438,17 @@ module Nukadoko
           out&.close
           late.each do |id, entry|
             kept = late_kept.fetch(id)
-            file = kept.lines.empty? ? nil : append(File.join(steps.fetch(id)[1], LATE_FILE), kept.lines)
-            entry[:file] = file
+            entry[:file] = kept.lines.empty? ? nil : append(File.join(steps.fetch(id)[1], Events.late_file(service)), kept.lines, service)
             entry[:truncated] = true if kept.truncated
           end
-          # Nothing is kept, so nothing is cut.
-          paths = folds.transform_values { _1.path(truncated: false, replaced: @replaced) }
-          # Only a write the lines say persisted counts.
-          state_writes = writes.filter_map do |id, tally|
-            counted = tally.reading(truncated: false, replaced: @replaced)[:counts][0][:counted]
-            [id, secrets.redact(counted)] if counted.any?
-          end.to_h
-          recounted = recounts.each_with_index.map do |recount, index|
-            reading = tallies.fetch(index).reading(truncated: false, replaced: recount[:replaced])
-            count = reading[:counts][0]
-            { lines: reading[:lines], unreadable: reading[:unreadable], count: count.merge(counted: secrets.redact(count[:counted])),
-              open: Events.reading_gaps(reading[:open], recount[:selection]["kind"], kinds) }
-          end
-          { copied: copied, **counts, undefined_kinds: undefined_kinds, late: late, paths: paths, state_writes: state_writes, recounted: recounted }
+          { counted: { copied: copied, **counts, undefined_kinds: undefined_kinds }, late: late }
         end
 
-        private
-
-        #: (String, Array[String]) -> String?
-        def append(path, lines)
+        #: (String, Array[String], String) -> String?
+        def append(path, lines, service)
           FileUtils.mkdir_p(File.dirname(path))
           File.open(path, "a") { _1.write("#{lines.join("\n")}\n") }
-          LATE_FILE
-        rescue SystemCallError
-          nil
-        end
-
-        #: () -> [Integer, Integer, Integer]?
-        def identity
-          stat = File.stat(@path)
-          [stat.dev, stat.ino, stat.size]
+          Events.late_file(service)
         rescue SystemCallError
           nil
         end
@@ -356,17 +456,21 @@ module Nukadoko
         #: () -> Float
         def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-        # Reads what the file gained and hands each line to the block,
-        # which answers whether it is the ending step's; then, when the
-        # step stamped anything, keeps reading as it waits for the step's
-        # lines still on their way (module header).
-        #: (Float?) { (String) -> bool } -> void
-        def read_step(last_stamp_at, &own)
+        # Reads what every service's file gained and hands each line to
+        # `own`, which answers whether it is the ending step's; then, when
+        # the step stamped anything, keeps reading as it waits for the
+        # step's lines still on their way (module header). One wait over
+        # every file: a line a service wrote for a request another service
+        # passed on closes work the first service's file leaves open.
+        #: (Float?, ^(String, String) -> bool) -> void
+        def read_step(last_stamp_at, own)
           last_own = nil #: Float?
           read = lambda do
-            next unless readable?(@offset)
+            @systems.each do |file|
+              next unless file.readable?(file.offset)
 
-            @offset = Events.each_line(@path, @offset) { |text, _| last_own = now if own.(text) }
+              file.offset = Events.each_line(file.path, file.offset) { |text, _| last_own = now if own.(file.service, text) }
+            end
           end
           read.()
           return unless last_stamp_at

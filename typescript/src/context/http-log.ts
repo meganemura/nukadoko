@@ -131,6 +131,11 @@ export interface HttpLogEntry {
   /** The origins that received `traceparent`, present exactly when it is
    * (this file's header). */
   traceparent_sent_to?: readonly string[];
+  /** The service of the system the request reached, by its name in the
+   * program's `services`: the one whose origin answered, a redirect's last
+   * hop included. Absent for a request to no service's origin, and for a
+   * run with no system. */
+  service?: string;
 }
 
 /** The http.jsonl entry of one line a channel patch or a request context

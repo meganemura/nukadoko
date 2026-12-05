@@ -179,7 +179,10 @@ module Nukadoko
         # What each of head's systems read of the program's lists, by
         # environment, for run.json's flags and routes.
         @listed_places = {} #: Hash[String, Hash[String, Array[Hash[Symbol, untyped]]]]
-        @system_tables = Events::NO_MARKED_TABLES #: Hash[Symbol, untyped]
+        # The service that printed them, which is the primary: a flags list
+        # is one service's, so the sides it declares are rows of that service.
+        @listed_by = {} #: Hash[String, String]
+        @system_tables = {} #: Hash[String, Hash[Symbol, untyped]]
         executions = []
         cells = Hash.new { |h, k| h[k] = [] }
         # Each scenario line is numbered across every environment and
@@ -228,11 +231,14 @@ module Nukadoko
           release_reach = Reach.declare(system.steps_reach, environment.name)
           @program_logs = system.program_logs
           @primary_logged = !@program_logs[system.primary].nil?
-          @events = system.primary_service.events_path && Events::Reader.new(system.primary_service.events_path, system.trace_prefix, -> { secrets })
+          @events = events_reader(system)
           @base_urls[environment.name] = redact(system.primary_service.base_url)
           @service_url_keys[environment.name] = system.services.to_h { [_1.name, _1.base_url && Program.url_key(_1.base_url)] }.compact
-          @system_tables = system.primary_service.tables
-          @listed_places[environment.name] = system.primary_service.places if @system == "head"
+          @system_tables = system.services.to_h { [_1.name, _1.tables] }
+          if @system == "head"
+            @listed_places[environment.name] = system.primary_service.places
+            @listed_by[environment.name] = system.primary
+          end
           warn_lists_unread(environment, system, system_dir)
           runs = Hash.new { |h, k| h[k] = [] }
           ran = lambda do |scenario, execution|
@@ -354,6 +360,9 @@ module Nukadoko
       def system_entry(environment, system, system_dir, executions)
         primary = system.primary_service
         steps = executions.flat_map { _1[:json][:steps] || [] }.select { _1.dig(:observed, :program_log) }
+        # Every service's events file is read in one pass, so a step's path
+        # and its counts hold what each of them reported of its one trace.
+        events = system_events(system, system_dir, executions)
         services = system.services.map do |service|
           entry = service_entry(service, system_dir)
           if service.base_url && service.pid && service.log_path
@@ -367,8 +376,7 @@ module Nukadoko
             sum = ->(key) { steps.sum { own.(_1)&.dig(key) || 0 } }
             entry = entry.merge(program_log: { stamped: sum.(:stamped), lines: sum.(:lines), late: found[:late].values.sum { _1[:lines] }, tagged: found[:tagged] })
           end
-          # The steps' events are the primary service's.
-          service == primary && service.pid && service.events_path ? entry.merge(events: system_events(system, system_dir, executions)) : entry
+          events[service.name] ? entry.merge(events: events.fetch(service.name)) : entry
         end
         # Which test tenant, or whatever else setup made, this system ran
         # against: the one fact that says what a failed run was looking at
@@ -376,6 +384,19 @@ module Nukadoko
         # value, so a {token} in it reads as its name.
         { name: environment.name, tree: @system, primary: system.primary, url: redact(primary.base_url), error: nil, timings: system.timings,
           **(system.setup_result.nil? ? {} : { setup_result: redact(system.setup_result) }), services: services }
+      end
+
+      # The reader of every service's events file of a system, or nil when
+      # no service of it writes one: a step's trace runs across the
+      # services, so one reader reads them all. A service with a URL whose
+      # events nukadoko does not read is named, so the steps that sent it a
+      # request say so (`service-unrecorded`).
+      #: (System) -> Events::Reader?
+      def events_reader(system)
+        services = system.services.select(&:base_url)
+        return nil if services.none? { _1.pid && _1.events_path }
+
+        Events::Reader.new(services.map { { service: _1.name, path: _1.pid && _1.events_path } }, system.trace_prefix, -> { secrets })
       end
 
       # The browser of a system's pass: its pages resolve against the
@@ -408,19 +429,29 @@ module Nukadoko
         entry.merge(program_log: nil, events: nil)
       end
 
-      # The stopped system's events as run.json names them: its redacted
-      # copy beside program.log, and each step's lines that came after its
-      # record beside that record, which its run.json entry names.
-      #: (System, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+      # The stopped system's events as run.json names them, by service:
+      # each service's redacted copy beside its program.log, and each step's
+      # lines that came after its record beside that record, which each
+      # service's run.json entry names. Every service's file is read in one
+      # pass: a step's trace runs across them.
+      #: (System, String, Array[Hash[Symbol, untyped]]) -> Hash[String, Hash[Symbol, untyped]]
       def system_events(system, system_dir, executions)
+        inlets = system.services.select { _1.pid && _1.events_path }
+        reader = events_reader(system)
+        return {} if inlets.empty? || reader.nil?
+
         steps = executions.flat_map { _1[:json][:steps] || [] }.select { _1.dig(:observed, :events) }
         traced = steps.to_h do |step|
           slice = step[:observed][:events]
-          [slice[:trace_id], [slice[:lines], File.join(@dir, step[:record]), Events.inputs_of_slice(slice)]]
+          lines = (slice[:services] || {}).to_h { |service, own| [service.to_s, own&.dig(:lines) || 0] }
+          [slice[:trace_id], [lines, File.join(@dir, step[:record]), Events.inputs_of_slice(slice), Events.replaced_services(slice[:open] || [])]]
         end #: Hash[String, Array[untyped]]
         places, recounts = readings_to_recount(executions)
-        copy = File.join(system_dir, system.primary, Events::SYSTEM_FILE)
-        found = Events::Reader.new(system.primary_service.events_path.to_s, system.trace_prefix, -> { secrets }).collect(copy, traced, recounts: recounts, tables: system.primary_service.tables, own_fields: own_fields)
+        copies = inlets.to_h { [_1.name, File.join(system_dir, _1.name, Events::SYSTEM_FILE)] }
+        # Each service reads its own tables list: a db line is placed by the
+        # list of the service that wrote it.
+        tables = system.services.to_h { [_1.name, _1.tables] }
+        found = reader.collect(copies, traced, recounts: recounts, tables: tables, own_fields: own_fields)
         steps.each do |step|
           id = step[:observed][:events][:trace_id]
           late = found[:late][id]
@@ -433,8 +464,13 @@ module Nukadoko
         # An unhandled error on a step's path, which the stop just
         # attached, can turn a pass broke too.
         executions.each { _1[:execution] = demoted(_1[:execution], _1[:json]) }
-        { file: found[:copied] ? File.join("systems", File.basename(system_dir), system.primary, Events::SYSTEM_FILE) : nil, lines: found[:lines], owned: found[:owned],
-          late: found[:late].values.sum { _1[:lines] }, unowned: found[:unowned], unreadable: found[:unreadable], undefined_kinds: found[:undefined_kinds] }
+        inlets.to_h do |service|
+          own = found[:services].fetch(service.name)
+          [service.name,
+           { file: own[:copied] ? File.join("systems", File.basename(system_dir), service.name, Events::SYSTEM_FILE) : nil, lines: own[:lines], owned: own[:owned],
+             late: found[:late].values.sum { _1[service.name]&.dig(:lines) || 0 }, unowned: own[:unowned], unreadable: own[:unreadable],
+             undefined_kinds: own[:undefined_kinds] }]
+        end
       end
 
       # The claims of `executions` measured on a reading whose producer is
@@ -458,7 +494,7 @@ module Nukadoko
 
             places << [step, claim, read]
             recounts << { trace_id: slice[:trace_id], inputs: Events.inputs_of_slice(slice), selection: read[:count],
-                          replaced: read[:open].any? { _1[:gap] == "file-replaced" } }
+                          **(read[:service] ? { service: read[:service] } : {}), replaced: Events.replaced_services(read[:open]) }
           end
         end
         [places, recounts]
@@ -731,7 +767,13 @@ module Nukadoko
           end)
         end
         judged = Judgments.findings(rows, @id) + problems
-        listed = ->(kind) { @environments.filter_map { |e| (entries = @listed_places.dig(e.name, kind)) && { environment: e.name, kind.to_sym => entries } } }
+        listed = lambda do |kind|
+          @environments.filter_map do |e|
+            entries = @listed_places.dig(e.name, kind) or next nil
+
+            { environment: e.name, **(@listed_by[e.name] ? { service: @listed_by[e.name] } : {}), kind.to_sym => entries }
+          end
+        end
         flags = PlaceRows.flag_rows(scenarios, rows, listed.("flags"))
         # With no routes list read, a run has no routes at all, never one
         # that reads as nothing listed.
@@ -1334,7 +1376,7 @@ module Nukadoko
             # {events} has no events file to read.
             { source: "unread", of: of, gap: @primary_logged ? "inlet-unnamed" : "system-unread" }
           elsif (start = @events.producer(trace_id))
-            { source: "live", of: of, start: start, reader: @events }
+            { source: "live", of: of, start: start, files: @events.systems }
           else { source: "unread", of: of, gap: "producer-not-run" }
           end
       end
@@ -1356,10 +1398,17 @@ module Nukadoko
           source = @events_source ? @events_source.(key, entry) : { of: "events.#{key}.of", producer: { source: "unread", of: nil, gap: "producer-not-run" } }
           count = Events::Selection.normalize(entry[:count] || entry["count"])
           resolved = Events::Selection.resolve(count, ->(name) { values[name] }, "events.#{key}.count")
-          { key: key, source: source, resolved: resolved, label: "events:#{source[:of]} count #{Events::Selection.describe(resolved[:selection] || count)}" }
+          service = entry[:service] || entry["service"]
+          where = service ? " in service #{service}" : ""
+          { key: key, source: source, resolved: resolved, service: service,
+            label: "events:#{source[:of]} count #{Events::Selection.describe(resolved[:selection] || count)}#{where}" }
         end
         wait = step.timeout || [EVENTS_WAIT_MS, Nukadoko.config_options.fetch(:stepTimeout, EVENTS_WAIT_MS)].min
-        requests = plans.filter_map { |plan| { key: plan[:key], producer: plan[:source][:producer], selection: plan[:resolved][:selection] } if plan[:resolved][:selection] && plan[:source][:producer] }
+        requests = plans.filter_map do |plan|
+          next unless plan[:resolved][:selection] && plan[:source][:producer]
+
+          { key: plan[:key], producer: plan[:source][:producer], selection: plan[:resolved][:selection], **(plan[:service] ? { service: plan[:service] } : {}) }
+        end
         read = {} #: Hash[String, Hash[Symbol, untyped]]
         failure = "nukadoko read no execution events for this key"
         begin
@@ -1414,12 +1463,12 @@ module Nukadoko
         system = @program.start(environment, system_dir, @project, secrets: secrets, tables: step.events.any?, progress: $stderr, env_vars: @env_vars || {})
         # One step of a system is held to its rule as a whole pass is.
         release_reach = Reach.declare(system.steps_reach, environment.name)
-        @system_tables = system.primary_service.tables
+        @system_tables = system.services.to_h { [_1.name, _1.tables] }
         warn_do_lists_unread(system)
         @secrets = secrets.with(system.secrets)
         @program_logs = system.program_logs
         @primary_logged = !@program_logs[system.primary].nil?
-        @events = system.primary_service.events_path && Events::Reader.new(system.primary_service.events_path, system.trace_prefix, -> { secrets })
+        @events = events_reader(system)
         @scratch = Scratch.new(@project)
         @scenario_fixtures = FixtureCache.new
         @process_fixtures = FixtureCache.new
@@ -1453,9 +1502,11 @@ module Nukadoko
             (record[:program_log_late] ||= {})[name] = late if late
           end
         end
-        if system&.primary_service&.events_path && record&.dig(:events)
-          found = Events::Reader.new(system.primary_service.events_path.to_s, system.trace_prefix, -> { secrets })
-                                .collect(File.join(@dir, "system", system.primary, Events::SYSTEM_FILE), { record[:events][:trace_id] => [record[:events][:lines], @dir] })
+        if system && record&.dig(:events) && (reader = events_reader(system))
+          inlets = system.services.select { _1.pid && _1.events_path }
+          copies = inlets.to_h { [_1.name, File.join(@dir, "system", _1.name, Events::SYSTEM_FILE)] }
+          lines = (record[:events][:services] || {}).to_h { |service, own| [service.to_s, own&.dig(:lines) || 0] }
+          found = reader.collect(copies, { record[:events][:trace_id] => [lines, @dir] })
           late = found[:late].values.first
           record[:events_late] = late if late
         end

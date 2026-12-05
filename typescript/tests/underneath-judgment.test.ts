@@ -251,7 +251,7 @@ describe("expects-unseen", () => {
     expect(unseenExpectationNotes([omitted], conditions)).toHaveLength(2);
     // A job that never performed may have failed where no line says so; a
     // step that sent no request has no trace an error could be missing from.
-    const gap = clean({ steps: [{ ...stepOf(0, { statuses: [], pageErrors: [], errors: [], missed: undefined }), path: { ...pathOf([]), open: [{ gap: "jobs-pending", job_ids: ["j1"] }] } }] });
+    const gap = clean({ steps: [{ ...stepOf(0, { statuses: [], pageErrors: [], errors: [], missed: undefined }), path: { ...pathOf([]), open: [{ gap: "jobs-pending", service: "main", job_ids: ["j1"] }] } }] });
     const quiet = clean({ steps: [{ ...stepOf(0, { statuses: [], pageErrors: [], errors: [], missed: undefined }), path: { ...pathOf([]), open: [{ gap: "no-requests" }] } }] });
     expect(unseenExpectationNotes([quiet], conditions).map((note) => note.message)).toContainEqual(expect.stringContaining("@expects:error="));
     expect(unseenExpectationNotes([gap], conditions).map((note) => note.message)).not.toContainEqual(expect.stringContaining("@expects:error="));

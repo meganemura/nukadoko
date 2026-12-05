@@ -34,7 +34,7 @@ async function check(rootDir: string, args: readonly string[] = []): Promise<{ e
   return { exitCode, errors: report.errors, warnings: report.warnings };
 }
 
-const EVENTS_CODES = new Set(["events-producer-missing", "events-producer-ambiguous", "events-inlet-missing", "events-unread"]);
+const EVENTS_CODES = new Set(["events-producer-missing", "events-producer-ambiguous", "events-inlet-missing", "events-service-unknown", "events-unread"]);
 
 function eventsFindings(findings: readonly Finding[]): Finding[] {
   return findings.filter((finding) => EVENTS_CODES.has(finding.code));
@@ -43,6 +43,32 @@ function eventsFindings(findings: readonly Finding[]): Finding[] {
 async function writeFeature(rootDir: string, scenarios: readonly (readonly string[])[]): Promise<void> {
   const text = ["Feature: Counts of what the program did", "", ...scenarios.flatMap((lines, index) => [`  Scenario: s${index}`, ...lines.map((line) => `    ${line}`), ""])];
   await writeFile(path.join(rootDir, "features", "events.feature"), text.join("\n"));
+}
+
+/** A claim step whose events key counts one service's lines, with the
+ * feature line that binds it: the service a key names is checked against
+ * the program's own services, not against what the key counts. */
+async function writeServiceKeyStep(rootDir: string, service: string): Promise<void> {
+  const steps = path.join(rootDir, "features", "steps");
+  await writeFile(
+    path.join(steps, "billing-wrote-nothing.ts"),
+    [
+      'import { z } from "zod";',
+      'import { defineStep } from "../../nukadoko-shim.js";',
+      'import post from "./post.js";',
+      "",
+      "export default defineStep({",
+      '  pattern: "nothing was written in billing",',
+      "  args: z.object({}),",
+      "  events: {",
+      `    writes: { of: post, count: { kind: "db", op: "insert", committed: true }, service: ${JSON.stringify(service)} },`,
+      "  },",
+      '  claims: [{ actual: "writes", compare: "equal", expected: { literal: 0 } }],',
+      "});",
+      "",
+    ].join("\n"),
+  );
+  await writeFeature(rootDir, [[LINES.post.text, "Then nothing was written in billing"]]);
 }
 
 // What each kind of line binds in the fixture: a step that runs, a claim
@@ -159,6 +185,55 @@ describe("nuka check: a system that reads no execution events", () => {
         fix: 'Name {events} in env of nukadoko.config.ts for system default, such as env: { EXECUTION_EVENTS: "{events}" }, and have the program append its execution events to that file (docs/execution-events.md).',
       },
     ]);
+  });
+
+  it("says nothing when a service other than the primary names {events}, since its lines are counted too", async () => {
+    writeProgram(
+      rootDir,
+      [
+        "{",
+        '  primary: "web",',
+        "  services: {",
+        '    web: { serve: { command: "node app/server.mjs", ready: "/up" }, env: { PORT: "{port}" } },',
+        '    billing: { serve: { command: "node app/server.mjs", ready: "/up" }, env: { PORT: "{port}", EXECUTION_EVENTS: "{events}" } },',
+        "  },",
+        "}",
+      ].join("\n"),
+    );
+    const { exitCode, errors, warnings } = await check(rootDir);
+    expect(eventsFindings(errors)).toEqual([]);
+    expect(eventsFindings(warnings)).toEqual([]);
+    expect(exitCode).toBe(0);
+  });
+
+  it("is an error for a key whose service is no service of the program, and names the ones it has", async () => {
+    await writeServiceKeyStep(rootDir, "contracts");
+    writeProgram(
+      rootDir,
+      [
+        "{",
+        '  primary: "web",',
+        "  services: {",
+        '    web: { serve: { command: "node app/server.mjs", ready: "/up" }, env: { PORT: "{port}", EXECUTION_EVENTS: "{events}" } },',
+        '    billing: { serve: { command: "node app/server.mjs", ready: "/up" }, env: { PORT: "{port}", EXECUTION_EVENTS: "{events}" } },',
+        "  },",
+        "}",
+      ].join("\n"),
+    );
+    const { exitCode, errors } = await check(rootDir);
+    expect(exitCode).toBe(1);
+    expect(eventsFindings(errors)).toEqual([
+      {
+        code: "events-service-unknown",
+        message:
+          'system default: step "billing-wrote-nothing"\'s events.writes.service is "contracts", which is no service of the program, whose services are "web" and "billing", so the count counts no line and each claim on it reads 0',
+        file: "nukadoko.config.ts",
+        fix: 'Name one of the services "web" and "billing" in events.writes.service of step "billing-wrote-nothing", or leave service out to count every service\'s lines.',
+      },
+    ]);
+    // The same key, naming a service the program has, is silent.
+    await writeServiceKeyStep(rootDir, "billing");
+    expect(eventsFindings((await check(rootDir)).errors)).toEqual([]);
   });
 
   it("is a warning for a system at a url, which the run still starts", async () => {

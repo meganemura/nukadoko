@@ -1128,6 +1128,9 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     // What each of head's systems read of the program's lists, by
     // environment, for run.json's `flags` and `routes`.
     const listedPlaces = new Map<string, Partial<ListedPlaces>>();
+    // The service that printed them, which is the primary: a flags list is
+    // one service's, so the sides it declares are rows of that service.
+    const listedBy = new Map<string, string>();
     // Each step's writes that persisted to a table that holds state, by
     // events trace id, from every system's stop.
     const stateWrites = new Map<string, readonly CountedGroup[]>();
@@ -1156,6 +1159,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         redactOutput(started.view.secrets);
         headUrls.set(pass.resolvedEnv.name, new Map(started.view.services.flatMap((service) => (service.url === undefined ? [] : [[service.name, service.url] as const]))));
         listedPlaces.set(pass.resolvedEnv.name, started.lists);
+        listedBy.set(pass.resolvedEnv.name, started.view.primary);
         warnListsUnread(started);
         return started;
       }
@@ -1207,7 +1211,11 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             return stepPath === undefined ? [] : [stepPath];
           });
           const evaluated = found.flatMap((stepPath) =>
-            stepPath.entries.flatMap((entry) => (entry.kind === "flag" ? (entry.gates ?? []).map((gate) => ({ name: entry.name, side: entry.side, gate })) : [])),
+            stepPath.entries.flatMap((entry) =>
+              entry.kind === "flag"
+                ? (entry.gates ?? []).map((gate) => ({ name: entry.name, side: entry.side, gate, ...(entry.service === undefined ? {} : { service: entry.service }) }))
+                : [],
+            ),
           );
           const sent = found.flatMap((stepPath) => stepPath.requests);
           if (evaluated.length > 0) flagEvaluations.set(scenario.scenario_record_id, [...(flagEvaluations.get(scenario.scenario_record_id) ?? []), ...evaluated]);
@@ -1679,7 +1687,8 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       // Each environment whose flags list was read, in the run's order.
       const listedFlags = passes.flatMap((pass) => {
         const flags = listedPlaces.get(pass.resolvedEnv.name)?.flags;
-        return flags === undefined ? [] : [{ environment: pass.resolvedEnv.name, flags }];
+        const service = listedBy.get(pass.resolvedEnv.name);
+        return flags === undefined ? [] : [{ environment: pass.resolvedEnv.name, flags, ...(service === undefined ? {} : { service }) }];
       });
       const flags = flagRows({ scenarios: runScenarios, evaluated: (id) => flagEvaluations.get(id) ?? [], table, listed: listedFlags });
       // Each environment whose routes list was read, in the run's order.

@@ -1,11 +1,19 @@
 # Generated from lib/nukadoko/events/tally.rb with RBS::Inline
 
 # What the lines of one trace say about the work they report, folded in
-# the order the file holds them: how many there are of each kind, whether
-# every request the step sent and every job it enqueued has reported its
-# end, and, for each selection a count names, how many lines match, what
-# they were (Counted), and how many may. Pure. Which lines are the
-# trace's, and reading and redacting them, are the caller's.
+# the order each service's file holds them: how many there are of each
+# kind, whether every request the step sent and every job it enqueued has
+# reported its end, and, for each selection a count names, how many lines
+# match, what they were (Counted), and how many may. Pure. Which lines are
+# the trace's, and reading and redacting them, are the caller's.
+#
+# A step's trace is one across the services of its system, and each
+# service nukadoko serves writes its own file, so every line the tally
+# folds names the service whose file holds it. What the step did is one
+# count; what a service reported is counted under its name, and so is
+# every gap that one service's lines leave open. A count may name one
+# service, and then counts that service's lines alone; one that names none
+# counts every service's, so "nothing was written" means nothing anywhere.
 #
 # The format writes an operation's line when the operation ends, after the
 # lines of everything inside it. So a request's line closes what the
@@ -13,11 +21,18 @@
 # work a trace reports is whole once every request the step stamped has
 # its line and every job enqueued in the trace has performed. A request's
 # line names the span the step put in its `traceparent`, so each one is
-# matched to the request that sent it; a line with a bare trace id stands
-# for one request. Lines of several processes are in write order, so the
-# counts per job are compared, never their order. A run_command process
-# is work no count bounds while it may still run, so a trace whose step
-# ran one is not whole until it closed with no process of its group left.
+# matched to the request that sent it, whichever service's file holds the
+# line; a line with a bare trace id stands for one request to the service
+# whose file holds it. A job is matched under the service that reported
+# it, since a job id is the program's own and two programs can write the
+# same one. Lines of several processes are in write order, so the counts
+# per job are compared, never their order. A run_command process is work
+# no count bounds while it may still run, so a trace whose step ran one is
+# not whole until it closed with no process of its group left.
+#
+# A service the step sent a request to whose events nukadoko does not read
+# (one that names no `{events}`, or one at a `url`) leaves the trace open
+# under its name: no line says where that service's work ended.
 #
 # A count never drops a line it cannot read as a match or a miss: a line
 # that may be any line is counted as one that may match, by its cause, and
@@ -25,11 +40,16 @@
 # match. A db line whose match depends on its commit state is kept until
 # the reading, since a later `tx` line of the trace decides it.
 #
-# Whether a db line's change persisted is decided from the trace's lines
-# alone, as the format states it: a line with `committed` is in that state
-# unless a `tx` on its parent chain rolled back, which makes it unknown;
-# otherwise the change persisted when every `tx` on its parent chain
-# committed and did not when one rolled back; anything else is unknown.
+# Whether a db line's change persisted is decided from the lines of the
+# service that wrote it alone, as the format states it: a `tx` of one
+# program holds no statement of another, and two programs can write the
+# same id. A line with `committed` is in that state unless a `tx` on its
+# parent chain rolled back, which makes it unknown; otherwise the change
+# persisted when every `tx` on its parent chain committed and did not when
+# one rolled back; anything else is unknown.
+#
+# Each service reads its own tables list, so a line a db selection leaves
+# out is placed by the list of the service that wrote it.
 module Nukadoko
   module Engine
     module Events
@@ -56,15 +76,40 @@ module Nukadoko
       # : (Hash[String, untyped], Line, Hash[Symbol, untyped]) -> String
       def self.table_rule: (Hash[String, untyped], Line, Hash[Symbol, untyped]) -> String
 
+      # The order a record lists gaps in: GAP_WORDS, then the service a gap
+      # names.
+      # : (Hash[Symbol, untyped]) -> [Integer, String]
+      def self.gap_order: (Hash[Symbol, untyped]) -> [ Integer, String ]
+
       # The gaps of a reading of a selection of `kind`: the trace's, and
       # `kind-unreported` when the system's program reported no line of it.
-      # : (Array[Hash[Symbol, untyped]], String, KindsSeen) -> Array[Hash[Symbol, untyped]]
-      def self.reading_gaps: (Array[Hash[Symbol, untyped]], String, KindsSeen) -> Array[Hash[Symbol, untyped]]
+      # : (Array[Hash[Symbol, untyped]], String, (KindsSeen | AnyKindsSeen)) -> Array[Hash[Symbol, untyped]]
+      def self.reading_gaps: (Array[Hash[Symbol, untyped]], String, KindsSeen | AnyKindsSeen) -> Array[Hash[Symbol, untyped]]
+
+      # Each service whose file a reading found replaced or made shorter, as
+      # its gaps say: the file a later pass reads is not the one it read.
+      # : (Array[Hash[Symbol, untyped]]) -> Hash[String, bool]
+      def self.replaced_services: (Array[Hash[Symbol, untyped]]) -> Hash[String, bool]
 
       # The kinds a system's program has reported so far.
       class KindsSeen
         # : () -> void
         def initialize: () -> void
+
+        # : (Line) -> void
+        def note: (Line) -> void
+
+        # : (String) -> bool
+        def has?: (String) -> bool
+      end
+
+      # The kinds any of several services' programs has reported: what a
+      # count that names no service reads, since one service reporting a
+      # kind is enough for its absence elsewhere to mean something. `note`
+      # goes to none of them: each is noted where its own lines are read.
+      class AnyKindsSeen
+        # : (Array[KindsSeen]) -> void
+        def initialize: (Array[KindsSeen]) -> void
 
         # : (Line) -> void
         def note: (Line) -> void
@@ -86,35 +131,96 @@ module Nukadoko
         def state_of: (Hash[String, untyped]) -> String
       end
 
-      # One trace's lines, folded in file order.
+      # Every span id the step stamped, in no particular service's order.
+      # : (Hash[Symbol, untyped]) -> Array[String]
+      def self.spans_of: (Hash[Symbol, untyped]) -> Array[String]
+
+      # How many requests the step stamped, the ones whose span id was not
+      # kept included.
+      # : (Hash[Symbol, untyped]) -> Integer
+      def self.stamped_count: (Hash[Symbol, untyped]) -> Integer
+
+      # What one service's lines said, as the fold counts them. A service
+      # holds the commit chains of its own lines, since a `tx` of one
+      # process holds no statement of another.
+      class ServiceState
+        attr_accessor lines: untyped
+
+        attr_accessor unreadable: untyped
+
+        attr_accessor unowned: untyped
+
+        attr_accessor process_requests: untyped
+
+        attr_accessor bare: untyped
+
+        attr_reader kinds: untyped
+
+        attr_reader jobs: untyped
+
+        attr_reader commits: untyped
+
+        # : () -> void
+        def initialize: () -> void
+      end
+
+      # One trace's lines, folded in each service's file order.
       class Tally
-        # `inputs`: `spans` (the span ids of the requests the step stamped),
-        # `spans_not_kept`, `processes` ("none", "ended", or "unbounded"),
-        # `process_spans`, `mcp_spans`, `selections`, and `tables`.
+        # `inputs`: `spans` (the span ids of the requests the step stamped,
+        # by the service each went to), `spans_not_kept` (by service),
+        # `processes` ("none", "ended", or "unbounded"), `process_spans`,
+        # `mcp_spans`, `selections` (each `selection` with the one `service`
+        # it counts, if it names one), `tables` (by service), and
+        # `unrecorded` (each service whose events nukadoko does not read).
         # : (Hash[Symbol, untyped]) -> void
         def initialize: (Hash[Symbol, untyped]) -> void
 
-        # A readable line whose trace is the tally's, in file order.
-        # : (Line) -> void
-        def owned: (Line) -> void
+        # A readable line of `service`'s file whose trace is the tally's, in
+        # file order.
+        # : (Line, String) -> void
+        def owned: (Line, String) -> void
 
-        # An unreadable line whose text carries the tally's trace id.
-        # : () -> void
-        def damaged: () -> void
+        # An unreadable line of `service`'s file whose text carries the
+        # tally's trace id.
+        # : (String) -> void
+        def damaged: (String) -> void
 
-        # A readable line no step owns, written in the step's window.
-        # : (Line) -> void
-        def unowned: (Line) -> void
+        # A readable line of `service`'s file that no step owns, written in
+        # the step's window.
+        # : (Line, String) -> void
+        def unowned: (Line, String) -> void
 
-        # What the lines folded so far say, with whether the reader cut the
-        # lines it kept and whether the file was replaced under it.
-        # : (truncated: bool, replaced: bool) -> Hash[Symbol, untyped]
-        def reading: (truncated: bool, replaced: bool) -> Hash[Symbol, untyped]
+        # What the lines folded so far say, with what each service's reader
+        # knows of its file: `files` is `truncated` and `replaced` by
+        # service. A service with no entry in `files` has none in the
+        # reading.
+        # : (Hash[String, Hash[Symbol, bool]]) -> Hash[Symbol, untyped]
+        def reading: (Hash[String, Hash[Symbol, bool]]) -> Hash[Symbol, untyped]
 
         private
 
-        # : (Hash[String, untyped], Integer) -> Hash[Symbol, untyped]
-        def decided: (Hash[String, untyped], Integer) -> Hash[Symbol, untyped]
+        # : (String) -> ServiceState
+        def state_of: (String) -> ServiceState
+
+        # : (String) -> Hash[Symbol, untyped]
+        def tables_of: (String) -> Hash[Symbol, untyped]
+
+        # Whether the count at `index` counts what `service`'s file holds:
+        # every service's, unless the count names one.
+        # : (Integer, String) -> bool
+        def counting?: (Integer, String) -> bool
+
+        # What one service's lines leave open.
+        # : (String, ServiceState, Hash[Symbol, bool]) -> Array[Hash[Symbol, untyped]]
+        def service_gaps: (String, ServiceState, Hash[Symbol, bool]) -> Array[Hash[Symbol, untyped]]
+
+        # : (Hash[String, untyped], Integer, Array[untyped]) -> Hash[Symbol, untyped]
+        def decided: (Hash[String, untyped], Integer, Array[untyped]) -> Hash[Symbol, untyped]
+
+        # The tables list that marks `table`, among the services read: a
+        # table one service's list marks is that service's.
+        # : (Array[untyped], untyped) -> Hash[Symbol, untyped]
+        def marking_tables: (Array[untyped], untyped) -> Hash[Symbol, untyped]
       end
     end
   end

@@ -50,12 +50,18 @@ module Nukadoko
         "#{option} belongs to a claim step, and this definition has no claims. A step that acts uses run; a step that judges declares claims"
       end
 
-      EVENTS_ENTRY_KEYS = %w[of count].freeze
+      EVENTS_ENTRY_KEYS = %w[of count service].freeze
+
+      # The characters a service's name takes in a program. Whether the
+      # program has a service of that name is `nuka check`'s and the run's
+      # (`events-service-unknown`).
+      SERVICE_NAME = /\A[a-z0-9_-]+\z/.freeze
 
       # Why `events` is not a hash of counts the run can read: each key one
       # word a claim's actual can name, each entry `{ of:, count: }` with
       # `of` a step or a list of distinct ones, and `count` a selection the
-      # format can judge.
+      # format can judge, and an optional `service`, the one service of the
+      # system whose lines to count.
       #: () -> String?
       def events_problem
         events = @step.instance_variable_get(:@events)
@@ -77,6 +83,11 @@ module Nukadoko
             return "events.#{key}.of must be a step class, or a non-empty list of them; name the step whose events it counts"
           end
           return "events.#{key}.of names one step twice" if candidates.uniq.size != candidates.size
+
+          service = entry[:service] || entry["service"]
+          unless service.nil? || (service.is_a?(String) && service.match?(SERVICE_NAME))
+            return %(events.#{key}.service must be the name of a service of the program: lowercase letters, digits, "_", or "-")
+          end
 
           problems = Events::Selection.problems(Events::Selection.normalize(entry[:count] || entry["count"]), "events.#{key}.count")
           return problems.join("; ") if problems.any?

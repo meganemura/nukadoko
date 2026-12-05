@@ -494,6 +494,8 @@ export interface RequiredStateSummary extends StateSummary {
 export interface EventsSummary {
   readonly of: readonly string[];
   readonly count: DeclaredEventSelection;
+  /** The one service whose lines the count counts, when the key names one. */
+  readonly service?: string;
 }
 
 /** One files key of a claim step, as `nuka steps` and `nuka describe`
@@ -641,7 +643,10 @@ function eventsFields(step: Step, stepNames: StepNames): { readonly events?: Rea
   if (!isClaimStep(step) || Object.keys(step.events).length === 0) return {};
   return {
     events: Object.fromEntries(
-      Object.entries(step.events).map(([key, entry]) => [key, { of: producersOf(entry).map((candidate) => upstreamStepName(candidate, stepNames)), count: entry.count }]),
+      Object.entries(step.events).map(([key, entry]) => [
+        key,
+        { of: producersOf(entry).map((candidate) => upstreamStepName(candidate, stepNames)), count: entry.count, ...(entry.service === undefined ? {} : { service: entry.service }) },
+      ]),
     ),
   };
 }
@@ -735,7 +740,8 @@ function formatVocabularyEntry(s: StepSummary, width: number): string {
     lines.push(...wrapIndented(s.description, width));
   }
   for (const [key, entry] of Object.entries(s.events ?? {})) {
-    lines.push(...wrapIndented(`events: ${key} counts ${describeSelection(entry.count)} of ${entry.of.join(" or ")}`, width));
+    const where = entry.service === undefined ? "" : ` in service ${entry.service}`;
+    lines.push(...wrapIndented(`events: ${key} counts ${describeSelection(entry.count)}${where} of ${entry.of.join(" or ")}`, width));
   }
   for (const [key, entry] of Object.entries(s.files ?? {})) {
     lines.push(...wrapIndented(`files: ${key} lists the files the commands of ${entry.of.join(" or ")} ${describeChangedFiles(entry)}`, width));

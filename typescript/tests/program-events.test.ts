@@ -26,8 +26,7 @@ async function cli(rootDir: string, args: string[]): Promise<{ exitCode: number;
   return { exitCode, stdout: stdout.text(), stderr: stderr.text() };
 }
 
-interface EventsFacts {
-  readonly trace_id: string;
+interface ServiceEventsFacts {
   readonly lines: number;
   readonly file: string | null;
   readonly kinds: Record<string, number>;
@@ -35,8 +34,14 @@ interface EventsFacts {
   readonly stamped_spans: readonly string[];
   readonly unreadable: number;
   readonly unowned: number;
-  readonly process_spans: readonly string[];
   readonly process_requests: number;
+}
+
+interface EventsFacts {
+  readonly trace_id: string;
+  readonly stamped: number;
+  readonly services: Readonly<Record<string, ServiceEventsFacts | null>>;
+  readonly process_spans: readonly string[];
   readonly whole: boolean;
   readonly open: readonly { readonly gap: string; readonly [key: string]: unknown }[];
 }
@@ -45,7 +50,7 @@ interface StepFacts {
   readonly text: string;
   readonly record: string;
   readonly observed: { readonly program_log?: { readonly trace_id: string } | null; readonly events?: EventsFacts | null };
-  readonly events_late?: { readonly lines: number; readonly file: string | null };
+  readonly events_late?: Readonly<Record<string, { readonly lines: number; readonly file: string | null }>>;
 }
 
 interface RecordFacts {
@@ -90,10 +95,17 @@ function linesIn(file: string): EventLine[] {
     .map((line) => JSON.parse(line) as EventLine);
 }
 
-function sliceOf(rootDir: string, step: StepFacts): EventLine[] {
-  const file = step.observed.events?.file;
+function sliceOf(rootDir: string, step: StepFacts, service = "main"): EventLine[] {
+  const file = step.observed.events?.services[service]?.file;
   if (file === null || file === undefined) return [];
   return linesIn(path.join(latestRunDir(rootDir), step.record, file));
+}
+
+/** What one service's entry of a step's reading holds. */
+function ownOf(step: StepFacts, service = "main"): ServiceEventsFacts {
+  const found = step.observed.events?.services[service];
+  expect(found, service).toBeTruthy();
+  return found!;
 }
 
 /** The span ids of the requests the step sent with nukadoko's
@@ -108,18 +120,24 @@ function spansSent(rootDir: string, step: StepFacts): string[] {
 
 /** What a reading of one step's events is, with its trace id. Its
  * span ids are checked against http.jsonl apart (expectOnePass). */
-function reading(step: StepFacts, rest: Partial<EventsFacts>): EventsFacts {
+function reading(step: StepFacts, service: Partial<ServiceEventsFacts>, rest: Partial<EventsFacts> = {}): EventsFacts {
   return {
     trace_id: step.observed.program_log!.trace_id,
-    lines: 0,
-    file: null,
-    kinds: {},
     stamped: 1,
-    stamped_spans: expect.any(Array) as unknown as string[],
-    unreadable: 0,
-    unowned: 0,
+    services: {
+      main: {
+        lines: 0,
+        file: null,
+        kinds: {},
+        stamped: 1,
+        stamped_spans: expect.any(Array) as unknown as string[],
+        unreadable: 0,
+        unowned: 0,
+        process_requests: 0,
+        ...service,
+      },
+    },
     process_spans: [],
-    process_requests: 0,
     whole: true,
     open: [],
     ...rest,
@@ -136,39 +154,47 @@ function expectOnePass(rootDir: string, steps: Map<string, StepFacts>): void {
   for (const key of Object.keys(LINES) as (keyof typeof LINES)[]) {
     for (const line of sliceOf(rootDir, step(key))) expect(line.trace).toMatch(new RegExp(`^00-${step(key).observed.events!.trace_id}-[0-9a-f]{16}-01$`));
     // A reading of the record later matches each request to its line by these.
-    expect(step(key).observed.events!.stamped_spans, key).toEqual(spansSent(rootDir, step(key)));
-    expect(step(key).observed.events!.stamped_spans).toHaveLength(step(key).observed.events!.stamped);
+    expect(ownOf(step(key)).stamped_spans, key).toEqual(spansSent(rootDir, step(key)));
+    expect(ownOf(step(key)).stamped_spans).toHaveLength(ownOf(step(key)).stamped);
   }
 
-  expect(step("rooms").observed.events).toEqual(reading(step("rooms"), { lines: 2, file: "events.jsonl", kinds: { db: 1, request: 1 } }));
+  expect(step("rooms").observed.events).toEqual(reading(step("rooms"), { lines: 2, file: "events.main.jsonl", kinds: { db: 1, request: 1 } }));
   expect(sliceOf(rootDir, step("rooms")).map((line) => line.kind)).toEqual(["db", "request"]);
 
   // The worker is a process of its own; its perform line closes the job
   // the server enqueued, so the step's work is whole.
-  expect(step("scores").observed.events).toEqual(reading(step("scores"), { lines: 5, file: "events.jsonl", kinds: { db: 2, job: 2, request: 1 } }));
+  expect(step("scores").observed.events).toEqual(reading(step("scores"), { lines: 5, file: "events.main.jsonl", kinds: { db: 2, job: 2, request: 1 } }));
   expect(sliceOf(rootDir, step("scores")).filter((line) => line.kind === "job").map((line) => line.phase)).toEqual(["enqueue", "perform"]);
 
   const parked = sliceOf(rootDir, step("parked")).find((line) => line.kind === "job");
   expect(step("parked").observed.events).toEqual(
-    reading(step("parked"), { lines: 3, file: "events.jsonl", kinds: { db: 1, job: 1, request: 1 }, whole: false, open: [{ gap: "jobs-pending", job_ids: [parked!.job_id] }] }),
+    reading(
+      step("parked"),
+      { lines: 3, file: "events.main.jsonl", kinds: { db: 1, job: 1, request: 1 } },
+      { whole: false, open: [{ gap: "jobs-pending", service: "main", job_ids: [parked!.job_id] }] },
+    ),
   );
 
-  expect(step("secret").observed.events).toEqual(reading(step("secret"), { lines: 2, file: "events.jsonl", kinds: { db: 1, request: 1 } }));
+  expect(step("secret").observed.events).toEqual(reading(step("secret"), { lines: 2, file: "events.main.jsonl", kinds: { db: 1, request: 1 } }));
   expect(sliceOf(rootDir, step("secret"))[0]!.x_note).toBe("token {{secret.SYSTEM_TOKEN}}");
 
   // The line split around the flag line takes the flag line with it: its
   // first half carries the step's trace id, so the step counts one line it
   // could not read, and the request line is all it read.
   expect(step("spliced").observed.events).toEqual(
-    reading(step("spliced"), { lines: 1, file: "events.jsonl", kinds: { request: 1 }, unreadable: 1, whole: false, open: [{ gap: "unreadable", lines: 1 }] }),
+    reading(
+      step("spliced"),
+      { lines: 1, file: "events.main.jsonl", kinds: { request: 1 }, unreadable: 1 },
+      { whole: false, open: [{ gap: "unreadable", service: "main", lines: 1 }] },
+    ),
   );
 
   // The request line came 600 ms after the answer: after the step's
   // record, which is never written again.
-  expect(step("late").observed.events).toEqual(reading(step("late"), { whole: false, open: [{ gap: "no-lines" }] }));
-  expect(step("late").events_late).toEqual({ lines: 1, file: "events-late.jsonl" });
+  expect(step("late").observed.events).toEqual(reading(step("late"), {}, { whole: false, open: [{ gap: "no-lines", service: "main" }] }));
+  expect(step("late").events_late).toEqual({ main: { lines: 1, file: "events-late.main.jsonl" } });
   expect(recordOf(rootDir, step("late")).events_late).toBeUndefined();
-  expect(linesIn(path.join(latestRunDir(rootDir), step("late").record, "events-late.jsonl")).map((line) => line.route)).toEqual(["/late"]);
+  expect(linesIn(path.join(latestRunDir(rootDir), step("late").record, "events-late.main.jsonl")).map((line) => line.route)).toEqual(["/late"]);
 }
 
 describe("the program's execution events", () => {
@@ -218,8 +244,8 @@ describe("the program's execution events", () => {
       "  - system default: carries no trace ids, so each step's slice of it is empty",
       "  - system default: 2 lines are not one readable line of the format; the whole file is in `systems/default/main/events.jsonl`",
     ]);
-    expect(summary.filter((line) => line.includes("events-late.jsonl"))).toEqual([
-      `  - \`features/events.feature:9\` the client gets "/late": 1 line of the program's events after the step ended, in \`events-late.jsonl\`; record \`${steps!.get("late")!.record}\``,
+    expect(summary.filter((line) => line.includes("events-late.main.jsonl"))).toEqual([
+      `  - \`features/events.feature:9\` the client gets "/late": 1 line of the program's events after the step ended, in \`events-late.main.jsonl\`; record \`${steps!.get("late")!.record}\``,
     ]);
   });
 
@@ -244,8 +270,8 @@ describe("the program's execution events", () => {
 
     expect(exitCode).toBe(0);
     const record = JSON.parse(stdout) as { step_record_id: string; observed: StepFacts["observed"] };
-    expect(record.observed.events).toMatchObject({ lines: 0, file: null, whole: false, open: [{ gap: "no-lines" }] });
-    const late = path.join(".nukadoko", "do", record.step_record_id, "events-late.jsonl");
+    expect(record.observed.events).toMatchObject({ services: { main: { lines: 0, file: null } }, whole: false, open: [{ gap: "no-lines", service: "main" }] });
+    const late = path.join(".nukadoko", "do", record.step_record_id, "events-late.main.jsonl");
     expect(stderr).toContain(
       `note\tevents-late\t-\tsystem default: 1 line(s) of the program's execution events carry the step's trace id and arrived after the step ended; see ${late}`,
     );
@@ -284,15 +310,11 @@ describe("the program's execution events", () => {
     expect(span).toBeDefined();
     expect(toolRecord(tool).result.traceparent).toBe(given);
     expect(tool.observed.events).toEqual(
-      reading(tool, {
-        lines: 2,
-        file: "events.jsonl",
-        kinds: { db: 1, request: 1 },
-        stamped: 0,
-        stamped_spans: [],
-        process_spans: [span!],
-        process_requests: 1,
-      }),
+      reading(
+        tool,
+        { lines: 2, file: "events.main.jsonl", kinds: { db: 1, request: 1 }, stamped: 0, stamped_spans: [], process_requests: 1 },
+        { stamped: 0, process_spans: [span!] },
+      ),
     );
     expect(sliceOf(rootDir, tool).find((line) => line.kind === "request")!.trace).toBe(given);
 
@@ -301,7 +323,7 @@ describe("the program's execution events", () => {
     const chosen = steps!.get('the tool gets "/rooms/8" under a trace of its own')!;
     expect(toolRecord(chosen).result.traceparent).toBe(own);
     expect(toolRecord(chosen).observed.processes[0]).not.toHaveProperty("traceparent");
-    expect(chosen.observed.events).toEqual(reading(chosen, { stamped: 0, unowned: 2 }));
+    expect(chosen.observed.events).toEqual(reading(chosen, { stamped: 0, unowned: 2 }, { stamped: 0 }));
   });
 
   it.runIf(process.platform !== "win32")(
@@ -342,12 +364,12 @@ describe("the program's execution events", () => {
       const helper = recordAt(running!, 1).result.pid!;
       try {
         expect(recordAt(ended!, 1).observed.processes[0]!.group).toBe("ended");
-        expect(ended!.steps[1]!.observed.events).toMatchObject({ lines: 2, process_requests: 1, whole: true, open: [] });
+        expect(ended!.steps[1]!.observed.events).toMatchObject({ services: { main: { lines: 2, process_requests: 1 } }, whole: true, open: [] });
         expect(recordAt(ended!, 2).claims.map((claim) => claim.outcome)).toEqual(["held"]);
 
         // The program writes this request's line once the tool has gone,
         // and the step's slice waits for it as for a stamped request's.
-        expect(streamed!.steps[1]!.observed.events).toMatchObject({ lines: 1, process_requests: 1, whole: true, open: [] });
+        expect(streamed!.steps[1]!.observed.events).toMatchObject({ services: { main: { lines: 1, process_requests: 1 } }, whole: true, open: [] });
         expect(streamed!.steps[1]!.events_late).toBeUndefined();
         expect(recordAt(streamed!, 2).claims.map((claim) => claim.outcome)).toEqual(["held"]);
 

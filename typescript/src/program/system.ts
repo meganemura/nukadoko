@@ -11,6 +11,7 @@ import { newTracePrefix } from "../context/trace-context.js";
 import { windowsSpawnPlan } from "../context/windows-command.js";
 import { parseList, type ListedPlaces, type ListKind } from "../execution-events/lists.js";
 import type { OwnFields, StepPath } from "../execution-events/path.js";
+import { replacedServices } from "../execution-events/tally.js";
 import type { CountedGroup } from "../execution-events/counted.js";
 import { NO_MARKED_TABLES, tablesOf, type SystemTables } from "../execution-events/tables.js";
 import type { RunService, RunSystem, RunSystemCommand, RunSystemEvents, RunSystemList, RunSystemName } from "../record/run-result.js";
@@ -155,11 +156,13 @@ export interface SystemStop {
    * with such a line. Empty when nukadoko read no service's log. */
   readonly late: ReadonlyMap<string, Readonly<Record<string, LateSlice>>>;
   /** Each step's execution events that arrived after its record was
-   * written, by trace id. Empty when the system has no events file. */
-  readonly eventsLate: ReadonlyMap<string, LateSlice>;
+   * written, by trace id and then by the service whose file holds them:
+   * only a service with such a line. Empty when no service of the system
+   * has an events file. */
+  readonly eventsLate: ReadonlyMap<string, Readonly<Record<string, LateSlice>>>;
   /** Each step's coarse path, by trace id, from every line of its trace
-   * in the events file, a late one included. Empty when the system has no
-   * events file. */
+   * in every service's events file, a late one included. Empty when no
+   * service of the system has an events file. */
   readonly paths: ReadonlyMap<string, StepPath>;
   /** Each step's writes that persisted to a table that holds state, by
    * trace id: only a step that has one. Empty when the system has no
@@ -867,7 +870,9 @@ export function createSystemStarter(options: SystemStarterOptions): SystemStarte
             run.events = null;
           }
         }
-        const tables = view.services.find((service) => service.name === recipe.primary)!.tables;
+        // Each service reads its own tables list: a db line is placed by
+        // the list of the service that wrote it.
+        const tables = Object.fromEntries(view.services.map((service) => [service.name, service.tables]));
         return {
           ok: true,
           view,
@@ -898,36 +903,58 @@ export function createSystemStarter(options: SystemStarterOptions): SystemStarte
                 tagged: found.tagged,
               };
             }
-            let eventsLate: ReadonlyMap<string, LateSlice> = new Map();
+            // Every service's file is read in one pass, so a step's path
+            // and its counts hold what each of them reported of its one
+            // trace.
+            let eventsLate: ReadonlyMap<string, Record<string, LateSlice>> = new Map();
             let paths: ReadonlyMap<string, StepPath> = new Map();
             let stateWrites: ReadonlyMap<string, readonly CountedGroup[]> = new Map();
             let recounted: readonly Recounted[] = [];
-            for (const run of runs) {
-              const inlet = run.inlet;
-              if (inlet === undefined) continue;
-              try {
-                if (run !== primary) continue;
-                const copy = path.join(run.dir, EVENTS_SYSTEM_FILE_NAME);
+            const inlets = runs.flatMap((run) => (run.inlet === undefined ? [] : [{ run, inlet: run.inlet }]));
+            try {
+              if (inlets.length > 0) {
+                const copies = new Map(inlets.map(({ run }) => [run.recipe.name, path.join(run.dir, EVENTS_SYSTEM_FILE_NAME)]));
                 const traced = (steps ?? []).flatMap(({ traceId, dir, events: slice }) =>
-                  slice === undefined ? [] : [{ traceId, lines: slice.lines, dir, inputs: tallyInputsOfSlice(slice), replaced: slice.open.some((gap) => gap.gap === "file-replaced") }],
+                  slice === undefined
+                    ? []
+                    : [
+                        {
+                          traceId,
+                          dir,
+                          lines: Object.fromEntries(Object.entries(slice.services).map(([service, own]) => [service, own?.lines ?? 0])),
+                          inputs: tallyInputsOfSlice(slice),
+                          replaced: replacedServices(slice.open),
+                        },
+                      ],
                 );
-                const found = collectSystemEvents(inlet.path, tracePrefix, traced, allSecrets, copy, recounts, tables, options.ownFields);
+                const found = collectSystemEvents(
+                  inlets.map(({ run, inlet }) => ({ service: run.recipe.name, path: inlet.path, copyPath: copies.get(run.recipe.name)! })),
+                  tracePrefix,
+                  traced,
+                  allSecrets,
+                  recounts,
+                  tables,
+                  options.ownFields,
+                );
                 eventsLate = found.late;
                 paths = found.paths;
                 stateWrites = found.stateWrites;
                 recounted = found.recounted;
-                run.events = {
-                  file: found.copied ? options.recordPath(copy) : null,
-                  lines: found.lines,
-                  owned: found.owned,
-                  late: [...found.late.values()].reduce((total, slice) => total + slice.lines, 0),
-                  unowned: found.unowned,
-                  unreadable: found.unreadable,
-                  undefined_kinds: found.undefinedKinds,
-                };
-              } finally {
-                inlet.remove();
+                for (const { run } of inlets) {
+                  const own = found.services[run.recipe.name]!;
+                  run.events = {
+                    file: own.copied ? options.recordPath(copies.get(run.recipe.name)!) : null,
+                    lines: own.lines,
+                    owned: own.owned,
+                    late: [...found.late.values()].reduce((total, slices) => total + (slices[run.recipe.name]?.lines ?? 0), 0),
+                    unowned: own.unowned,
+                    unreadable: own.unreadable,
+                    undefined_kinds: own.undefinedKinds,
+                  };
+                }
               }
+            } finally {
+              for (const { inlet } of inlets) inlet.remove();
             }
             return {
               exitedEarly: exited.length === 0 ? null : redactString(exited.join("; "), allSecrets),

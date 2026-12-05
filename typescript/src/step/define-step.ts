@@ -405,6 +405,10 @@ export interface RunStepDefinition<
 export interface EventsCount {
   readonly of: Step | readonly [Step, ...Step[]];
   readonly count: DeclaredEventSelection;
+  /** The one service of the system whose lines to count, by its name in
+   * the program's `services`. Without it the count counts every service's
+   * lines, so "nothing was written" means nothing anywhere. */
+  readonly service?: string;
 }
 
 /** What a `runCommand` process did to a path under its working
@@ -876,7 +880,15 @@ function validateClaimStepDefinition(definition: DefinitionFields): void {
   }
 }
 
-const EVENTS_ENTRY_KEYS: readonly string[] = ["of", "count"];
+const EVENTS_ENTRY_KEYS: readonly string[] = ["of", "count", "service"];
+
+// The characters a service's name takes in a program
+// (src/config/program-schema.ts's own pattern). Written again here: the
+// step contract sits under the config layer, so it checks the shape of a
+// name rather than reading the config's own rule. Whether the program has
+// a service of that name is `nuka check`'s and the run's
+// (`events-service-unknown`).
+const SERVICE_NAME = /^[a-z0-9_-]+$/;
 
 /** Why `events` is not an object of counts the run can read, or `null`:
  * each key one word a claim's actual can name, each entry `{ of, count }`
@@ -902,6 +914,10 @@ function eventsProblem(events: unknown): string | null {
       return `events.${key}.of must be a step defineStep returned, or a non-empty list of them; import the step whose events it counts`;
     }
     if (new Set(candidates).size !== candidates.length) return `events.${key}.of names one step twice`;
+    const service = (entry as { service?: unknown }).service;
+    if (service !== undefined && (typeof service !== "string" || !SERVICE_NAME.test(service))) {
+      return `events.${key}.service must be the name of a service of the program: lowercase letters, digits, "_", or "-"`;
+    }
     const problems = selectionProblems((entry as { count?: unknown }).count, `events.${key}.count`);
     if (problems.length > 0) return problems.join("; ");
   }

@@ -68,7 +68,8 @@ Feature: failures underneath the steps
       [
         {
           "gap": "request-unreported",
-          "requests": 1
+          "requests": 1,
+          "service": "main"
         }
       ]
       """

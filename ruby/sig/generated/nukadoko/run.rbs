@@ -96,6 +96,14 @@ module Nukadoko
       # : (Environment, System, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
       def system_entry: (Environment, System, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
 
+      # The reader of every service's events file of a system, or nil when
+      # no service of it writes one: a step's trace runs across the
+      # services, so one reader reads them all. A service with a URL whose
+      # events nukadoko does not read is named, so the steps that sent it a
+      # request say so (`service-unrecorded`).
+      # : (System) -> Events::Reader?
+      def events_reader: (System) -> Events::Reader?
+
       # The browser of a system's pass: its pages resolve against the
       # primary, and a page's request to any stamped service carries the
       # step's traceparent.
@@ -108,11 +116,13 @@ module Nukadoko
       # : (Service, String) -> Hash[Symbol, untyped]
       def service_entry: (Service, String) -> Hash[Symbol, untyped]
 
-      # The stopped system's events as run.json names them: its redacted
-      # copy beside program.log, and each step's lines that came after its
-      # record beside that record, which its run.json entry names.
-      # : (System, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-      def system_events: (System, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+      # The stopped system's events as run.json names them, by service:
+      # each service's redacted copy beside its program.log, and each step's
+      # lines that came after its record beside that record, which each
+      # service's run.json entry names. Every service's file is read in one
+      # pass: a step's trace runs across them.
+      # : (System, String, Array[Hash[Symbol, untyped]]) -> Hash[String, Hash[Symbol, untyped]]
+      def system_events: (System, String, Array[Hash[Symbol, untyped]]) -> Hash[String, Hash[Symbol, untyped]]
 
       # The claims of `executions` measured on a reading whose producer is
       # a step of the same pass, each with the recount its system's stop

@@ -93,12 +93,13 @@ module Nukadoko
 
         named = base ? "the base system" : "system #{side[:environment]}"
         return { unread: "the program did not start for #{named}" } if system.nil? || !system[:error].nil?
-        # The steps read the primary service's events.
-        primary = (system[:services] || []).find { _1[:name] == system[:primary] } || {}
-        return { unread: "#{named} runs at #{system[:url] || "a url"}, which nukadoko did not start, so it read no execution events there" } if primary.key?(:events) && primary[:events].nil?
-        unless primary.key?(:events)
+        # A step's path holds the lines of every service whose events are
+        # read, so one service that names {events} is enough to compare.
+        named_events = (system[:services] || []).select { _1.key?(:events) }
+        if named_events.empty?
           return { unread: base ? "the base's program names no {events}, so the base system wrote no execution events" : "the program of #{named} names no {events}, so it wrote no execution events" }
         end
+        return { unread: "#{named} runs at #{system[:url] || "a url"}, which nukadoko did not start, so it read no execution events there" } if named_events.all? { _1[:events].nil? }
 
         "read"
       end

@@ -383,49 +383,63 @@ export interface McpCallLine {
 }
 
 /** A step's slice of the program's execution events (docs/spec.md
- * "Execution events"). */
+ * "Execution events"): one trace, read from each service's file. */
 export interface EventsSlice {
   /** The step's trace id, the same as `program_log.trace_id`. */
   readonly trace_id: string;
-  /** How many readable lines carried the step's trace id when its record
-   * was written. */
-  readonly lines: number;
-  /** `events.jsonl` beside the step record: the step's lines parsed,
-   * redacted, and written again as JSON. `null` when there are none. */
-  readonly file: string | null;
-  /** `lines` by the `kind` each line names. */
-  readonly kinds: Readonly<Record<string, number>>;
   /** How many requests the step sent to the system with a `traceparent`. */
   readonly stamped: number;
-  /** The span ids of those requests, at most 1000, in the order sent: a
-   * reading of this record (`nuka do --use`) matches each to its
-   * `request` line. Absent on a record written before it existed. */
-  readonly stamped_spans?: readonly string[];
-  /** Lines whose text carries the step's trace id and that are not one
-   * readable line of the format. They are in no other count, and only in
-   * the system's copy of the file. */
-  readonly unreadable: number;
-  /** Readable lines whose trace is none of the system's, read while the
-   * step ran: a request nukadoko did not stamp, or work the program traced
-   * on its own. They may be the step's, and are only in the system's copy
-   * of the file. */
-  readonly unowned: number;
+  /** Each service of the system with a URL, by name: its lines, or `null`
+   * for a service whose events nukadoko does not read (one that names no
+   * `{events}`, or one at a `url`). A service with neither `serve` nor
+   * `url` has no key. */
+  readonly services: Readonly<Record<string, ServiceEventsSlice | null>>;
   /** The span ids of the `TRACEPARENT` values the step's `runCommand`
    * processes got, at most 1000 (`observed.processes[].traceparent`). */
   readonly process_spans: readonly string[];
-  /** Request lines that carry one of `process_spans`: requests a
-   * process sent to the system with the TRACEPARENT it got. */
-  readonly process_requests: number;
   /** The span ids of the `traceparent` values nukadoko put in the
    * `params._meta` of the step's MCP calls (`mcp.jsonl`), at most 1000.
    * Absent when the step sent none. */
   readonly mcp_spans?: readonly string[];
-  /** Whether the lines say all of the step's work had reported its end
-   * when the record was written: `open` is empty. */
+  /** Whether the lines of every service say all of the step's work had
+   * reported its end when the record was written: `open` is empty. One
+   * trace runs across the services, so this is one answer for the step. */
   readonly whole: boolean;
   /** Why the lines may not hold all of the step's work, one gap word
-   * each. */
+   * each; a gap about one service names it. */
   readonly open: readonly TraceGap[];
+}
+
+/** One service's lines of a step's slice of the program's execution
+ * events. */
+export interface ServiceEventsSlice {
+  /** How many readable lines of this service's file carried the step's
+   * trace id when its record was written. */
+  readonly lines: number;
+  /** `events.<service>.jsonl` beside the step record: those lines parsed,
+   * redacted, and written again as JSON. `null` when there are none. */
+  readonly file: string | null;
+  /** `lines` by the `kind` each line names. */
+  readonly kinds: Readonly<Record<string, number>>;
+  /** How many requests the step sent to this service with a
+   * `traceparent`. */
+  readonly stamped: number;
+  /** The span ids of those requests, in the order sent, at most 1000 over
+   * every service: a reading of this record (`nuka do --use`) matches each
+   * to its `request` line. */
+  readonly stamped_spans: readonly string[];
+  /** Lines of this service's file whose text carries the step's trace id
+   * and that are not one readable line of the format. They are in no other
+   * count, and only in the service's copy of the file. */
+  readonly unreadable: number;
+  /** Readable lines of this service's file whose trace is none of the
+   * system's, read while the step ran: a request nukadoko did not stamp,
+   * or work the program traced on its own. They may be the step's, and are
+   * only in the service's copy of the file. */
+  readonly unowned: number;
+  /** Request lines of this service that carry one of `process_spans`:
+   * requests a process sent to it with the TRACEPARENT it got. */
+  readonly process_requests: number;
 }
 
 /** A step's slice of the program's log (docs/spec.md "Trace context and
@@ -1299,11 +1313,12 @@ export interface StepRecordBase {
    * environment that may or may not itself be configured. */
   environment: string;
   /** `nuka do` only: the step's lines of the program's execution events
-   * that arrived after the step ended, in `events-late.jsonl` beside the
-   * record, found when the system stopped, before this record was written.
-   * A `nuka run` step's are in run.json's step entry, since its record is
-   * written before its system stops. Absent when there were none. */
-  events_late?: { readonly lines: number; readonly file: string | null; readonly truncated?: true };
+   * that arrived after the step ended, by the service whose file holds
+   * them, in `events-late.<service>.jsonl` beside the record, found when
+   * the system stopped, before this record was written. A `nuka run`
+   * step's are in run.json's step entry, since its record is written
+   * before its system stops. Absent when there were none. */
+  events_late?: Readonly<Record<string, { readonly lines: number; readonly file: string | null; readonly truncated?: true }>>;
   /** The system this step ran against (run.json's `systems[].name`), or
    * `null` when the tree has no program and no system ran. Not the
    * compat World a step reads and writes, which is `world`. Absent on a
@@ -1509,6 +1524,9 @@ export interface EventsReadRecord {
   readonly trace_id: string | null;
   /** What was counted. */
   readonly count: EventSelection;
+  /** The one service whose lines were counted, when the claim's key named
+   * one; absent for a count over every service's. */
+  readonly service?: string;
   /** `[yes, yes + maybe]` on a whole reading, `[yes, null]` on one that
    * is not. */
   readonly range: CountRange;

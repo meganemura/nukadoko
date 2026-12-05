@@ -10,7 +10,8 @@ import { copyFixtureToTempDir, createCaptureSink, latestRunJson, removeTempDir }
 // Responsibility: a claim on a count of execution events under `nuka do`,
 // against tests/fixtures/events-project. `--use <step record id>` names
 // the producer, and the claim reads the lines its record kept: its
-// `events.jsonl`, its `events-late.jsonl`, and the system's copy for the
+// `events.<service>.jsonl`, its `events-late.<service>.jsonl`, and the
+// system's copy of each service's file for the
 // kinds the program reported. A `nuka do` of the producer waits, before it
 // stops its system, until the step's events are whole or 10 seconds have
 // passed, so a later line lands beside its record. The recorded reading
@@ -39,7 +40,7 @@ interface DoRecord {
   readonly status: string;
   readonly claims?: readonly Claim[];
   readonly events_read?: Record<string, { readonly of: unknown; readonly range: unknown; readonly whole: boolean; readonly open: readonly { readonly gap: string }[] }>;
-  readonly events_late?: { readonly lines: number; readonly file: string | null; readonly truncated?: true };
+  readonly events_late?: Readonly<Record<string, { readonly lines: number; readonly file: string | null; readonly truncated?: true }>>;
   readonly observed: { readonly events?: { readonly whole: boolean; readonly open: readonly { readonly gap: string }[] } | null };
 }
 
@@ -118,9 +119,9 @@ describe("nuka do --use: a claim on a count of a recorded step's execution event
     // stop: without the wait, the line would be lost with the program.
     const late = await doStep(rootDir, "get", { path: "/slow" });
     expect(late.exitCode).toBe(0);
-    expect(late.record.observed.events).toMatchObject({ whole: false, open: [{ gap: "no-lines" }] });
-    expect(late.record.events_late).toEqual({ lines: 1, file: "events-late.jsonl" });
-    const lines = readFileSync(path.join(rootDir, ".nukadoko", "do", late.record.step_record_id, "events-late.jsonl"), "utf8").trimEnd().split("\n");
+    expect(late.record.observed.events).toMatchObject({ whole: false, open: [{ gap: "no-lines", service: "main" }] });
+    expect(late.record.events_late).toEqual({ main: { lines: 1, file: "events-late.main.jsonl" } });
+    const lines = readFileSync(path.join(rootDir, ".nukadoko", "do", late.record.step_record_id, "events-late.main.jsonl"), "utf8").trimEnd().split("\n");
     expect(lines.map((line) => (JSON.parse(line) as { route: string }).route)).toEqual(["/slow"]);
 
     // The late line closes no-lines; this system never reported a db
@@ -136,7 +137,7 @@ describe("nuka do --use: a claim on a count of a recorded step's execution event
     const inserted = await doStep(rootDir, "inserted-once", {}, [parked.record.step_record_id]);
     expect(inserted.exitCode).toBe(1);
     expect(inserted.record.claims![0]).toMatchObject({ actual_range: { at_least: 1, at_most: null }, outcome: "unjudged" });
-    expect(inserted.record.claims![0]!.reason).toMatch(/^the events of post@step-[a-z0-9-]+ are not whole \(jobs-pending\): job [0-9a-f]{16} was enqueued and has not performed, /);
+    expect(inserted.record.claims![0]!.reason).toMatch(/^the events of post@step-[a-z0-9-]+ are not whole \(jobs-pending\): job [0-9a-f]{16} of service main was enqueued and has not performed, /);
   }, 60_000);
 
   it("refuses two --use values for one events key, and one whose step neither from nor events names", async () => {

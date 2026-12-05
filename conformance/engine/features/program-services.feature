@@ -74,6 +74,83 @@ Feature: a system runs every service of the program
       """
     And one file named "program-log.billing.txt" under ".nukadoko" holds "billing GET /whoami trace="
 
+  Scenario: each service that names {events} writes its own file, and the step's trace reads them together
+    Given the project "services"
+    When nuka runs "run --json"
+    Then it exits with 0
+    And the run.json at "scenarios[0].steps[0].observed.events.services.shop.kinds" is
+      """
+      {
+        "db": 1,
+        "request": 1
+      }
+      """
+    And the run.json at "scenarios[0].steps[0].observed.events.services.billing.kinds" is
+      """
+      {
+        "request": 1
+      }
+      """
+    And the run.json at "scenarios[0].steps[0].observed.events.services.billing.file" is
+      """
+      "events.billing.jsonl"
+      """
+    And the run.json at "scenarios[0].steps[0].observed.events.services.crm" is
+      """
+      null
+      """
+    And the run.json at "scenarios[0].steps[0].observed.events.whole" is
+      """
+      true
+      """
+    And the run.json at "systems[0].services[1].events" is
+      """
+      {
+        "file": "systems/default/billing/events.jsonl",
+        "late": 0,
+        "lines": 1,
+        "owned": 1,
+        "undefined_kinds": {},
+        "unowned": 0,
+        "unreadable": 0
+      }
+      """
+    And one file named "events.billing.jsonl" under ".nukadoko" holds "\"route\":\"/whoami\""
+
+  Scenario: a step's path counts each service's lines apart
+    Given the project "services"
+    When nuka runs "run --json"
+    Then it exits with 0
+    And the run.json at "scenarios[0].steps[0].path.entries" is
+      """
+      [
+        {
+          "count": 1,
+          "kind": "db",
+          "op": "insert",
+          "service": "shop",
+          "table": "relays"
+        }
+      ]
+      """
+    And the run.json at "scenarios[0].steps[0].path.requests" is
+      """
+      [
+        {
+          "method": "GET",
+          "route": "/relay",
+          "service": "shop",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "route": "/whoami",
+          "service": "billing",
+          "status": 200
+        }
+      ]
+      """
+
   Scenario: a service that does not start stops the system, which names it
     Given the project "services"
     When nuka runs "run --env broken --json"

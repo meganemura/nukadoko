@@ -43,6 +43,12 @@ module Nukadoko
         # : (Hash[Symbol, untyped]) -> String
         def self.describe_gap: (Hash[Symbol, untyped]) -> String
 
+        # The service a gap is about, as its words name it; nothing for a
+        # gap of a record written before a system could hold several
+        # services.
+        # : (Hash[Symbol, untyped]) -> String
+        def self.service_words: (Hash[Symbol, untyped]) -> String
+
         # The lines that may match, by cause.
         # : (Hash[String, Integer]) -> String
         def self.describe_maybe: (Hash[String, Integer]) -> String

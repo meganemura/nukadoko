@@ -161,15 +161,23 @@ const observed = z.looseObject({
   events: z
     .looseObject({
       trace_id: z.string(),
-      lines: z.number().int(),
-      file: z.string().nullable(),
-      kinds: z.record(z.string(), z.number().int()),
       stamped: z.number().int(),
-      stamped_spans: z.array(z.string()).optional(),
-      unreadable: z.number().int(),
-      unowned: z.number().int(),
+      services: z.record(
+        z.string(),
+        z
+          .looseObject({
+            lines: z.number().int(),
+            file: z.string().nullable(),
+            kinds: z.record(z.string(), z.number().int()),
+            stamped: z.number().int(),
+            stamped_spans: z.array(z.string()).optional(),
+            unreadable: z.number().int(),
+            unowned: z.number().int(),
+            process_requests: z.number().int().optional(),
+          })
+          .nullable(),
+      ),
       process_spans: z.array(z.string()).optional(),
-      process_requests: z.number().int().optional(),
       mcp_spans: z.array(z.string()).optional(),
       whole: z.boolean(),
       open: z.array(eventsGap),
@@ -291,7 +299,7 @@ const step = z.looseObject({
     .looseObject({ requests: z.number().int(), processes: z.number().int(), http: z.literal("http.jsonl").optional(), mcp: z.number().int().optional() })
     .optional(),
   program_log_late: z.record(z.string(), z.looseObject({ lines: z.number().int(), file: z.string().nullable(), truncated: z.literal(true).optional() })).optional(),
-  events_late: z.looseObject({ lines: z.number().int(), file: z.string().nullable(), truncated: z.literal(true).optional() }).optional(),
+  events_late: z.record(z.string(), z.looseObject({ lines: z.number().int(), file: z.string().nullable(), truncated: z.literal(true).optional() })).optional(),
   claims: z.array(z.union([eachClaim, comparisonClaim])).optional(),
   observation: z.enum(["observed", "unobserved"]).optional(),
   attempts: z.number().int().optional(),
@@ -458,11 +466,12 @@ const table = z.looseObject({
 });
 
 // run.json's `flags` (src/run/flag-rows.ts): the summary reads each row's
-// flag and side, its counts, how many criteria it holds, the gates of
-// their cells, and, when a flags list was read, where its side is listed
-// and whether it is the only side evaluated.
+// service, flag, and side, its counts, how many criteria it holds, the
+// gates of their cells, and, when a flags list was read, where its side is
+// listed and whether it is the only side evaluated.
 const count = z.number().int().min(0);
 const flagRow = z.looseObject({
+  service: z.string().optional(),
   name: z.string(),
   side: z.string(),
   criteria: z.array(z.looseObject({ cells: z.array(z.looseObject({ gates: z.array(z.string().nullable()) })) })),

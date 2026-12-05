@@ -4,7 +4,7 @@ import path from "node:path";
 import type { EvidenceAttachmentEntry, EvidenceMeta } from "../record/types.js";
 import { isNamedContextHarnessFile } from "./context-name.js";
 import { InvalidEvidenceNameError, ReservedEvidenceNameError } from "./errors.js";
-import { EVENTS_LATE_FILE_NAME, EVENTS_SLICE_FILE_NAME } from "./events-file.js";
+import { isEventsFileName } from "./events-file.js";
 import { EVENTS_READ_FILE_NAME } from "./events-read.js";
 import { isProgramLogFileName } from "./program-log-slice.js";
 import { MCP_LOG_FILE_NAME } from "./mcp-call.js";
@@ -49,7 +49,7 @@ import { isProcessOutputFileName } from "./process-output.js";
 // `http.jsonl`, `mcp.jsonl`, the step's lines of the program's log,
 // `program-log.<service>.txt` and `program-log-late.<service>.txt` for
 // each service, whatever its name, and of its execution
-// events, `events.jsonl` and `events-late.jsonl`, and the `judged`
+// events, `events.<service>.jsonl` and `events-late.<service>.jsonl`, and the `judged`
 // directory a claim step's view goes in) are refused up front,
 // including a spelling that differs only by case
 // (`ReservedEvidenceNameError`). A suffixed copy would not be
@@ -93,8 +93,6 @@ const HARNESS_EVIDENCE_FILE_NAMES = [
   "http.jsonl",
   MCP_LOG_FILE_NAME,
   WEBSOCKET_LOG_FILE_NAME,
-  EVENTS_SLICE_FILE_NAME,
-  EVENTS_LATE_FILE_NAME,
   EVENTS_READ_FILE_NAME,
   JUDGED_VIEW_DIR,
 ] as const;
@@ -168,7 +166,8 @@ function assertSafeEvidenceName(name: string, reservedNames: readonly string[]):
     [...HARNESS_EVIDENCE_FILE_NAMES, ...reservedNames].some((reserved) => evidenceNameKey(reserved) === key) ||
     isNamedContextHarnessFile(name) ||
     isProcessOutputFileName(name) ||
-    isProgramLogFileName(name)
+    isProgramLogFileName(name) ||
+    isEventsFileName(name)
   ) {
     throw new ReservedEvidenceNameError(name);
   }

@@ -191,6 +191,12 @@ const CHECK_CODES = {
     severity: "error",
     fix: 'Set the variable the program reads to {events} under env in the program, such as EXECUTION_EVENTS: "{events}", and have the program append its execution events to that file.',
   },
+  "events-service-unknown": {
+    description:
+      "A step's events names a service in service, and a system the run would start has no service of that name, so the count counts the lines of nothing and each claim on it reads 0.",
+    severity: "error",
+    fix: "Name one of the program's own services in that key's service, or leave service out to count every service's lines.",
+  },
   "events-producer-ambiguous": {
     description:
       "A step's events names more than one candidate step in of, and more than one of them runs earlier in the scenario, so the run cannot choose whose execution events to count and each claim on the count is unjudged.",

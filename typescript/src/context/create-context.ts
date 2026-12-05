@@ -740,6 +740,12 @@ interface ContextService {
   readonly dir: string;
   readonly env: Readonly<Record<string, string>>;
   readonly log: string | null;
+  /** The file it appends its execution events to, `null` for a service
+   * whose events nukadoko does not read. */
+  readonly events: string | null;
+  /** What its tables list says, which decides the lines a count of its
+   * events leaves out. */
+  readonly tables: SystemTables;
   readonly stamped: boolean;
 }
 
@@ -818,8 +824,14 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
   const servicesByName = servicesFixture(options.services ?? []);
   // Each service's origin and log; a system of one service when the caller
   // names none, whose log is unknown, not unread, when it names none.
-  const services: readonly { readonly name: string; readonly url: string | undefined; readonly log: string | null | undefined; readonly stamped: boolean }[] =
-    options.services ?? (baseURL === undefined ? [] : [{ name: MAIN_SERVICE, url: baseURL, log: options.programLog, stamped: true }]);
+  const services: readonly {
+    readonly name: string;
+    readonly url: string | undefined;
+    readonly log: string | null | undefined;
+    readonly events?: string | null;
+    readonly tables?: SystemTables;
+    readonly stamped: boolean;
+  }[] = options.services ?? (baseURL === undefined ? [] : [{ name: MAIN_SERVICE, url: baseURL, log: options.programLog, events: options.events ?? null, tables: options.tables, stamped: true }]);
   const origins: TraceOrigin[] = services.flatMap((service) => {
     const origin = originOf(service.url);
     return origin === undefined ? [] : [{ origin, service: service.name, stamped: service.stamped }];
@@ -860,8 +872,15 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
       programLogs.set(service.name, typeof service.log === "string" ? createProgramLogReader(service.name, service.log, trace.prefix, secrets) : null);
     }
   }
-  // The same rule for the program's events.
-  const eventsReader = trace !== undefined && typeof options.events === "string" ? createEventsReader(options.events, trace.prefix, secrets) : undefined;
+  // The same rule for the program's events: one reader over every service
+  // of the system, since a step's trace runs across them. A service whose
+  // events nukadoko does not read is in the list with no file, so each
+  // step's record says so under its name.
+  const eventsServices = trace === undefined ? [] : services.flatMap((service) => (originOf(service.url) === undefined ? [] : [{ service: service.name, path: service.events ?? null }]));
+  const eventsReader = trace !== undefined && eventsServices.some((entry) => entry.path !== null) ? createEventsReader(eventsServices, trace.prefix, secrets) : undefined;
+  // What each service's tables list says, which decides the lines a claim
+  // step's count of its events leaves out.
+  const tablesOfServices: Readonly<Record<string, SystemTables>> = Object.fromEntries(services.map((service) => [service.name, service.tables ?? NO_MARKED_TABLES]));
   // Same lifetime rule as `observed`, for provenance instead of network
   // calls.
   const used = createUsedCollector();
@@ -1301,6 +1320,9 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
                 unstamped: (detail: string) => observed.markUnmeasured({ kind: "page_request", detail }),
               },
               pageBoundary: () => pageBoundary,
+              // Every service with a URL, stamped or not: an http.jsonl
+              // line names the one that answered it either way.
+              serviceOrigins: trace.origins,
             }),
       });
       const opened: OpenedContext = { as, handle, chunkOpen: false };
@@ -1632,7 +1654,7 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
       producer = { source: "unread", of, gap: trace !== undefined && typeof options.programLog === "string" ? "inlet-unnamed" : "system-unread" };
     } else {
       const start = eventsReader.producer(traceId);
-      producer = start === undefined ? { source: "unread", of, gap: "producer-not-run" } : { source: "live", of, start, file: eventsReader.system };
+      producer = start === undefined ? { source: "unread", of, gap: "producer-not-run" } : { source: "live", of, start, files: eventsReader.systems };
     }
     producers.set(traceId, producer);
     return producer;
@@ -1644,7 +1666,7 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
     observedSnapshot,
     afterStepEnd: () => observed.afterStepEnd(),
     eventsProducer,
-    readEvents: (requests, until) => readEvents(requests, { until, dir: boundaryDir, secrets, tables: options.tables ?? NO_MARKED_TABLES }),
+    readEvents: (requests, until) => readEvents(requests, { until, dir: boundaryDir, secrets, tables: tablesOfServices }),
     usedSnapshot,
     recordUsed,
     sectionsSnapshot,

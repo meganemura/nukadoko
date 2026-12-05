@@ -1,7 +1,7 @@
 import type { CountRange } from "./count.js";
 import { EVENT_KINDS, EXTENSION_PREFIX, flagOf, requestOf, type EventKindName, type ReadableLine, type ServedRequest } from "./format.js";
-import { createTraceTally, type TallyInputs, type TraceGap } from "./tally.js";
-import { markOf, NO_MARKED_TABLES, type MarkedHolds } from "./tables.js";
+import { createTraceTally, spansOf, type FileState, type TallyInputs, type TraceGap } from "./tally.js";
+import { markOf, NO_MARKED_TABLES, type MarkedHolds, type SystemTables } from "./tables.js";
 
 // Responsibility: a step's coarse execution path, what one trace's lines
 // say the program did, counted by what each line did and no finer: a
@@ -15,6 +15,13 @@ import { markOf, NO_MARKED_TABLES, type MarkedHolds } from "./tables.js";
 // PATH_KINDS is the one table of what a path keeps. Its order is the
 // order a reader ranks a difference by: what persists outside the
 // process first, then the route through it. A new kind is a row.
+//
+// Each service of the system writes its own file, and a step's trace runs
+// across all of them, so every entry and every request names the service
+// whose file held its lines: a write to one service's database is not the
+// same entry as a write to another's, and a request a service passed on
+// counts where it was served. A key with no service is one a record
+// written before a system could hold several services holds.
 //
 // A path leaves out what is too fine or too noisy to compare across two
 // runs of one criterion: a database read (a query count moves with every
@@ -104,9 +111,10 @@ export interface OwnReading {
 
 const NO_OWN_READING: OwnReading = { fields: NO_OWN_FIELDS, redact: (value) => value };
 
-/** One entry of a writer's own kind: the kind, and each counted field's
- * value at its dotted path, `null` where the line has none. */
-export type OwnKey = { readonly kind: OwnKind } & { readonly [field: `x_${string}`]: unknown };
+/** One entry of a writer's own kind: the kind, the service whose file the
+ * line was in, and each counted field's value at its dotted path, `null`
+ * where the line has none. */
+export type OwnKey = { readonly kind: OwnKind; readonly service?: string } & { readonly [field: `x_${string}`]: unknown };
 
 /** The value at a dotted path of a JSON object, `undefined` where it has
  * none. */
@@ -135,7 +143,7 @@ type FieldValue<S> =
   | (S extends { readonly type: "string" } ? string : S extends { readonly type: "integer" | "number" } ? number : S extends { readonly type: "boolean" } ? boolean : never)
   | (S extends { readonly nullable: true } ? null : never);
 
-type KeyOf<K extends PathKind> = { readonly kind: K } & {
+type KeyOf<K extends PathKind> = { readonly kind: K; readonly service?: string } & {
   readonly [F in (typeof PATH_KINDS)[K]["fields"][number]]: F extends keyof (typeof EVENT_KINDS)[K] ? FieldValue<(typeof EVENT_KINDS)[K][F]> : never;
 };
 
@@ -148,8 +156,8 @@ export type PathKey = { [K in PathKind]: KeyOf<K> }[PathKind] | OwnKey;
 export type FormatKey = Exclude<PathKey, OwnKey>;
 
 export type PathEntry = PathKey & {
-  /** Lines that reported it. For a flag, the evaluations; a flag
-   * compares only as seen or not. */
+  /** Lines of the service's file that reported it. For a flag, the
+   * evaluations; a flag compares only as seen or not. */
   readonly count: number;
   /** A flag's gates, as run.json's `flags` cells name them. */
   readonly gates?: readonly (string | null)[];
@@ -175,13 +183,15 @@ export interface StepPath {
 }
 
 export interface PathFold {
-  /** A readable line whose trace is the fold's, in any order. */
-  owned(line: ReadableLine): void;
-  /** An unreadable line whose text carries the fold's trace id. */
-  damaged(): void;
-  /** The path of the lines folded so far, with what the reader knows of
-   * the file. */
-  path(file: { readonly truncated: boolean; readonly replaced: boolean }): StepPath;
+  /** A readable line of `service`'s file whose trace is the fold's, in any
+   * order. */
+  owned(line: ReadableLine, service: string): void;
+  /** An unreadable line of `service`'s file whose text carries the fold's
+   * trace id. */
+  damaged(service: string): void;
+  /** The path of the lines folded so far, with what each service's reader
+   * knows of its file. */
+  path(files: Readonly<Record<string, FileState>>): StepPath;
 }
 
 function byText(a: string, b: string): number {
@@ -206,12 +216,14 @@ export function byGate(a: string | null, b: string | null): number {
 }
 
 /** A key as one text, the same for equal keys: what two paths are joined
- * by. A writer's own key names its fields, since they are the project's
- * and not the format's. */
+ * by. The service comes first, so one service's entries are told from
+ * another's wherever a key is compared. A writer's own key names its
+ * fields, since they are the project's and not the format's. */
 export function pathKeyText(key: PathKey): string {
   const record = key as unknown as Readonly<Record<string, unknown>>;
-  if (isOwnKind(key.kind)) return JSON.stringify([key.kind, ...keyFields(key).flatMap((field) => [field, record[field]])]);
-  return JSON.stringify([key.kind, ...keyFields(key).map((field) => record[field])]);
+  const service = key.service ?? null;
+  if (isOwnKind(key.kind)) return JSON.stringify([key.kind, service, ...keyFields(key).flatMap((field) => [field, record[field]])]);
+  return JSON.stringify([key.kind, service, ...keyFields(key).map((field) => record[field])]);
 }
 
 /** Where a kind ranks: PATH_KINDS order, then every writer's own kind. */
@@ -227,9 +239,13 @@ export function byPathKey(a: PathKey, b: PathKey): number {
 
 /** The key a writer's own line counts toward, by the fields `reading`
  * names for its kind. */
-function ownKeyOf(kind: OwnKind, object: Readonly<Record<string, unknown>>, reading: OwnReading): OwnKey {
+function ownKeyOf(kind: OwnKind, object: Readonly<Record<string, unknown>>, reading: OwnReading, service: string | undefined): OwnKey {
   const fields = reading.fields.get(kind) ?? [];
-  return Object.fromEntries([["kind", kind], ...[...fields].sort(byText).map((field) => [field, reading.redact(valueAt(object, field) ?? null)])]) as OwnKey;
+  return Object.fromEntries([
+    ["kind", kind],
+    ...(service === undefined ? [] : [["service", service]]),
+    ...[...fields].sort(byText).map((field) => [field, reading.redact(valueAt(object, field) ?? null)]),
+  ]) as OwnKey;
 }
 
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -244,15 +260,19 @@ export function pathOrigin(origin: string): string {
   return `${match[1]}${match[2]}`;
 }
 
-/** The entry a line counts toward, or `undefined` for a line that is not
- * in a coarse path (module header). */
-export function pathKeyOf(line: ReadableLine): PathKey | undefined {
+/** The entry a line of `service`'s file counts toward, or `undefined` for
+ * a line that is not in a coarse path (module header). */
+export function pathKeyOf(line: ReadableLine, service?: string): PathKey | undefined {
   if (line.state !== "event" || !Object.hasOwn(PATH_KINDS, line.kind)) return undefined;
   const kind = line.kind as PathKind;
   const spec: { readonly fields: readonly string[]; readonly writesOnly?: true } = PATH_KINDS[kind];
   if (spec.writesOnly === true && line.object.op === "read") return undefined;
   // The parser read every field a path keeps, since each is required.
-  const key = Object.fromEntries([["kind", kind], ...spec.fields.map((field) => [field, line.object[field]])]) as PathKey;
+  const key = Object.fromEntries([
+    ["kind", kind],
+    ...(service === undefined ? [] : [["service", service]]),
+    ...spec.fields.map((field) => [field, line.object[field]]),
+  ]) as PathKey;
   return key.kind === "http" ? { ...key, origin: pathOrigin(key.origin) } : key;
 }
 
@@ -260,58 +280,68 @@ export function pathKeyOf(line: ReadableLine): PathKey | undefined {
 function keyOnly(entry: PathKey): PathKey {
   const record = entry as unknown as Readonly<Record<string, unknown>>;
   const fields = keyFields(entry);
-  return Object.fromEntries([["kind", entry.kind], ...fields.map((field) => [field, record[field]])]) as PathKey;
+  return Object.fromEntries([
+    ["kind", entry.kind],
+    ...(entry.service === undefined ? [] : [["service", entry.service]]),
+    ...fields.map((field) => [field, record[field]]),
+  ]) as PathKey;
 }
 
-/** The key of a served request. */
+/** The key of a served request: the service that served it, when the
+ * request names one. */
 export function requestKey(request: ServedRequest): PathKey {
-  return { kind: "request", method: request.method, route: request.route, status: request.status };
+  return { kind: "request", ...(request.service === undefined ? {} : { service: request.service }), method: request.method, route: request.route, status: request.status };
 }
 
 export function createPathFold(inputs: Omit<TallyInputs, "selections">, own: OwnReading = NO_OWN_READING): PathFold {
   const tally = createTraceTally(inputs);
-  const tables = inputs.tables ?? NO_MARKED_TABLES;
-  const sent = new Map(inputs.spans.map((span, index) => [span, index]));
+  const tablesOf = (service: string): SystemTables => inputs.tables?.[service] ?? NO_MARKED_TABLES;
+  // The order the step sent its requests, across the services it sent
+  // them to: one trace, so a span id names one request wherever its line
+  // was written.
+  const sentSpans = spansOf(inputs);
+  const sent = new Map(sentSpans.map((span, index) => [span, index]));
   const requests: { readonly order: number; readonly arrived: number; readonly request: ServedRequest }[] = [];
-  const counted = new Map<string, { readonly key: PathKey; count: number; readonly gates: Set<string | null> }>();
+  const counted = new Map<string, { readonly key: PathKey; readonly service: string; count: number; readonly gates: Set<string | null> }>();
   let maybe = 0;
   return {
-    owned(line) {
-      tally.owned(line);
+    owned(line, service) {
+      tally.owned(line, service);
       if (line.state === "undefined-kind" || line.state === "unknown-version") maybe += 1;
       const request = requestOf(line);
       if (request !== undefined) {
         const order = line.state === "event" && line.trace.span !== null ? (sent.get(line.trace.span) ?? sent.size) : sent.size;
-        requests.push({ order, arrived: requests.length, request });
+        requests.push({ order, arrived: requests.length, request: { ...request, service } });
         return;
       }
-      const key = line.state === "extension" && isOwnKind(line.kind) ? ownKeyOf(line.kind, line.object, own) : pathKeyOf(line);
+      const key = line.state === "extension" && isOwnKind(line.kind) ? ownKeyOf(line.kind, line.object, own, service) : pathKeyOf(line, service);
       if (key === undefined) return;
       const text = pathKeyText(key);
-      const entry = counted.get(text) ?? { key, count: 0, gates: new Set() };
+      const entry = counted.get(text) ?? { key, service, count: 0, gates: new Set() };
       counted.set(text, entry);
       entry.count += 1;
       const flag = flagOf(line);
       if (flag !== undefined) entry.gates.add(flag.gate);
     },
-    damaged() {
-      tally.damaged();
+    damaged(service) {
+      tally.damaged(service);
       maybe += 1;
     },
-    path(file) {
+    path(files) {
       const entries = [...counted.values()]
         .sort((a, b) => byPathKey(a.key, b.key))
-        .map(({ key, count, gates }): PathEntry => {
+        .map(({ key, service, count, gates }): PathEntry => {
           if (isOwnKind(key.kind)) return { ...key, count } as PathEntry;
           if (key.kind === "flag") return { ...key, count, gates: [...gates].sort(byGate) };
-          const holds = key.kind === "db" ? markOf(tables, key.table) : undefined;
+          // A line is placed by the list of the service that wrote it.
+          const holds = key.kind === "db" ? markOf(tablesOf(service), key.table) : undefined;
           return holds === undefined ? { ...key, count } : { ...key, count, holds };
         });
       return {
         requests: [...requests].sort((a, b) => a.order - b.order || a.arrived - b.arrived).map((entry) => entry.request),
         entries,
         maybe,
-        open: tally.reading(file).open,
+        open: tally.reading(files).open,
       };
     },
   };

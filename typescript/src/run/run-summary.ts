@@ -1070,8 +1070,13 @@ function renderFlags(document: RunDocument): string[] {
     return (system.tree === undefined || system.tree === "head") && flags !== undefined && flags.error !== null;
   });
   if (rows.length === 0 && unread.length === 0) return [];
+  // The service is named only where the rows name more than one, so a
+  // program of one service, and a run where one service alone reported a
+  // flag, read as they did before.
+  const services = new Set(rows.flatMap((row) => (row.service === undefined ? [] : [row.service])));
   const lines = rows.map((row) => {
-    const flag = `- ${codeSpan(programWord(row.name))} ${codeSpan(programWord(row.side))}`;
+    const whose = services.size > 1 && row.service !== undefined ? `service ${codeSpan(programWord(row.service))} ` : "";
+    const flag = `- ${whose}${codeSpan(programWord(row.name))} ${codeSpan(programWord(row.side))}`;
     if (row.criteria.length === 0) return `${flag}, no criterion's steps evaluated it on this side`;
     const counts = FLAG_VERDICTS.filter((verdict) => row.counts[verdict] > 0).map((verdict) => `${row.counts[verdict]} ${verdict}`);
     if (row.counts.controls > 0) counts.push(`${row.counts.controls} only in controls`);

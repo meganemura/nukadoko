@@ -1,14 +1,14 @@
 Feature: a served system's program writes its execution events to {events}
 
   nukadoko makes the file {events} names before the system's first command runs, only for a system it serves.
-  Each step's lines are the ones whose trace holds the step's trace id, kept beside its record, and its observed.events says what they add up to.
-  Once the system stops, the system's redacted copy goes beside program.log, and a step's lines that arrived after its record go beside that record.
+  Each step's lines are the ones whose trace holds the step's trace id, kept beside its record under the service whose file held them, and its observed.events says what they add up to.
+  Once the system stops, each service's redacted copy goes beside its program.log, and a step's lines that arrived after its record go beside that record.
 
   Scenario: each step's lines say whether the work it sent is whole
     Given the project "events"
     When nuka runs "run --json"
     Then it exits with 0
-    And the run.json at "scenarios[0].steps[0].observed.events.kinds" is
+    And the run.json at "scenarios[0].steps[0].observed.events.services.main.kinds" is
       """
       {
         "db": 1,
@@ -26,11 +26,13 @@ Feature: a served system's program writes its execution events to {events}
           "gap": "jobs-pending",
           "job_ids": [
             "j1"
-          ]
+          ],
+          "service": "main"
         },
         {
           "gap": "unreadable",
-          "lines": 1
+          "lines": 1,
+          "service": "main"
         }
       ]
       """
@@ -50,8 +52,10 @@ Feature: a served system's program writes its execution events to {events}
     And the run.json at "scenarios[1].steps[0].events_late" is
       """
       {
-        "file": "events-late.jsonl",
-        "lines": 1
+        "main": {
+          "file": "events-late.main.jsonl",
+          "lines": 1
+        }
       }
       """
     And the run.json at "systems[0].services[0].events" is

@@ -160,9 +160,42 @@ export interface TraceFileReader {
    * trace (`lastStampAt`), keeps reading as it waits for the step's lines
    * still on their way (module header). */
   readStep(lastStampAt: number | undefined, own: (line: string) => boolean): Promise<void>;
+  /** Reads what the file gained since the last call and answers when the
+   * last line of the step's own arrived, `undefined` when none did: what
+   * `waitForStep` polls when a step's lines are spread over several
+   * files. */
+  readOnce(own: (line: string) => boolean): number | undefined;
   /** The byte the next read starts at: no line before it can carry a
    * trace id made after the last read. */
   offset(): number;
+}
+
+/** Polls `reads` until no step line has arrived in any of them for
+ * QUIET_MS, or SETTLE_MS has passed since now; each read answers when its
+ * own last step line arrived. One wait over every file, so a line that
+ * reaches one file keeps the others waiting too: a request one service
+ * passed on to another writes its line in the second service's file after
+ * the first wrote its own (module header). A step that stamped nothing
+ * (`lastStampAt` absent) reads once and does not wait. */
+export async function waitForStep(lastStampAt: number | undefined, reads: readonly (() => number | undefined)[]): Promise<void> {
+  let lastOwnLineAt: number | undefined;
+  const readAll = (): void => {
+    for (const read of reads) {
+      const at = read();
+      if (at !== undefined && at > (lastOwnLineAt ?? 0)) lastOwnLineAt = at;
+    }
+  };
+  readAll();
+  if (lastStampAt === undefined) return;
+  const ended = Date.now();
+  const deadline = ended + SETTLE_MS;
+  for (;;) {
+    const quietSince = Math.max(ended, lastOwnLineAt ?? 0);
+    const now = Date.now();
+    if (now - quietSince >= QUIET_MS || now >= deadline) break;
+    await sleep(Math.min(POLL_MS, deadline - now));
+    readAll();
+  }
 }
 
 /** A reader of `filePath` from the file's size now. `readable`, asked
@@ -171,34 +204,24 @@ export interface TraceFileReader {
  * has nothing more to say about the steps. */
 export function createTraceFileReader(filePath: string, readable: (offset: number) => boolean = () => true): TraceFileReader {
   let offset = sizeOf(filePath) ?? 0;
+  const readOnce = (own: (line: string) => boolean): number | undefined => {
+    let lastOwnLineAt: number | undefined;
+    try {
+      withoutChannelRecording(() => {
+        if (!readable(offset)) return;
+        offset = forEachLogLine(filePath, offset, (line) => {
+          if (own(line)) lastOwnLineAt = Date.now();
+        });
+      });
+    } catch {
+      // A file that cannot be read gives no lines; the parent still has it.
+    }
+    return lastOwnLineAt;
+  };
   return {
     offset: () => offset,
-    async readStep(lastStampAt, own) {
-      let lastOwnLineAt: number | undefined;
-      const read = (): void => {
-        try {
-          withoutChannelRecording(() => {
-            if (!readable(offset)) return;
-            offset = forEachLogLine(filePath, offset, (line) => {
-              if (own(line)) lastOwnLineAt = Date.now();
-            });
-          });
-        } catch {
-          // A file that cannot be read gives no lines; the parent still has it.
-        }
-      };
-      read();
-      if (lastStampAt === undefined) return;
-      const ended = Date.now();
-      const deadline = ended + SETTLE_MS;
-      for (;;) {
-        const quietSince = Math.max(ended, lastOwnLineAt ?? 0);
-        const now = Date.now();
-        if (now - quietSince >= QUIET_MS || now >= deadline) break;
-        await sleep(Math.min(POLL_MS, deadline - now));
-        read();
-      }
-    },
+    readOnce,
+    readStep: (lastStampAt, own) => waitForStep(lastStampAt, [() => readOnce(own)]),
   };
 }
 

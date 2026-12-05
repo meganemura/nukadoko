@@ -79,19 +79,24 @@ module Nukadoko
       #: (Hash[Symbol, untyped]) -> Array[Hash[String, untyped]]
       def paths_of(scenario) = scenario[:steps].filter_map { _1[:path] }
 
-      #: (String, String) -> String
-      def flag_key(name, side) = JSON.generate([name, side])
+      #: (String?, String, String) -> String
+      def flag_key(service, name, side) = JSON.generate([service, name, side])
 
-      # One row per flag and side the head paths' flag entries name, and per
-      # side a read flags list declares, by flag name and then side.
-      # `listed` is each environment whose flags list was read, in the
-      # run's order.
+      # One row per service, flag, and side the head paths' flag entries
+      # name, and per side a read flags list declares, by service, then
+      # flag name, then side. Each service of the system evaluates its own
+      # flags, so a row is one (service, name, side): two services can hold
+      # a flag of the same name and decide it apart. A read flags list is
+      # the primary service's, so the sides it declares are rows of that
+      # service, which `listed` names beside each environment.
       #: (Array[Hash[Symbol, untyped]], Array[Hash[Symbol, untyped]], ?Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def flag_rows(scenarios, rows, listed = [])
+        place_of = ->(service, name, side) { { **(service ? { service: service } : {}), name: name, side: side } }
         visits = lambda do |scenario|
           paths_of(scenario).flat_map do |path|
             path[:entries].select { _1["kind"] == "flag" }.flat_map do |entry|
-              (entry["gates"] || []).map { [flag_key(entry["name"], entry["side"]), { name: entry["name"], side: entry["side"] }, _1] }
+              place = place_of.(entry["service"], entry["name"], entry["side"])
+              (entry["gates"] || []).map { [flag_key(entry["service"], entry["name"], entry["side"]), place, _1] }
             end
           end
         end
@@ -102,17 +107,19 @@ module Nukadoko
         listed.each do |list|
           list[:flags].each do |flag|
             flag[:sides].each do |side|
-              entry = sides[flag_key(flag[:name], side)] ||= { name: flag[:name], side: side, listed_in: [] }
+              entry = sides[flag_key(list[:service], flag[:name], side)] ||= { **place_of.(list[:service], flag[:name], side), listed_in: [] }
               entry[:listed_in] << list[:environment] unless entry[:listed_in].include?(list[:environment])
             end
           end
         end
-        sides_evaluated = evaluated.values.select { _1[:criteria].any? }.map { _1[:place][:name] }.tally
-        sides.sort_by { |_, entry| [entry[:name], entry[:side]] }.map do |key, entry|
+        # A flag of one service, named by its service, so one service's only
+        # side is not read as another's.
+        sides_evaluated = evaluated.values.select { _1[:criteria].any? }.map { [_1[:place][:service], _1[:place][:name]] }.tally
+        sides.sort_by { |_, entry| [entry[:service].to_s, entry[:name], entry[:side]] }.map do |key, entry|
           criteria = evaluated.dig(key, :criteria) || []
-          { name: entry[:name], side: entry[:side], criteria: criteria, counts: counts_of(criteria),
+          { **(entry[:service] ? { service: entry[:service] } : {}), name: entry[:name], side: entry[:side], criteria: criteria, counts: counts_of(criteria),
             **(listed.empty? ? {} : { listed_in: entry[:listed_in] }),
-            **(criteria.any? && sides_evaluated[entry[:name]] == 1 ? { only_side_evaluated: true } : {}) }
+            **(criteria.any? && sides_evaluated[[entry[:service], entry[:name]]] == 1 ? { only_side_evaluated: true } : {}) }
         end
       end
 

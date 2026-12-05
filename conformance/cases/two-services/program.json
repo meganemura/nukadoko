@@ -3,11 +3,11 @@
   "services": {
     "shop": {
       "serve": { "command": "node {root}/conformance/apps/relay.mjs --port {port}", "ready": "/whoami" },
-      "env": { "NAME": "shop", "PEER_URL": "{service.billing.url}" }
+      "env": { "NAME": "shop", "PEER_URL": "{service.billing.url}", "EVENTS_FILE": "{events}" }
     },
     "billing": {
       "serve": { "command": "node {root}/conformance/apps/relay.mjs --port {port}", "ready": "/whoami" },
-      "env": { "NAME": "billing", "PEER_URL": "{service.shop.url}" }
+      "env": { "NAME": "billing", "PEER_URL": "{service.shop.url}", "EVENTS_FILE": "{events}" }
     }
   }
 }

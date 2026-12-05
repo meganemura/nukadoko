@@ -4,12 +4,12 @@
   "services": {
     "shop": {
       "serve": { "command": "node relay.mjs --port {port}", "ready": "/whoami" },
-      "env": { "NAME": "shop", "PEER_URL": "{service.billing.url}", "CRM_URL": "{service.crm.url}" }
+      "env": { "NAME": "shop", "PEER_URL": "{service.billing.url}", "CRM_URL": "{service.crm.url}", "EVENTS_FILE": "{events}" }
     },
     "billing": {
       "root": "billing",
       "serve": { "command": "node ../relay.mjs --port {port}", "ready": "/whoami" },
-      "env": { "NAME": "billing", "PEER_URL": "{service.shop.url}" }
+      "env": { "NAME": "billing", "PEER_URL": "{service.shop.url}", "EVENTS_FILE": "{events}" }
     },
     "crm": { "external": true, "url": "http://localhost:9" }
   },

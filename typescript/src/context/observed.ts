@@ -104,11 +104,14 @@ export interface BoundaryTrace {
  * for the step's slice of the program's events (events-file.ts), which
  * matches each request to the line that reports its end. */
 export interface StampedBoundaryTrace extends BoundaryTrace {
-  /** The span ids the boundary sent, in the order sent, at most
-   * MAX_KEPT_SPANS of them. */
-  readonly spans: readonly string[];
-  /** Stamped requests past MAX_KEPT_SPANS, whose span ids are not kept. */
-  readonly spansNotKept: number;
+  /** The span ids the boundary sent, by the service each request went to,
+   * in the order sent, at most MAX_KEPT_SPANS of them in all: each
+   * service's events file reports the requests it served, so a request
+   * with no line is told from one another service has yet to report. */
+  readonly spans: Readonly<Record<string, readonly string[]>>;
+  /** Stamped requests past MAX_KEPT_SPANS, whose span ids are not kept,
+   * by service. */
+  readonly spansNotKept: Readonly<Record<string, number>>;
   /** What the boundary's `runCommand` processes leave open, by
    * `processesOf`. */
   readonly processes: StepProcesses;
@@ -192,8 +195,11 @@ interface Boundary {
   stamped: number;
   readonly stampedBy: Record<string, number>;
   lastStampAt: number | undefined;
-  readonly spans: string[];
-  spansNotKept: number;
+  /** The span ids of the requests the boundary stamped, by service. */
+  readonly spans: Record<string, string[]>;
+  readonly spansNotKept: Record<string, number>;
+  /** How many span ids `spans` holds in all, against MAX_KEPT_SPANS. */
+  spansKept: number;
   readonly processSpans: string[];
   readonly mcpSpans: string[];
 }
@@ -205,8 +211,9 @@ function newBoundary(dir: string | undefined, traceId: string | undefined): Boun
     stamped: 0,
     stampedBy: {},
     lastStampAt: undefined,
-    spans: [],
-    spansNotKept: 0,
+    spans: {},
+    spansNotKept: {},
+    spansKept: 0,
     processSpans: [],
     mcpSpans: [],
     closed: false,
@@ -295,6 +302,15 @@ export function createObservedCollector(
     state.stampedBy[service] = (state.stampedBy[service] ?? 0) + 1;
     state.lastStampAt = Date.now();
   };
+  // The span id of a request to `service`, under one cap over every
+  // service: a step that sends more requests than the cap is rare, and
+  // its events count the rest.
+  const keepSpan = (state: Boundary, service: string, span: string): void => {
+    if (state.spansKept < MAX_KEPT_SPANS) {
+      state.spans[service] = [...(state.spans[service] ?? []), span];
+      state.spansKept += 1;
+    } else state.spansNotKept[service] = (state.spansNotKept[service] ?? 0) + 1;
+  };
   const openBoundary = (): Boundary => newBoundary(options.outputDir?.(), trace === undefined ? undefined : newTraceId(trace.prefix));
   let boundary = openBoundary();
 
@@ -329,8 +345,7 @@ export function createObservedCollector(
           if (counted) return;
           counted = true;
           countStamp(state, at.service);
-          if (state.spans.length < MAX_KEPT_SPANS) state.spans.push(span);
-          else state.spansNotKept += 1;
+          keepSpan(state, at.service, span);
         },
       };
     };
@@ -462,8 +477,7 @@ export function createObservedCollector(
           countStamp(state, at.service);
           if (!spanSent) {
             spanSent = true;
-            if (state.spans.length < MAX_KEPT_SPANS) state.spans.push(span!);
-            else state.spansNotKept += 1;
+            keepSpan(state, at.service, span!);
           }
           const origin = originOf(url, base);
           if (origin !== undefined && !headerSentTo.includes(origin)) headerSentTo.push(origin);
@@ -526,7 +540,15 @@ export function createObservedCollector(
   }
 
   function appendLine(dir: string, line: ChannelHttpLine, late: boolean): void {
-    const entry = { ...httpLogEntryOf(line, secrets), ...(late ? { after_step_end: true as const } : {}) };
+    // The service whose origin answered, read from the final URL, so a
+    // redirect's last hop names the one that served it. A request to no
+    // service's origin names none.
+    const at = trace === undefined ? undefined : originServiceOf(trace.origins, line.url);
+    const entry = {
+      ...httpLogEntryOf(line, secrets),
+      ...(at === undefined ? {} : { service: at.service }),
+      ...(late ? { after_step_end: true as const } : {}),
+    };
     const redacted = redact(entry, secrets) as typeof entry;
     options.onLine?.(redacted);
     const text = `${JSON.stringify(redacted)}\n`;
@@ -621,8 +643,8 @@ export function createObservedCollector(
         stamped: state.stamped,
         stampedBy: { ...state.stampedBy },
         lastStampAt: state.lastStampAt,
-        spans: [...state.spans],
-        spansNotKept: state.spansNotKept,
+        spans: Object.fromEntries(Object.entries(state.spans).map(([service, spans]) => [service, [...spans]])),
+        spansNotKept: { ...state.spansNotKept },
         processes: processesOf(state.processes),
         processSpans: [...state.processSpans],
         mcpSpans: [...state.mcpSpans],

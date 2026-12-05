@@ -116,10 +116,15 @@ function readingOf(document: ComparedDocument, side: RunPathSide): "read" | "non
   if (system === undefined && base) return "none";
   const named = base ? "the base system" : `system ${side.environment}`;
   if (system === undefined || system.error !== null) return { unread: `the program did not start for ${named}` };
-  // The steps read the primary service's events.
-  const events = system.services.find((service) => service.name === system.primary)?.events;
-  if (events === null) return { unread: `${named} runs at ${system.url ?? "a url"}, which nukadoko did not start, so it read no execution events there` };
-  if (events === undefined) return { unread: base ? "the base's program names no {events}, so the base system wrote no execution events" : `the program of ${named} names no {events}, so it wrote no execution events` };
+  // A step's path holds the lines of every service whose events are
+  // read, so one service that names {events} is enough to compare.
+  const namedEvents = system.services.filter((service) => service.events !== undefined);
+  if (namedEvents.length === 0) {
+    return { unread: base ? "the base's program names no {events}, so the base system wrote no execution events" : `the program of ${named} names no {events}, so it wrote no execution events` };
+  }
+  if (namedEvents.every((service) => service.events === null)) {
+    return { unread: `${named} runs at ${system.url ?? "a url"}, which nukadoko did not start, so it read no execution events there` };
+  }
   return "read";
 }
 

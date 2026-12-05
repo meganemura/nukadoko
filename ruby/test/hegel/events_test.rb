@@ -58,21 +58,56 @@ class EventsPropertiesTest < Minitest::Test
     end
   end
 
+  SERVICES = %w[main relay].freeze
+
+  # The services a trace's lines go to, each with the lines of the file it
+  # wrote: every line goes to one of them.
+  def draw_lines(tc)
+    Array.new(tc.draw(integers(min_value: 0, max_value: 8))) do
+      [tc.draw(sampled_from(SERVICES)), E.parse_line(JSON.generate(draw_event(tc, traceparent(tc))))]
+    end
+  end
+
+  INPUTS = { spans: { "main" => SPANS }, spans_not_kept: {}, processes: "none", process_spans: [] }.freeze
+
+  FILES = SERVICES.to_h { [_1, { truncated: false, replaced: false }] }.freeze
+
   def test_a_tallys_kinds_add_up_to_its_lines_in_any_order
     check do |tc|
-      lines = Array.new(tc.draw(integers(min_value: 0, max_value: 8))) { E.parse_line(JSON.generate(draw_event(tc, traceparent(tc)))) }
-      inputs = { spans: SPANS, spans_not_kept: 0, processes: "none", process_spans: [] }
-      forward = E::Tally.new(inputs)
-      lines.each { forward.owned(_1) }
-      backward = E::Tally.new(inputs)
-      lines.reverse_each { backward.owned(_1) }
-      reading = forward.reading(truncated: false, replaced: false)
+      lines = draw_lines(tc)
+      forward = E::Tally.new(INPUTS)
+      lines.each { forward.owned(_2, _1) }
+      backward = E::Tally.new(INPUTS)
+      lines.reverse_each { |service, line| backward.owned(line, service) }
+      reading = forward.reading(FILES)
       assert_equal lines.size, reading[:lines]
-      assert_equal lines.size, reading[:kinds].values.sum
+      assert_equal lines.size, reading[:services].values.sum { _1[:kinds].values.sum }
+      # A service's lines are counted under its own name.
+      SERVICES.each do |service|
+        assert_equal lines.count { |at, _| at == service }, reading[:services].fetch(service)[:lines]
+      end
       # Jobs are named in the order the lines first name them.
       sorted = ->(found) { found.merge(open: found[:open].map { _1.key?(:job_ids) ? _1.merge(job_ids: _1[:job_ids].sort) : _1 }) }
-      assert_equal sorted.(reading), sorted.(backward.reading(truncated: false, replaced: false))
+      assert_equal sorted.(reading), sorted.(backward.reading(FILES))
       assert_equal reading[:open].empty?, reading[:whole]
+    end
+  end
+
+  # A count that names one service counts that service's lines alone, and
+  # the counts of each service add up to the count that names none.
+  def test_a_count_of_one_service_counts_that_services_lines_alone
+    check do |tc|
+      lines = draw_lines(tc)
+      selection = { "kind" => "db" }
+      selections = [{ selection: selection }, *SERVICES.map { { selection: selection, service: _1 } }]
+      tally = E::Tally.new(INPUTS.merge(selections: selections))
+      lines.each { tally.owned(_2, _1) }
+      counts = tally.reading(FILES)[:counts]
+      SERVICES.each_with_index do |service, index|
+        want = lines.count { |at, line| at == service && line.kind == "db" }
+        assert_equal want, counts[index + 1][:yes]
+      end
+      assert_equal counts[0][:yes], SERVICES.each_index.sum { counts[_1 + 1][:yes] }
     end
   end
 
@@ -81,16 +116,18 @@ class EventsPropertiesTest < Minitest::Test
   # up to the lines a path keys.
   def test_a_paths_entries_do_not_depend_on_the_order_of_its_lines
     check do |tc|
-      lines = Array.new(tc.draw(integers(min_value: 0, max_value: 8))) { E.parse_line(JSON.generate(draw_event(tc, traceparent(tc)))) }
-      inputs = { spans: SPANS, spans_not_kept: 0, processes: "none", process_spans: [] }
-      forward = E::PathFold.new(inputs)
-      lines.each { forward.owned(_1) }
-      backward = E::PathFold.new(inputs)
-      lines.reverse_each { backward.owned(_1) }
-      path = forward.path(truncated: false, replaced: false)
+      lines = draw_lines(tc)
+      forward = E::PathFold.new(INPUTS)
+      lines.each { forward.owned(_2, _1) }
+      backward = E::PathFold.new(INPUTS)
+      lines.reverse_each { |service, line| backward.owned(line, service) }
+      path = forward.path(FILES)
       sorted = ->(entries) { entries.map { _1.key?("gates") ? _1.merge("gates" => _1["gates"].sort) : _1 }.sort_by(&:to_s) }
-      assert_equal sorted.(path[:entries]), sorted.(backward.path(truncated: false, replaced: false)[:entries])
-      assert_equal lines.count { E.request_of(_1).nil? && E.path_key_of(_1) }, path[:entries].sum { _1["count"] }
+      assert_equal sorted.(path[:entries]), sorted.(backward.path(FILES)[:entries])
+      assert_equal lines.count { |_, line| E.request_of(line).nil? && E.path_key_of(line) }, path[:entries].sum { _1["count"] }
+      # Every entry and every request names the service whose file held it.
+      assert_empty path[:entries].reject { SERVICES.include?(_1["service"]) }
+      assert_empty path[:requests].reject { SERVICES.include?(_1["service"]) }
     end
   end
 
@@ -123,6 +160,22 @@ class EventsPropertiesTest < Minitest::Test
                 "at-least" => count >= expected, "less-than" => count < expected, "at-most" => count <= expected }.fetch(compare)
       assert_equal holds ? :held : :broken, E::Count.judge_range({ at_least: count, at_most: count }, compare, expected)
     end
+  end
+
+  # A gap one service's lines leave open names that service, and a service
+  # the step sent a request to whose events nukadoko reads none of is open
+  # under its own name, before the services whose files it did read.
+  def test_each_gap_names_its_service_and_a_service_whose_events_are_unread_is_open_under_its_name
+    inputs = { spans: { "shop" => [SPANS[0]], "billing" => [SPANS[1]] }, spans_not_kept: {},
+               processes: "none", process_spans: [], unrecorded: ["contracts"] }
+    tally = E::Tally.new(inputs)
+    request = { "trace" => "00-#{TRACE}-#{SPANS[0]}-01", "kind" => "request", "method" => "GET", "route" => "/relay", "status" => 200 }
+    tally.owned(E.parse_line(JSON.generate(request)), "shop")
+    reading = tally.reading({ "shop" => { truncated: false, replaced: false }, "billing" => { truncated: false, replaced: false } })
+    assert_equal 1, reading[:services].fetch("shop")[:lines]
+    assert_equal 0, reading[:services].fetch("billing")[:lines]
+    assert_equal [{ gap: "service-unrecorded", service: "contracts" }, { gap: "no-lines", service: "billing" }], reading[:open]
+    refute reading[:whole]
   end
 
   def test_the_lines_read_do_not_depend_on_where_the_writes_split

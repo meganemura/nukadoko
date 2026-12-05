@@ -527,9 +527,10 @@ module Nukadoko
         message = "system #{environment.name}: #{late[:lines]} line(s) of #{whose} carry the step's trace id and arrived after the step ended; #{where}"
         $stderr.puts ["note", "program-log-late", "-", message].join("\t"), "  fix: #{Engine::Codes.fix("program-log-late")}"
       end
-      if (late = record[:events_late])
+      (record[:events_late] || {}).each do |service, late|
         where = late[:file] ? "see #{File.join(".nukadoko", "do", id, late[:file])}" : "they could not be written beside the record"
-        message = "system #{environment.name}: #{late[:lines]} line(s) of the program's execution events carry the step's trace id and arrived after the step ended; #{where}"
+        whose = named ? "service #{service}'s execution events" : "the program's execution events"
+        message = "system #{environment.name}: #{late[:lines]} line(s) of #{whose} carry the step's trace id and arrived after the step ended; #{where}"
         $stderr.puts ["note", "events-late", "-", message].join("\t"), "  fix: #{Engine::Codes.fix("events-late")}"
       end
       written = run.redact(do_record(record, id, step, given, origins, used, environment))
@@ -663,19 +664,23 @@ module Nukadoko
       log_read = (observed.dig(:program_log, :services) || {}).values.any?
       return { source: "unread", of: of, gap: log_read ? "inlet-unnamed" : "system-unread" } unless slice
 
+      # Every service whose lines the record holds: its late file is beside
+      # the record under its name, and its copy under the system's.
+      services = (slice[:services] || {}).keys.map(&:to_s)
       may_miss = lambda do |late|
-        next File.exist?(File.join(dir, Engine::Events::LATE_FILE)) if late.nil?
+        next services.any? { File.exist?(File.join(dir, Engine::Events.late_file(_1))) } if late.nil?
 
-        late[:truncated] == true || (late[:lines].to_i.positive? && late[:file].nil?)
+        late.each_value.any? { _1[:truncated] == true || (_1[:lines].to_i.positive? && _1[:file].nil?) }
       end
       if run_id.nil?
-        system = File.join(dir, "system", Engine::Events::SYSTEM_FILE)
-        return { source: "recorded", of: of, dir: dir, slice: slice, late_truncated: may_miss.(symbolized[:events_late]), **(File.exist?(system) ? { system: system } : {}) }
+        copies = services.map { File.join(dir, "system", _1, Engine::Events::SYSTEM_FILE) }.select { File.exist?(_1) }
+        return { source: "recorded", of: of, dir: dir, slice: slice, late_truncated: may_miss.(symbolized[:events_late]), **(copies.empty? ? {} : { system: copies }) }
       end
 
-      copy = scenario && run[:systems]&.find { _1[:name] == scenario[:environment] && _1[:tree] == (scenario[:system] || "head") }&.dig(:events, :file)
-      system = copy && File.join(@project, ".nukadoko", "runs", run_id, copy)
-      { source: "recorded", of: of, dir: dir, slice: slice, late_truncated: may_miss.(step&.[](:events_late)), **(system ? { system: system } : {}) }
+      ran = scenario && run[:systems]&.find { _1[:name] == scenario[:environment] && _1[:tree] == (scenario[:system] || "head") }
+      # A run.json an earlier build wrote has no services: its copies are not found.
+      copies = (ran&.[](:services) || []).filter_map { _1.dig(:events, :file) }.map { File.join(@project, ".nukadoko", "runs", run_id, _1) }
+      { source: "recorded", of: of, dir: dir, slice: slice, late_truncated: may_miss.(step&.[](:events_late)), **(copies.empty? ? {} : { system: copies }) }
     end
 
     # The record `nuka do` prints, in the TypeScript engine's shape.
@@ -1073,8 +1078,10 @@ module Nukadoko
       program.environments(Array(@options["--env"])).map do |environment|
         recipe = program.recipe(environment)
         primary = recipe.primary_service
-        { name: environment.name, kind: primary.reach[:kind], events: Engine::Program.names_placeholder?(primary, "events"),
-          setup: !recipe.setup.nil?, steps_reach: recipe.steps_reach }
+        # Any served service that names {events} gives the system a file,
+        # so the inlet is there even when the primary names none.
+        { name: environment.name, kind: primary.reach[:kind], events: program.writes_events?(environment),
+          setup: !recipe.setup.nil?, steps_reach: recipe.steps_reach, services: recipe.services.map { _1.name.to_s } }
       end
     rescue Engine::Refusal
       []

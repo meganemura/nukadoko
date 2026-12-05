@@ -583,10 +583,13 @@ export async function runDo(options: RunDoOptions): Promise<number> {
             stderr.write(formatFinding(withHint({ severity: "note", code: "program-log-late", message })));
           }
         }
-        for (const slice of eventsLate.values()) {
-          const where = slice.file === null ? "they could not be written beside the record" : `see ${path.relative(rootDir, path.join(evidenceDir, slice.file))}`;
-          const message = `system ${started.view.name}: ${slice.lines} line(s) of the program's execution events carry the step's trace id and arrived after the step ended; ${where}`;
-          stderr.write(formatFinding(withHint({ severity: "note", code: "events-late", message })));
+        for (const byService of eventsLate.values()) {
+          for (const [service, slice] of Object.entries(byService)) {
+            const where = slice.file === null ? "they could not be written beside the record" : `see ${path.relative(rootDir, path.join(evidenceDir, slice.file))}`;
+            const whose = named ? `service ${service}'s execution events` : "the program's execution events";
+            const message = `system ${started.view.name}: ${slice.lines} line(s) of ${whose} carry the step's trace id and arrived after the step ended; ${where}`;
+            stderr.write(formatFinding(withHint({ severity: "note", code: "events-late", message })));
+          }
         }
       });
     }

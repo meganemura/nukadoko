@@ -135,8 +135,8 @@ describe("a claim on a count of execution events, under nuka run", () => {
     expect(parked.status).toBe("failed");
     const parkedClaim = parked.steps[1]!.claims![0]!;
     expect(parkedClaim).toMatchObject({ actual_range: { at_least: 1, at_most: null }, outcome: "unjudged" });
-    expect(parkedClaim.reason).toMatch(/^the events of post@22 are not whole \(jobs-pending\): job [0-9a-f]{16} was enqueued and has not performed, so the count is at least 1, with no upper bound, and equal 1 is not known$/);
-    expect(parked.steps[1]!.events_read!.inserts!.open).toEqual([{ gap: "jobs-pending", job_ids: [expect.stringMatching(/^[0-9a-f]{16}$/)] }]);
+    expect(parkedClaim.reason).toMatch(/^the events of post@22 are not whole \(jobs-pending\): job [0-9a-f]{16} of service main was enqueued and has not performed, so the count is at least 1, with no upper bound, and equal 1 is not known$/);
+    expect(parked.steps[1]!.events_read!.inserts!.open).toEqual([{ gap: "jobs-pending", service: "main", job_ids: [expect.stringMatching(/^[0-9a-f]{16}$/)] }]);
 
     const rows = new Map((latestRunJson(rootDir).table.rows as { name: string; verdict: string; cells: { outcome: string }[] }[]).map((row) => [row.name, row]));
     expect([...rows].map(([name, row]) => [name, row.verdict, row.cells[0]!.outcome])).toEqual([
@@ -175,7 +175,7 @@ describe("a claim on a count of execution events, under nuka run", () => {
     );
     const parked = summary.find((line) => line.startsWith("  - at least 1") && line.includes("count job"));
     expect(parked).toMatch(
-      /^ {2}- at least 1, with no upper bound \(events:post@12 count job where name ScoreRecalcJob, phase enqueue\) equal 1 \(literal:once\) unjudged: the events of post@12 are not whole \(jobs-pending\): job [0-9a-f]{16} was enqueued and has not performed, so the count is at least 1, with no upper bound, and equal 1 is not known; counted 1 line: job ScoreRecalcJob enqueue; measured: events_read\.enqueued$/,
+      /^ {2}- at least 1, with no upper bound \(events:post@12 count job where name ScoreRecalcJob, phase enqueue\) equal 1 \(literal:once\) unjudged: the events of post@12 are not whole \(jobs-pending\): job [0-9a-f]{16} of service main was enqueued and has not performed, so the count is at least 1, with no upper bound, and equal 1 is not known; counted 1 line: job ScoreRecalcJob enqueue; measured: events_read\.enqueued$/,
     );
   });
 

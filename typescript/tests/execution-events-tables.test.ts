@@ -57,14 +57,14 @@ const NAMES_A_TABLE: readonly EventSelection[] = [
 ];
 
 function countOf(lines: readonly { owned: boolean; text: string }[], selection: EventSelection, tables: SystemTables | undefined): SelectionCount {
-  const tally = createTraceTally({ spans: [SPANS[0]!], spansNotKept: 0, processes: "none", processSpans: [], selections: [selection], ...(tables === undefined ? {} : { tables }) });
+  const tally = createTraceTally({ spans: { main: [SPANS[0]!] }, spansNotKept: {}, processes: "none", processSpans: [], selections: [{ selection }], ...(tables === undefined ? {} : { tables: { main: tables } }) });
   for (const { owned, text } of lines) {
     const parsed = parseEventLine(text);
     if (parsed.state === "unreadable") throw new Error(text);
-    if (owned) tally.owned(parsed);
-    else tally.unowned(parsed);
+    if (owned) tally.owned(parsed, "main");
+    else tally.unowned(parsed, "main");
   }
-  return tally.reading({ truncated: false, replaced: false }).counts[0]!;
+  return tally.reading({ main: { truncated: false, replaced: false } }).counts[0]!;
 }
 
 const leftOutLines = (count: SelectionCount): number => count.left_out.reduce((total, group) => total + group.lines, 0);

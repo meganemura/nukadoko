@@ -485,11 +485,29 @@ module Nukadoko
         end
       end
 
-      # `events-inlet-missing` (errors) and `events-unread` (warnings) for
-      # the systems a run starts, when a bound step declares events: a system
-      # nukadoko serves whose program names no `{events}`, and a system it
-      # does not serve, or a project with no program to start one. The fix
-      # is the program's, so one finding per system says it once.
+      # Each service an events key of a bound step names, with the step and
+      # the key, once each.
+      #: (Array[singleton(Step)]) -> Array[Hash[Symbol, String]]
+      def services_counted(bound)
+        counted = {} #: Hash[String, Hash[Symbol, String]]
+        bound.select { _1.claims && _1.events.is_a?(Hash) }.each do |step|
+          step.events.each do |key, entry|
+            service = entry.is_a?(Hash) ? (entry[:service] || entry["service"]) : nil
+            next unless service.is_a?(String)
+
+            counted["#{step.step_name}\u0000#{key}"] = { step_name: step.step_name, key: key.to_s, service: service.to_s }
+          end
+        end
+        counted.values
+      end
+
+      # `events-inlet-missing` and `events-service-unknown` (errors) and
+      # `events-unread` (warnings) for the systems a run starts, when a
+      # bound step declares events: a system nukadoko serves whose program
+      # names no `{events}`, one whose program has no service an events key
+      # names, and a system it does not serve, or a project with no program
+      # to start one. The fix is the program's, so one finding per system
+      # says it once.
       #: (Array[singleton(Step)]) -> void
       def check_events_systems(bound)
         names = bound.select { _1.claims && _1.events.is_a?(Hash) && _1.events.any? }.map(&:step_name)
@@ -502,7 +520,18 @@ module Nukadoko
                                   %(Add program: to #{CONFIG} with serve, the command that starts the program, and {events} in env, such as program: -> { { serve: { command: "bin/rails server -p {port}" }, env: { "EXECUTION_EVENTS" => "{events}" } } }.), nil)
           return
         end
+        named = services_counted(bound)
         @systems.each do |system|
+          # A key that names a service the system does not have counts the
+          # lines of nothing, whatever the program writes.
+          services = system[:services] || []
+          named.reject { services.include?(_1[:service]) }.each do |entry|
+            findings << Finding.new("error", "events-service-unknown", CONFIG, nil, nil,
+                                    "system #{system[:name]}: step \"#{entry[:step_name]}\"'s events.#{entry[:key]}.service is \"#{entry[:service]}\", " \
+                                    "which is no service of the program, whose services are #{producer_names(services)}, so the count counts no line and each claim on it reads 0",
+                                    "Name one of the services #{producer_names(services)} in events.#{entry[:key]}.service of step \"#{entry[:step_name]}\", " \
+                                    "or leave service out to count every service's lines.", nil)
+          end
           if system[:kind] == "serve"
             next if system[:events]
 

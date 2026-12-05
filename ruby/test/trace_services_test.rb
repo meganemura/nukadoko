@@ -76,6 +76,19 @@ class TraceServicesTest < Minitest::Test
     end
   end
 
+  # The step's own slices carry the service, so the bare name is a step's
+  # to use: a service's name is never empty, and the system's copy is in
+  # the system's directory, not beside the record.
+  def test_a_step_may_not_take_a_name_a_services_execution_events_take
+    %w[events.billing.jsonl Events-Late.Main.jsonl events.b_2-x.jsonl].each { assert Nukadoko::Engine::Events.events_file?(_1), _1 }
+    %w[events.jsonl events-late.jsonl events..jsonl events.billing.json notes.jsonl].each { refute Nukadoko::Engine::Events.events_file?(_1), _1 }
+    Dir.mktmpdir do |dir|
+      assert_raises(Nukadoko::ReservedEvidenceNameError) { Nukadoko::Engine::Evidence.new(dir).attach("events.shop.jsonl", "x") }
+      Nukadoko::Engine::Evidence.new(dir).attach("events.jsonl", "x")
+      assert_equal "x", File.read(File.join(dir, "events.jsonl"))
+    end
+  end
+
   def test_services_gives_each_service_by_name_and_names_them_for_one_the_program_does_not_write
     address = ->(url) { Nukadoko::Engine::Program::Address.new(url: url, port: url && URI(url).port, root: "/repo", dir: "/runs/x", env: {}) }
     services = Nukadoko::Services.new({ "shop" => address.("http://localhost:4100"), "billing" => address.("http://localhost:4200"), "seed" => address.(nil) })

@@ -45,6 +45,10 @@ module Nukadoko
           traceparent = req["traceparent"] ? nil : McpCalls.traceparent_for(url) || Trace.current&.stamp(url)
           req["traceparent"] = traceparent if traceparent
           stamp = traceparent ? { traceparent: traceparent, traceparent_sent_to: [Trace.origin(URI(url))] } : {}
+          # The service of the system whose origin answers, stamped or not;
+          # a request to no service's origin names none.
+          at = Trace.current&.service_at(url)
+          stamp = stamp.merge(service: at) if at
           sent = body || req.body
           started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           begin

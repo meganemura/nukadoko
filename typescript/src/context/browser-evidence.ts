@@ -18,6 +18,7 @@ import type { HttpLogFailedCollector } from "./http-log-failed.js";
 import type { HttpOmittedCollector } from "./http-omitted.js";
 import { instrumentApiRequestContext } from "./http-log.js";
 import { type PageStamp, stampPageRequests } from "./browser-trace.js";
+import type { TraceOrigin } from "./trace-context.js";
 import { contextFileName } from "./context-name.js";
 import { JUDGED_VIEW_TRACE_GROUP } from "./trace-actions.js";
 import { loadPlaywright } from "./load-playwright.js";
@@ -258,6 +259,10 @@ export interface TracedContextOptions {
    * responses to the system in (page-order.ts). Read only with `stamp`,
    * whose origin is the system's. */
   pageBoundary?: () => PageBoundary;
+  /** Every service of the system with a URL, stamped or not, so a page's
+   * http.jsonl line names the service that answered it. Empty for a run
+   * with no system. */
+  serviceOrigins?: readonly TraceOrigin[];
 }
 
 export interface TracedContextHandle {
@@ -425,6 +430,7 @@ async function openTracedContext(browser: Browser, options: TracedContextOptions
       options.httpOmitted,
       options.httpLogFailed,
       as,
+      options.serviceOrigins ?? [],
     );
     const pageOrder =
       options.stamp === undefined || options.pageBoundary === undefined ? undefined : subscribePageOrder(context, options.stamp.origins, options.pageBoundary);

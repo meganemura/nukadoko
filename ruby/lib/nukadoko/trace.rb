@@ -103,7 +103,14 @@ module Nukadoko
         attr_reader :origins #: Array[Hash[Symbol, untyped]]
         attr_reader :stamped #: Integer
         attr_reader :stamped_by #: Hash[String, Integer]
-        attr_reader :spans #: Array[String]
+        # The span ids of the requests the step stamped, by the service each
+        # went to, in the order sent: each service's events file reports the
+        # requests it served, so a request with no line is told from one
+        # another service has yet to report.
+        attr_reader :spans #: Hash[String, Array[String]]
+        # Stamped requests past MAX_SPANS, whose span ids are not kept, by
+        # service.
+        attr_reader :spans_not_kept #: Hash[String, Integer]
         attr_reader :process_spans #: Array[String]
         attr_reader :mcp_spans #: Array[String]
         attr_reader :last_stamp_at #: Float?
@@ -116,7 +123,9 @@ module Nukadoko
           @origins = origins
           @stamped = 0
           @stamped_by = {}
-          @spans = []
+          @spans = {}
+          @spans_not_kept = {}
+          @spans_kept = 0
           @process_spans = []
           @mcp_spans = []
           @last_stamp_at = nil
@@ -132,6 +141,12 @@ module Nukadoko
 
         #: (untyped) -> bool
         def stamps?(url) = !stamped_at(url).nil?
+
+        # The name of the service of the system a request to `url` reaches,
+        # stamped or not, or nil when it is no service's origin: what an
+        # http.jsonl line names.
+        #: (untyped) -> String?
+        def service_at(url) = Trace.service_at(@origins, url)&.dig(:service)&.to_s
 
         # The URL of each service a request to gets the traceparent.
         #: () -> Array[String]
@@ -161,7 +176,7 @@ module Nukadoko
 
           call[:counted] = true
           count(at[:service].to_s)
-          @spans << call[:span] if @spans.size < MAX_SPANS
+          keep_span(at[:service].to_s, call[:span])
         end
 
         # The traceparent a request to `url` goes out with, or nil when it
@@ -172,7 +187,7 @@ module Nukadoko
 
           span = Trace.new_span
           count(at[:service].to_s)
-          @spans << span if @spans.size < MAX_SPANS
+          keep_span(at[:service].to_s, span)
           Trace.traceparent(@trace_id, span)
         end
 
@@ -193,6 +208,19 @@ module Nukadoko
           @stamped += 1
           @stamped_by[service] = @stamped_by.fetch(service, 0) + 1
           @last_stamp_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        end
+
+        # The span id of a request to `service`, under one cap over every
+        # service: a step that sends more requests than the cap is rare, and
+        # its events count the rest.
+        #: (String, String) -> void
+        def keep_span(service, span)
+          if @spans_kept < MAX_SPANS
+            (@spans[service] ||= []) << span
+            @spans_kept += 1
+          else
+            @spans_not_kept[service] = @spans_not_kept.fetch(service, 0) + 1
+          end
         end
       end
 

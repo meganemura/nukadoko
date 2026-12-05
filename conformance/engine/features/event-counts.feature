@@ -40,7 +40,7 @@ Feature: a claim on a count of an earlier step's execution events
       """
     And the run.json at "scenarios[2].steps[1].claims[0].reason" is
       """
-      "the events of a-job-is-queued@12 are not whole (jobs-pending): job j1 was enqueued and has not performed, so the count is at least 0, with no upper bound, and equal 1 is not known"
+      "the events of a-job-is-queued@12 are not whole (jobs-pending): job j1 of service main was enqueued and has not performed, so the count is at least 0, with no upper bound, and equal 1 is not known"
       """
 
   Scenario: a count whose step runs on no earlier line
@@ -64,6 +64,7 @@ Feature: a claim on a count of an earlier step's execution events
             "count": 1,
             "kind": "db",
             "op": "insert",
+            "service": "main",
             "table": "items"
           }
         ],
@@ -73,6 +74,7 @@ Feature: a claim on a count of an earlier step's execution events
           {
             "method": "POST",
             "route": "/items",
+            "service": "main",
             "status": 201
           }
         ]
@@ -97,7 +99,7 @@ Feature: a claim on a count of an earlier step's execution events
       """
     And the run.json at "limits[0].detail" is
       """
-      "2 lines of the program's events after the step ended, in `events-late.jsonl`"
+      "2 lines of the program's events after the step ended, in `events-late.main.jsonl`"
       """
 
   Scenario: a flag's side lists the criteria whose steps evaluated it

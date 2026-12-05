@@ -1,6 +1,7 @@
 import type { Recount, Recounted } from "../context/events-file.js";
 import { tallyInputsOfSlice } from "../context/events-read.js";
 import { COUNT_COMPARES, describeRange, judgeCount, rangeOf, type CountCompare } from "../execution-events/count.js";
+import { replacedServices } from "../execution-events/tally.js";
 import { describeCounted, groupsAdded } from "../execution-events/counted.js";
 import type { Finding } from "../finding/finding.js";
 import type { RunAfterSystemStop, RunClaim, RunScenario, RunStep } from "../record/run-result.js";
@@ -59,7 +60,8 @@ export function readingsToRecount(scenarios: readonly RunScenario[]): { readonly
           traceId: slice.trace_id,
           inputs: tallyInputsOfSlice(slice),
           selection: read.count,
-          replaced: read.open.some((gap) => gap.gap === "file-replaced"),
+          ...(read.service === undefined ? {} : { service: read.service }),
+          replaced: replacedServices(read.open),
         });
       }
     }),

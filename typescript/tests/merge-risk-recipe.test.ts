@@ -107,7 +107,7 @@ describe("merge-risk.jq on a run against the base", () => {
         "",
         "## Alignment",
         "- INTENT.md row 1 (x_subject.room=7 | x_decision x_result.tier | basic -> gold): as_intended",
-        '- declared nowhere, at features/events.feature:7: {"kind":"db","table":"audit_log","op":"insert"}, {"kind":"error","class":"AuditWriteFailed","handled":true}',
+        '- declared nowhere, at features/events.feature:7: {"kind":"db","service":"main","table":"audit_log","op":"insert"}, {"kind":"error","service":"main","class":"AuditWriteFailed","handled":true}',
         "",
         "## Impact",
         "- tables touched differently at head: audit_log insert, payments delete",

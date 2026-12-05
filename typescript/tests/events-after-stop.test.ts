@@ -44,7 +44,16 @@ const requestLine = (trace = T) => line(trace, { kind: "request", id: "5a0f3c9e1
 const insertLine = (trace = T) => line(trace, { kind: "db", table: "scores", op: "insert", committed: true });
 const append = (file: string, texts: readonly string[]): void => appendFileSync(file, texts.map((text) => `${text}\n`).join(""));
 
-const producerTrace: StampedBoundaryTrace = { traceId: T, stamped: 1, lastStampAt: undefined, spans: [SPANS[0]!], spansNotKept: 0, processes: "none", processSpans: [] } as unknown as StampedBoundaryTrace;
+const producerTrace: StampedBoundaryTrace = {
+  traceId: T,
+  stamped: 1,
+  stampedBy: { main: 1 },
+  lastStampAt: undefined,
+  spans: { main: [SPANS[0]!] },
+  spansNotKept: {},
+  processes: "none",
+  processSpans: [],
+} as unknown as StampedBoundaryTrace;
 
 function readRecord(over: Partial<EventsReadRecord> = {}): EventsReadRecord {
   return { of: OF, trace_id: T, count: WRITES, range: { at_least: 1, at_most: 1 }, counted: [scores(1)], whole: true, open: [], maybe: NO_MAYBE, lines: 2, unreadable: 0, unowned: 0, file: "events-read.jsonl", waited_ms: 3, ...over };
@@ -94,14 +103,14 @@ describe("the system's stop counts a reading again", () => {
   it("counts the line that arrived after the claim, and the cell of the claim that held on fewer lines is broke", async () => {
     const file = path.join(dir, "events.jsonl");
     writeFileSync(file, "");
-    const reader = createEventsReader(file, PREFIX, []);
+    const reader = createEventsReader([{ service: "main", path: file }], PREFIX, []);
     const slice = await reader.slice(path.join(dir, "producer"), producerTrace);
     append(file, [insertLine(), requestLine()]);
-    const readings = await readEvents([{ key: "writes", producer: { source: "live", of: OF, start: reader.producer(T)!, file: reader.system }, selection: WRITES }], {
+    const readings = await readEvents([{ key: "writes", producer: { source: "live", of: OF, start: reader.producer(T)!, files: reader.systems }, selection: WRITES }], {
       until: Date.now() + 1500,
       dir: path.join(dir, "reader"),
       secrets: [],
-      tables: NO_MARKED_TABLES,
+      tables: { main: NO_MARKED_TABLES },
     });
     expect(readings.writes).toMatchObject({ range: { at_least: 1, at_most: 1 }, whole: true, lines: 2 });
     // A second insert of the same request, written after the claim read.
@@ -110,8 +119,8 @@ describe("the system's stop counts a reading again", () => {
     const scenario = scenarioOf(slice, readings, [claimOn("writes"), claimOn("writes", { measured: { step_record_id: "step-2", channel: "observed.http" } })]);
     const { places, recounts } = readingsToRecount([scenario]);
     expect(places).toEqual([{ scenario: 0, step: 1, key: "writes" }]);
-    expect(recounts).toEqual([{ traceId: T, inputs: tallyInputsOfSlice(slice), selection: WRITES, replaced: false }]);
-    const { recounted } = collectSystemEvents(file, PREFIX, [], [], path.join(dir, "system", "events.jsonl"), recounts);
+    expect(recounts).toEqual([{ traceId: T, inputs: tallyInputsOfSlice(slice), selection: WRITES, replaced: {} }]);
+    const { recounted } = collectSystemEvents([{ service: "main", path: file, copyPath: path.join(dir, "system", "events.jsonl") }], PREFIX, [], [], recounts);
     expect(recounted).toEqual([{ lines: 3, unreadable: 0, count: { yes: 2, maybe: NO_MAYBE, counted: [scores(2)], left_out: [] }, open: [] }]);
 
     const judged = withAfterSystemStop(scenario, (step, key) => (step === 1 && key === "writes" ? recounted[0] : undefined));
@@ -144,16 +153,18 @@ describe("the system's stop counts a reading again", () => {
       }
       const file = path.join(dir, `events-${Math.random().toString(16).slice(2)}.jsonl`);
       writeFileSync(file, mixed.map((text) => `${text}\n`).join(""));
-      const inputs = { spans: SPANS.slice(0, 2), spansNotKept: 0, processes: "none" as const, processSpans: [] };
-      const { recounted } = collectSystemEvents(file, PREFIX, [], [], path.join(dir, "copy.jsonl"), [{ traceId: T, inputs, selection: WRITES, replaced: false }]);
+      const inputs = { spans: { main: SPANS.slice(0, 2) }, spansNotKept: {}, processes: "none" as const, processSpans: [] };
+      const { recounted } = collectSystemEvents([{ service: "main", path: file, copyPath: path.join(dir, "copy.jsonl") }], PREFIX, [], [], [
+        { traceId: T, inputs, selection: WRITES, replaced: {} },
+      ]);
 
-      const alone = createTraceTally({ ...inputs, selections: [WRITES] });
+      const alone = createTraceTally({ ...inputs, selections: [{ selection: WRITES }] });
       for (const text of own) {
         const parsed = parseEventLine(text);
-        if (parsed.state === "unreadable") alone.damaged();
-        else alone.owned(parsed);
+        if (parsed.state === "unreadable") alone.damaged("main");
+        else alone.owned(parsed, "main");
       }
-      const expected = alone.reading({ truncated: false, replaced: false });
+      const expected = alone.reading({ main: { truncated: false, replaced: false } });
       const { open, ...counted } = recounted[0]!;
       expect(counted).toEqual({ lines: expected.lines, unreadable: expected.unreadable, count: expected.counts[0] });
       const dbReported = mixed.some((text) => parseEventLine(text).state === "event" && (JSON.parse(text) as { kind: string }).kind === "db");
@@ -162,13 +173,13 @@ describe("the system's stop counts a reading again", () => {
     }));
 
   it("leaves a reading of a step another system ran, or of nothing, to no recount", () => {
-    const slice = { trace_id: T, stamped: 1, stamped_spans: [SPANS[0]!], open: [], process_spans: [] } as unknown as EventsSlice;
+    const slice = { trace_id: T, stamped: 1, services: { main: { stamped: 1, stamped_spans: [SPANS[0]!] } }, open: [], process_spans: [] } as unknown as EventsSlice;
     const foreign = readRecord({ trace_id: U });
     const nothing = readRecord({ of: null, trace_id: null, open: [{ gap: "producer-not-run" }] });
     expect(readingsToRecount([scenarioOf(slice, { foreign, nothing }, [])])).toEqual({ places: [], recounts: [] });
-    const replaced = readRecord({ whole: false, open: [{ gap: "file-replaced" }] });
+    const replaced = readRecord({ whole: false, open: [{ gap: "file-replaced", service: "main" }] });
     expect(readingsToRecount([scenarioOf(slice, { replaced }, [])]).recounts).toEqual([
-      { traceId: T, inputs: { spans: [SPANS[0]], spansNotKept: 0, processes: "none", processSpans: [] }, selection: WRITES, replaced: true },
+      { traceId: T, inputs: { spans: { main: [SPANS[0]] }, spansNotKept: { main: 0 }, processes: "none", processSpans: [] }, selection: WRITES, replaced: { main: true } },
     ]);
   });
 });
@@ -205,7 +216,7 @@ describe("afterSystemStop", () => {
       outcome: "unjudged",
       reason: '1 line of the trace of step "place-score" arrived after this claim was judged on 1 line; 1 line carries no step\'s trace id and may be the step\'s, so the count is between 0 and 1, and equal 0 is not known',
     });
-    const pending = recountedOf(1, 3, { open: [{ gap: "jobs-pending", job_ids: ["3f2a9c41"] }] });
+    const pending = recountedOf(1, 3, { open: [{ gap: "jobs-pending", service: "main", job_ids: ["3f2a9c41"] }] });
     expect(afterSystemStop(claimOn("writes", { compare: "at-least", expected: 1 }), readRecord({ lines: 1 }), pending)).toMatchObject({ range: { at_least: 1, at_most: null }, outcome: "held" });
   });
 

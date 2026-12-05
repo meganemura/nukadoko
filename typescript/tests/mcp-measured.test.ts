@@ -99,14 +99,14 @@ describe("MCP calls through measureMcp", () => {
     expect(JSON.parse(call!.params!.text!)).toEqual({ name: "add_note", arguments: { text: "milk" }, _meta: { traceparent: call!.traceparent } });
     expect(JSON.parse(call!.result!.text!)).toEqual({ content: [{ type: "text", text: "note 1" }], structuredContent: { id: 1 } });
     expect(call!.is_error).toBeUndefined();
-    expect(milk.observed.events).toMatchObject({ kinds: { db: 1, request: 1 }, stamped_spans: [span], mcp_spans: [span], whole: true, open: [] });
+    expect(milk.observed.events).toMatchObject({ services: { main: { kinds: { db: 1, request: 1 }, stamped_spans: [span] } }, mcp_spans: [span], whole: true, open: [] });
     expect(step("the HTTP call inserted 1 note").status).toBe("passed");
 
     // A tool that reports an error is an answer: the line says so, the
     // system wrote nothing, and its request line makes that an absence.
     const empty = step('the agent adds the note "" over HTTP');
     expect(jsonLines<McpCallLine>(rootDir, empty, "mcp.jsonl")).toEqual([expect.objectContaining({ tool: "add_note", is_error: true })]);
-    expect(empty.observed.events).toMatchObject({ kinds: { request: 1 }, whole: true });
+    expect(empty.observed.events).toMatchObject({ services: { main: { kinds: { request: 1 } } }, whole: true });
     expect(step("the HTTP call inserted 0 notes").status).toBe("passed");
 
     // A JSON-RPC error keeps its code and message, and no result.
@@ -125,7 +125,7 @@ describe("MCP calls through measureMcp", () => {
     expect(pipedSpan).toBeDefined();
     expect(piped!.header_sent_to).toBeUndefined();
     expect(eggs.observed.http).toBeNull();
-    expect(eggs.observed.events).toMatchObject({ kinds: { db: 1, request: 1 }, stamped_spans: [], mcp_spans: [pipedSpan], whole: false, open: [{ gap: "mcp-unbounded", calls: 1 }] });
+    expect(eggs.observed.events).toMatchObject({ services: { main: { kinds: { db: 1, request: 1 }, stamped_spans: [] } }, mcp_spans: [pipedSpan], whole: false, open: [{ gap: "mcp-unbounded", calls: 1 }] });
     expect(step("the stdio call inserted at least 1 note").status).toBe("passed");
   });
 
@@ -146,7 +146,7 @@ describe("MCP calls through measureMcp", () => {
     const sent = jsonLines<{ traceparent?: string }>(rootDir, milk, "http.jsonl");
     expect(sent.map((line) => line.traceparent)).toEqual([call!.traceparent]);
     expect(JSON.parse(call!.params!.text!)).toMatchObject({ name: "add_note", arguments: { text: "milk" }, _meta: { traceparent: call!.traceparent } });
-    expect(milk.observed.events).toMatchObject({ kinds: { db: 1, request: 1 }, stamped_spans: [span], mcp_spans: [span], whole: true, open: [] });
+    expect(milk.observed.events).toMatchObject({ services: { main: { kinds: { db: 1, request: 1 }, stamped_spans: [span] } }, mcp_spans: [span], whole: true, open: [] });
     expect(steps.get("the SDK HTTP call inserted 1 note")!.status).toBe("passed");
 
     const eggs = steps.get('the agent adds the note "eggs" over stdio with the SDK client')!;
@@ -156,7 +156,7 @@ describe("MCP calls through measureMcp", () => {
     const pipedSpan = spanOf(piped!.traceparent, eggs.observed.events!.trace_id);
     expect(pipedSpan).toBeDefined();
     expect(piped).toMatchObject({ method: "tools/call", tool: "add_note" });
-    expect(eggs.observed.events).toMatchObject({ kinds: { db: 1, request: 1 }, mcp_spans: [pipedSpan], whole: false, open: [{ gap: "mcp-unbounded", calls: 1 }] });
+    expect(eggs.observed.events).toMatchObject({ services: { main: { kinds: { db: 1, request: 1 } } }, mcp_spans: [pipedSpan], whole: false, open: [{ gap: "mcp-unbounded", calls: 1 }] });
     expect(steps.get("the SDK stdio call inserted at least 1 note")!.status).toBe("passed");
   });
 

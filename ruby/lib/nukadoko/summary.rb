@@ -541,7 +541,7 @@ module Nukadoko
         # log a late line is in.
         named = (step.dig(:observed, :program_log, :services) || {}).size > 1
         lates = [*(step[:program_log_late] || {}).map { |service, late| [late, named ? "service #{service}'s log" : "the program's log"] },
-                 [step[:events_late], "the program's events"]]
+                 *(step[:events_late] || {}).map { |service, late| [late, named ? "service #{service}'s events" : "the program's events"] }]
         lates.each do |late, what|
           next unless late
 
@@ -591,7 +591,7 @@ module Nukadoko
           else
             kinds = (events[:undefined_kinds] || {}).to_a
             facts = [
-              *("#{count_of(events[:late], "line", "lines")} carrying a step's trace id arrived after that step ended (#{code_span("events-late.jsonl")})" if events[:late].positive? && tree != "head"),
+              *("#{count_of(events[:late], "line", "lines")} carrying a step's trace id arrived after that step ended (#{code_span(Events.late_file(service[:name].to_s))})" if events[:late].positive? && tree != "head"),
               *("#{count_of(events[:unreadable], "line is", "lines are")} not one readable line of the format" if events[:unreadable].positive?),
               *("#{count_of(kinds.sum { _2 }, "line names", "lines name")} a kind the format does not define (#{kinds.map { code_span(_1.first.to_s) }.join(", ")})" if kinds.any?)
             ]
@@ -1301,8 +1301,13 @@ module Nukadoko
         unread = head_systems(doc).select { primary_lists(_1)&.dig(:flags, :error) }
         return [] if rows.empty? && unread.empty?
 
+        # The service is named only where the rows name more than one, so a
+        # program of one service, and a run where one service alone
+        # reported a flag, read as they did before.
+        services = rows.filter_map { _1[:service] }.uniq
         lines = rows.map do |row|
-          flag = "- #{code_span(program_word(row[:name]))} #{code_span(program_word(row[:side]))}"
+          whose = services.size > 1 && row[:service] ? "service #{code_span(program_word(row[:service]))} " : ""
+          flag = "- #{whose}#{code_span(program_word(row[:name]))} #{code_span(program_word(row[:side]))}"
           next "#{flag}, no criterion's steps evaluated it on this side" if row[:criteria].empty?
 
           counts = FLAG_VERDICTS.select { row[:counts][_1].positive? }.map { "#{row[:counts][_1]} #{_1}" }

@@ -95,24 +95,24 @@ describe("each step's path in run.json, and the paths of two environments compar
       return found!;
     };
 
-    expect(step("reorder-off", 4).path).toEqual({ requests: [{ method: "GET", route: "/rooms/:id", status: 200 }], entries: [], maybe: 0, open: [] });
+    expect(step("reorder-off", 4).path).toEqual({ requests: [{ service: "main", method: "GET", route: "/rooms/:id", status: 200 }], entries: [], maybe: 0, open: [] });
     expect(step("reorder-on", 7).path).toEqual({
-      requests: [{ method: "POST", route: "/scores", status: 303 }],
+      requests: [{ service: "main", method: "POST", route: "/scores", status: 303 }],
       entries: [
-        { kind: "db", table: "rankings", op: "update", count: 1 },
-        { kind: "db", table: "scores", op: "insert", count: 1 },
-        { kind: "job", name: "ScoreRecalcJob", phase: "enqueue", count: 1 },
-        { kind: "job", name: "ScoreRecalcJob", phase: "perform", count: 1 },
+        { kind: "db", service: "main", table: "rankings", op: "update", count: 1 },
+        { kind: "db", service: "main", table: "scores", op: "insert", count: 1 },
+        { kind: "job", service: "main", name: "ScoreRecalcJob", phase: "enqueue", count: 1 },
+        { kind: "job", service: "main", name: "ScoreRecalcJob", phase: "perform", count: 1 },
       ],
       maybe: 0,
       open: [],
     });
     // A Then that sent nothing has an empty path, which says so.
     expect(step("reorder-on", 8).path).toEqual({ requests: [], entries: [], maybe: 0, open: [{ gap: "no-requests" }] });
-    expect(step("reorder-off", 11).path).toMatchObject({ open: [{ gap: "jobs-pending" }] });
+    expect(step("reorder-off", 11).path).toMatchObject({ open: [{ gap: "jobs-pending", service: "main" }] });
     expect(step("reorder-off", 19).path).toEqual({
-      requests: [{ method: "POST", route: "/reorders", status: 403 }],
-      entries: [{ kind: "flag", name: "quick_reorder", side: "off", count: 1, gates: ["boolean"] }],
+      requests: [{ service: "main", method: "POST", route: "/reorders", status: 403 }],
+      entries: [{ kind: "flag", service: "main", name: "quick_reorder", side: "off", count: 1, gates: ["boolean"] }],
       maybe: 0,
       open: [],
     });
@@ -123,14 +123,14 @@ describe("each step's path in run.json, and the paths of two environments compar
     // step's record, whose own reading is still open. Its path, read when
     // the system stopped, holds the job's lines and is whole.
     const receipt = step("reorder-on", 23);
-    expect(receipt.events_late).toMatchObject({ lines: 3 });
+    expect(receipt.events_late).toMatchObject({ main: { lines: 3 } });
     expect(receipt.path).toEqual({
-      requests: [{ method: "POST", route: "/receipts", status: 202 }],
+      requests: [{ service: "main", method: "POST", route: "/receipts", status: 202 }],
       entries: [
-        { kind: "db", table: "rankings", op: "update", count: 1 },
-        { kind: "job", name: "ReceiptJob", phase: "enqueue", count: 1 },
-        { kind: "job", name: "ReceiptJob", phase: "perform", count: 1 },
-        { kind: "flag", name: "quick_reorder", side: "on", count: 1, gates: [null] },
+        { kind: "db", service: "main", table: "rankings", op: "update", count: 1 },
+        { kind: "job", service: "main", name: "ReceiptJob", phase: "enqueue", count: 1 },
+        { kind: "job", service: "main", name: "ReceiptJob", phase: "perform", count: 1 },
+        { kind: "flag", service: "main", name: "quick_reorder", side: "on", count: 1, gates: [null] },
       ],
       maybe: 0,
       open: [],
@@ -163,8 +163,8 @@ describe("each step's path in run.json, and the paths of two environments compar
         text: 'customer "kim" reorders order 7',
         ran: "both",
         changed: [
-          { kind: "request", method: "POST", route: "/reorders", status: 201, a: { at_least: 0, at_most: 0 }, b: { at_least: 1, at_most: 1 } },
-          { kind: "request", method: "POST", route: "/reorders", status: 403, a: { at_least: 1, at_most: 1 }, b: { at_least: 0, at_most: 0 } },
+          { kind: "request", service: "main", method: "POST", route: "/reorders", status: 201, a: { at_least: 0, at_most: 0 }, b: { at_least: 1, at_most: 1 } },
+          { kind: "request", service: "main", method: "POST", route: "/reorders", status: 403, a: { at_least: 1, at_most: 1 }, b: { at_least: 0, at_most: 0 } },
         ],
         open: [],
         gaps: { a: [], b: [] },

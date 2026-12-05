@@ -214,11 +214,11 @@ describe("createTraceTally's counts", () => {
   ];
 
   function fold(texts: readonly string[], spans: readonly string[], chosen: readonly EventSelection[] = selections) {
-    const tally = createTraceTally({ spans, spansNotKept: 0, processes: "none", processSpans: [], selections: chosen });
+    const tally = createTraceTally({ spans: { main: spans }, spansNotKept: {}, processes: "none", processSpans: [], selections: chosen.map((selection) => ({ selection })) });
     for (const text of texts) {
       const parsed = parseEventLine(text);
-      if (parsed.state === "unreadable") tally.damaged();
-      else tally.owned(parsed);
+      if (parsed.state === "unreadable") tally.damaged("main");
+      else tally.owned(parsed, "main");
     }
     return tally;
   }
@@ -226,10 +226,10 @@ describe("createTraceTally's counts", () => {
   it("counts what the format's own example says a reader can tell, line by line", () => {
     const lines = documentExample();
     const spans = ["00f067aa0ba902b7"];
-    const afterSix = fold(lines.slice(0, 6), spans).reading({ truncated: false, replaced: false });
+    const afterSix = fold(lines.slice(0, 6), spans).reading({ main: { truncated: false, replaced: false } });
     expect(afterSix.whole).toBe(false);
-    expect(afterSix.open).toEqual([{ gap: "jobs-pending", job_ids: ["3f2a9c41"] }]);
-    const all = fold(lines, spans).reading({ truncated: false, replaced: false });
+    expect(afterSix.open).toEqual([{ gap: "jobs-pending", service: "main", job_ids: ["3f2a9c41"] }]);
+    const all = fold(lines, spans).reading({ main: { truncated: false, replaced: false } });
     expect(all.whole).toBe(true);
     expect(all.counts.map((count) => rangeOf(count, all.whole))).toEqual([
       { at_least: 1, at_most: 1 },
@@ -243,15 +243,15 @@ describe("createTraceTally's counts", () => {
 
   it("widens a count by each line that may match, by its cause, and never drops one", () => {
     const tally = fold([], [SPANS[0]!], [{ kind: "db", table: "scores", op: "insert", committed: true }]);
-    tally.owned(line({ kind: "db", table: "scores", op: "insert", parent: TX_IDS[0] }));
-    tally.owned(line({ kind: "db", table: "unknown", op: "insert", committed: true }));
-    tally.owned(line({ kind: "queue", table: "scores" }));
-    tally.owned(line({ kind: "db", table: "scores", op: "insert", committed: true, v: 3 }));
-    tally.owned(line({ kind: "x_cache", table: "scores" }));
-    tally.damaged();
-    tally.unowned(readable(JSON.stringify({ trace: traceparent(U, SPANS[1]!), kind: "db", table: "scores", op: "insert", committed: true })));
-    tally.unowned(readable(JSON.stringify({ trace: traceparent(U, SPANS[1]!), kind: "db", table: "rooms", op: "insert", committed: true })));
-    const reading = tally.reading({ truncated: false, replaced: false });
+    tally.owned(line({ kind: "db", table: "scores", op: "insert", parent: TX_IDS[0] }), "main");
+    tally.owned(line({ kind: "db", table: "unknown", op: "insert", committed: true }), "main");
+    tally.owned(line({ kind: "queue", table: "scores" }), "main");
+    tally.owned(line({ kind: "db", table: "scores", op: "insert", committed: true, v: 3 }), "main");
+    tally.owned(line({ kind: "x_cache", table: "scores" }), "main");
+    tally.damaged("main");
+    tally.unowned(readable(JSON.stringify({ trace: traceparent(U, SPANS[1]!), kind: "db", table: "scores", op: "insert", committed: true })), "main");
+    tally.unowned(readable(JSON.stringify({ trace: traceparent(U, SPANS[1]!), kind: "db", table: "rooms", op: "insert", committed: true })), "main");
+    const reading = tally.reading({ main: { truncated: false, replaced: false } });
     expect(reading.counts).toEqual([{ yes: 0, maybe: { unreadable: 1, undefined_kind: 1, unknown_version: 1, field_unknown: 1, holds_unknown: 0, commit_unknown: 1, unowned: 1 }, counted: [], left_out: [] }]);
     expect(reading.unowned).toBe(2);
     expect(rangeOf(reading.counts[0]!, false)).toEqual({ at_least: 0, at_most: null });
@@ -259,16 +259,16 @@ describe("createTraceTally's counts", () => {
 
   it("decides a write's count when the transaction's line comes after it, and counts it in its table's group then", () => {
     const tally = fold([], [], [{ kind: "db", op: "insert", committed: true }]);
-    tally.owned(line({ kind: "db", table: "scores", op: "insert", parent: "t1" }));
-    tally.owned(line({ kind: "db", table: "events", op: "insert", committed: true }));
-    expect(tally.reading({ truncated: false, replaced: false }).counts[0]).toEqual({
+    tally.owned(line({ kind: "db", table: "scores", op: "insert", parent: "t1" }), "main");
+    tally.owned(line({ kind: "db", table: "events", op: "insert", committed: true }), "main");
+    expect(tally.reading({ main: { truncated: false, replaced: false } }).counts[0]).toEqual({
       yes: 1,
       maybe: { ...NO_MAYBE, commit_unknown: 1 },
       counted: [{ kind: "db", fields: { op: "insert", table: "events" }, lines: 1 }],
       left_out: [],
     });
-    tally.owned(line({ kind: "tx", id: "t1", phase: "commit" }));
-    expect(tally.reading({ truncated: false, replaced: false }).counts[0]).toEqual({
+    tally.owned(line({ kind: "tx", id: "t1", phase: "commit" }), "main");
+    expect(tally.reading({ main: { truncated: false, replaced: false } }).counts[0]).toEqual({
       yes: 2,
       maybe: NO_MAYBE,
       counted: [
@@ -282,7 +282,7 @@ describe("createTraceTally's counts", () => {
   it("groups exactly the lines it counts, in groups of the selected kind, whatever the trace holds", () =>
     hegel.test((tc) => {
       const texts = tc.draw(gs.arrays(op, { maxSize: 14 })).map((entry) => render(entry, T, U, ""));
-      const reading = fold(texts, SPANS).reading({ truncated: false, replaced: false });
+      const reading = fold(texts, SPANS).reading({ main: { truncated: false, replaced: false } });
       reading.counts.forEach((count, index) => {
         expect(count.counted.reduce((total, group) => total + group.lines, 0)).toBe(count.yes);
         for (const group of count.counted) expect([group.kind, group.lines > 0]).toEqual([selections[index]!.kind, true]);
@@ -297,7 +297,7 @@ describe("createTraceTally's counts", () => {
         const swap = tc.draw(gs.integers({ minValue: 0, maxValue: index }));
         [shuffled[index], shuffled[swap]] = [shuffled[swap]!, shuffled[index]!];
       }
-      const counts = (lines: readonly string[]) => fold(lines, SPANS).reading({ truncated: false, replaced: false }).counts;
+      const counts = (lines: readonly string[]) => fold(lines, SPANS).reading({ main: { truncated: false, replaced: false } }).counts;
       expect(counts(shuffled)).toEqual(counts(texts));
     }));
 });
@@ -333,9 +333,9 @@ describe("judging a count", () => {
     }));
 
   it("names the first gap of a reading that is not whole, and the lines that may match of one that is", () => {
-    expect(judgeCount({ range: { at_least: 0, at_most: null }, whole: false, open: [{ gap: "jobs-pending", job_ids: ["3f2a9c41"] }], maybe: NO_MAYBE }, "equal", 0)).toEqual({
+    expect(judgeCount({ range: { at_least: 0, at_most: null }, whole: false, open: [{ gap: "jobs-pending", service: "main", job_ids: ["3f2a9c41"] }], maybe: NO_MAYBE }, "equal", 0)).toEqual({
       outcome: "unjudged",
-      reason: "the events are not whole (jobs-pending): job 3f2a9c41 was enqueued and has not performed, so the count is at least 0, with no upper bound, and equal 0 is not known",
+      reason: "the events are not whole (jobs-pending): job 3f2a9c41 of service main was enqueued and has not performed, so the count is at least 0, with no upper bound, and equal 0 is not known",
       gap: "jobs-pending",
     });
     expect(judgeCount({ range: { at_least: 0, at_most: null }, whole: false, open: [{ gap: "system-unread" }], maybe: NO_MAYBE }, "equal", 0, "place-score@20")).toMatchObject({

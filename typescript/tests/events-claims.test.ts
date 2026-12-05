@@ -190,13 +190,24 @@ describe("defineStep's events", () => {
     expect(claimStep({ writes: producer })).toThrow(
       "defineStep events.writes must be an object with of, the step whose events it counts, and count, the lines it counts.",
     );
-    expect(claimStep({ writes: { of: producer, count: WRITES, within: 10 } })).toThrow('defineStep events.writes has the key "within", which an events entry does not have. It has of, count.');
+    expect(claimStep({ writes: { of: producer, count: WRITES, within: 10 } })).toThrow('defineStep events.writes has the key "within", which an events entry does not have. It has of, count, service.');
     for (const of of [undefined, [], "post", [producer, {}]]) {
       expect(claimStep({ writes: { of, count: WRITES } })).toThrow(
         "defineStep events.writes.of must be a step defineStep returned, or a non-empty list of them; import the step whose events it counts.",
       );
     }
     expect(claimStep({ writes: { of: [producer, producer], count: WRITES } })).toThrow("defineStep events.writes.of names one step twice.");
+  });
+
+  it("refuses a service that is not the shape of a service's name, and takes one that is", () => {
+    for (const service of [1, "", "Billing", "bill.ing", "bill ing"]) {
+      expect(claimStep({ writes: { of: producer, count: WRITES, service } })).toThrow(
+        'defineStep events.writes.service must be the name of a service of the program: lowercase letters, digits, "_", or "-".',
+      );
+    }
+    for (const service of ["billing", "billing-2", "billing_2"]) {
+      expect(claimStep({ writes: { of: producer, count: WRITES, service } })).not.toThrow();
+    }
   });
 
   it("refuses a selection the format cannot judge: a writer's own kind, a kind it does not define, and a write with no commit state", () => {
@@ -247,7 +258,7 @@ describe("judging a count", () => {
 
   it("breaks on a reading that is not whole when every count it allows breaks, and otherwise names the gap word that left the claim unjudged", async () => {
     const pattern = "nothing was written";
-    const pending: EventsGap = { gap: "jobs-pending", job_ids: ["3f2a9c4100000000"] };
+    const pending: EventsGap = { gap: "jobs-pending", service: "main", job_ids: ["3f2a9c4100000000"] };
     const [judged] = await evaluateClaims([onWrites("equal", { literal: 0 })], inputsWith(readingSide({ at_least: 1, at_most: null }, pending), pattern));
     expect(judged!.record).toEqual({
       actual_range: { at_least: 1, at_most: null },
@@ -269,7 +280,7 @@ describe("judging a count", () => {
       expected_from: "literal:nothing",
       expected_text: "nothing",
       outcome: "unjudged",
-      reason: "the events of post@4 are not whole (jobs-pending): job 3f2a9c4100000000 was enqueued and has not performed, so the count is at least 0, with no upper bound, and equal 0 is not known",
+      reason: "the events of post@4 are not whole (jobs-pending): job 3f2a9c4100000000 of service main was enqueued and has not performed, so the count is at least 0, with no upper bound, and equal 0 is not known",
     });
     const [unread] = await evaluateClaims(
       [onWrites("equal", { literal: 0 })],

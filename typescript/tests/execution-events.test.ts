@@ -21,11 +21,22 @@ import { JOBS, op, PREFIX, render, SPANS, T, U } from "./helpers/event-lines.js"
 async function sliceOf(dir: string, texts: readonly string[], spans: readonly string[]): Promise<{ readonly slice: unknown; readonly kept: string | null }> {
   const file = path.join(dir, "events.jsonl");
   writeFileSync(file, "");
-  const reader = createEventsReader(file, PREFIX, []);
+  const reader = createEventsReader([{ service: "main", path: file }], PREFIX, []);
   appendFileSync(file, texts.map((text) => `${text}\n`).join(""));
   const stepDir = path.join(dir, "step");
-  const { unowned: _unowned, ...slice } = await reader.slice(stepDir, { traceId: T, stamped: spans.length, stampedBy: { main: spans.length }, lastStampAt: undefined, spans, spansNotKept: 0, processes: "none", processSpans: [] });
-  const kept = path.join(stepDir, "events.jsonl");
+  const read = await reader.slice(stepDir, {
+    traceId: T,
+    stamped: spans.length,
+    stampedBy: { main: spans.length },
+    lastStampAt: undefined,
+    spans: { main: spans },
+    spansNotKept: {},
+    processes: "none",
+    processSpans: [],
+  });
+  const { unowned: _unowned, ...own } = read.services.main!;
+  const slice = { ...read, services: { main: own } };
+  const kept = path.join(stepDir, "events.main.jsonl");
   return { slice, kept: existsSync(kept) ? readFileSync(kept, "utf8") : null };
 }
 
@@ -58,6 +69,10 @@ describe("reading a step's events", () => {
     }));
 });
 
+/** A system of one service, whose file is whole and the one nukadoko
+ * made. */
+const ONE_FILE = { main: { truncated: false, replaced: false } };
+
 describe("createTraceTally", () => {
   const readable = (text: string): ReadableLine | undefined => {
     const line = parseEventLine(text);
@@ -65,13 +80,13 @@ describe("createTraceTally", () => {
   };
 
   function fold(texts: readonly string[], spans: readonly string[]) {
-    const tally = createTraceTally({ spans, spansNotKept: 0, processes: "none", processSpans: [] });
+    const tally = createTraceTally({ spans: { main: spans }, spansNotKept: {}, processes: "none", processSpans: [] });
     for (const text of texts) {
       const line = readable(text);
-      if (line === undefined) tally.damaged();
-      else tally.owned(line);
+      if (line === undefined) tally.damaged("main");
+      else tally.owned(line, "main");
     }
-    return tally.reading({ truncated: false, replaced: false });
+    return tally.reading(ONE_FILE);
   }
 
   it("says the same in any order the lines arrive, since processes append in write order", () =>
@@ -117,49 +132,90 @@ describe("createTraceTally", () => {
       render(["request", 0], T, U, ""),
       render(["damaged"], T, U, ""),
     ];
-    const tally = createTraceTally({ spans: SPANS, spansNotKept: 2, processes: "none", processSpans: [] });
+    const tally = createTraceTally({ spans: { main: SPANS }, spansNotKept: { main: 2 }, processes: "none", processSpans: [] });
     for (const text of lines) {
       const line = readable(text);
-      if (line === undefined) tally.damaged();
-      else tally.owned(line);
+      if (line === undefined) tally.damaged("main");
+      else tally.owned(line, "main");
     }
-    expect(tally.reading({ truncated: true, replaced: true })).toEqual({
+    expect(tally.reading({ main: { truncated: true, replaced: true } })).toEqual({
       lines: 4,
-      kinds: { job: 3, request: 1 },
       unreadable: 1,
       unowned: 0,
-      processRequests: 0,
+      services: { main: { lines: 4, kinds: { job: 3, request: 1 }, unreadable: 1, unowned: 0, processRequests: 0 } },
       whole: false,
       open: [
-        { gap: "request-unreported", requests: 4 },
-        { gap: "jobs-pending", job_ids: [JOBS[0]] },
-        { gap: "unreadable", lines: 1 },
-        { gap: "truncated" },
-        { gap: "file-replaced" },
+        { gap: "request-unreported", service: "main", requests: 4 },
+        { gap: "jobs-pending", service: "main", job_ids: [JOBS[0]] },
+        { gap: "unreadable", service: "main", lines: 1 },
+        { gap: "truncated", service: "main" },
+        { gap: "file-replaced", service: "main" },
       ],
       counts: [],
     });
-    expect(createTraceTally({ spans: [SPANS[0]!], spansNotKept: 0, processes: "none", processSpans: [] }).reading({ truncated: false, replaced: false }).open).toEqual([{ gap: "no-lines" }]);
-    expect(createTraceTally({ spans: [], spansNotKept: 0, processes: "none", processSpans: [] }).reading({ truncated: false, replaced: false })).toEqual({
+    expect(createTraceTally({ spans: { main: [SPANS[0]!] }, spansNotKept: {}, processes: "none", processSpans: [] }).reading(ONE_FILE).open).toEqual([
+      { gap: "no-lines", service: "main" },
+    ]);
+    expect(createTraceTally({ spans: {}, spansNotKept: {}, processes: "none", processSpans: [] }).reading(ONE_FILE)).toEqual({
       lines: 0,
-      kinds: {},
       unreadable: 0,
       unowned: 0,
-      processRequests: 0,
+      services: { main: { lines: 0, kinds: {}, unreadable: 0, unowned: 0, processRequests: 0 } },
       whole: false,
       open: [{ gap: "no-requests" }],
       counts: [],
     });
   });
 
+  it("names the service of each gap one service's lines leave open, and leaves a service whose events it reads none of open under its own name", () => {
+    const tally = createTraceTally({
+      spans: { shop: [SPANS[0]!], billing: [SPANS[1]!] },
+      spansNotKept: {},
+      processes: "none",
+      processSpans: [],
+      unrecorded: ["contracts"],
+    });
+    tally.owned(readable(render(["request", 0], T, U, ""))!, "shop");
+    const reading = tally.reading({ shop: { truncated: false, replaced: false }, billing: { truncated: false, replaced: false } });
+    expect(reading.services).toEqual({
+      shop: { lines: 1, kinds: { request: 1 }, unreadable: 0, unowned: 0, processRequests: 0 },
+      billing: { lines: 0, kinds: {}, unreadable: 0, unowned: 0, processRequests: 0 },
+    });
+    expect(reading.open).toEqual([
+      { gap: "service-unrecorded", service: "contracts" },
+      { gap: "no-lines", service: "billing" },
+    ]);
+    expect(reading.whole).toBe(false);
+  });
+
+  it("counts every service's lines, or only the lines of the one service a count names", () =>
+    hegel.test((tc) => {
+      const writes = (service: string, count: number) => ({ service, count });
+      const shop = writes("shop", tc.draw(gs.integers({ minValue: 0, maxValue: 4 })));
+      const billing = writes("billing", tc.draw(gs.integers({ minValue: 0, maxValue: 4 })));
+      const selection = { kind: "request", method: "GET" } as const;
+      const tally = createTraceTally({
+        spans: {},
+        spansNotKept: {},
+        processes: "ended",
+        processSpans: [],
+        selections: [{ selection }, { selection, service: "shop" }, { selection, service: "billing" }],
+      });
+      for (const { service, count } of [shop, billing]) {
+        for (let line = 0; line < count; line += 1) tally.owned(readable(render(["request", -1], T, U, ""))!, service);
+      }
+      const counts = tally.reading({ shop: { truncated: false, replaced: false }, billing: { truncated: false, replaced: false } }).counts;
+      expect(counts.map((count) => count.yes)).toEqual([shop.count + billing.count, shop.count, billing.count]);
+    }));
+
   it("leaves a step's processes open only while one may still send, and a step that started nothing open for that alone", () =>
     hegel.test((tc) => {
       const processes = tc.draw(gs.sampledFrom(["none", "ended", "unbounded"] as const));
       const spans = SPANS.slice(0, tc.draw(gs.integers({ minValue: 0, maxValue: SPANS.length })));
-      const tally = createTraceTally({ spans, spansNotKept: 0, processes, processSpans: [] });
-      for (const span of spans.keys()) tally.owned(readable(render(["request", span], T, U, ""))!);
+      const tally = createTraceTally({ spans: { main: spans }, spansNotKept: {}, processes, processSpans: [] });
+      for (const span of spans.keys()) tally.owned(readable(render(["request", span], T, U, ""))!, "main");
       const startedNothing = spans.length === 0 && processes === "none";
-      expect(tally.reading({ truncated: false, replaced: false }).open).toEqual([
+      expect(tally.reading(ONE_FILE).open).toEqual([
         ...(startedNothing ? [{ gap: "no-requests" }] : []),
         ...(processes === "unbounded" ? [{ gap: "processes-unbounded" }] : []),
       ]);
@@ -171,12 +227,12 @@ describe("readingGaps", () => {
   const gap: gs.Generator<EventsGap> = gs.sampledFrom<EventsGap>([
     { gap: "no-requests" },
     { gap: "processes-unbounded" },
-    { gap: "no-lines" },
-    { gap: "request-unreported", requests: 1 },
-    { gap: "jobs-pending", job_ids: [JOBS[0]!] },
-    { gap: "unreadable", lines: 2 },
-    { gap: "truncated" },
-    { gap: "file-replaced" },
+    { gap: "no-lines", service: "main" },
+    { gap: "request-unreported", service: "main", requests: 1 },
+    { gap: "jobs-pending", service: "main", job_ids: [JOBS[0]!] },
+    { gap: "unreadable", service: "main", lines: 2 },
+    { gap: "truncated", service: "main" },
+    { gap: "file-replaced", service: "main" },
   ]);
 
   it("adds kind-unreported exactly when the system reported no line of the kind, and lists every gap in GAP_WORDS order", () =>

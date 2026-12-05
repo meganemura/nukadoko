@@ -19,13 +19,16 @@ module Nukadoko
       # : (Hash[Symbol, untyped]) -> Array[Hash[String, untyped]]
       def self?.paths_of: (Hash[Symbol, untyped]) -> Array[Hash[String, untyped]]
 
-      # : (String, String) -> String
-      def self?.flag_key: (String, String) -> String
+      # : (String?, String, String) -> String
+      def self?.flag_key: (String?, String, String) -> String
 
-      # One row per flag and side the head paths' flag entries name, and per
-      # side a read flags list declares, by flag name and then side.
-      # `listed` is each environment whose flags list was read, in the
-      # run's order.
+      # One row per service, flag, and side the head paths' flag entries
+      # name, and per side a read flags list declares, by service, then
+      # flag name, then side. Each service of the system evaluates its own
+      # flags, so a row is one (service, name, side): two services can hold
+      # a flag of the same name and decide it apart. A read flags list is
+      # the primary service's, so the sides it declares are rows of that
+      # service, which `listed` names beside each environment.
       # : (Array[Hash[Symbol, untyped]], Array[Hash[Symbol, untyped]], ?Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def self?.flag_rows: (Array[Hash[Symbol, untyped]], Array[Hash[Symbol, untyped]], ?Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
 

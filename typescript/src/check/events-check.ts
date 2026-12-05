@@ -189,6 +189,21 @@ export function checkProducerOrder(
   return issues;
 }
 
+/** Each service an events key of a bound step names, with the step and
+ * the key, once each. */
+function servicesCounted(bound: readonly BoundStepLine[], vocabulary: Vocabulary): readonly { readonly stepName: string; readonly key: string; readonly service: string }[] {
+  const counted = new Map<string, { readonly stepName: string; readonly key: string; readonly service: string }>();
+  for (const line of bound) {
+    const entry = vocabulary.get(line.stepName);
+    if (entry?.kind !== "typed" || !isClaimStep(entry.step)) continue;
+    for (const [key, count] of Object.entries(entry.step.events)) {
+      if (count.service === undefined) continue;
+      counted.set(`${line.stepName}\u0000${key}`, { stepName: line.stepName, key, service: count.service });
+    }
+  }
+  return [...counted.values()];
+}
+
 /** The bound steps that declare `events`, by name, once each. */
 function eventsStepsOf(
   bound: readonly BoundStepLine[],
@@ -207,10 +222,11 @@ function eventsStepsOf(
   return [...names];
 }
 
-/** `events-inlet-missing` (errors) and `events-unread` (warnings) for
- * the systems a run with `envs` starts, when a bound step declares
- * `events`: a system nukadoko serves whose program names no
- * `{events}`, and a system it does not serve, or a project with no program
+/** `events-inlet-missing` and `events-service-unknown` (errors) and
+ * `events-unread` (warnings) for the systems a run with `envs` starts,
+ * when a bound step declares `events`: a system nukadoko serves whose
+ * program names no `{events}`, one whose program has no service an events
+ * key names, and a system it does not serve, or a project with no program
  * file to start one. Pure. */
 export function findEventsSystemGaps(
   bound: readonly BoundStepLine[],
@@ -232,11 +248,28 @@ export function findEventsSystemGaps(
     });
     return { errors, warnings };
   }
+  const named = servicesCounted(bound, vocabulary);
   for (const system of systemsToStart(program.program, envs)) {
+    const services = system.recipe.services.map((service) => service.name);
+    // A key that names a service the system does not have counts the lines
+    // of nothing, whatever the program writes.
+    for (const entry of named) {
+      if (services.includes(entry.service)) continue;
+      errors.push({
+        code: "events-service-unknown",
+        message:
+          `system ${system.name}: step "${entry.stepName}"'s events.${entry.key}.service is "${entry.service}", which is no service of the program, whose services are ` +
+          `${quoted(services)}, so the count counts no line and each claim on it reads 0`,
+        file: program.fileName,
+        fix: `Name one of the services ${quoted(services)} in events.${entry.key}.service of step "${entry.stepName}", or leave service out to count every service's lines.`,
+      });
+    }
+    // Any served service that names {events} gives the system a file the
+    // counts read, so the inlet is there even when the primary names none.
+    if (system.recipe.services.some((service) => service.reach.kind === "serve" && namesPlaceholder(service, "events"))) continue;
     const primary = primaryService(system.recipe);
     const { reach } = primary;
     if (reach.kind === "serve") {
-      if (namesPlaceholder(primary, "events")) continue;
       errors.push({
         code: "events-inlet-missing",
         message: `system ${system.name}: ${counting}, and the program names no {events}, so the program has no file to write them to: each claim on a count is unjudged (inlet-unnamed)`,

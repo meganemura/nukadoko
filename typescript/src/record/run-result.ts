@@ -86,10 +86,11 @@ export interface RunStep {
    * by service: only a service with such a line. Present only when there
    * is one. */
   readonly program_log_late?: Readonly<Record<string, RunProgramLogLate>>;
-  /** The lines of the program's execution events that carry the step's
+  /** The lines of each service's execution events that carry the step's
    * trace id and arrived after its record was written, found when the
-   * system stopped. Present only when there is one. */
-  readonly events_late?: RunEventsLate;
+   * system stopped, by service: only a service with such a line. Present
+   * only when there is one. */
+  readonly events_late?: Readonly<Record<string, RunEventsLate>>;
   /** What the program's execution events say the step did, counted by
    * what each line did, from every line of its trace: its slice and its
    * late lines alike, found when the system stopped. Absent when the
@@ -170,11 +171,11 @@ export interface RunProgramLogLate {
   readonly truncated?: true;
 }
 
-/** A step's late lines of the program's execution events. */
+/** A step's late lines of one service's execution events. */
 export interface RunEventsLate {
   readonly lines: number;
-  /** `events-late.jsonl` in the step record's directory, or `null` when
-   * it could not be written. */
+  /** `events-late.<service>.jsonl` in the step record's directory, or
+   * `null` when it could not be written. */
   readonly file: string | null;
   /** The lines came to more than 16 MiB, so the file holds the first of
    * them. */
@@ -487,12 +488,18 @@ export interface RunTable {
   readonly proof_runs: number;
 }
 
-/** run.json's `flags`: one row per flag and side that a `flag` line of a
- * head step names (docs/spec.md "Execution events"), the side as the line
- * names it, never as an environment's conditions declare it
+/** run.json's `flags`: one row per service, flag, and side that a `flag`
+ * line of a head step names (docs/spec.md "Execution events"), the side as
+ * the line names it, never as an environment's conditions declare it
  * (src/run/flag-rows.ts). Evidence for a reader's decision, not a
  * verdict. */
 export interface RunFlagRow {
+  /** The service whose events file held the lines: the one that evaluated
+   * the flag. Each service of the system evaluates its own, so a row is
+   * one (service, name, side). Absent on a run.json written before a
+   * system could hold several services, and on a row of a system that
+   * read no service's events. */
+  readonly service?: string;
   readonly name: string;
   readonly side: string;
   /** Each criterion with a head execution whose steps evaluated the flag
@@ -856,7 +863,7 @@ export interface RunSystemEvents {
    * step or hook it belongs to. */
   readonly owned: number;
   /** The owned lines that arrived after their step's record was written:
-   * each step's `events-late.jsonl`. */
+   * each step's `events-late.<service>.jsonl`. */
   readonly late: number;
   /** The readable lines whose trace is none of the system's. */
   readonly unowned: number;

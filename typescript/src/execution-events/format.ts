@@ -134,6 +134,11 @@ export interface FlagEvaluation {
   readonly name: string;
   readonly side: string;
   readonly gate: string | null;
+  /** The service whose events file held the line: the one that evaluated
+   * the flag. A line says nothing about it, so the reader of the file adds
+   * it (src/execution-events/path.ts); absent on a record written before a
+   * system could hold several services. */
+  readonly service?: string;
 }
 
 /** The evaluation a `flag` event reports, or `undefined` for any other
@@ -151,6 +156,11 @@ export interface ServedRequest {
   readonly method: string;
   readonly route: string | null;
   readonly status: number;
+  /** The service whose events file held the line: the one that served the
+   * request. A line says nothing about it, so the reader of the file adds
+   * it (src/execution-events/path.ts); absent on a record written before
+   * a system could hold several services. */
+  readonly service?: string;
 }
 
 /** The request a `request` event reports, or `undefined` for any other

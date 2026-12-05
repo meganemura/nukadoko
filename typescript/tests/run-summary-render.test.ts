@@ -903,8 +903,8 @@ describe("the execution events lines of the summary", () => {
         scenarios: [
           scenario("features/a.feature", 3, "late", "passed", 1, {
             steps: [
-              step("the client gets late", { line: 4, record: "steps/step-1", observed, events_late: { lines: 1, file: "events-late.jsonl" } }),
-              step("the client gets late again", { line: 5, record: "steps/step-2", observed, events_late: { lines: 2, file: null }, program_log_late: { main: { lines: 1, file: "program-log-late.main.txt" } } }),
+              step("the client gets late", { line: 4, record: "steps/step-1", observed, events_late: { main: { lines: 1, file: "events-late.main.jsonl" } } }),
+              step("the client gets late again", { line: 5, record: "steps/step-2", observed, events_late: { main: { lines: 2, file: null } }, program_log_late: { main: { lines: 1, file: "program-log-late.main.txt" } } }),
             ],
           }),
         ],
@@ -912,7 +912,7 @@ describe("the execution events lines of the summary", () => {
     );
     expect(limitsSection(markdown)).toEqual([
       "- **After a step's record was written** (`after-record`, 2): each step below started an action, or has lines of the program's log or events, after its record was written: they are in that step's own files, and not in its record",
-      "  - `features/a.feature:4` the client gets late: 1 line of the program's events after the step ended, in `events-late.jsonl`; record `steps/step-1`",
+      "  - `features/a.feature:4` the client gets late: 1 line of the program's events after the step ended, in `events-late.main.jsonl`; record `steps/step-1`",
       "  - `features/a.feature:5` the client gets late again: 1 line of the program's log after the step ended, in `program-log-late.main.txt`, " +
         "2 lines of the program's events after the step ended, which could not be written; record `steps/step-2`",
     ]);
@@ -931,7 +931,7 @@ describe("the execution events lines of the summary", () => {
       "- **The program's log** (`unrecorded-log`, 1): what of it no step's record holds",
       "  - system default (base): 1 line carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`)",
       "- **The program's execution events** (`unrecorded-events`, 1): what of them no step's record holds",
-      "  - system default (base): 3 lines carrying a step's trace id arrived after that step ended (`events-late.jsonl`); the whole file is in `systems/default/events.jsonl`",
+      "  - system default (base): 3 lines carrying a step's trace id arrived after that step ended (`events-late.main.jsonl`); the whole file is in `systems/default/events.jsonl`",
     ]);
   });
 });

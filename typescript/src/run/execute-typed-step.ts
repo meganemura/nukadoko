@@ -526,8 +526,9 @@ async function runClaimStep(input: RunValidatedStepInput, step: ClaimStep): Prom
       },
       `events.${key}.count`,
     );
-    const label = `events:${source.of} count ${describeSelection("selection" in resolved ? resolved.selection : entry.count)}`;
-    return { key, source, resolved, label };
+    const where = entry.service === undefined ? "" : ` in service ${entry.service}`;
+    const label = `events:${source.of} count ${describeSelection("selection" in resolved ? resolved.selection : entry.count)}${where}`;
+    return { key, source, resolved, label, ...(entry.service === undefined ? {} : { service: entry.service }) };
   });
   let eventsSides: ReadonlyMap<string, EventsCountSide> = new Map(
     eventsPlans.map((plan) => [plan.key, { label: plan.label, unjudged: "the step ended before it read the execution events" }] as const),
@@ -750,7 +751,9 @@ async function runClaimStep(input: RunValidatedStepInput, step: ClaimStep): Prom
   if (eventsPlans.length > 0) {
     const wait = step.timeout ?? Math.min(EVENTS_WAIT_MS, config.stepTimeout ?? EVENTS_WAIT_MS);
     const requests: EventsRequest[] = eventsPlans.flatMap((plan) =>
-      "selection" in plan.resolved && "producer" in plan.source ? [{ key: plan.key, producer: plan.source.producer, selection: plan.resolved.selection }] : [],
+      "selection" in plan.resolved && "producer" in plan.source
+        ? [{ key: plan.key, producer: plan.source.producer, selection: plan.resolved.selection, ...("service" in plan ? { service: plan.service } : {}) }]
+        : [],
     );
     let read: Readonly<Record<string, EventsReadRecord>> = {};
     let failure = "nukadoko read no execution events for this key";

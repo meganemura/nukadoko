@@ -92,6 +92,7 @@ describe("run.json's flags", () => {
     const pass = (environment: string, gates: readonly (string | null)[]) => ({ environment, role: "required", outcome: "pass", gates });
     expect(run.flags).toEqual([
       {
+        service: "main",
         name: "quick_reorder",
         side: "off",
         criteria: [
@@ -109,6 +110,7 @@ describe("run.json's flags", () => {
         counts: { held: 2, proven: 0, failed: 1, unproven: 0, moved: 0, controls: 2 },
       },
       {
+        service: "main",
         name: "quick_reorder",
         side: "on",
         criteria: [
@@ -125,13 +127,18 @@ describe("run.json's flags", () => {
     ]);
 
     // The receipt's flag line is in no step's record, only in its late file.
-    const receiptSteps = (run.scenarios as { line: number; steps: { text: string; observed: { events: { kinds: Record<string, number> } }; events_late?: { lines: number; file: string } }[] }[])
+    const receiptSteps = (
+      run.scenarios as {
+        line: number;
+        steps: { text: string; observed: { events: { services: Record<string, { kinds: Record<string, number> }> } }; events_late?: Record<string, { lines: number; file: string }> }[];
+      }[]
+    )
       .filter((scenario) => scenario.line === 17)
       .map((scenario) => scenario.steps[0]!);
     expect(receiptSteps).toHaveLength(2);
     for (const step of receiptSteps) {
-      expect(step.observed.events.kinds).not.toHaveProperty("flag");
-      expect(step.events_late?.file).toBe("events-late.jsonl");
+      expect(step.observed.events.services.main!.kinds).not.toHaveProperty("flag");
+      expect(step.events_late?.main!.file).toBe("events-late.main.jsonl");
     }
 
     // The summary gives each row one line: its counts, and the gates.
@@ -176,15 +183,31 @@ describe("run.json's flags", () => {
       writeProgram(rootDir, withLists());
       expect(await runCli(["run", "--env", "reorder-off", ONE_SIDE_FILE], { rootDir, stdout: createCaptureSink(), stderr: createCaptureSink() })).toBe(0);
 
-      const declared = (name: string, side: string) => ({ name, side, criteria: [], counts: { held: 0, proven: 0, failed: 0, unproven: 0, moved: 0, controls: 0 }, listed_in: ["reorder-off"] });
+      const declared = (name: string, side: string) => ({
+        service: "main",
+        name,
+        side,
+        criteria: [],
+        counts: { held: 0, proven: 0, failed: 0, unproven: 0, moved: 0, controls: 0 },
+        listed_in: ["reorder-off"],
+      });
       const held = (line: number, name: string, gates: readonly (string | null)[]) => [
         { feature: ONE_SIDE_FILE, line, name, verdict: "held", cells: [{ environment: "reorder-off", role: "required", outcome: "pass", gates }] },
       ];
       const one = { held: 1, proven: 0, failed: 0, unproven: 0, moved: 0, controls: 0 };
       expect(latestRunJson(rootDir).flags).toEqual([
         // The lines named a flag the list does not declare.
-        { name: "greeting_style", side: "formal", criteria: held(6, "a page evaluates a flag no list declares", ["manual"]), counts: one, listed_in: [], only_side_evaluated: true },
         {
+          service: "main",
+          name: "greeting_style",
+          side: "formal",
+          criteria: held(6, "a page evaluates a flag no list declares", ["manual"]),
+          counts: one,
+          listed_in: [],
+          only_side_evaluated: true,
+        },
+        {
+          service: "main",
           name: "quick_reorder",
           side: "off",
           criteria: held(3, "a customer the switch was not turned on for opens an order", ["boolean"]),

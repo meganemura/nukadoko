@@ -71,9 +71,11 @@ function whyEventsUnread(input: ExpectsCheckInput): string | undefined {
   if (input.program === null) return `${input.programFile} has no program, so no system starts`;
   const reasons: string[] = [];
   for (const system of systemsToStart(input.program.program, input.envs)) {
+    // Any served service that names {events} reports the errors a tag
+    // accepts, so the primary naming none is not the question.
+    if (system.recipe.services.some((service) => service.reach.kind === "serve" && namesPlaceholder(service, "events"))) return undefined;
     const primary = primaryService(system.recipe);
     const { reach } = primary;
-    if (reach.kind === "serve" && namesPlaceholder(primary, "events")) return undefined;
     reasons.push(
       `system ${system.name}: ${
         reach.kind === "serve" ? "the program names no {events}" : reach.kind === "url" ? "the program runs at a url, which nukadoko does not start" : "it has neither serve nor url"

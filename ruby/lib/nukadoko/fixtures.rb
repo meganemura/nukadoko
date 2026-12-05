@@ -86,6 +86,10 @@ module Nukadoko
           started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           entry = { method: verb.upcase, url: uri.to_s, **(path.to_s == uri.to_s ? {} : { declared_url: path.to_s }) }
           stamp = traceparent ? { traceparent: traceparent, traceparent_sent_to: [Trace.origin(uri)] } : {}
+          # The service of the system whose origin answers, stamped or not;
+          # a request to no service's origin names none.
+          reached = Trace.current&.service_at(uri)
+          stamp = stamp.merge(service: reached) if reached
           begin
             res = HttpRecording.unrecorded { Net::HTTP.start(uri.host.to_s, uri.port, use_ssl: uri.scheme == "https") { _1.request(req) } }
           rescue StandardError => e
@@ -321,9 +325,13 @@ module Nukadoko
           end
           started = page_started.delete(request)
           traceparent = page_stamps[[request.method, request.url]]&.shift
+          # Each hop of a redirect is a request and a line of its own, so
+          # the service that answered this one is the one at its URL.
+          reached = Trace.current&.service_at(request.url)
           log << { method: request.method, url: request.url, status: response.status, duration_ms: started ? Request.since(started) : 0, via: "page",
                    **(as ? { as: as } : {}),
-                   **(traceparent ? { traceparent: traceparent, traceparent_sent_to: [Trace.origin(URI(request.url))] } : {}) }
+                   **(traceparent ? { traceparent: traceparent, traceparent_sent_to: [Trace.origin(URI(request.url))] } : {}),
+                   **(reached ? { service: reached } : {}) }
         end
       end
 

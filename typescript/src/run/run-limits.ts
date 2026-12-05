@@ -2,6 +2,7 @@ import { RED_VERDICTS, type RunFields, type RunLimit, type RunLimitKind, type Ru
 import { codeSpan, countOf } from "./summary-markdown.js";
 import { cellText as cellWord, leftOutText } from "./verdict-table.js";
 import { programLogLateFileName } from "../context/program-log-slice.js";
+import { eventsLateFileName } from "../context/events-file.js";
 
 // Responsibility: what one run does not show (docs/spec.md "Records"),
 // gathered from the fields run.json already holds into one list: a
@@ -265,7 +266,7 @@ function lateItems(step: RunStep): string[] {
   const named = Object.keys(step.observed?.program_log?.services ?? {}).length > 1;
   const lates: [RunProgramLogLate | RunEventsLate | undefined, string][] = [
     ...Object.entries(step.program_log_late ?? {}).map(([service, late]): [RunProgramLogLate, string] => [late, named ? `service ${service}'s log` : "the program's log"]),
-    [step.events_late, "the program's events"],
+    ...Object.entries(step.events_late ?? {}).map(([service, late]): [RunEventsLate, string] => [late, named ? `service ${service}'s events` : "the program's events"]),
   ];
   for (const [late, what] of lates) {
     if (late === undefined) continue;
@@ -321,7 +322,7 @@ function serviceLimits(system: RunSystem, service: RunService): RunLimit[] {
     } else {
       const undefinedKinds = Object.entries(events.undefined_kinds);
       const facts = [
-        ...(events.late > 0 && tree !== "head" ? [`${countOf(events.late, "line", "lines")} carrying a step's trace id arrived after that step ended (${codeSpan("events-late.jsonl")})`] : []),
+        ...(events.late > 0 && tree !== "head" ? [`${countOf(events.late, "line", "lines")} carrying a step's trace id arrived after that step ended (${codeSpan(eventsLateFileName(service.name))})`] : []),
         ...(events.unreadable > 0 ? [`${countOf(events.unreadable, "line is", "lines are")} not one readable line of the format`] : []),
         ...(undefinedKinds.length > 0
           ? [
