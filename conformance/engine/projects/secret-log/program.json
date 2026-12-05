@@ -3,6 +3,7 @@
   "prepare": [["sh", "-c", "echo seeded the admin with {token}"]],
   "environments": {
     "default": { "envFiles": ["local.env"] },
-    "broken": { "prepare": [["sh", "-c", "echo seeding with {token}; exit 1"]] }
+    "broken": { "prepare": [["sh", "-c", "echo seeding with {token}; exit 1"]] },
+    "remote": { "url": "http://localhost:9/sekrit123", "envFiles": ["local.env"] }
   }
 }

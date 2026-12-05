@@ -66,6 +66,16 @@ Feature: env files fill the env fixture, and what a secret source holds is redac
       "prepare command sh -c 'echo seeding with {{secret.WORLD_TOKEN}}; exit 1' exited with code 1"
       """
 
+  Scenario: a world at a url that holds a secret records the url with the secret redacted
+    Given the project "secret-log"
+    When nuka runs "run features/world.feature --env remote --json"
+    Then it exits with 0
+    And no file under ".nukadoko" holds "sekrit123"
+    And the run.json at "worlds[0].url" is
+      """
+      "http://localhost:9/{{secret.API_KEY}}"
+      """
+
   Scenario: what setup prints reaches stderr and the program's log with the world's token redacted
     Given the project "secret-setup"
     When nuka runs "run"
