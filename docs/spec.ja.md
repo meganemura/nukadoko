@@ -525,6 +525,11 @@ fixture の名前:
   プログラムが書いていない名前は `UnknownServiceError` を投げ、プログラムが書いているサービスを名指します。
   `undefined` として読まれ、host の無い request で後から失敗することはありません。
   値は world のどの scenario でも同じです。
+- `setupResult`: world の `setup` が返したもの(「テスト対象のプログラム」の「Steps reach(step が届く範囲)」を参照)で、テストのテナントやアカウント、その world が用意したものを読む step のためのものです。
+  `setupResult.tenant` のように使います。
+  world ごとに 1 つの値で、その world のどの scenario でも同じであり、JSON の値です。
+  `--concurrency` の worker も world が作ったものを読めます。
+  プログラムが `setup` を書いていない world、または `setup` が何も返さなかった world でこれを読むと `SetupResultMissingError` を投げ、`nuka check` は何も実行する前に `setup-result-missing` を報告します。
 - `resultOf(stepModule)`: 現在の scenario で、その step が直近に成功した実行のバリデーション済み result を返します。
   `nuka do` の下、またはその step がまだ成功していない場合は `undefined` を返します。
   これは scenario 経路のデータチャネルです。
@@ -2758,11 +2763,12 @@ run の前の検査は、どの build よりも先に head の step ファイル
 | `url` | nukadoko が起動しないプログラムの `http:` か `https:` の URL、またはそれを返す world の関数(下記) |
 | `env` | world のプロセスと step のプロセスが受け取る変数。プレースホルダーを使える(下記) |
 | `lists` | `{ routes, flags }`。プログラムが持つ箇所の種類ごとに 1 つのコマンドで、それぞれ箇所ごとに 1 つの JSON オブジェクトを出力する。nukadoko が起動し、イベントのファイルを持つ world で読む(「一覧」を参照) |
-| `setup` | `(world) => unknown`。`serve` が答えたあと、最初の scenario の前に world ごとに 1 回実行し、データを用意したりフラグを切り替えたりする。`world` は `{ name, root, dir, signal, url, port, env }`(専用の持ち時間を与えるには `{ run, timeout_ms }`、下記) |
+| `setup` | `(world) => unknown`。`serve` が答えたあと、最初の scenario の前に world ごとに 1 回実行し、その world のテストのテナントを作ったり、データを用意したり、フラグを切り替えたりする。`world` は `{ name, root, dir, signal, url, port, env, services, conditions }` で、返したものは `setupResult` fixture としてすべての step に届く(「Steps reach(step が届く範囲)」を参照)。専用の持ち時間を与えるには `{ run, timeout_ms }`(下記) |
 | `environments` | 上のどのフィールドも上書きする名前付きの設定。加えて `policy`、`envFiles`、`version`、`conditions`(下記) |
 | `defaultEnvironments` | `--env` の無い run が起動する environment をこの順に並べたもの。`environments` の名前か `default`(下記) |
 | `services` | プログラムのサービスを名前で並べたもの。それぞれが自分の `build`、`prepare`、`serve` か `url`、`env`、`lists` と、`root`、`external` を持つ(「サービス」を参照) |
 | `primary` | step が届くサービス。`services` が 2 つ以上を名指すときは必須(「サービス」を参照) |
+| `stepsReach` | `"url"` か `"any"`。既定は `"any"`。scenario と一緒に走るコードがプログラムのどこまでに届いてよいか(「Steps reach(step が届く範囲)」を参照) |
 
 `serve` と `url` はプログラムに届く 2 つの方法なので、両方を書くと拒否されます。
 どちらも無いプログラムも有効です。
@@ -3363,6 +3369,126 @@ nukadoko は自分が動かしていないプログラムのログを読めな�
 `{events}` は名前を挙げて拒否され、各 step の `observed.events` は `null` です(「実行イベント」を参照)。
 `env` はそれでも step に届き、`{token}` もそれでも作られます。
 サーバがほかの誰かに必要なデータを持つなら、そうした environment には read-only の `policy` を付けます。
+
+### Steps reach(step が届く範囲)
+
+nukadoko が起動する world では、プログラム自身のコマンドラインが手元にあるので、step は `bin/rails runner` や `bundle exec rake` でデータを用意できます。
+URL だけの world にはそれがありません。
+scenario を走らせるマシンの上には、プログラムは何もないからです。
+前者に向けて書いたスイートは後者では動かず、その間違いは step ごとに 1 つずつ、昨日は通っていた scenario の中に現れます。
+
+`stepsReach` は、その world がどちらなのかを言います。
+既定の `"any"` は、どのヘルパーもそのままにします。
+`"url"` は、サービスの URL が唯一の入口だと言います。
+scenario と一緒に走るコードは、`baseURL` と `services.<name>.url` を通してプログラムに届き、それ以外では届きません。
+
+```ruby
+stepsReach: "url",
+environments: {
+  scratch: { serve: { command: "bin/rails server -p {port}" }, stepsReach: "any" },
+  staging: { url: "https://staging.acme.example" }
+}
+```
+
+```ts
+stepsReach: "url",
+environments: {
+  scratch: { serve: { command: "bin/rails server -p {port}" }, stepsReach: "any" },
+  staging: { url: "https://staging.acme.example" },
+},
+```
+
+トップレベルの値はすべての world に効き、environment 自身の値がそれを置き換えます。
+プロジェクトは `"url"` を 1 回だけ書いて、チームが自分で起動する world にはコマンドラインを残せます。
+
+`"url"` を宣言した world では、`runCommand`(gem では `Nukadoko.run_command`)はプロセスを起動せず、代わりに `CommandRefusedError` を投げます。
+step の中、プロジェクトの fixture の中、hook の中、world 自身の `setup` の中、どこで呼んでも同じです。
+拒否は、どのヘルパーか、どこで呼ばれたか、どの environment がその規則を宣言したか、代わりに送る request を名指します。
+何も起動されず、step record は起動しようとしたコマンドを `refused: "steps-reach-url"` 付きで、終了コードなしで保ちます。
+走らなかったプロセスの計測は嘘になるからです。
+そうした実行のセルは、実行がどうなったかに関わらず `broke` です。
+拒否を捕まえて先に進む step は何も証明しないからです。
+そして run は、scenario と environment の組ごとに 1 回 `command-refused` を報告し、拒否されたその箇所をすべて名指します。
+
+`nuka check` は、同じ間違いに何も実行する前に届きます。
+run が起動する world が `"url"` を宣言しているときに、body、またはプロジェクトの fixture の body が `runCommand` を呼ぶ step は `steps-reach-command` の注記になります。
+そのテキストが言うのは、その呼び出しが書かれていることだけで、scenario がそこに届くことは言いません。
+world で分岐する body が、壊れていると報告されることはありません。
+そうした呼び出しを出荷してはならないジョブは `nuka check --fail-on steps-reach-command` を実行します。
+
+拒否されるのは、プロセスを起動するヘルパーだけです。
+Playwright が起動するブラウザは step が URL に届く方法そのものであり、`measureMcp` は step が既に組んだ transport を包むので、どちらも拒否されません。
+自分の言語のライブラリでプロセスを起動する step は、意図して見えないところにあります。
+nukadoko はそれを見ていないので、拒否も記録もできず、そうした step は既に `observed.unmeasured` として報告されています。
+
+step がコマンドラインからできなくなったことは、プログラムが自分のインタフェースを通して、自分の URL で step のために行います。
+テナントを作り、そのデータを用意し、そのフラグを切り替えるテスト API で、test と staging のビルドだけに載せ、ほかのどこにも載せません([web-app.ja.md](web-app.ja.md#テスト-api) の「テスト API」を参照)。
+run がそれを使うのは world の `setup` です。
+`setup` は最初の scenario の前に 1 回実行され、返したものは `setupResult` fixture としてすべての step に届きます(「Context API」を参照)。
+こうして 1 つの world が 1 つのテナントになるので、1 つの共有環境に対する 2 つの run が互いのデータを読むことはありません。
+
+```ruby
+setup: ->(world) {
+  answer = Net::HTTP.post(URI("#{world.url}/test/tenants"),
+                          JSON.generate({ flags: world.conditions }),
+                          "content-type" => "application/json")
+  { tenant: JSON.parse(answer.body)["tenant"] }
+},
+```
+
+```ts
+setup: async ({ url, conditions }) => {
+  const created = await fetch(`${url}/test/tenants`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ flags: conditions }),
+  });
+  return { tenant: ((await created.json()) as { tenant: string }).tenant };
+},
+```
+
+`world.conditions` は environment が `conditions` に宣言したものです(「Environment」を参照)。
+scenario の `@with:` と `@without:` の tag が読むフラグは、`setup` がこの world 自身のテナントのために切り替えたフラグです。
+
+`setup` はこれまでどおり何も返さなくてよく、返す値は JSON の値でなければなりません。
+その値は `--concurrency` の worker へ、そして `run.json` へ、JSON として渡るからです。
+JSON ではない値、たとえば `Date` やクラスのインスタンスは、渡せない部分のパスを名指して(`setup returned a value that is not JSON at .customer.created`)、world を `program-start-failed` で失敗させます。
+gem では symbol のキーを持つ hash も受け取り、`setup_result` はそれを文字列のキーで読み返します。
+プロジェクトがエンジンに渡すほかのすべての値と同じです。
+npm のパッケージでは、その形はプロジェクト自身が 1 か所で宣言するので、それを読むすべての step が同じ形に対して check されます。
+
+<!-- engine: typescript -->
+```ts
+declare module "nukadoko" {
+  interface SetupResult {
+    tenant: string;
+  }
+}
+```
+
+world が何に対して走ったかは、`run.json` の world の隣に `worlds[].setup_result` としてあり、記録されるほかのすべての値と同じように redact されます。
+共有環境で失敗した run が何を見ていたかを言える、唯一の事実です。
+
+そうした world の 2 つ目のサービスに届く step も、そのサービスの URL で届きます。
+`services.<name>.url` は request の base です。
+ページには `pageAs` 自身の `options` がそれを運びます。
+Playwright は context を作るときにその `baseURL` を決めるからです。
+
+```ruby
+def run(page_as:, services:)
+  page = page_as.("accountant", { baseURL: services[:billing].url })
+  page.goto("/invoices")
+  { invoices: page.locator("#invoices li").all_text_contents }
+end
+```
+
+```ts
+async run({ pageAs, services }) {
+  const page = await pageAs("accountant", { baseURL: services.billing.url });
+  await page.goto("/invoices");
+  return { invoices: await page.locator("#invoices li").allTextContents() };
+}
+```
 
 ### trace context とプログラムのログ
 

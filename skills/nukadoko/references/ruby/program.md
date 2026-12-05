@@ -10,7 +10,8 @@ every field `../program.md` names, and refuses any key it does not know. A comma
 goes through a shell unless it names one (`["sh", "-c", "..."]`).
 `setup`, a `url` that is not a fixed URL, and an environment's `version`
 are lambdas; `setup` and a `url` lambda receive the world (`name`,
-`root`, `dir`, `tree`, and, for `setup`, `url`, `port`, and `env`).
+`root`, `dir`, `tree`, and, for `setup`, `url`, `port`, `env`,
+`services`, and `conditions`).
 
 ```ruby
 Nukadoko.config(
@@ -63,6 +64,37 @@ by name; a name the program does not write raises
 ```ruby
 def run(request:, services:)
   { name: request.get("#{services[:billing].url}/whoami").json["name"] }
+end
+```
+
+## Steps reach
+
+`stepsReach: "url"` makes a service URL the only way into the program, so
+`Nukadoko.run_command` raises `Nukadoko::CommandRefused` there instead of
+starting a process. The program's own test API, called by `setup`, is what
+seeds the world then, and a step names `setup_result:` to read what
+`setup` returned, with string keys:
+
+```ruby
+Nukadoko.config(program: lambda {
+  {
+    stepsReach: "url",
+    serve: { command: "bin/rails server -p {port}", ready: "/up" },
+    setup: ->(world) {
+      answer = Net::HTTP.post(URI("#{world.url}/test/tenants"),
+                              JSON.generate({ flags: world.conditions }),
+                              "content-type" => "application/json")
+      { tenant: JSON.parse(answer.body)["tenant"] }
+    },
+    environments: { scratch: { stepsReach: "any" }, staging: { url: "https://staging.acme.example" } }
+  }
+})
+```
+
+```ruby
+def run(request:, setup_result:)
+  answer = request.get("/todos", headers: { "x-tenant" => setup_result["tenant"] })
+  { titles: answer.json.map { _1["title"] } }
 end
 ```
 

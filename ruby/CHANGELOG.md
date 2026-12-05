@@ -54,9 +54,59 @@ Each release's notes come from the section below whose heading starts with `## [
   on a port of its own. run.json names the commit the checkout had and
   whether it held an uncommitted change, and the run summary names each
   checkout on a line of its own. A dirty checkout fails nothing.
+- One set of scenarios and steps runs against services nukadoko starts and
+  against services that are only URLs, such as a shared staging
+  environment. `stepsReach`, on the program or on one environment, says how
+  far the code that runs with the scenarios may reach into it: `"any"`, the
+  default, leaves every helper as it is, and `"url"` says a service URL is
+  the only way in. In a world that declares `"url"`,
+  `Nukadoko.run_command` starts no process and raises
+  `Nukadoko::CommandRefused` wherever it is called, in a step, a project
+  fixture, a hook, or the world's own `setup`, naming the helper, where it
+  was called, the environment that declared the rule, and the request to
+  send instead. The step record keeps the command it would have started
+  with `refused: "steps-reach-url"` and no exit code, that execution's cell
+  is `broke` whatever the step came to, and the run reports
+  `command-refused` once per scenario and environment. `nuka check` reports
+  a step or project fixture whose body calls `Nukadoko.run_command` while a
+  world the run starts declares `"url"` as a `steps-reach-command` note,
+  which `nuka check --fail-on steps-reach-command` makes fail a job. The
+  same as the TypeScript engine, and a conformance scenario holds both
+  engines to it.
+- A world's `setup` makes the world's own test tenant through the program's
+  test API, and every step reads what it returns as the `setup_result`
+  fixture (`setupResult` in a step that names it that way): one value per
+  world, the same in every scenario of it, inherited by a `--concurrency`
+  worker, and in run.json as `worlds[].setup_result`, redacted like every
+  other recorded value. The world `setup` receives gains `services` and
+  `conditions`, so it reaches another service at its URL and switches the
+  environment's declared flags for the tenant it is making. A hash with
+  symbol keys is accepted, and `setup_result` reads it back with string
+  keys, as every value a project hands the engine. Reading `setup_result`
+  in a world whose program declares no `setup`, or whose `setup` returns
+  nothing, raises `Nukadoko::SetupResultMissing`, and `nuka check` reports
+  `setup-result-missing` before anything runs.
 
 ### Changed
 
+- Breaking: what a world's `setup` returns has to be a JSON value, because
+  a `--concurrency` worker and run.json read it as JSON. A value that is
+  not, such as a `Time` or an object of a class of the project's own, fails
+  the world with `program-start-failed`, naming the path of the part that
+  cannot cross (`setup returned a value that is not JSON at
+  .customer.created`). A `setup` that only prepares data returns nothing,
+  as before: the gem no longer ignores what it returns.
+- Breaking: the `env` fixture leaves out the variable whose value names the
+  world's execution events file, as the `services` fixture's `env` already
+  did and as the TypeScript engine's `env` does. Only the program may write
+  that file, so a step that spread `env` into a process it started handed
+  it the path. A step that read that variable from `env` reads
+  `observed.events` instead.
+- Breaking: `exit_code` and `duration_ms` of a step record's
+  `observed.processes[]` entry are optional. The entry of a command a
+  world's `stepsReach: "url"` refused holds `refused: "steps-reach-url"`
+  and neither of them, because a measurement of a process that never ran
+  would be a lie.
 - Breaking: run.json's world entry holds its services, the same as the
   TypeScript engine's. `worlds[]` keeps `name`, `tree`, `url`, and
   `error`, gains `primary`, and keeps the `setup_ms` and `stop_ms`

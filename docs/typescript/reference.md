@@ -150,7 +150,8 @@ export default defineConfig({
 
 The first argument of `run` and `observe` is destructured, and the names
 it takes are the fixtures the step needs: `page`, `context`, `pageAs`,
-`request`, `env`, `requireEnv`, `baseURL`, `services`, `scratch`, `section`,
+`request`, `env`, `requireEnv`, `baseURL`, `services`, `setupResult`,
+`scratch`, `section`,
 `poll`, `evidence`, `resultOf`, and `call`. `nuka check` reads the pattern without
 calling the body ("Context API" in [the spec](../spec.md#context-api)).
 `scratch.dir()` returns a fresh directory, removed when the scenario ends.

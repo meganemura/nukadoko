@@ -527,6 +527,95 @@ shop が `traceparent` ごと billing へ渡したリクエストは、billing �
 `nuka run --base` はそれを head の world と base の world のために 1 回だけ build し、run のサマリーはそれが持っていたコミットを名指します。
 [spec](spec.ja.md#サービス) の「サービス」に、すべての規則があります。
 
+## テスト API
+
+nukadoko が起動する world ではプログラムのコマンドラインが手元にあるので、step は `bin/rails runner` でデータを用意できます。
+配備された environment ではそれができません。
+scenario を走らせるマシンの上には、プログラムは何もないからです。
+1 つのスイートが両方で動く必要があるので、`stepsReach: "url"` を宣言して、step はプログラムの URL だけに届くようにします:
+
+```ruby
+# nukadoko.config.rb
+Nukadoko.config(program: lambda {
+  {
+    stepsReach: "url",
+    serve: { command: "bin/rails server -p {port}", ready: "/up" },
+    env: { RAILS_ENV: "test" },
+    setup: ->(world) {
+      answer = Net::HTTP.post(URI("#{world.url}/test/tenants"),
+                              JSON.generate({ flags: world.conditions }),
+                              "content-type" => "application/json")
+      { tenant: JSON.parse(answer.body)["tenant"] }
+    },
+    environments: {
+      local: {},
+      staging: { url: "https://staging.acme.example" }
+    },
+    defaultEnvironments: ["local"]
+  }
+})
+```
+
+```ts
+// nukadoko.config.ts
+import { defineConfig } from "nukadoko";
+
+export default defineConfig({
+  program: () => ({
+    stepsReach: "url",
+    serve: { command: "bin/rails server -p {port}", ready: "/up" },
+    env: { RAILS_ENV: "test" },
+    setup: async ({ url, conditions }) => {
+      const answer = await fetch(`${url}/test/tenants`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ flags: conditions }),
+      });
+      return { tenant: ((await answer.json()) as { tenant: string }).tenant };
+    },
+    environments: {
+      local: {},
+      staging: { url: "https://staging.acme.example" },
+    },
+    defaultEnvironments: ["local"],
+  }),
+});
+```
+
+`setup` は world ごとに 1 回、`ready` が答えたあと、最初の scenario の前に実行され、返したものは `setupResult` fixture としてすべての step に届きます。
+こうして 1 つの world が 1 つのテストのテナントになるので、同じ staging の environment に対する 2 つの run が互いのデータを読むことはありません。
+
+コマンドラインがしていたことは、プログラムが受け持ちます。
+テナントを作り、そのデータを用意し、そのフラグを切り替える小さな API を、test と staging のビルドだけに載せ、ほかのどこにも載せません。
+
+<!-- engine: neither -->
+```ruby
+# config/routes.rb
+post "/test/tenants" => "test_tenants#create" if Rails.configuration.x.test_api
+```
+
+step はテナントを `setupResult` から読み、リクエストごとに送るので、プログラムはそのテナントだけについて答えます:
+
+```ruby
+def run(request:, setup_result:)
+  answer = request.get("/todos", headers: { "x-tenant" => setup_result["tenant"] })
+  { titles: answer.json.map { _1["title"] } }
+end
+```
+
+```ts
+async run({ request, setupResult }) {
+  const answer = await request.get("/todos", { headers: { "x-tenant": setupResult.tenant } });
+  return { titles: ((await answer.json()) as { title: string }[]).map((todo) => todo.title) };
+}
+```
+
+`"url"` を宣言した world では、`runCommand`(gem では `Nukadoko.run_command`)はどこで呼んでも何も起動せず、代わりに例外を投げます。
+`nuka check` は、body がそれを呼ぶ step を、何も実行する前に `steps-reach-command` の注記として報告します。
+`nuka check --fail-on steps-reach-command` は、その注記でジョブを失敗させます。
+チームが自分のマシンで起動する world のために、environment が `stepsReach: "any"` で扉をもう一度開けられます。
+[spec](spec.ja.md#steps-reachstep-が届く範囲) の「Steps reach(step が届く範囲)」に、すべての規則があります。
+
 ## 次に読むもの
 
 - [CI で nukadoko を実行する](ci.ja.md): すべての pull request で scenario をどう走らせるか。

@@ -548,6 +548,103 @@ for a clone beside it, is a checkout: `nuka run --base` builds it once
 for head's world and the base's, and the run summary names the commit it
 had. "Services" in [the spec](spec.md#services) has every rule.
 
+## A test API
+
+A world nukadoko starts has the program's command line at hand, so a
+step can seed data with `bin/rails runner`. A deployed environment does
+not: nothing of the program is on the machine the scenarios run on. One
+suite has to work in both, so declare `stepsReach: "url"` and let the
+steps reach the program only at its URL:
+
+```ruby
+# nukadoko.config.rb
+Nukadoko.config(program: lambda {
+  {
+    stepsReach: "url",
+    serve: { command: "bin/rails server -p {port}", ready: "/up" },
+    env: { RAILS_ENV: "test" },
+    setup: ->(world) {
+      answer = Net::HTTP.post(URI("#{world.url}/test/tenants"),
+                              JSON.generate({ flags: world.conditions }),
+                              "content-type" => "application/json")
+      { tenant: JSON.parse(answer.body)["tenant"] }
+    },
+    environments: {
+      local: {},
+      staging: { url: "https://staging.acme.example" }
+    },
+    defaultEnvironments: ["local"]
+  }
+})
+```
+
+```ts
+// nukadoko.config.ts
+import { defineConfig } from "nukadoko";
+
+export default defineConfig({
+  program: () => ({
+    stepsReach: "url",
+    serve: { command: "bin/rails server -p {port}", ready: "/up" },
+    env: { RAILS_ENV: "test" },
+    setup: async ({ url, conditions }) => {
+      const answer = await fetch(`${url}/test/tenants`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ flags: conditions }),
+      });
+      return { tenant: ((await answer.json()) as { tenant: string }).tenant };
+    },
+    environments: {
+      local: {},
+      staging: { url: "https://staging.acme.example" },
+    },
+    defaultEnvironments: ["local"],
+  }),
+});
+```
+
+`setup` runs once for each world, after `ready` answers and before the
+first scenario, and what it returns reaches every step as the
+`setupResult` fixture. One world is then one test tenant, so two runs
+against the same staging environment do not read each other's data.
+
+The program provides what the command line used to: a small API that
+creates a tenant, seeds its data, and switches its flags, mounted in the
+test and staging builds and nowhere else.
+
+<!-- engine: neither -->
+```ruby
+# config/routes.rb
+post "/test/tenants" => "test_tenants#create" if Rails.configuration.x.test_api
+```
+
+A step reads the tenant from `setupResult` and sends it with each
+request, so the program answers for that tenant alone:
+
+```ruby
+def run(request:, setup_result:)
+  answer = request.get("/todos", headers: { "x-tenant" => setup_result["tenant"] })
+  { titles: answer.json.map { _1["title"] } }
+end
+```
+
+```ts
+async run({ request, setupResult }) {
+  const answer = await request.get("/todos", { headers: { "x-tenant": setupResult.tenant } });
+  return { titles: ((await answer.json()) as { title: string }[]).map((todo) => todo.title) };
+}
+```
+
+In a world that declares `"url"`, `runCommand`
+(`Nukadoko.run_command` in the gem) starts nothing and throws instead,
+wherever it is called, and `nuka check` reports a step whose body calls
+it as a `steps-reach-command` note before anything runs:
+`nuka check --fail-on steps-reach-command` makes that note fail a job.
+An environment of its own may open the door again with
+`stepsReach: "any"`, for the world a team starts on its own machine.
+"Steps reach" in [the spec](spec.md#steps-reach) has every rule.
+
 ## Where to go next
 
 - [CI](ci.md): how to run the scenarios on every pull request, a browser

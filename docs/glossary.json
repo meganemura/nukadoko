@@ -1081,6 +1081,16 @@
       "en": ["external service", "external: true"],
       "ja": "外部のサービス",
       "note": "`external: true` を書いたサービス。nukadoko はそのコードを知らず、`url` で届くだけ。traceparent を付けず、run.json では `code: \"external\"`"
+    },
+    {
+      "en": ["tenant", "test tenant"],
+      "ja": "テナント / テストのテナント",
+      "note": "共有された environment の中で 1 つの world が使う、ほかの run と混ざらないデータの区画。world の `setup` がテスト API で作り、`setupResult` が持つ。カタカナで書き、「テナント」以外(借主、区画など)に訳さない"
+    },
+    {
+      "en": ["test API"],
+      "ja": "テスト API",
+      "note": "テナントを作り、データを用意し、フラグを切り替えるために、プログラムが test と staging のビルドだけに載せる自前のインタフェース。step が `stepsReach: \"url\"` の world でコマンドラインの代わりに使う。API は英語のまま"
     }
   ],
   "keep_english": [
@@ -1245,6 +1255,14 @@
     {
       "term": "state",
       "why": "step の `requires`、`gives`、`ends` が名指すもの(サインインしている、本が開いている)。finding の `state-missing`、`state-shape-mismatch` と、nuka steps --json の `state` と直接対応する。小文字の state と書き、見出しは States のまま。テーブルの一覧の holds の 状態 とも、state ディレクトリの state とも別の語"
+    },
+    {
+      "term": "steps reach",
+      "why": "program の `stepsReach`(`\"url\"` か `\"any\"`)と直接対応する。scenario と一緒に走るコードがプログラムのどこまでに届いてよいかの宣言。訳すとフィールド名との対応が切れるので、見出しは Steps reach(step が届く範囲)と書き、地の文では `stepsReach` をコードスパンで書く"
+    },
+    {
+      "term": "setup result",
+      "why": "world の `setup` が返した値。fixture 名 `setupResult`(gem では `setup_result`)、run.json の `worlds[].setup_result`、finding の `setup-result-missing`、TypeScript の `SetupResult` 型と直接対応する。訳すと API との対応が切れる"
     }
   ],
   "identifiers": {

@@ -203,8 +203,9 @@ end
 
 The keyword arguments of `run` and `observe` are the fixtures the step
 needs: `page`, `context`, `page_as`, `request`, `env`, `require_env`,
-`base_url`, `services`, `scratch`, `section`, `poll`, `evidence`,
-`result_of`, and `call`. `baseURL`, `requireEnv`, `pageAs`, and `resultOf` reach the same
+`base_url`, `services`, `setup_result`, `scratch`, `section`, `poll`,
+`evidence`,
+`result_of`, and `call`. `baseURL`, `requireEnv`, `pageAs`, `setupResult`, and `resultOf` reach the same
 fixtures under the TypeScript names. `nuka check` reads them with
 `Method#parameters`, without calling the body ("Context API" in
 [the spec](../spec.md#context-api)). `scratch.dir` is a fresh directory,
@@ -248,7 +249,13 @@ A world goes through the phases in the TypeScript engine's order:
 (commands run once per world, with its env and placeholders), then
 `serve` or `url` (a URL, or a lambda that returns one, for a program
 nukadoko does not start), then `setup` (a lambda that receives the world:
-`name`, `root`, `dir`, `tree`, `url`, `port`, and `env`). A command may
+`name`, `root`, `dir`, `tree`, `url`, `port`, `env`, `services`, and
+`conditions`). What `setup` returns has to be a JSON value, and every
+step reads it as the `setup_result` fixture; a hash with symbol keys is
+read back with string keys. A step in a world whose program declares
+`stepsReach: "url"` reaches the program only at a service URL, so
+`Nukadoko.run_command` raises `Nukadoko::CommandRefused` there
+("Steps reach" in [the spec](../spec.md#steps-reach)). A command may
 be `{ command:, timeout_ms: }`, and `setup` and a `url` lambda may be
 `{ run: }` or `{ resolve: }` with a `timeout_ms`. A phase that fails, or
 runs past its limit, stops the world and names itself. An environment

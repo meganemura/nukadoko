@@ -175,8 +175,8 @@ end
 ## Context
 
 `run` と `observe` のキーワード引数が、step の必要とする fixture です。
-名前は `page`、`context`、`page_as`、`request`、`env`、`require_env`、`base_url`、`services`、`scratch`、`section`、`poll`、`evidence`、`result_of`、`call` です。
-`baseURL`、`requireEnv`、`pageAs`、`resultOf` と TypeScript の名前で書いても、同じ fixture に届きます。
+名前は `page`、`context`、`page_as`、`request`、`env`、`require_env`、`base_url`、`services`、`setup_result`、`scratch`、`section`、`poll`、`evidence`、`result_of`、`call` です。
+`baseURL`、`requireEnv`、`pageAs`、`setupResult`、`resultOf` と TypeScript の名前で書いても、同じ fixture に届きます。
 `nuka check` は本体を呼ばずに `Method#parameters` でこれを読みます([spec](../spec.ja.md#context-api) の「Context API」)。
 `scratch.dir` は新しいディレクトリで、scenario が終わると消えます。
 `Nukadoko.run_command` はプログラムを実行し、それを step record に残します。
@@ -208,7 +208,10 @@ TypeScript エンジンが読んでこのエンジンがまだ読まないキー
 プログラムが起動しなかった world ではシナリオを 1 つも走らせず、実行は `program-start-failed` と world の `program.log` の終わりを示して失敗します。
 
 world は TypeScript エンジンと同じ順に段階を進みます。
-`build`(実行ごとに tree ごと 1 回、どの world よりも前に走るコマンド)、`prepare`(world ごと 1 回、その env とプレースホルダで走るコマンド)、次に `serve` か `url`(nukadoko が起動しないプログラムの URL か、それを返す lambda)、最後に `setup`(world を受け取る lambda で、`name`、`root`、`dir`、`tree`、`url`、`port`、`env` を持つ)です。
+`build`(実行ごとに tree ごと 1 回、どの world よりも前に走るコマンド)、`prepare`(world ごと 1 回、その env とプレースホルダで走るコマンド)、次に `serve` か `url`(nukadoko が起動しないプログラムの URL か、それを返す lambda)、最後に `setup`(world を受け取る lambda で、`name`、`root`、`dir`、`tree`、`url`、`port`、`env`、`services`、`conditions` を持つ)です。
+`setup` が返すものは JSON の値でなければならず、すべての step がそれを `setup_result` fixture として読みます。
+symbol のキーを持つ hash は、文字列のキーで読み返されます。
+プログラムが `stepsReach: "url"` を宣言した world の step は、サービスの URL でだけプログラムに届くので、そこでは `Nukadoko.run_command` が `Nukadoko::CommandRefused` を投げます([spec](../spec.ja.md#steps-reachstep-が届く範囲) の「Steps reach(step が届く範囲)」)。
 コマンドは `{ command:, timeout_ms: }` とも書けます。
 `setup` と `url` の lambda も、`timeout_ms` 付きの `{ run: }` と `{ resolve: }` で書けます。
 失敗した段階や制限時間を過ぎた段階は world を止め、その段階の名前を示します。

@@ -46,9 +46,13 @@ writes is there for the next: a scenario creates what it reads and claims
 only on that (`scenario-rules.md`, S8, and `typescript/examples/http-api.md`).
 
 A step reads the same `env`: in `process.env` during the run and in the
-`env` fixture, after the config's env files. `setup(world)` runs once per
-world before the first scenario, to seed data; what it prints reaches
-stderr and `program.log` redacted. A `setup` or `url` function past its
+`env` fixture, after the config's env files. `setup(world)` runs once per world before the
+first scenario, to make its test tenant and seed data, and every step reads what it returns, a
+JSON value, as the `setupResult` fixture; reading it where no `setup` makes one is
+`setup-result-missing`. `stepsReach: "url"` makes a service URL the only way in, so `runCommand`
+is refused there (`command-refused`, a `broke` cell, and the `check` note `steps-reach-command`),
+and a world a team starts itself declares `stepsReach: "any"`, the default. What `setup` prints
+reaches stderr and `program.log` redacted. A `setup` or `url` function past its
 limit is abandoned and its `signal` aborted: it stops only if it honours it.
 
 Every phase has a limit: 600 s for each `build` or `prepare` command, 60 s for
@@ -85,11 +89,10 @@ at `.nukadoko/runs/<run_id>/worlds/<environment>/<service>/program.log`
 (`main` for one service). No scenario runs in that environment. A fixed
 `port` something else already answers on is refused the same way, since
 every request would reach a server nukadoko did not start.
-`program-exited` (a warning) says the program died during the run, which
-the failed steps alone would not.
+`program-exited` (a warning) says the program died during the run, which the failed steps alone would not.
 
-`run.json`'s `worlds` names what each service ran (`services`), its URL,
-timings, and log; each step record names its world in `world_name`.
+`run.json`'s `worlds` names what each service ran (`services`), its URL, timings, log, and
+the world's own `setup_result`; each step record names its world in `world_name`.
 
 ## Each step's lines of the program's log
 
@@ -190,8 +193,7 @@ declare its switches and stay out. `url` in place of `serve` names a program
 that runs elsewhere, such as a staging server, and starts nothing: it takes
 none of the top level's `build`, `prepare`, or `root`, so it writes its own
 only to run one there, and it wants `policy: "read-only"` when the data there
-belongs to someone else. Under
-`nuka run --base`, a `url` function receives `tree` and branches on it: one
+belongs to someone else. Under `nuka run --base`, a `url` function receives `tree` and branches on it: one
 that answers the base world with head's URL leaves that world not run.
 
 A tree with no program starts no world, which suits a command-line tool whose

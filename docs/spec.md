@@ -615,6 +615,14 @@ The fixture names:
   `UnknownServiceError`, which names the services it does write, instead
   of reading as `undefined` and failing later at a request with no host.
   Its values are the same in every scenario of a world.
+- `setupResult`: what the world's `setup` gave back (see "Steps reach"
+  under "Program"), for a step that reads the test tenant, the account, or
+  whatever else the world was set up with: `setupResult.tenant`. It is one
+  value per world, the same in every scenario of it, and a JSON value, so
+  a `--concurrency` worker reads what the world made. In a world whose
+  program declares no `setup`, or whose `setup` gave nothing back, reading
+  it throws `SetupResultMissingError`, and `nuka check` reports
+  `setup-result-missing` before anything runs.
 - `resultOf(stepModule)`: returns the validated result from that step's most
   recent successful execution in the current scenario. It returns `undefined`
   under `nuka do` or when the step has not succeeded yet. This is the scenario
@@ -3491,11 +3499,12 @@ both trees sit inside.
 | `url` | an `http:` or `https:` URL, or a function of the world that returns one, for a program nukadoko does not start (below) |
 | `env` | the variables the world's processes and the steps' process get, with placeholders (below) |
 | `lists` | `{ routes, flags }`: one command per kind of place the program has, each printing one JSON object per place, read in a world nukadoko serves with an events file (see "Lists") |
-| `setup` | `(world) => unknown`, run once per world after `serve` answers and before the first scenario, to seed data or switch a flag; `world` is `{ name, root, dir, signal, url, port, env }` (`{ run, timeout_ms }` to give it a limit of its own, below) |
+| `setup` | `(world) => unknown`, run once per world after `serve` answers and before the first scenario, to create the world's test tenant, seed data, or switch a flag; `world` is `{ name, root, dir, signal, url, port, env, services, conditions }`, and what it returns reaches every step as the `setupResult` fixture (see "Steps reach"); `{ run, timeout_ms }` gives it a limit of its own (below) |
 | `environments` | named overrides of any field above, plus `policy`, `envFiles`, `version`, and `conditions` (below) |
 | `defaultEnvironments` | the environments a run without `--env` starts, in this order: names of `environments`, or `default` (below) |
 | `services` | the program's services by name, each with its own `build`, `prepare`, `serve` or `url`, `env`, and `lists`, and `root` and `external` (see "Services") |
 | `primary` | the service whose URL the steps reach, required when `services` names two or more (see "Services") |
+| `stepsReach` | `"url"` or `"any"`, `"any"` by default: how far the code that runs with the scenarios may reach into the program (see "Steps reach") |
 
 `serve` and `url` are two ways to reach the program, so writing both is
 refused.
@@ -4259,6 +4268,156 @@ events").
 `env` still reaches the steps, and `{token}` is still made.
 A read-only `policy` belongs on such an environment whenever the server
 holds data someone else needs.
+
+### Steps reach
+
+A world that nukadoko starts has the program's own command line at hand,
+so a step can seed data with `bin/rails runner` or `bundle exec rake`.
+A world that is only a URL does not: nothing of the program is on the
+machine the scenarios run on.
+A suite written against the first kind does not run against the second,
+and the mistake appears one step at a time, in a scenario that passed
+yesterday.
+
+`stepsReach` says which kind of world this is.
+`"any"`, the default, leaves every helper as it is.
+`"url"` says a service URL is the only way in, so the code that runs with
+the scenarios reaches the program through `baseURL`, through
+`services.<name>.url`, and through nothing else:
+
+```ruby
+stepsReach: "url",
+environments: {
+  scratch: { serve: { command: "bin/rails server -p {port}" }, stepsReach: "any" },
+  staging: { url: "https://staging.acme.example" }
+}
+```
+
+```ts
+stepsReach: "url",
+environments: {
+  scratch: { serve: { command: "bin/rails server -p {port}" }, stepsReach: "any" },
+  staging: { url: "https://staging.acme.example" },
+},
+```
+
+The top level's value holds for every world, and an environment's own
+value replaces it, so a project can declare `"url"` once and let the
+world a team starts itself keep the command line.
+
+In a world that declares `"url"`, `runCommand` (`Nukadoko.run_command` in
+the gem) throws `CommandRefusedError` instead of starting a process,
+wherever it is called: in a step, in a project fixture, in a hook, and in
+the world's own `setup`.
+The refusal names the helper, where it was called, the environment that
+declared the rule, and the request to send instead.
+Nothing is started, and the step record keeps the command it would have
+started with `refused: "steps-reach-url"` and no exit code: a measurement
+of a process that never ran would be a lie.
+The cell of such an execution is `broke`, whatever the execution came to,
+so a step that catches the refusal and goes on proves nothing, and the
+run reports `command-refused` once per scenario and environment, naming
+every refused place of it.
+
+`nuka check` reaches the same mistake before anything runs.
+A step whose body, or whose project fixture's body, calls `runCommand`
+while a world the run starts declares `"url"` is a
+`steps-reach-command` note: the text says the call is written, never that
+a scenario reaches it, so a body that branches on the world is not
+reported as broken.
+A job that must not ship such a call runs `nuka check --fail-on
+steps-reach-command`.
+
+Only the helper that starts a process is refused.
+A browser Playwright launches is how a step reaches a URL, and
+`measureMcp` wraps a transport the step already built, so neither is.
+A step that spawns a process through its language's own library is out of
+sight on purpose: nukadoko never saw it, so it can neither refuse it nor
+record it, and such a step is already reported as
+`observed.unmeasured`.
+
+What the steps can no longer do from the command line, the program does
+for them through an interface of its own, reached at its URL: a test API
+that creates a tenant, seeds its data, and switches its flags, mounted in
+the test and staging builds and nowhere else (see "A test API" in
+[web-app.md](web-app.md#a-test-api)).
+A world's `setup` is where a run uses it: it runs once, before the first
+scenario, and what it returns reaches every step as the `setupResult`
+fixture (see "Context API").
+One world is then one tenant, so two runs against one shared environment
+do not read each other's data:
+
+```ruby
+setup: ->(world) {
+  answer = Net::HTTP.post(URI("#{world.url}/test/tenants"),
+                          JSON.generate({ flags: world.conditions }),
+                          "content-type" => "application/json")
+  { tenant: JSON.parse(answer.body)["tenant"] }
+},
+```
+
+```ts
+setup: async ({ url, conditions }) => {
+  const created = await fetch(`${url}/test/tenants`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ flags: conditions }),
+  });
+  return { tenant: ((await created.json()) as { tenant: string }).tenant };
+},
+```
+
+`world.conditions` is what the environment declares under `conditions`
+(see "Environments"), so the flags a scenario's `@with:` and `@without:`
+tags read are the flags `setup` switched for this world's own tenant.
+
+`setup` may return nothing, as before, and a value it returns must be a
+JSON value: it crosses to a `--concurrency` worker and into `run.json` as
+JSON.
+A value that is not, such as a `Date` or a class instance, fails the
+world with `program-start-failed`, naming the path of the part that
+cannot cross (`setup returned a value that is not JSON at
+.customer.created`).
+In the gem a hash with symbol keys is accepted, and `setup_result` reads
+it back with string keys, as every value a project hands the engine has.
+In the npm package the shape is the project's own to declare, once, so
+every step that reads it is checked against the same shape:
+
+<!-- engine: typescript -->
+```ts
+declare module "nukadoko" {
+  interface SetupResult {
+    tenant: string;
+  }
+}
+```
+
+What a world ran against is in `run.json` beside the world, as
+`worlds[].setup_result`, redacted like every other recorded value: the
+one fact that says what a failed run was looking at on a shared
+environment.
+
+A step that reaches a second service of such a world does it at that
+service's URL too.
+`services.<name>.url` is a request's base; for a page, `pageAs`'s own
+`options` carry it, since Playwright fixes a context's `baseURL` when it
+creates the context:
+
+```ruby
+def run(page_as:, services:)
+  page = page_as.("accountant", { baseURL: services[:billing].url })
+  page.goto("/invoices")
+  { invoices: page.locator("#invoices li").all_text_contents }
+end
+```
+
+```ts
+async run({ pageAs, services }) {
+  const page = await pageAs("accountant", { baseURL: services.billing.url });
+  await page.goto("/invoices");
+  return { invoices: await page.locator("#invoices li").allTextContents() };
+}
+```
 
 ### Trace context and the program's log
 

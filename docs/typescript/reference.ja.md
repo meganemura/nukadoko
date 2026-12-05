@@ -138,7 +138,7 @@ export default defineConfig({
 ## Context
 
 `run` と `observe` の第 1 引数は分割代入で受け、そこに書いた名前が step の必要とする fixture です。
-名前は `page`、`context`、`pageAs`、`request`、`env`、`requireEnv`、`baseURL`、`services`、`scratch`、`section`、`poll`、`evidence`、`resultOf`、`call` です。
+名前は `page`、`context`、`pageAs`、`request`、`env`、`requireEnv`、`baseURL`、`services`、`setupResult`、`scratch`、`section`、`poll`、`evidence`、`resultOf`、`call` です。
 `nuka check` は本体を呼ばずにこの分割代入を読みます([spec](../spec.ja.md#context-api) の「Context API」)。
 `scratch.dir()` は新しいディレクトリを返し、scenario が終わると消えます。
 

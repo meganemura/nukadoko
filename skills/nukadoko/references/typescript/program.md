@@ -61,6 +61,42 @@ async run({ request, services }) {
 },
 ```
 
+## Steps reach
+
+`stepsReach: "url"` makes a service URL the only way into the program, so
+`runCommand` throws `CommandRefusedError` there instead of starting a
+process. The program's own test API, called by `setup`, is what seeds the
+world then, and every step reads what `setup` returned as `setupResult`:
+
+```ts
+export default defineConfig({
+  program: () => ({
+    stepsReach: "url",
+    serve: { command: "bin/rails server -p {port}", ready: "/up" },
+    setup: async ({ url, conditions }) => {
+      const answer = await fetch(`${url}/test/tenants`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ flags: conditions }),
+      });
+      return { tenant: ((await answer.json()) as { tenant: string }).tenant };
+    },
+    environments: { scratch: { stepsReach: "any" }, staging: { url: "https://staging.acme.example" } },
+  }),
+});
+```
+
+The value's shape is the project's own, declared once, so every step that
+reads it is checked against it:
+
+```ts
+declare module "nukadoko" {
+  interface SetupResult {
+    tenant: string;
+  }
+}
+```
+
 ## Environments
 
 An entry of `environments` overrides any field of the program, and

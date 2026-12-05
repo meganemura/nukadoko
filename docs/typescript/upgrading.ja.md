@@ -63,6 +63,21 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   書いたままでも読めます。
   トップレベルの `prepare` に頼っていた `url` の environment(たとえば配備されたサーバにデータを入れるもの)は、自分の `prepare` を書きます。
   environment が自分の `services` の下で `url` に移したサービスも同じです。
+- **world の `setup` は、JSON の値か、何も返さないかのどちらかです。**
+  返したものはすべての step に `setupResult` fixture として届くようになったので、`--concurrency` の worker へ、そして `run.json` へ、JSON として渡ります。
+  それ以外のもの(`Date` やクラスのインスタンスなど)を返す `setup` は、これまでは何も失敗させませんでした。
+  その値をどこも読んでいなかったからです。
+  いまは渡せない部分のパスを名指して(`setup returned a value that is not JSON at .customer.created`)、world を `program-start-failed` で失敗させます。
+  データを用意するだけで最後の式がたまたま返っている `setup` は、何も返さないようにするか、step が読むべき JSON の値を返すようにします。
+- **step record の `observed.processes[]` の要素の `exit_code` と `duration_ms` は optional になります。**
+  world の `stepsReach: "url"` が拒否したコマンドの要素は、`refused: "steps-reach-url"` を持ち、そのどちらも持ちません。
+  走らなかったプロセスの計測は嘘になるからです。
+  すべての要素から `exit_code` を読んでいたスクリプトは、それを optional として読み、`refused` を持つ要素は走らなかったコマンドとして扱います。
+- 新しく加わったもので、することはありません。
+  `stepsReach` は、scenario と一緒に走るコードがプログラムのどこまでに届いてよいかを言い、既定は `"any"` で、どのヘルパーもそのままにします。
+  `"url"` を宣言した environment やプログラムは、`runCommand` を `CommandRefusedError` で拒否し、起動しなかったコマンドを記録し、その実行のセルを `broke` にし、run で `command-refused` を報告し、`nuka check` で `steps-reach-command` を報告します。
+  step は world のテストのテナントを `setupResult` fixture から読み、その形はプロジェクトが `SetupResult` インタフェースを宣言して 1 か所で決め、`setup` はそれを作るために `services` と `conditions` を受け取ります。
+  docs/spec.ja.md の「Steps reach(step が届く範囲)」を参照してください。
 - 新しく加わったもので、することはありません。
   プログラムは複数のサービス(`services`、`primary`、`root`、`external`)を名指し、`{service.<name>.url}` と `{service.<name>.port}` で互いに届き、step は `services` fixture でそれらを読みます。
   `nuka check` は、`root` がディレクトリでないサービスについて `program-service-root-missing` を報告します。

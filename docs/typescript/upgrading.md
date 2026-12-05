@@ -91,6 +91,34 @@ This part does not change release to release.
   `prepare`, to seed the deployed server for one, writes its own
   `prepare` now. The same holds for a service an environment moves to a
   `url` under its own `services`.
+- **A world's `setup` has to return a JSON value, or nothing.** What it
+  returns now reaches every step as the `setupResult` fixture, so it
+  crosses to a `--concurrency` worker and into `run.json` as JSON. A
+  `setup` that returned something else, a `Date` or a class instance among
+  them, failed nothing before, because nothing read the value; it fails
+  the world with `program-start-failed` now, naming the path of the part
+  that cannot cross (`setup returned a value that is not JSON at
+  .customer.created`). A `setup` that only prepares data and happens to
+  return its last expression returns nothing instead, or the JSON value a
+  step should read.
+- **`exit_code` and `duration_ms` of a step record's
+  `observed.processes[]` entry are optional.** The entry of a command a
+  world's `stepsReach: "url"` refused holds `refused: "steps-reach-url"`
+  and neither of them, since a measurement of a process that never ran
+  would be a lie. A script that read `exit_code` from every entry reads it
+  as optional, and treats an entry that carries `refused` as a command
+  that did not run.
+- New, and nothing to do: `stepsReach` says how far the code that runs
+  with the scenarios may reach into the program, `"any"` by default, which
+  leaves every helper as it is. An environment or a program that declares
+  `"url"` refuses `runCommand` with `CommandRefusedError`, records the
+  command it did not start, makes that execution's cell `broke`, reports
+  `command-refused` in the run, and reports `steps-reach-command` from
+  `nuka check`. A step reads the world's test tenant from the
+  `setupResult` fixture, whose shape a project declares once by augmenting
+  the `SetupResult` interface, and `setup` receives `services` and
+  `conditions` to make it. See "Steps reach" in
+  [docs/spec.md](../spec.md#steps-reach).
 - New, and nothing to do: a program can name several services (`services`,
   `primary`, `root`, `external`), reach one from another through
   `{service.<name>.url}` and `{service.<name>.port}`, and a step reads
