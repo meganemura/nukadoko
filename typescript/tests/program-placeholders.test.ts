@@ -1,7 +1,7 @@
 import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
 import { describe, expect, it } from "vitest";
-import { urlPort, type ServiceRecipe, type TimedCommand } from "../src/config/program-schema.js";
+import { urlPort, type ProgramRecipe, type ServiceRecipe, type TimedCommand } from "../src/config/program-schema.js";
 import {
   conditionOutsideEnvironmentsFix,
   fillPlaceholders,
@@ -67,7 +67,7 @@ describe("fillPlaceholders", () => {
 
 /** A program of one service, as a world's recipe holds it. */
 const oneService = (service: Pick<ServiceRecipe, "build" | "prepare" | "reach" | "env">) => ({
-  services: [{ name: "main", code: { kind: "tree" as const, path: "." }, lists: [], ...service }],
+  services: [{ name: "main", root: ".", lists: [], ...service }],
   primary: "main",
   conditions: undefined,
 });
@@ -238,5 +238,48 @@ describe("{condition.<name>}", () => {
 
   it("leaves a brace that only looks like one as written", () => {
     expect(fillPlaceholders("{condition.} {condition} {conditions.a}", { conditions: { a: true } })).toEqual({ text: "{condition.} {condition} {conditions.a}" });
+  });
+});
+
+describe("{service.<name>.url} and {service.<name>.port}", () => {
+  const names = gs.sampledFrom(["shop", "billing", "crm"]);
+  const field = gs.sampledFrom(["url", "port"] as const);
+
+  it("fills another service's address, and has no value for a service with none or one the program does not write", () =>
+    hegel.test((tc) => {
+      const peers = new Map(tc.draw(gs.arrays(gs.tuples(names, reachKind), { minSize: 1, maxSize: 3 })));
+      const named = tc.draw(names);
+      const which = tc.draw(field);
+      const placeholder = `{service.${named}.${which}}`;
+      const gaps = placeholderGaps({ build: [timed(`make ${placeholder}`)], prepare: [], reach: reachOf("serve"), env: { PEER: `x${placeholder}` }, peers });
+      // A build runs before any service has an address.
+      expect(gaps.filter((gap) => gap.where === "build[0]")).toEqual([{ where: "build[0]", name: `service.${named}.${which}`, why: "build runs once per tree, before any world exists" }]);
+      const reach = peers.get(named);
+      const envGaps = gaps.filter((gap) => gap.where === "env.PEER");
+      expect(envGaps.length).toBe(reach === undefined || reach === "none" ? 1 : 0);
+      if (reach === "none") expect(envGaps[0]!.why).toBe(`service ${named} has neither serve nor url`);
+      if (reach === undefined) expect(envGaps[0]!.why).toMatch(new RegExp(`^the program has no service "${named}" \\(`));
+
+      const addresses = Object.fromEntries([...peers].filter(([, kind]) => kind !== "none").map(([name]) => [name, { url: `http://${name}.test`, port: "8" }]));
+      const filled = fillPlaceholders(`x${placeholder}`, { services: addresses });
+      if (Object.hasOwn(addresses, named)) expect(filled).toEqual({ text: `x${which === "url" ? `http://${named}.test` : "8"}` });
+      else expect(filled).toEqual({ missing: `service.${named}.${which}` });
+    }));
+
+  it("names the service a gap is in, and fixes it by naming a service with an address", () => {
+    const recipe: Pick<ProgramRecipe, "services" | "primary" | "conditions"> = {
+      services: [
+        { name: "shop", root: ".", build: [], prepare: [], reach: reachOf("serve"), lists: [], env: { BILLING_URL: "{service.billing.url}", MAIL: "{service.mail.url}" } },
+        { name: "billing", root: ".", build: [], prepare: [], reach: reachOf("none"), lists: [], env: {} },
+      ],
+      primary: "shop",
+      conditions: undefined,
+    };
+    const refusal = placeholderRefusal([{ name: "default", recipe }], "nukadoko.config.ts", {});
+    expect(refusal?.message).toBe(
+      "world default: services.shop.env.BILLING_URL names {service.billing.url}, which has no value here: service billing has neither serve nor url; " +
+        'world default: services.shop.env.MAIL names {service.mail.url}, which has no value here: the program has no service "mail" (its services are shop, billing); nothing ran',
+    );
+    expect(refusal?.fix).toBe("Remove {service.billing.url} from services.shop.env.BILLING_URL of nukadoko.config.ts, or name a service of world default that has serve or url.");
   });
 });

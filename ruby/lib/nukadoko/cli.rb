@@ -323,6 +323,10 @@ module Nukadoko
                  fix: "Correct each error the findings name, or pass --no-check to run anyway.", do: check_command }
         return finish("run", false, findings: errors + [stop], verdict: "refused", exit_code: 2)
       end
+      # A missing checkout stops the run under --no-check too, before any
+      # world builds, as the TypeScript engine stops it.
+      rootless = Engine::Program.service_root_refusal(environments.map { [_1.name, program.recipe(_1)] }, @project, Engine::CONFIG)
+      return refuse(rootless) if rootless
       if kept.empty? && left_out.any?
         return finish("run", false, findings: [left_out_stop(left_out, program)], verdict: "failed", exit_code: 1)
       end
@@ -507,6 +511,8 @@ module Nukadoko
       if step.mutating? && program.policy(environment.name) == "read-only"
         return refuse(Engine::Refusal.new("read-only-environment", %(Step "#{step.step_name}" mutates state but environment "#{environment.name}" has policy "read-only")))
       end
+      rootless = program.file? ? Engine::Program.service_root_refusal([[environment.name, program.recipe(environment)]], @project, Engine::CONFIG) : nil
+      return refuse(rootless) if rootless
       id = "step-#{Time.now.utc.strftime("%Y%m%d-%H%M%S")}-#{SecureRandom.alphanumeric(4).downcase}"
       dir = File.join(@project, ".nukadoko", "do", id)
       run = Engine::Run.new(@project, check.usable, [], Nukadoko.program_options, environments: [environment], dir: dir, out: $stderr)
@@ -1071,13 +1077,22 @@ module Nukadoko
       rescue Engine::Refusal
         []
       end
-      environments.flat_map do |environment|
+      gaps = environments.flat_map do |environment|
         Engine::Program.placeholder_gap_list(program.recipe(environment)).map do |gap|
           text = "#{gap[:where]} names {#{gap[:name]}}, which has no value here: #{gap[:why]}"
           fix = Engine::Program.placeholder_gap_fix(gap, environment.name, Engine::CONFIG, Nukadoko.program_options[:environments] || {})
           Engine::Finding.new("error", "program-placeholder-unfilled", Engine::CONFIG, nil, nil, "world #{environment.name}: #{text}", fix, nil)
         end
       end
+      # A checkout this invocation's worlds run in and the machine does not
+      # have: an environment that reaches the service at a url names no
+      # root of the top level's, so a run against deployed services never
+      # needs the clone.
+      rootless = Engine::Program.missing_service_roots(environments.map { [_1.name, program.recipe(_1)] }, @project).map do |missing|
+        Engine::Finding.new("error", "program-service-root-missing", Engine::CONFIG, nil, nil, Engine::Program.describe_missing_service_root(missing),
+                            Engine::Program.missing_service_root_fix(missing, Engine::CONFIG), nil)
+      end
+      gaps + rootless
     end
 
     #: (Engine::Refusal) -> Integer

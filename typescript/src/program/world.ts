@@ -1,9 +1,9 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, realpathSync, statSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { commandWords, programUrlProblem, urlPort, type Command, type ProgramRecipe, type ProgramWorld, type ServiceCode, type ServiceRecipe, type TimedCommand } from "../config/program-schema.js";
+import { commandWords, programUrlProblem, urlPort, type Command, type ProgramRecipe, type ProgramWorld, type ProgramService, type ServiceCode, type ServiceRecipe, type TimedCommand } from "../config/program-schema.js";
 import { collectWorldEvents, EVENTS_WORLD_FILE_NAME, type Recount, type Recounted } from "../context/events-file.js";
 import { tallyInputsOfSlice } from "../context/events-read.js";
 import { collectLateLines, type LateSlice, type TracedStep } from "../context/program-log-slice.js";
@@ -25,6 +25,7 @@ import { captureOutput } from "./in-process-output.js";
 import { describePlaceholderGap, fillPlaceholders, namesPlaceholder, recipeGaps, textNamesPlaceholder, type PlaceholderValues } from "./placeholders.js";
 import { groupAlive } from "../process-group/process-group.js";
 import { openProgramLog, type ProgramLog } from "./program-log.js";
+import { serviceCode, serviceDirectory } from "./service-code.js";
 import type { WorldView } from "./world-view.js";
 
 // Responsibility: own the program under test for one world (docs/spec.md
@@ -211,6 +212,10 @@ export interface WorldStarterOptions {
    * by environment and then by service: a base world whose `url`
    * function answers with it is `unavailable` (module header). */
   readonly headUrls?: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  /** The root of the repository `rootDir` is in, which decides whether a
+   * service's `root` is a directory of the tree or a checkout
+   * (src/program/service-code.ts): found with git when absent. */
+  readonly repositoryRoot?: string;
   /** `true` when head's served worlds read the program's `lists`
    * (module header). */
   readonly lists?: true;
@@ -320,6 +325,8 @@ function killOnExit(child: ChildProcess, group: boolean): () => void {
  * what it did so far, which its record reads. */
 interface ServiceRun {
   readonly recipe: ServiceRecipe;
+  /** Where its code is, in this world's tree. */
+  readonly code: ServiceCode;
   /** The directory its commands run in, absolute. */
   readonly root: string;
   /** Its `{dir}`, absolute. */
@@ -340,10 +347,70 @@ interface ServiceRun {
   error: string | null;
 }
 
-/** The directory a service's commands run in, absolute. A service nukadoko
- * only reaches runs no command, so the tree's root stands in. */
-function serviceRoot(code: ServiceCode, treeRoot: string): string {
-  return code.kind === "checkout" ? code.path : code.kind === "tree" ? path.resolve(treeRoot, code.path) : treeRoot;
+/** A service of a world whose `root` names no directory. */
+export interface MissingServiceRoot {
+  readonly world: string;
+  readonly service: string;
+  /** As the program writes it. */
+  readonly root: string;
+}
+
+/** Each service of each world whose `root` names no directory under
+ * `treeRoot`. A checkout a run needs and does not have is named before
+ * anything builds, so a missing clone reads as one rather than as a
+ * build that failed in a directory that is not there. */
+export function missingServiceRoots(worlds: readonly { readonly name: string; readonly recipe: Pick<ProgramRecipe, "services"> }[], treeRoot: string): MissingServiceRoot[] {
+  const missing: MissingServiceRoot[] = [];
+  for (const world of worlds) {
+    for (const service of world.recipe.services) {
+      if (service.root === null || service.root === ".") continue;
+      if (statSync(path.resolve(treeRoot, service.root), { throwIfNoEntry: false })?.isDirectory() !== true) {
+        missing.push({ world: world.name, service: service.name, root: service.root });
+      }
+    }
+  }
+  return missing;
+}
+
+/** One missing root as a sentence. */
+export function describeMissingServiceRoot(missing: MissingServiceRoot): string {
+  return `world ${missing.world}: service ${missing.service} runs in ${missing.root}, which is no directory`;
+}
+
+/** The edit that gives `missing` its directory. */
+export function missingServiceRootFix(missing: MissingServiceRoot, programFile: string): string {
+  return `Check out service ${missing.service}'s code at ${missing.root}, or point its root in ${programFile} at the directory that holds it.`;
+}
+
+/** The refusal for the worlds a command is about to start, before any
+ * of them builds: every missing root in one message, and the edit for the
+ * first. `undefined` when every root is there. */
+export function serviceRootRefusal(
+  worlds: readonly { readonly name: string; readonly recipe: Pick<ProgramRecipe, "services"> }[],
+  treeRoot: string,
+  programFile: string,
+): { readonly message: string; readonly fix: string } | undefined {
+  const missing = missingServiceRoots(worlds, treeRoot);
+  const first = missing[0];
+  if (first === undefined) return undefined;
+  return { message: `${missing.map(describeMissingServiceRoot).join("; ")}; nothing ran`, fix: missingServiceRootFix(first, programFile) };
+}
+
+/** The root of the git repository `treeRoot` is in, in `treeRoot`'s own
+ * terms (not resolved through a link where `treeRoot` is not), or
+ * `treeRoot` when it is in none: then every directory outside the tree
+ * is a checkout (src/program/service-code.ts). */
+export function repositoryRootOf(treeRoot: string): string {
+  const found = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: treeRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const top = found.status === 0 ? found.stdout.trim() : "";
+  if (top === "") return treeRoot;
+  let real: string;
+  try {
+    real = realpathSync(treeRoot);
+  } catch {
+    return treeRoot;
+  }
+  return path.resolve(treeRoot, path.relative(real, top));
 }
 
 /** One starter per run: it remembers which builds already ran, so a
@@ -368,12 +435,15 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
       // A world of one service reads as a world: its lines and its errors
       // name no service, as before a program could name more than one.
       const named = recipe.services.length > 1;
+      const repositoryRoot = options.repositoryRoot ?? repositoryRootOf(options.rootDir);
       const runs: ServiceRun[] = recipe.services.map((service) => {
         const dir = path.join(worldDir, service.name);
         mkdirSync(dir, { recursive: true });
+        const code = serviceCode(service.root, options.rootDir, repositoryRoot);
         return {
           recipe: service,
-          root: serviceRoot(service.code, options.rootDir),
+          code,
+          root: serviceDirectory(code, options.rootDir),
           dir,
           log: openProgramLog(path.join(dir, "program.log"), allSecrets),
           commands: [],
@@ -395,8 +465,8 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
 
       const serviceRecord = (run: ServiceRun): RunService => ({
         name: run.recipe.name,
-        code: run.recipe.code.kind,
-        ...(run.recipe.code.kind === "external" ? {} : { root: run.recipe.code.kind === "tree" ? run.recipe.code.path : options.displayPath(run.root) }),
+        code: run.code.kind,
+        ...(run.code.kind === "external" ? {} : { root: run.code.kind === "tree" ? run.code.path : options.displayPath(run.root) }),
         url: run.url === undefined ? null : redactString(run.url, allSecrets),
         commands: run.commands.map((command) => ({ phase: command.phase, argv: command.argv.map((word) => redactString(word, allSecrets)) })),
         timings: { ...run.timings },
@@ -485,7 +555,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
         // for nothing.
         for (const run of runs) {
           const reach = run.recipe.reach;
-          if (tree === "base" && run.recipe.code.kind === "tree" && reach.kind === "url" && typeof reach.url === "string") {
+          if (tree === "base" && run.code.kind === "tree" && reach.kind === "url" && typeof reach.url === "string") {
             throw new ServiceStartError(
               run.recipe.name,
               new WorldUnavailable("its url is a fixed URL, where head's code runs, and only a url function can say where the base's code runs"),
@@ -547,7 +617,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
         }
         // The old world runs head's code, so a `url` function answers
         // for it as for head.
-        const placeOf = (run: ServiceRun) => ({ name, root: run.root, dir: run.dir, tree: tree === "base" ? ("base" as const) : ("head" as const) });
+        const placeOf = (run: ServiceRun) => ({ name, service: run.recipe.name, root: run.root, dir: run.dir, tree: tree === "base" ? ("base" as const) : ("head" as const) });
         for (const run of runs) {
           const reach = run.recipe.reach;
           if (reach.kind !== "url") continue;
@@ -583,8 +653,14 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
         }
         const childEnvs = new Map<ServiceRun, NodeJS.ProcessEnv>();
         const valuesOf = new Map<ServiceRun, PlaceholderValues>();
+        // Every service's address, which `{service.<name>.url}` and
+        // `.port` fill in any service's fields.
+        const addresses = Object.fromEntries(
+          runs.map((run) => [run.recipe.name, { ...(run.url === undefined ? {} : { url: run.url }), ...(run.port === undefined ? {} : { port: String(run.port) }) }]),
+        );
         for (const run of runs) {
           const values: PlaceholderValues = {
+            services: addresses,
             root: run.root,
             dir: run.dir,
             world: name,
@@ -640,7 +716,10 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           announce(undefined, "setup started");
           primary.log.note("# setup");
           await inProcess(primary.log, "setup", setup.timeout_ms, async (signal) => {
-            const world: ProgramWorld = { ...place, signal, url: primary.url, port: primary.port, env: { ...primary.env } };
+            const services: Record<string, ProgramService> = Object.fromEntries(
+              runs.map((run) => [run.recipe.name, { url: run.url, port: run.port, root: run.root, dir: run.dir, env: { ...run.env } }]),
+            );
+            const world: ProgramWorld = { ...place, signal, url: primary.url, port: primary.port, env: { ...primary.env }, services };
             try {
               await setup.run(world);
             } catch (error) {

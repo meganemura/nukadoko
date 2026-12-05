@@ -20,7 +20,7 @@ import { CONFIG_FILE_NAME, loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
 import { conditionOutsideEnvironmentsFix, placeholderRefusal } from "../program/placeholders.js";
 import { shellWord } from "../shell/shell-word.js";
-import { createWorldStarter, type StartedWorld, type WorldStep } from "../program/world.js";
+import { createWorldStarter, serviceRootRefusal, type StartedWorld, type WorldStep } from "../program/world.js";
 import { projectRelativeText } from "../run/base-run.js";
 import { applyWorldEnv, primaryOf } from "../program/world-view.js";
 import { createStepContext, finalizeOpenRequests, installChannelPatches, type DisposeResult } from "../context/create-context.js";
@@ -209,6 +209,8 @@ export async function runDo(options: RunDoOptions): Promise<number> {
         : ["nuka", "do", name, ...(argsJson === null ? [] : ["--args", argsJson]), ...use.flatMap((id) => ["--use", id]), "--env", elsewhere].map(shellWord).join(" ");
     return refuse(sinks, new Error(unfilled.message), "program-placeholder-unfilled", { fix: unfilled.fix, ...(rerun === undefined ? {} : { do: rerun }) });
   }
+  const rootless = resolvedEnv.program === null ? undefined : serviceRootRefusal([{ name: resolvedEnv.name, recipe: resolvedEnv.program }], rootDir, programFile);
+  if (rootless !== undefined) return refuse(sinks, new Error(rootless.message), "program-service-root-missing", { fix: rootless.fix });
 
   // Installed once this execution's fixture caches exist. `stop()` in the
   // `finally` below removes it on a normal return.

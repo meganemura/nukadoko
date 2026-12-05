@@ -12,7 +12,7 @@ import { CONFIG_FILE_NAME, loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
 import type { Program, ProgramRecipe } from "../config/program-schema.js";
 import { namesPlaceholder, placeholderRefusal } from "../program/placeholders.js";
-import { createWorldStarter, type StartedWorld, type WorldStep } from "../program/world.js";
+import { createWorldStarter, serviceRootRefusal, type StartedWorld, type WorldStep } from "../program/world.js";
 import { applyWorldEnv, primaryOf } from "../program/world-view.js";
 import { loadEnvFiles } from "../context/env.js";
 import { parseHttpLog } from "../context/http-log-read.js";
@@ -974,6 +974,12 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       program?.environments ?? {},
     );
     if (unfilled !== undefined) return refused(new Error(unfilled.message), "program-placeholder-unfilled", { fix: unfilled.fix });
+    const rootless = serviceRootRefusal(
+      resolvedEnvs.flatMap((resolvedEnv) => (resolvedEnv.program === null ? [] : [{ name: resolvedEnv.name, recipe: resolvedEnv.program }])),
+      rootDir,
+      programFile,
+    );
+    if (rootless !== undefined) return refused(new Error(rootless.message), "program-service-root-missing", { fix: rootless.fix });
 
     // Nothing checked is no pass: an exit 0 here would read as criteria
     // that hold. It follows every refusal of the setup, which says what to

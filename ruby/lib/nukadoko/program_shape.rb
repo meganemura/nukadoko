@@ -18,13 +18,25 @@ module Nukadoko
       ENVIRONMENT_NAME = /\A[a-z0-9_-]+\z/
       CONDITION_NAME = /\A[A-Za-z0-9_.-]+\z/
       CONDITION_VALUE = /\A[^\s@]+\z/
+      SERVICE_NAME = /\A[a-z0-9_-]+\z/
 
       SERVE_KEYS = %i[command port ready timeout_ms].freeze
       PROGRAM_KEYS = %i[build prepare serve url env setup lists].freeze
       LIST_KEYS = %i[routes flags tables].freeze
-      TOP_KEYS = [*PROGRAM_KEYS, :environments, :defaultEnvironments].freeze
-      ENVIRONMENT_KEYS = [*PROGRAM_KEYS, :conditions, :policy, :envFiles, :version].freeze
+      TOP_KEYS = [*PROGRAM_KEYS, :services, :primary, :environments, :defaultEnvironments].freeze
+      ENVIRONMENT_KEYS = [*PROGRAM_KEYS, :conditions, :policy, :envFiles, :version, :services].freeze
       COMMAND_KEYS = %i[command timeout_ms].freeze
+      # What one service is, under services: how nukadoko builds, prepares,
+      # and starts it, or where it reaches it.
+      SERVICE_KEYS = %i[build prepare serve url env lists root external].freeze
+      # What an environment changes of one service.
+      ENVIRONMENT_SERVICE_KEYS = %i[build prepare serve url env lists root].freeze
+      # The fields that belong to one service alone: env is the program's
+      # too, under every service's own.
+      SERVICE_ONLY_KEYS = %i[build prepare serve url lists].freeze
+      # The fields external: true leaves a service without.
+      NOT_EXTERNAL_KEYS = %i[root build prepare serve env lists].freeze
+      EXTERNAL_WHY = "is not a field of a service with external: true, which nukadoko only reaches at its url and runs nothing of"
 
       # The program with `serve`'s defaults filled, or a Refusal naming
       # each problem, as `Invalid program at <file>: program.<path>: <why>`.
@@ -32,18 +44,23 @@ module Nukadoko
       def self.read(program, file)
         issues = [] #: Array[String]
         read = fields(program, TOP_KEYS, [], issues)
+        read[:services] = services(program[:services], SERVICE_KEYS, ["services"], issues) if program.key?(:services)
         environments = program[:environments]
         if environments.is_a?(Hash)
           read[:environments] = environments.to_h do |name, environment|
             issues << "environments.#{name}: must be a name of lowercase letters, digits, \"_\", or \"-\"" unless name.to_s.match?(ENVIRONMENT_NAME)
             next [name, environment] unless environment.is_a?(Hash)
 
-            [name, fields(environment, ENVIRONMENT_KEYS, ["environments", name.to_s], issues)]
+            at = ["environments", name.to_s]
+            level = fields(environment, ENVIRONMENT_KEYS, at, issues)
+            level[:services] = services(environment[:services], ENVIRONMENT_SERVICE_KEYS, [*at, "services"], issues) if environment.key?(:services)
+            [name, level]
           end
         elsif !environments.nil?
           issues << "environments: must be a Hash of environment names to environments"
         end
         default_environments(program, issues)
+        services_shaped(read, issues)
         return read if issues.empty?
 
         message = issues.map { _1.start_with?("unknown key") ? _1 : "program.#{_1}" }.join("; ")
@@ -74,6 +91,119 @@ module Nukadoko
           issues << "#{at.(:envFiles)}: must be an Array of file names"
         end
         read
+      end
+
+      # Each service's fields, by name, as `keys` allows them: a service of
+      # the top level, or what an environment changes of one.
+      #: (untyped, Array[Symbol], Array[String], Array[String]) -> untyped
+      def self.services(services, keys, path, issues)
+        unless services.is_a?(Hash)
+          issues << "#{path.join(".")}: must be a Hash of service names to services"
+          return services
+        end
+
+        services.to_h do |name, service|
+          where = [*path, name.to_s]
+          unless service.is_a?(Hash)
+            issues << "#{where.join(".")}: must be a Hash of the service's fields"
+            next [name, service]
+          end
+
+          read = fields(service, keys, where, issues)
+          if service.key?(:root) && !(service[:root].is_a?(String) && !service[:root].empty?)
+            issues << "#{where.join(".")}.root: must name a directory; leave it out for the tree's root"
+          end
+          external(service, where.join("."), issues) if service.key?(:external)
+          [name, read]
+        end
+      end
+
+      # A service nukadoko only reaches has a url and nothing else: it runs
+      # none of its commands and starts no process to give an env.
+      #: (Hash[Symbol, untyped], String, Array[String]) -> void
+      def self.external(service, at, issues)
+        return issues << "#{at}.external: must be true, or left out" unless service[:external] == true
+
+        NOT_EXTERNAL_KEYS.each { issues << "#{at}.#{_1}: #{EXTERNAL_WHY}" if service.key?(_1) }
+        issues << "#{at}.url: is required for a service with external: true: it is where nukadoko reaches the service" unless service.key?(:url)
+      end
+
+      # services replaces the top level's service fields, never sits beside
+      # them, so one world has one way to be written; with more than one
+      # service, primary names the one the steps reach; an environment
+      # changes only services the top level names; and no two services of
+      # one world take the same fixed port.
+      #: (Hash[Symbol, untyped], Array[String]) -> void
+      def self.services_shaped(program, issues)
+        services = program[:services]
+        environments = (program[:environments].is_a?(Hash) ? program[:environments] : {}).select { _2.is_a?(Hash) }.to_h { [_1.to_s, _2] }
+        unless services.is_a?(Hash)
+          return if program.key?(:services)
+
+          issues << "primary: names one of services, and this program writes none: leave it out, or write services" if program.key?(:primary)
+          environments.each do |name, environment|
+            next unless environment.key?(:services)
+
+            issues << "environments.#{name}.services: changes services, and this program writes none: write the fields the environment changes beside it"
+          end
+          return
+        end
+        SERVICE_ONLY_KEYS.each do |key|
+          issues << "#{key}: is a field of one service, and this program writes services: move it under services.<name>" if program.key?(key)
+        end
+        names = services.keys.map(&:to_s)
+        issues << "services: must name at least one service; leave it out for a program of one" if names.empty?
+        names.each { issues << %(services.#{_1}: must be a service name of lowercase letters, digits, "_", or "-") unless _1.match?(SERVICE_NAME) }
+        listed = names.map { %("#{_1}") }.join(", ")
+        if !program.key?(:primary)
+          issues << "primary: must name the service the steps reach, one of #{listed}, since services names more than one" if names.size > 1
+        elsif !names.include?(program[:primary].to_s)
+          issues << %(primary: names "#{program[:primary]}", which is no service of this program (it has #{listed}))
+        end
+        environments.each do |environment_name, environment|
+          SERVICE_ONLY_KEYS.each do |key|
+            next unless environment.key?(key)
+
+            issues << "environments.#{environment_name}.#{key}: is a field of one service, and this program writes services: move it under environments.#{environment_name}.services.<name>"
+          end
+          overlays = environment[:services].is_a?(Hash) ? environment[:services] : {}
+          overlays.each do |name, overlay|
+            at = "environments.#{environment_name}.services.#{name}"
+            service = services.find { |key, _| key.to_s == name.to_s }&.last
+            next issues << %(#{at}: names "#{name}", which is no service of this program (it has #{listed})) unless service
+            next unless service.is_a?(Hash) && service[:external] == true && overlay.is_a?(Hash)
+
+            overlay.each_key { issues << "#{at}.#{_1}: #{EXTERNAL_WHY}" unless _1.to_sym == :url }
+          end
+        end
+        ports_shared(services, environments, issues)
+      end
+
+      # No two services of one world take the same fixed port. The top
+      # level's ports are checked once, for the default world; an
+      # environment's only where it writes a port of its own, so a clash
+      # the top level makes is named once.
+      #: (Hash[untyped, untyped], Hash[String, Hash[Symbol, untyped]], Array[String]) -> void
+      def self.ports_shared(services, environments, issues)
+        worlds = [["default", nil], *environments.map { |name, environment| [name, environment[:services].is_a?(Hash) ? environment[:services].transform_keys(&:to_s) : {}] }] #: Array[[String, Hash[String, untyped]?]]
+        worlds.each do |world, overlays|
+          taken = {} #: Hash[Integer, String]
+          services.each do |key, service|
+            name = key.to_s
+            overlay = overlays&.[](name)
+            own = overlay.is_a?(Hash) && (overlay.key?(:serve) || overlay.key?(:url))
+            serve = own ? overlay[:serve] : (service.is_a?(Hash) ? service[:serve] : nil)
+            port = serve.is_a?(Hash) ? serve[:port] : nil #: untyped
+            next unless port.is_a?(Integer)
+
+            other = taken[port]
+            if other && (overlays.nil? || own)
+              at = overlays.nil? || !own ? "services.#{name}.serve.port" : "environments.#{world}.services.#{name}.serve.port"
+              issues << %(#{at}: is #{port}, which service #{other} takes too in world #{world}: two services cannot answer on one port; write port: "auto" for one of them)
+            end
+            taken[port] ||= name
+          end
+        end
       end
 
       # A key it does not know, with the known key it matches when only its

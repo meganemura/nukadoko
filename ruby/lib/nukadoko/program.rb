@@ -8,6 +8,8 @@ require "securerandom"
 require "timeout"
 require "tmpdir"
 require "fileutils"
+require "open3"
+require "pathname"
 
 # How the program under test starts, once per environment: an environment
 # is a world of its own, with its own port, directory, and process, so one
@@ -25,15 +27,17 @@ module Nukadoko
     )
 
     # One service of a world, its environment's layer applied and each
-    # limit filled. `code` is where its code is: `{ kind: "tree", path: }`
-    # (relative to the tree's root), `{ kind: "checkout", path: }`
-    # (absolute), or `{ kind: "external" }`. `reach` is how the world
+    # limit filled. `root` is the directory its commands run in, as the
+    # program writes it: relative to the tree's root (`.` when it writes
+    # none), or absolute; nil for a service with `external: true`. Whether
+    # it is a directory of the tree or a checkout outside it is known
+    # where the tree is (Program.service_code). `reach` is how the world
     # reaches it: `{ kind: "serve", serve: }`, `{ kind: "url", url:,
     # timeout_ms: }`, or `{ kind: "none" }`. `env` is the program's env with
     # the service's own over it, its placeholders not yet filled.
     ServiceRecipe = Data.define(
       :name, #: String
-      :code, #: Hash[Symbol, untyped]
+      :root, #: String?
       :build, #: Array[Hash[Symbol, untyped]]
       :prepare, #: Array[Hash[Symbol, untyped]]
       :reach, #: Hash[Symbol, untyped]
@@ -70,7 +74,10 @@ module Nukadoko
       # The most a list command may print; past it the list is not read.
       LIST_OUTPUT_CAP_BYTES = 16 * 1024 * 1024
       # What a placeholder names, as the TypeScript engine names them.
-      PLACEHOLDER = /\{(port|url|dir|root|world|token|events|condition\.[A-Za-z0-9_.-]+)\}/
+      # `{service.<name>.url}` and `{service.<name>.port}` are another
+      # service's address, which every service knows before any of them
+      # runs a command, so two that call each other need no order.
+      PLACEHOLDER = /\{(port|url|dir|root|world|token|events|condition\.[A-Za-z0-9_.-]+|service\.[a-z0-9_-]+\.(?:url|port))\}/
       # The name of the one service of a program that writes no services.
       MAIN_SERVICE = "main"
 
@@ -123,24 +130,55 @@ module Nukadoko
       #: (String) -> untyped
       def version(name) = declared.dig(name, :version)
 
-      # The environment's fields over the top level's. A field the
-      # environment writes replaces the top level's, except env, whose keys
-      # merge with the environment's winning; serve and url are one choice.
+      # The environment's fields over the top level's, service by service.
+      # A field the environment writes replaces the top level's, except
+      # env, whose keys merge with the environment's winning; a service's
+      # env is the program's with its own over it. serve and url are one
+      # choice, and an environment that writes url keeps none of the top
+      # level's build, prepare, or root (Program.layer_service). A program
+      # that writes no services is one service, main, which its top level
+      # and each environment write the fields of.
       #: (Environment) -> Recipe
       def recipe(environment)
         e = declared[environment.name] || {}
-        pick = ->(key) { e.key?(key) ? e[key] : @options[key] }
-        main = ServiceRecipe.new(
-          name: MAIN_SERVICE,
-          code: { kind: "tree", path: "." },
-          build: Array(pick.(:build)).map { Program.timed(_1, DEFAULT_COMMAND_TIMEOUT_MS) },
-          prepare: Array(pick.(:prepare)).map { Program.timed(_1, DEFAULT_COMMAND_TIMEOUT_MS) },
-          reach: Program.reach_of(e) || Program.reach_of(@options) || { kind: "none" },
-          env: (@options[:env] || {}).merge(environment.env).to_h { |k, v| [k.to_s, v.to_s] },
+        env = (@options[:env] || {}).merge(environment.env)
+        setup = Program.setup_of(e.key?(:setup) ? e[:setup] : @options[:setup])
+        services = @options[:services]
+        unless services.is_a?(Hash)
+          # Its env is the program's, which `env` already layers.
+          fields = ->(level) { level.slice(:build, :prepare, :serve, :url, :lists) }
+          main = Program.layer_service(MAIN_SERVICE, fields.(@options), fields.(e), env)
+          return Recipe.new(services: [main], primary: MAIN_SERVICE, setup: setup, conditions: environment.conditions)
+        end
+        overlays = (e[:services] || {}).transform_keys(&:to_s)
+        layered = services.map { |name, service| Program.layer_service(name.to_s, service, overlays[name.to_s], env) }
+        Recipe.new(services: layered, primary: (@options[:primary] || layered.first&.name || MAIN_SERVICE).to_s, setup: setup, conditions: environment.conditions)
+      end
+
+      # One service, `overlay` (its environment's fields) over `top`, with
+      # `env`, the program's env as its environment layers it, under both.
+      # An environment that reaches the service at a url takes none of the
+      # top level's build, prepare, or root: they are for the code the top
+      # level starts, and a url reaches code nukadoko does not start, so an
+      # environment that wants a build there writes its own.
+      #: (String, Hash[Symbol, untyped], Hash[Symbol, untyped]?, Hash[untyped, untyped]) -> ServiceRecipe
+      def self.layer_service(name, top, overlay, env)
+        reach = (overlay && reach_of(overlay)) || reach_of(top) || { kind: "none" }
+        return ServiceRecipe.new(name: name, root: nil, build: [], prepare: [], reach: reach, env: {}, lists: []) if top[:external] == true
+
+        inherited = overlay&.key?(:url) ? {} : top
+        pick = ->(key) { overlay&.key?(key) ? overlay[key] : inherited[key] }
+        lists = overlay&.key?(:lists) ? overlay[:lists] : top[:lists]
+        ServiceRecipe.new(
+          name: name,
+          root: (pick.(:root) || ".").to_s,
+          build: Array(pick.(:build)).map { timed(_1, DEFAULT_COMMAND_TIMEOUT_MS) },
+          prepare: Array(pick.(:prepare)).map { timed(_1, DEFAULT_COMMAND_TIMEOUT_MS) },
+          reach: reach,
+          env: env.merge(top[:env] || {}).merge(overlay&.[](:env) || {}).to_h { |k, v| [k.to_s, v.to_s] },
           # An environment's lists replace the top level's whole.
-          lists: Events::LIST_KINDS.filter_map { |kind| (entry = (pick.(:lists) || {})[kind.to_sym]) && { kind: kind, **Program.timed(entry, DEFAULT_LIST_TIMEOUT_MS) } }
+          lists: Events::LIST_KINDS.filter_map { |kind| (entry = (lists || {})[kind.to_sym]) && { kind: kind, **timed(entry, DEFAULT_LIST_TIMEOUT_MS) } }
         )
-        Recipe.new(services: [main], primary: MAIN_SERVICE, setup: Program.setup_of(pick.(:setup)), conditions: environment.conditions)
       end
 
       #: (untyped, Integer) -> Hash[Symbol, untyped]
@@ -205,14 +243,17 @@ module Nukadoko
       #: (Recipe) -> Array[Hash[Symbol, String]]
       def self.placeholder_gap_list(recipe)
         named = recipe.services.size > 1
+        peers = recipe.services.to_h { [_1.name, _1.reach[:kind].to_s] }
         recipe.services.flat_map do |service|
-          service_gaps(service, recipe.conditions).map { named ? _1.merge(where: "services.#{service.name}.#{_1[:where]}") : _1 }
+          service_gaps(service, recipe.conditions, peers).map { named ? _1.merge(where: "services.#{service.name}.#{_1[:where]}") : _1 }
         end
       end
 
       # One service's gaps, in the order the world reaches its fields.
-      #: (ServiceRecipe, Hash[String, untyped]) -> Array[Hash[Symbol, String]]
-      def self.service_gaps(service, conditions)
+      # `peers` is every service of the world, this one among them, by
+      # name, with its reach: what `{service.<name>.url}` can name.
+      #: (ServiceRecipe, Hash[String, untyped], ?Hash[String, String]) -> Array[Hash[Symbol, String]]
+      def self.service_gaps(service, conditions, peers = {})
         kind = service.reach[:kind]
         fields = [
           *service.build.each_with_index.map { |entry, i| ["build[#{i}]", entry[:command], "build"] },
@@ -224,7 +265,7 @@ module Nukadoko
         ] #: Array[[String, Array[String], String]]
         fields.flat_map do |where, texts, reach|
           texts.flat_map { _1.scan(PLACEHOLDER).flatten }.uniq.filter_map do |name|
-            why = absence(name, reach, conditions)
+            why = absence(name, reach, conditions, peers)
             { where: where, name: name, why: why } if why
           end
         end
@@ -245,7 +286,10 @@ module Nukadoko
         name = gap[:name]
         condition = name.delete_prefix("condition.")
         named = environments.transform_keys(&:to_s)
-        if name.start_with?("condition.") && !where.start_with?("build")
+        # A build field of any service, whose where names the service when
+        # the world has more than one.
+        in_build = where.match?(/(^|\.)build\[/)
+        if name.start_with?("condition.") && !in_build
           unless named.key?(world)
             declaring = named.select { |_, environment| (environment[:conditions] || environment["conditions"] || {}).transform_keys(&:to_s).key?(condition) }.keys
             outside = "The default world declares no conditions, and only an environment can"
@@ -255,7 +299,8 @@ module Nukadoko
           end
           return "Declare #{condition} under conditions of world #{world} in #{file}, or remove {#{name}} from #{where}."
         end
-        return "Write only {root} in #{where} of #{file}, or move the command to prepare, which runs once per world." if where.start_with?("build")
+        return "Write only {root} in #{where} of #{file}, or move the command to prepare, which runs once per world." if in_build
+        return "Remove {#{name}} from #{where} of #{file}, or name a service of world #{world} that has serve or url." if name.start_with?("service.")
         if name == "events"
           # A url world is told to serve in place of its url, never beside it.
           edit = gap[:why] == URL_EVENTS_WHY ? "serve world #{world} in place of its url" : "give world #{world} serve"
@@ -264,12 +309,20 @@ module Nukadoko
         "Remove {#{name}} from #{where} of #{file}, or give world #{world} serve or url."
       end
 
-      #: (String, String, Hash[String, untyped]) -> String?
-      def self.absence(name, reach, conditions)
+      #: (String, String, Hash[String, untyped], ?Hash[String, String]) -> String?
+      def self.absence(name, reach, conditions, peers = {})
         return name == "root" ? nil : "build runs once per tree, before any world exists" if reach == "build"
         if name.start_with?("condition.")
           condition = name.delete_prefix("condition.")
           return conditions.key?(condition) ? nil : %(its environment declares no condition "#{condition}" under conditions)
+        end
+        if name.start_with?("service.")
+          service = name.delete_prefix("service.").sub(/\.(url|port)\z/, "")
+          names = peers.keys
+          return %(the program has no service "#{service}" (#{names.size == 1 ? "its one service is" : "its services are"} #{names.join(", ")})) unless peers.key?(service)
+          return "service #{service} has neither serve nor url" if peers[service] == "none"
+
+          return nil
         end
         return "this world has neither serve nor url" if %w[port url events].include?(name) && reach == "none"
         return URL_EVENTS_WHY if name == "events" && reach == "url"
@@ -329,9 +382,13 @@ module Nukadoko
       # under `dir`. Every service's port and URL are known before any of
       # them runs a command, so each can name the others in its env; every
       # served service starts at once, and each waits for its own ready.
-      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
-      def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil)
+      # `repository_root` is the root of the repository `project` is in,
+      # which decides whether a service's root is a directory of the tree
+      # or a checkout (Program.service_code): found with git when absent.
+      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?repository_root: String?) -> World
+      def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil, repository_root: nil)
         recipe = self.recipe(environment)
+        repository_root ||= Program.repository_root_of(project)
         token = SecureRandom.hex(16)
         prefix = Trace.new_prefix
         own = Secrets.new({ "WORLD_TOKEN" => token }, [prefix])
@@ -346,7 +403,8 @@ module Nukadoko
         runs = recipe.services.map do |service|
           service_dir = File.join(dir, service.name)
           FileUtils.mkdir_p(service_dir)
-          Service.new(name: service.name, code: service.code, root: Program.service_root(service.code, project), dir: service_dir, base_url: nil, port: nil, pid: nil,
+          code = Program.service_code(service.root, project, repository_root)
+          Service.new(name: service.name, code: code, root: Program.service_directory(code, project), dir: service_dir, base_url: nil, port: nil, pid: nil,
                       log: ProgramLog.new(File.join(service_dir, "program.log"), shown), env: {}, events_path: nil, commands: [], timings: {}, places: {}, listed: {},
                       tables: Events::NO_MARKED_TABLES, error: nil)
         end
@@ -366,7 +424,7 @@ module Nukadoko
 
           recipe.services.each_with_index do |service, index|
             reach = service.reach
-            next unless tree == "base" && service.code[:kind] == "tree" && reach[:kind] == "url" && !reach[:url].respond_to?(:call)
+            next unless tree == "base" && runs[index].code[:kind] == "tree" && reach[:kind] == "url" && !reach[:url].respond_to?(:call)
 
             in_service.(runs[index]) do
               raise Unavailable, "its url is a fixed URL, where head's code runs, and only a url function can say where the base's code runs"
@@ -396,7 +454,7 @@ module Nukadoko
             next unless service.reach[:kind] == "url"
 
             run = runs[index]
-            place = SetupWorld.new(name: environment.name, root: run.root, dir: run.dir, tree: tree, url: nil, port: nil, env: {})
+            place = SetupWorld.new(name: environment.name, service: run.name, root: run.root, dir: run.dir, tree: tree, url: nil, port: nil, env: {}, services: {})
             in_service.(run) do
               url = reach_url(service.reach, place, tree, run.log, progress)
               runs[index] = run.with(base_url: url, port: Program.url_port(url))
@@ -406,9 +464,18 @@ module Nukadoko
           recipe.services.each_with_index do |service, index|
             runs[index] = runs[index].with(events_path: Program.open_events) if service.reach[:kind] == "serve" && Program.names_placeholder?(service, "events")
           end
+          # Every service's address, which {service.<name>.url} and .port
+          # fill in any service's fields.
+          addresses = {} #: Hash[String, String]
+          runs.each do |run|
+            url = run.base_url
+            port = run.port
+            addresses["service.#{run.name}.url"] = url if url
+            addresses["service.#{run.name}.port"] = port.to_s if port
+          end
           fills = recipe.services.each_with_index.map do |service, index|
             run = runs[index]
-            values = { "root" => run.root, "dir" => run.dir, "world" => environment.name, "token" => token, "port" => run.port&.to_s, "url" => run.base_url, "events" => run.events_path }.compact
+            values = addresses.merge({ "root" => run.root, "dir" => run.dir, "world" => environment.name, "token" => token, "port" => run.port&.to_s, "url" => run.base_url, "events" => run.events_path }.compact)
             fill = ->(text) { Program.filled(text.to_s, values, recipe.conditions) }
             runs[index] = run.with(env: service.env.transform_values { fill.(_1) }.freeze)
             fill
@@ -489,7 +556,9 @@ module Nukadoko
             primary.log.note "# setup"
             within("setup", setup[:timeout_ms]) do
               printing_to(primary.log, progress) do
-                setup[:run].call(SetupWorld.new(name: environment.name, root: primary.root, dir: primary.dir, tree: tree, url: primary.base_url, port: primary.port, env: primary.env.dup))
+                services = world.services.to_h { [_1.name, SetupService.new(url: _1.base_url, port: _1.port, root: _1.root, dir: _1.dir, env: _1.env.dup)] }
+                setup[:run].call(SetupWorld.new(name: environment.name, service: primary.name, root: primary.root, dir: primary.dir, tree: tree, url: primary.base_url, port: primary.port,
+                                                env: primary.env.dup, services: services))
               end
             rescue StartError, Timeout::Error
               raise
@@ -571,27 +640,116 @@ module Nukadoko
         end
       end
 
+      # Where `root` puts a service's code, as the TypeScript engine says
+      # it: a directory inside the repository is part of the tree, which
+      # `nuka run --base` builds again from the base's tree, and one
+      # outside it is a checkout, the same directory whichever tree a world
+      # runs. Where the code is decides, rather than how the config is
+      # written. `root` is as the program writes it, relative to
+      # `tree_root` or absolute; nil is a service with `external: true`.
+      # `repository_root` is in the same terms as `tree_root`. A tree
+      # service's path is relative to `tree_root`, "." for the root
+      # itself; a checkout's is absolute. Pure.
+      #: (String?, String, String) -> Hash[Symbol, untyped]
+      def self.service_code(root, tree_root, repository_root)
+        return { kind: "external" } if root.nil?
+
+        absolute = File.expand_path(root, tree_root)
+        from_repository = Pathname(absolute).relative_path_from(Pathname(repository_root)).to_s
+        return { kind: "checkout", path: absolute } if from_repository == ".." || from_repository.start_with?("../")
+
+        from_tree = Pathname(absolute).relative_path_from(Pathname(tree_root)).to_s
+        { kind: "tree", path: from_tree }
+      end
+
       # The directory a service's commands run in, absolute. A service
       # nukadoko only reaches runs no command, so the tree's root stands in.
       #: (Hash[Symbol, untyped], String) -> String
-      def self.service_root(code, project)
+      def self.service_directory(code, tree_root)
         case code[:kind]
         when "checkout" then code[:path].to_s
-        when "tree" then File.expand_path(code[:path].to_s, project)
-        else project
+        when "tree" then File.expand_path(code[:path].to_s, tree_root)
+        else tree_root
         end
       end
 
-      # What setup receives once its program answers, as the TypeScript
-      # engine's ProgramWorld names it.
+      # The root of the git repository `tree_root` is in, in `tree_root`'s
+      # own terms (not resolved through a link where `tree_root` is not), or
+      # `tree_root` when it is in none: then every directory outside the
+      # tree is a checkout.
+      #: (String) -> String
+      def self.repository_root_of(tree_root)
+        top, status = Open3.capture2("git", "rev-parse", "--show-toplevel", chdir: tree_root, err: File::NULL)
+        top = top.strip
+        return tree_root if !status.success? || top.empty?
+
+        real = File.realpath(tree_root)
+        File.expand_path(Pathname(top).relative_path_from(Pathname(real)).to_s, tree_root)
+      rescue SystemCallError
+        tree_root
+      end
+
+      # A service of a world whose root names no directory: a checkout a
+      # run needs and does not have is named before anything builds, so a
+      # missing clone reads as one rather than as a build that failed in a
+      # directory that is not there.
+      #: (Array[[String, Recipe]], String) -> Array[Hash[Symbol, String]]
+      def self.missing_service_roots(worlds, tree_root)
+        worlds.flat_map do |name, recipe|
+          recipe.services.filter_map do |service|
+            root = service.root
+            next if root.nil? || root == "." || File.directory?(File.expand_path(root, tree_root))
+
+            { world: name, service: service.name, root: root }
+          end
+        end
+      end
+
+      #: (Hash[Symbol, String]) -> String
+      def self.describe_missing_service_root(missing) = "world #{missing[:world]}: service #{missing[:service]} runs in #{missing[:root]}, which is no directory"
+
+      #: (Hash[Symbol, String], String) -> String
+      def self.missing_service_root_fix(missing, file)
+        "Check out service #{missing[:service]}'s code at #{missing[:root]}, or point its root in #{file} at the directory that holds it."
+      end
+
+      # The refusal for the worlds a command is about to start, before any
+      # of them builds: every missing root in one message, and the edit for
+      # the first. nil when every root is there.
+      #: (Array[[String, Recipe]], String, String) -> Refusal?
+      def self.service_root_refusal(worlds, tree_root, file)
+        missing = missing_service_roots(worlds, tree_root)
+        return nil if missing.empty?
+
+        Refusal.new("program-service-root-missing", "#{missing.map { describe_missing_service_root(_1) }.join("; ")}; nothing ran",
+                    fix: missing_service_root_fix(missing.first, file))
+      end
+
+      # One service as setup reads it, as the TypeScript engine's
+      # ProgramWorldService names it.
+      SetupService = Data.define(
+        :url, #: String?
+        :port, #: Integer?
+        :root, #: String
+        :dir, #: String
+        :env, #: Hash[String, String]
+      )
+
+      # What setup receives once its program answers, and a url function
+      # as it is asked, as the TypeScript engine's ProgramWorld names it.
+      # `service` is the service it answers for: the primary for setup.
+      # `services` is every service of the world by name, empty for a url
+      # function, which runs before every address is known.
       SetupWorld = Data.define(
         :name, #: String
+        :service, #: String
         :root, #: String
         :dir, #: String
         :tree, #: String
         :url, #: String?
         :port, #: Integer?
         :env, #: Hash[String, String]
+        :services, #: Hash[String, SetupService]
       )
 
       # Why a world did not start, in the TypeScript engine's words.

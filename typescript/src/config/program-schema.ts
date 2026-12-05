@@ -19,6 +19,9 @@ import { LIST_KINDS, type ListKind } from "../execution-events/lists.js";
 // Same character set as a config name that is written on the command line
 // and into every record (`--env <name>`, a world's directory).
 const ENVIRONMENT_NAME_PATTERN = /^[a-z0-9_-]+$/;
+/** A service's name, written into every record and into its directory
+ * (`worlds/<environment>/<service>/`), so the same characters. */
+export const SERVICE_NAME_PATTERN = /^[a-z0-9_-]+$/;
 
 /** A command: an argv array, or a string split on whitespace. Neither goes
  * through a shell, so what runs does not depend on the host's shell; a
@@ -87,9 +90,14 @@ export interface ProgramList extends TimedCommand {
 export interface ProgramWorldPlace {
   /** The environment this world runs: `default` without `--env`. */
   readonly name: string;
-  /** The root of the tree the program is built from. */
+  /** The service the function answers for: `main` for a program that
+   * writes no `services`. `setup` gets the primary's name. */
+  readonly service: string;
+  /** The directory the service's commands run in: the root of the tree the
+   * program is built from, unless the service names a `root`. */
   readonly root: string;
-  /** The world's own directory, for its state: `.nukadoko/runs/<run_id>/worlds/<name>/`. */
+  /** The service's own directory, for its state:
+   * `.nukadoko/runs/<run_id>/worlds/<name>/<service>/`. */
   readonly dir: string;
   /** Aborted when nukadoko abandons the function: at its `timeout_ms`, or
    * when a signal stops the start. nukadoko cannot stop a function from
@@ -111,6 +119,22 @@ export interface ProgramWorld extends ProgramWorldPlace {
    * `http:`); `undefined` for a world with neither. */
   readonly port: number | undefined;
   /** `env` with its placeholders filled: what the program's processes and the steps' process get. */
+  readonly env: Readonly<Record<string, string>>;
+  /** Every service of the world by name, the primary among them. */
+  readonly services: Readonly<Record<string, ProgramService>>;
+}
+
+/** One service as `setup` and a step's `services` fixture read it. */
+export interface ProgramService {
+  /** Its URL, `undefined` for a service with neither `serve` nor `url`. */
+  readonly url: string | undefined;
+  /** The value of its `{port}`, `undefined` for a service with neither. */
+  readonly port: number | undefined;
+  /** The directory its commands run in. */
+  readonly root: string;
+  /** Its own directory under the world's. */
+  readonly dir: string;
+  /** Its env, placeholders filled. */
   readonly env: Readonly<Record<string, string>>;
 }
 
@@ -205,10 +229,13 @@ const functionSchema = <T>(message: string) => z.custom<T>((value) => typeof val
 const urlFunctionSchema = functionSchema<(world: ProgramWorldPlace) => ProgramUrlAnswer | Promise<ProgramUrlAnswer>>("must be a URL or a function returning one");
 const setupFunctionSchema = functionSchema<ProgramSetup>("must be a function");
 
-const programFields = {
-  /** Run once per tree per run, in the tree's root, before any world. */
+/** What one service is: how nukadoko builds, prepares, and starts it, or
+ * where it reaches it. A program that writes no `services` writes these at
+ * its top level, for its one service. */
+const serviceFields = {
+  /** Run once per tree per run, in the service's root, before any world. */
   build: z.array(stepCommandSchema).optional(),
-  /** Run once per world, in the tree's root, with the world's env. */
+  /** Run once per world, in the service's root, with the service's env. */
   prepare: z.array(stepCommandSchema).optional(),
   serve: serveSchema.optional(),
   /** A program nukadoko does not start: a remote server, a deployed
@@ -225,9 +252,54 @@ const programFields = {
    * the world's env: each prints the program's places of one kind
    * (docs/spec.md "Lists"). */
   lists: listsSchema.optional(),
+};
+
+/** The fields of `serviceFields` that belong to one service alone: `env`
+ * is the program's too, under every service's own. */
+const SERVICE_ONLY_FIELDS = ["build", "prepare", "serve", "url", "lists"] as const;
+
+const programFields = {
+  ...serviceFields,
   /** A function, or one with a `timeout_ms` of its own as `run`. */
   setup: z.union([setupFunctionSchema, z.object({ run: setupFunctionSchema, timeout_ms: timeoutSchema.optional() }).strict()]).optional(),
 };
+
+/** The directory a service's commands run in: relative to the tree's
+ * root, or absolute. */
+const rootSchema = z.string().min(1, { message: "must name a directory; leave it out for the tree's root" });
+
+/** A field `external: true` leaves a service without, by name. */
+const NOT_EXTERNAL_FIELDS = ["root", "build", "prepare", "serve", "env", "lists"] as const;
+
+/** A service nukadoko only reaches has a `url` and nothing else: it runs
+ * none of its commands and starts no process to give an env. */
+function externalOnlyUrl(value: { external?: true | undefined; url?: unknown } & Partial<Record<(typeof NOT_EXTERNAL_FIELDS)[number], unknown>>, ctx: z.RefinementCtx): void {
+  if (value.external !== true) return;
+  for (const field of NOT_EXTERNAL_FIELDS) {
+    if (value[field] !== undefined) {
+      ctx.addIssue({ code: "custom", path: [field], message: "is not a field of a service with external: true, which nukadoko only reaches at its url and runs nothing of" });
+    }
+  }
+  if (value.url === undefined) ctx.addIssue({ code: "custom", path: ["url"], message: "is required for a service with external: true: it is where nukadoko reaches the service" });
+}
+
+const serviceSchema = z
+  .object({
+    ...serviceFields,
+    root: rootSchema.optional(),
+    /** A service whose code nukadoko does not know: one it reaches at a
+     * `url` and never builds, starts, or rebuilds for `nuka run --base`. */
+    external: z.literal(true).optional(),
+  })
+  .strict()
+  .superRefine(serveOrUrl)
+  .superRefine(externalOnlyUrl);
+
+/** One service's fields in an environment, over the top level's. */
+const environmentServiceSchema = z
+  .object({ ...serviceFields, root: rootSchema.optional() })
+  .strict()
+  .superRefine(serveOrUrl);
 
 function serveOrUrl(value: { serve?: unknown; url?: unknown }, ctx: z.RefinementCtx): void {
   if (value.serve !== undefined && value.url !== undefined) {
@@ -275,6 +347,8 @@ const environmentSchema = z
     policy: z.literal("read-only").optional(),
     envFiles: z.array(z.string()).optional(),
     version: functionSchema<() => string | Promise<string>>("must be a function returning string | Promise<string>").optional(),
+    /** What the environment changes of each service, by name. */
+    services: z.record(z.string(), environmentServiceSchema).optional(),
   })
   .strict()
   .superRefine(serveOrUrl);
@@ -301,16 +375,121 @@ function defaultEnvironmentsNamed(value: { defaultEnvironments?: readonly string
   });
 }
 
+type ServiceInput = z.infer<typeof serviceSchema>;
+type EnvironmentServiceInput = z.infer<typeof environmentServiceSchema>;
+
+/** `services` replaces the top level's service fields, never sits beside
+ * them, so one world has one way to be written; with more than one
+ * service, `primary` names the one the steps reach; an environment
+ * changes only services the top level names; and no two services of one
+ * world take the same fixed port. */
+function servicesShaped(
+  value: {
+    services?: Record<string, ServiceInput> | undefined;
+    primary?: string | undefined;
+    environments?: Record<string, { services?: Record<string, EnvironmentServiceInput> | undefined } & Partial<Record<(typeof SERVICE_ONLY_FIELDS)[number], unknown>>> | undefined;
+  } & Partial<Record<(typeof SERVICE_ONLY_FIELDS)[number], unknown>>,
+  ctx: z.RefinementCtx,
+): void {
+  const services = value.services;
+  const environments = Object.entries(value.environments ?? {});
+  if (services === undefined) {
+    if (value.primary !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["primary"], message: "names one of services, and this program writes none: leave it out, or write services" });
+    }
+    for (const [name, environment] of environments) {
+      if (environment.services !== undefined) {
+        ctx.addIssue({ code: "custom", path: ["environments", name, "services"], message: "changes services, and this program writes none: write the fields the environment changes beside it" });
+      }
+    }
+    return;
+  }
+  for (const field of SERVICE_ONLY_FIELDS) {
+    if (value[field] !== undefined) {
+      ctx.addIssue({ code: "custom", path: [field], message: "is a field of one service, and this program writes services: move it under services.<name>" });
+    }
+  }
+  const names = Object.keys(services);
+  if (names.length === 0) ctx.addIssue({ code: "custom", path: ["services"], message: "must name at least one service; leave it out for a program of one" });
+  for (const name of names) {
+    if (!SERVICE_NAME_PATTERN.test(name)) ctx.addIssue({ code: "custom", path: ["services", name], message: 'must be a service name of lowercase letters, digits, "_", or "-"' });
+  }
+  const listed = names.map((name) => `"${name}"`).join(", ");
+  if (value.primary === undefined) {
+    if (names.length > 1) {
+      ctx.addIssue({ code: "custom", path: ["primary"], message: `must name the service the steps reach, one of ${listed}, since services names more than one` });
+    }
+  } else if (!Object.hasOwn(services, value.primary)) {
+    ctx.addIssue({ code: "custom", path: ["primary"], message: `names "${value.primary}", which is no service of this program (it has ${listed})` });
+  }
+  for (const [environmentName, environment] of environments) {
+    for (const field of SERVICE_ONLY_FIELDS) {
+      if (environment[field] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["environments", environmentName, field],
+          message: `is a field of one service, and this program writes services: move it under environments.${environmentName}.services.<name>`,
+        });
+      }
+    }
+    for (const [name, overlay] of Object.entries(environment.services ?? {})) {
+      const service = Object.hasOwn(services, name) ? services[name] : undefined;
+      if (service === undefined) {
+        ctx.addIssue({ code: "custom", path: ["environments", environmentName, "services", name], message: `names "${name}", which is no service of this program (it has ${listed})` });
+        continue;
+      }
+      if (service.external !== true) continue;
+      for (const field of Object.keys(overlay)) {
+        if (field !== "url" && overlay[field as keyof EnvironmentServiceInput] !== undefined) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["environments", environmentName, "services", name, field],
+            message: "is not a field of a service with external: true, which nukadoko only reaches at its url and runs nothing of",
+          });
+        }
+      }
+    }
+  }
+  // The top level's ports are checked once, for the default world; an
+  // environment's only where it writes a port of its own, so a clash the
+  // top level makes is named once.
+  const worlds: [string, Record<string, EnvironmentServiceInput> | undefined][] = [["default", undefined], ...environments.map(([name, environment]): [string, Record<string, EnvironmentServiceInput> | undefined] => [name, environment.services ?? {}])];
+  for (const [worldName, overlays] of worlds) {
+    const taken = new Map<number, string>();
+    for (const name of names) {
+      const overlay = overlays !== undefined && Object.hasOwn(overlays, name) ? overlays[name] : undefined;
+      const own = overlay !== undefined && (overlay.serve !== undefined || overlay.url !== undefined);
+      const port = (own ? overlay.serve : services[name]!.serve)?.port;
+      if (typeof port !== "number") continue;
+      const other = taken.get(port);
+      if (other !== undefined && (overlays === undefined || own)) {
+        ctx.addIssue({
+          code: "custom",
+          path: overlays === undefined || !own ? ["services", name, "serve", "port"] : ["environments", worldName, "services", name, "serve", "port"],
+          message: `is ${port}, which service ${other} takes too in world ${worldName}: two services cannot answer on one port; write port: "auto" for one of them`,
+        });
+      }
+      if (other === undefined) taken.set(port, name);
+    }
+  }
+}
+
 export const programSchema = z
   .object({
     ...programFields,
+    /** The program's services by name, in the order a world builds and
+     * prepares them. Written instead of the top level's service fields. */
+    services: z.record(z.string(), serviceSchema).optional(),
+    /** The service the steps reach. Required with more than one service. */
+    primary: z.string().optional(),
     environments: z.record(z.string().regex(ENVIRONMENT_NAME_PATTERN), environmentSchema).optional(),
     /** The environments a run without `--env` starts, in this order. */
     defaultEnvironments: z.array(z.string()).min(1, { message: "must name at least one environment; leave it out for the default selection" }).optional(),
   })
   .strict()
   .superRefine(serveOrUrl)
-  .superRefine(defaultEnvironmentsNamed);
+  .superRefine(defaultEnvironmentsNamed)
+  .superRefine(servicesShaped);
 
 /** The loaded program, defaults applied. */
 export type Program = z.infer<typeof programSchema>;
@@ -345,7 +524,12 @@ export interface ServiceRecipe {
   /** Lowercase letters, digits, `_`, and `-`: `main` for a program
    * that writes no `services`. */
   readonly name: string;
-  readonly code: ServiceCode;
+  /** The directory its commands run in, as the program writes it:
+   * relative to the tree's root (`.` when it writes none), or absolute.
+   * `null` for a service with `external: true`. Whether it is a
+   * directory of the tree or a checkout outside it is known where the
+   * tree is (src/program/service-code.ts). */
+  readonly root: string | null;
   readonly build: readonly TimedCommand[];
   readonly prepare: readonly TimedCommand[];
   readonly reach: ProgramReach;
@@ -403,27 +587,51 @@ function setupOf(setup: SetupField | undefined): ProgramRecipe["setup"] {
   return { run: setup.run, timeout_ms: setup.timeout_ms ?? DEFAULT_SETUP_TIMEOUT_MS };
 }
 
-/** `environment`'s fields over the top level's. A field the environment
- * writes replaces the top level's, except `env`, whose keys merge with the
- * environment's winning, so an environment that changes one variable does
- * not repeat the rest. `serve` and `url` are one choice: an environment that
- * writes either replaces the top level's. An environment's `lists`
- * replaces the top level's whole, so `lists: {}` reads none there. Pure. */
-export function layerProgram(program: Program, environment: ProgramEnvironment | undefined): ProgramRecipe {
+/** One service's fields, as the top level or an environment writes them. */
+type ServiceLayer = Pick<EnvironmentServiceInput, "build" | "prepare" | "serve" | "url" | "lists" | "env" | "root"> & { readonly external?: true | undefined };
+
+/** One service, `overlay` (its environment's fields) over `top`, with
+ * `env`, the program's env as its environment layers it, under both.
+ * An environment that reaches the service at a `url` takes none of the
+ * top level's `build`, `prepare`, or `root`: they are for the code the
+ * top level starts, and a `url` reaches code nukadoko does not start, so
+ * an environment that wants a build there writes its own. */
+function layerService(name: string, top: ServiceLayer, overlay: ServiceLayer | undefined, env: Readonly<Record<string, string>>): ServiceRecipe {
+  const reach = (overlay === undefined ? undefined : reachOf(overlay)) ?? reachOf(top) ?? { kind: "none" as const };
+  if (top.external === true) return { name, root: null, build: [], prepare: [], reach, lists: [], env: {} };
+  const inherited: ServiceLayer = overlay?.url !== undefined ? {} : top;
   return {
-    services: [
-      {
-        name: MAIN_SERVICE,
-        code: { kind: "tree", path: "." },
-        build: (environment?.build ?? program.build ?? []).map((entry) => timedCommand(entry)),
-        prepare: (environment?.prepare ?? program.prepare ?? []).map((entry) => timedCommand(entry)),
-        reach: (environment === undefined ? undefined : reachOf(environment)) ?? reachOf(program) ?? { kind: "none" },
-        lists: listsOf(environment?.lists ?? program.lists),
-        env: { ...(program.env ?? {}), ...(environment?.env ?? {}) },
-      },
-    ],
-    primary: MAIN_SERVICE,
-    setup: setupOf(environment?.setup ?? program.setup),
-    conditions: environment?.conditions,
+    name,
+    root: overlay?.root ?? inherited.root ?? ".",
+    build: (overlay?.build ?? inherited.build ?? []).map((entry) => timedCommand(entry)),
+    prepare: (overlay?.prepare ?? inherited.prepare ?? []).map((entry) => timedCommand(entry)),
+    reach,
+    lists: listsOf(overlay?.lists ?? top.lists),
+    env: { ...env, ...(top.env ?? {}), ...(overlay?.env ?? {}) },
   };
+}
+
+/** `environment`'s fields over the top level's, service by service. A
+ * field the environment writes replaces the top level's, except `env`,
+ * whose keys merge with the environment's winning, so an environment that
+ * changes one variable does not repeat the rest. A service's env is the
+ * program's `env` with its own over it. `serve` and `url` are one
+ * choice: an environment that writes either replaces the top level's, and
+ * one that writes `url` keeps none of the top level's `build`,
+ * `prepare`, or `root` (`layerService`). An environment's `lists`
+ * replaces the top level's whole, so `lists: {}` reads none there. A
+ * program that writes no `services` is one service, `main`, which its
+ * top level and each environment write the fields of. Pure. */
+export function layerProgram(program: Program, environment: ProgramEnvironment | undefined): ProgramRecipe {
+  const env = { ...(program.env ?? {}), ...(environment?.env ?? {}) };
+  const setup = setupOf(environment?.setup ?? program.setup);
+  if (program.services === undefined) {
+    // Their env is the program's, which `env` already layers.
+    const fieldsOf = (layer: ServiceLayer): ServiceLayer => ({ build: layer.build, prepare: layer.prepare, serve: layer.serve, url: layer.url, lists: layer.lists });
+    const overlay = environment === undefined ? undefined : fieldsOf(environment);
+    return { services: [layerService(MAIN_SERVICE, fieldsOf(program), overlay, env)], primary: MAIN_SERVICE, setup, conditions: environment?.conditions };
+  }
+  const overlays = environment?.services ?? {};
+  const services = Object.entries(program.services).map(([name, service]) => layerService(name, service, Object.hasOwn(overlays, name) ? overlays[name] : undefined, env));
+  return { services, primary: program.primary ?? services[0]?.name ?? MAIN_SERVICE, setup, conditions: environment?.conditions };
 }

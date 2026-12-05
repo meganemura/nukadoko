@@ -26,16 +26,18 @@ module Nukadoko
     end
 
     # One service of a world, its environment's layer applied and each
-    # limit filled. `code` is where its code is: `{ kind: "tree", path: }`
-    # (relative to the tree's root), `{ kind: "checkout", path: }`
-    # (absolute), or `{ kind: "external" }`. `reach` is how the world
+    # limit filled. `root` is the directory its commands run in, as the
+    # program writes it: relative to the tree's root (`.` when it writes
+    # none), or absolute; nil for a service with `external: true`. Whether
+    # it is a directory of the tree or a checkout outside it is known
+    # where the tree is (Program.service_code). `reach` is how the world
     # reaches it: `{ kind: "serve", serve: }`, `{ kind: "url", url:,
     # timeout_ms: }`, or `{ kind: "none" }`. `env` is the program's env with
     # the service's own over it, its placeholders not yet filled.
     class ServiceRecipe < Data
       attr_reader name(): String
 
-      attr_reader code(): Hash[Symbol, untyped]
+      attr_reader root(): String?
 
       attr_reader build(): Array[Hash[Symbol, untyped]]
 
@@ -47,12 +49,12 @@ module Nukadoko
 
       attr_reader lists(): Array[Hash[Symbol, untyped]]
 
-      def self.new: (String name, Hash[Symbol, untyped] code, Array[Hash[Symbol, untyped]] build, Array[Hash[Symbol, untyped]] prepare, Hash[Symbol, untyped] reach, Hash[String, String] env, Array[Hash[Symbol, untyped]] lists) -> instance
-                  | (name: String, code: Hash[Symbol, untyped], build: Array[Hash[Symbol, untyped]], prepare: Array[Hash[Symbol, untyped]], reach: Hash[Symbol, untyped], env: Hash[String, String], lists: Array[Hash[Symbol, untyped]]) -> instance
+      def self.new: (String name, String? root, Array[Hash[Symbol, untyped]] build, Array[Hash[Symbol, untyped]] prepare, Hash[Symbol, untyped] reach, Hash[String, String] env, Array[Hash[Symbol, untyped]] lists) -> instance
+                  | (name: String, root: String?, build: Array[Hash[Symbol, untyped]], prepare: Array[Hash[Symbol, untyped]], reach: Hash[Symbol, untyped], env: Hash[String, String], lists: Array[Hash[Symbol, untyped]]) -> instance
 
-      def self.members: () -> [ :name, :code, :build, :prepare, :reach, :env, :lists ]
+      def self.members: () -> [ :name, :root, :build, :prepare, :reach, :env, :lists ]
 
-      def members: () -> [ :name, :code, :build, :prepare, :reach, :env, :lists ]
+      def members: () -> [ :name, :root, :build, :prepare, :reach, :env, :lists ]
     end
 
     # One environment's program, its layer over the top level applied:
@@ -99,6 +101,9 @@ module Nukadoko
       LIST_OUTPUT_CAP_BYTES: untyped
 
       # What a placeholder names, as the TypeScript engine names them.
+      # `{service.<name>.url}` and `{service.<name>.port}` are another
+      # service's address, which every service knows before any of them
+      # runs a command, so two that call each other need no order.
       PLACEHOLDER: ::Regexp
 
       # The name of the one service of a program that writes no services.
@@ -133,11 +138,25 @@ module Nukadoko
       # : (String) -> untyped
       def version: (String) -> untyped
 
-      # The environment's fields over the top level's. A field the
-      # environment writes replaces the top level's, except env, whose keys
-      # merge with the environment's winning; serve and url are one choice.
+      # The environment's fields over the top level's, service by service.
+      # A field the environment writes replaces the top level's, except
+      # env, whose keys merge with the environment's winning; a service's
+      # env is the program's with its own over it. serve and url are one
+      # choice, and an environment that writes url keeps none of the top
+      # level's build, prepare, or root (Program.layer_service). A program
+      # that writes no services is one service, main, which its top level
+      # and each environment write the fields of.
       # : (Environment) -> Recipe
       def recipe: (Environment) -> Recipe
+
+      # One service, `overlay` (its environment's fields) over `top`, with
+      # `env`, the program's env as its environment layers it, under both.
+      # An environment that reaches the service at a url takes none of the
+      # top level's build, prepare, or root: they are for the code the top
+      # level starts, and a url reaches code nukadoko does not start, so an
+      # environment that wants a build there writes its own.
+      # : (String, Hash[Symbol, untyped], Hash[Symbol, untyped]?, Hash[untyped, untyped]) -> ServiceRecipe
+      def self.layer_service: (String, Hash[Symbol, untyped], Hash[Symbol, untyped]?, Hash[untyped, untyped]) -> ServiceRecipe
 
       # : (untyped, Integer) -> Hash[Symbol, untyped]
       def self.timed: (untyped, Integer) -> Hash[Symbol, untyped]
@@ -175,8 +194,10 @@ module Nukadoko
       def self.placeholder_gap_list: (Recipe) -> Array[Hash[Symbol, String]]
 
       # One service's gaps, in the order the world reaches its fields.
-      # : (ServiceRecipe, Hash[String, untyped]) -> Array[Hash[Symbol, String]]
-      def self.service_gaps: (ServiceRecipe, Hash[String, untyped]) -> Array[Hash[Symbol, String]]
+      # `peers` is every service of the world, this one among them, by
+      # name, with its reach: what `{service.<name>.url}` can name.
+      # : (ServiceRecipe, Hash[String, untyped], ?Hash[String, String]) -> Array[Hash[Symbol, String]]
+      def self.service_gaps: (ServiceRecipe, Hash[String, untyped], ?Hash[String, String]) -> Array[Hash[Symbol, String]]
 
       URL_EVENTS_WHY: ::String
 
@@ -190,8 +211,8 @@ module Nukadoko
       # : (Hash[Symbol, String], String, String, Hash[untyped, untyped]) -> String
       def self.placeholder_gap_fix: (Hash[Symbol, String], String, String, Hash[untyped, untyped]) -> String
 
-      # : (String, String, Hash[String, untyped]) -> String?
-      def self.absence: (String, String, Hash[String, untyped]) -> String?
+      # : (String, String, Hash[String, untyped], ?Hash[String, String]) -> String?
+      def self.absence: (String, String, Hash[String, untyped], ?Hash[String, String]) -> String?
 
       # Whether a world of the environment writes execution events:
       # nukadoko serves a service of it, and that service names {events}.
@@ -232,18 +253,86 @@ module Nukadoko
       # under `dir`. Every service's port and URL are known before any of
       # them runs a command, so each can name the others in its env; every
       # served service starts at once, and each waits for its own ready.
-      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
-      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped) -> World
+      # `repository_root` is the root of the repository `project` is in,
+      # which decides whether a service's root is a directory of the tree
+      # or a checkout (Program.service_code): found with git when absent.
+      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?repository_root: String?) -> World
+      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?repository_root: String?) -> World
+
+      # Where `root` puts a service's code, as the TypeScript engine says
+      # it: a directory inside the repository is part of the tree, which
+      # `nuka run --base` builds again from the base's tree, and one
+      # outside it is a checkout, the same directory whichever tree a world
+      # runs. Where the code is decides, rather than how the config is
+      # written. `root` is as the program writes it, relative to
+      # `tree_root` or absolute; nil is a service with `external: true`.
+      # `repository_root` is in the same terms as `tree_root`. A tree
+      # service's path is relative to `tree_root`, "." for the root
+      # itself; a checkout's is absolute. Pure.
+      # : (String?, String, String) -> Hash[Symbol, untyped]
+      def self.service_code: (String?, String, String) -> Hash[Symbol, untyped]
 
       # The directory a service's commands run in, absolute. A service
       # nukadoko only reaches runs no command, so the tree's root stands in.
       # : (Hash[Symbol, untyped], String) -> String
-      def self.service_root: (Hash[Symbol, untyped], String) -> String
+      def self.service_directory: (Hash[Symbol, untyped], String) -> String
 
-      # What setup receives once its program answers, as the TypeScript
-      # engine's ProgramWorld names it.
+      # The root of the git repository `tree_root` is in, in `tree_root`'s
+      # own terms (not resolved through a link where `tree_root` is not), or
+      # `tree_root` when it is in none: then every directory outside the
+      # tree is a checkout.
+      # : (String) -> String
+      def self.repository_root_of: (String) -> String
+
+      # A service of a world whose root names no directory: a checkout a
+      # run needs and does not have is named before anything builds, so a
+      # missing clone reads as one rather than as a build that failed in a
+      # directory that is not there.
+      # : (Array[[String, Recipe]], String) -> Array[Hash[Symbol, String]]
+      def self.missing_service_roots: (Array[[ String, Recipe ]], String) -> Array[Hash[Symbol, String]]
+
+      # : (Hash[Symbol, String]) -> String
+      def self.describe_missing_service_root: (Hash[Symbol, String]) -> String
+
+      # : (Hash[Symbol, String], String) -> String
+      def self.missing_service_root_fix: (Hash[Symbol, String], String) -> String
+
+      # The refusal for the worlds a command is about to start, before any
+      # of them builds: every missing root in one message, and the edit for
+      # the first. nil when every root is there.
+      # : (Array[[String, Recipe]], String, String) -> Refusal?
+      def self.service_root_refusal: (Array[[ String, Recipe ]], String, String) -> Refusal?
+
+      # One service as setup reads it, as the TypeScript engine's
+      # ProgramWorldService names it.
+      class SetupService < Data
+        attr_reader url(): String?
+
+        attr_reader port(): Integer?
+
+        attr_reader root(): String
+
+        attr_reader dir(): String
+
+        attr_reader env(): Hash[String, String]
+
+        def self.new: (String? url, Integer? port, String root, String dir, Hash[String, String] env) -> instance
+                    | (url: String?, port: Integer?, root: String, dir: String, env: Hash[String, String]) -> instance
+
+        def self.members: () -> [ :url, :port, :root, :dir, :env ]
+
+        def members: () -> [ :url, :port, :root, :dir, :env ]
+      end
+
+      # What setup receives once its program answers, and a url function
+      # as it is asked, as the TypeScript engine's ProgramWorld names it.
+      # `service` is the service it answers for: the primary for setup.
+      # `services` is every service of the world by name, empty for a url
+      # function, which runs before every address is known.
       class SetupWorld < Data
         attr_reader name(): String
+
+        attr_reader service(): String
 
         attr_reader root(): String
 
@@ -257,12 +346,14 @@ module Nukadoko
 
         attr_reader env(): Hash[String, String]
 
-        def self.new: (String name, String root, String dir, String tree, String? url, Integer? port, Hash[String, String] env) -> instance
-                    | (name: String, root: String, dir: String, tree: String, url: String?, port: Integer?, env: Hash[String, String]) -> instance
+        attr_reader services(): Hash[String, SetupService]
 
-        def self.members: () -> [ :name, :root, :dir, :tree, :url, :port, :env ]
+        def self.new: (String name, String service, String root, String dir, String tree, String? url, Integer? port, Hash[String, String] env, Hash[String, SetupService] services) -> instance
+                    | (name: String, service: String, root: String, dir: String, tree: String, url: String?, port: Integer?, env: Hash[String, String], services: Hash[String, SetupService]) -> instance
 
-        def members: () -> [ :name, :root, :dir, :tree, :url, :port, :env ]
+        def self.members: () -> [ :name, :service, :root, :dir, :tree, :url, :port, :env, :services ]
+
+        def members: () -> [ :name, :service, :root, :dir, :tree, :url, :port, :env, :services ]
       end
 
       # Why a world did not start, in the TypeScript engine's words.

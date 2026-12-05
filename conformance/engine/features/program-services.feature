@@ -1,0 +1,81 @@
+Feature: a world runs every service of the program
+
+  A program can name more than one service under services, and primary names the one the steps reach.
+  Every service's port and URL are known before any of them runs a command, so each names the others with {service.<name>.url}.
+  Each service keeps its log under worlds/<environment>/<service>/, and a world's entry in run.json lists its services.
+
+  Scenario: two services that name each other start, and a request to one reaches the other
+    Given the project "services"
+    When nuka runs "run --json"
+    Then it exits with 0
+    And the run.json at "worlds[0].primary" is
+      """
+      "shop"
+      """
+    And the run.json at "worlds[0].services[0].log" is
+      """
+      "worlds/default/shop/program.log"
+      """
+    And the run.json at "worlds[0].services[1].root" is
+      """
+      "billing"
+      """
+    And the run.json at "worlds[0].services[1].log" is
+      """
+      "worlds/default/billing/program.log"
+      """
+    And the run.json at "worlds[0].services[2]" is
+      """
+      {
+        "code": "external",
+        "commands": [],
+        "error": null,
+        "events": null,
+        "log": null,
+        "name": "crm",
+        "program_log": null,
+        "timings": {},
+        "url": "http://localhost:9"
+      }
+      """
+
+  Scenario: a service that does not start stops the world, which names it
+    Given the project "services"
+    When nuka runs "run --env broken --json"
+    Then it exits with 1
+    And the run.json at "worlds[0].error" is
+      """
+      "service billing: prepare command sh -c 'echo no database; exit 3' exited with code 3"
+      """
+    And the run.json at "worlds[0].services[1].error" is
+      """
+      "prepare command sh -c 'echo no database; exit 3' exited with code 3"
+      """
+    And the run.json at "worlds[0].services[0].error" is
+      """
+      null
+      """
+
+  Scenario: a service whose root is no directory is named before anything builds
+    Given the project "services"
+    When nuka runs "check --env no-checkout --json"
+    Then it exits with 1
+    And the check reports
+      """
+      error program-service-root-missing nukadoko.config.* world no-checkout: service billing runs in ../billing-checkout, which is no directory
+      """
+
+  Scenario: a placeholder that names a service the program does not have is refused
+    Given the project "services"
+    When nuka runs "check --env no-peer --json"
+    Then it exits with 1
+    And the check reports
+      """
+      error program-placeholder-unfilled nukadoko.config.* world no-peer: services.billing.env.MAIL_URL names {service.mail.url}, which has no value here: the program has no service "mail" (its services are shop, billing, crm)
+      """
+
+  Scenario: a run under --no-check stops before anything builds when a service's root is no directory
+    Given the project "services"
+    When nuka runs "run --env no-checkout --no-check --json"
+    Then it exits with 2
+    And it stops with "program-service-root-missing"

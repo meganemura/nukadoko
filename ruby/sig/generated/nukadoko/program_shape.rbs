@@ -22,6 +22,8 @@ module Nukadoko
 
       CONDITION_VALUE: ::Regexp
 
+      SERVICE_NAME: ::Regexp
+
       SERVE_KEYS: untyped
 
       PROGRAM_KEYS: untyped
@@ -34,6 +36,22 @@ module Nukadoko
 
       COMMAND_KEYS: untyped
 
+      # What one service is, under services: how nukadoko builds, prepares,
+      # and starts it, or where it reaches it.
+      SERVICE_KEYS: untyped
+
+      # What an environment changes of one service.
+      ENVIRONMENT_SERVICE_KEYS: untyped
+
+      # The fields that belong to one service alone: env is the program's
+      # too, under every service's own.
+      SERVICE_ONLY_KEYS: untyped
+
+      # The fields external: true leaves a service without.
+      NOT_EXTERNAL_KEYS: untyped
+
+      EXTERNAL_WHY: ::String
+
       # The program with `serve`'s defaults filled, or a Refusal naming
       # each problem, as `Invalid program at <file>: program.<path>: <why>`.
       # : (Hash[Symbol, untyped], String) -> Hash[Symbol, untyped]
@@ -43,6 +61,31 @@ module Nukadoko
       # `serve` with its defaults.
       # : (Hash[Symbol, untyped], Array[Symbol], Array[String], Array[String]) -> Hash[Symbol, untyped]
       def self.fields: (Hash[Symbol, untyped], Array[Symbol], Array[String], Array[String]) -> Hash[Symbol, untyped]
+
+      # Each service's fields, by name, as `keys` allows them: a service of
+      # the top level, or what an environment changes of one.
+      # : (untyped, Array[Symbol], Array[String], Array[String]) -> untyped
+      def self.services: (untyped, Array[Symbol], Array[String], Array[String]) -> untyped
+
+      # A service nukadoko only reaches has a url and nothing else: it runs
+      # none of its commands and starts no process to give an env.
+      # : (Hash[Symbol, untyped], String, Array[String]) -> void
+      def self.external: (Hash[Symbol, untyped], String, Array[String]) -> void
+
+      # services replaces the top level's service fields, never sits beside
+      # them, so one world has one way to be written; with more than one
+      # service, primary names the one the steps reach; an environment
+      # changes only services the top level names; and no two services of
+      # one world take the same fixed port.
+      # : (Hash[Symbol, untyped], Array[String]) -> void
+      def self.services_shaped: (Hash[Symbol, untyped], Array[String]) -> void
+
+      # No two services of one world take the same fixed port. The top
+      # level's ports are checked once, for the default world; an
+      # environment's only where it writes a port of its own, so a clash
+      # the top level makes is named once.
+      # : (Hash[untyped, untyped], Hash[String, Hash[Symbol, untyped]], Array[String]) -> void
+      def self.ports_shared: (Hash[untyped, untyped], Hash[String, Hash[Symbol, untyped]], Array[String]) -> void
 
       # A key it does not know, with the known key it matches when only its
       # case differs: that is a fact about the shape, not a guess.

@@ -1,0 +1,23 @@
+{
+  "primary": "shop",
+  "env": { "PEER_TOKEN": "{token}" },
+  "services": {
+    "shop": {
+      "serve": { "command": "node relay.mjs --port {port}", "ready": "/whoami" },
+      "env": { "NAME": "shop", "PEER_URL": "{service.billing.url}", "CRM_URL": "{service.crm.url}" }
+    },
+    "billing": {
+      "root": "billing",
+      "serve": { "command": "node ../relay.mjs --port {port}", "ready": "/whoami" },
+      "env": { "NAME": "billing", "PEER_URL": "{service.shop.url}" }
+    },
+    "crm": { "external": true, "url": "http://localhost:9" }
+  },
+  "environments": {
+    "default": {},
+    "broken": { "services": { "billing": { "prepare": [["sh", "-c", "echo no database; exit 3"]] } } },
+    "no-checkout": { "services": { "billing": { "root": "../billing-checkout" } } },
+    "no-peer": { "services": { "billing": { "env": { "MAIL_URL": "{service.mail.url}" } } } }
+  },
+  "defaultEnvironments": ["default"]
+}

@@ -89,6 +89,7 @@ export const TYPE_ONLY_EXPORTS: Readonly<Record<string, readonly string[]>> = {
     "ProcessFiles",
     "ProgramInput",
     "ProgramLogSlice",
+    "ProgramService",
     "ProgramWorld",
     "ProgramWorldPlace",
     "ReplaceableFixtures",
