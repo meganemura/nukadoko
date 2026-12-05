@@ -659,7 +659,7 @@
     {
       "en": ["execution event", "execution events"],
       "ja": "実行イベント",
-      "note": "プログラムが 1 つの操作を終えたときに書く 1 行(docs/execution-events.md)。プレースホルダー `{events}`、フィールド `observed.events`、ファイル events.jsonl と events-late.jsonl はコードスパンで英語のまま"
+      "note": "プログラムが 1 つの操作を終えたときに書く 1 行(docs/execution-events.md)。プレースホルダー `{events}`、フィールド `observed.events`、ファイル events.<service>.jsonl と events-late.<service>.jsonl はコードスパンで英語のまま。ファイルはサービスごとに 1 つで、行がどのサービスのものかは読んだファイルが決める"
     },
     {
       "en": ["line format", "the format"],
@@ -679,7 +679,7 @@
     {
       "en": ["flag row (an entry of run.json's flags)", "row per flag and side"],
       "ja": "`flags` の要素",
-      "note": "run.json の `flags` の、flag と側の組ごとの 1 つ。断定の表の行(受け入れ基準)とも実行イベントの行とも別なので、行 と書かず 要素 と書く"
+      "note": "run.json の `flags` の、サービスと flag と側の組ごとの 1 つ。断定の表の行(受け入れ基準)とも実行イベントの行とも別なので、行 と書かず 要素 と書く"
     },
     {
       "en": ["inside first"],
@@ -717,7 +717,7 @@
     {
       "en": ["gap word", "gap"],
       "ja": "欠けを示す語 / 欠け",
-      "note": "step の実行イベントがそろっていない理由。`no-requests`、`processes-unbounded`、`no-lines`、`jobs-pending` などの値と、フィールド `gap` はコードスパンで英語のまま"
+      "note": "step の実行イベントがそろっていない理由。`no-requests`、`processes-unbounded`、`no-lines`、`jobs-pending`、`service-unrecorded` などの値と、フィールド `gap` はコードスパンで英語のまま。サービスに関わる欠けは `service` でそのサービスを名指す"
     },
     {
       "en": ["unreadable (line)"],

@@ -140,7 +140,9 @@ update delete other], committed: true } }` counts the execution events of
 an earlier step, and a claim reads the key as its actual ("A claim on a
 count of events" in [the spec](../spec.md#a-claim-on-a-count-of-events)).
 A value of the count can come from the sentence, `table: { sentence:
-"table" }`. The step reads the lines of that step's trace before it
+"table" }`. A key with `service: "billing"` beside its `count` counts
+that one service's lines, and one that names no service counts every
+service's. The step reads the lines of that step's trace before it
 judges its claims, and keeps each reading in its record's `events_read`.
 
 ## Chaining (`from`)
@@ -267,10 +269,11 @@ every record as `target_version`. A placeholder a system has no value for
 and `{world}`, what `{system}` was called before, is
 `program-placeholder-renamed`.
 
-A served system whose program names `{events}` gets an empty file outside
-the run directory, which the program appends its execution events to.
-Each step's lines are kept beside its record and summed up in its
-`observed.events`, and the system's redacted copy goes beside
+Each service of a served system that names `{events}` gets an empty file
+outside the run directory, which the program appends its execution events
+to. Each step's lines of each service are kept beside its record and
+summed up in its `observed.events`, one entry per service under
+`services`, and each service's redacted copy goes beside its
 `program.log` once the system stops ([spec](../spec.md), "Execution
 events").
 

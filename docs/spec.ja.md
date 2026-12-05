@@ -603,7 +603,7 @@ fixture の名前:
   step が一方のメソッドを必要とする頻度は、もう一方を必要とする頻度とほぼ同じです。
   パス区切りを含む `name` は拒否されます。
   `.`、`..`、空文字列のいずれかと等しい `name` も拒否されます。
-  `record.json`、`final.png`、`trace.zip`、`http.jsonl`、`program-log.<service>.txt`、`program-log-late.<service>.txt`、`events.jsonl`、`events-late.jsonl`、`events-read.jsonl`、`mcp.jsonl` と等しい `name` も拒否されます。
+  `record.json`、`final.png`、`trace.zip`、`http.jsonl`、`program-log.<service>.txt`、`program-log-late.<service>.txt`、`events.<service>.jsonl`、`events-late.<service>.jsonl`、`events-read.jsonl`、`mcp.jsonl` と等しい `name` も拒否されます。
   claim step の `judged_view` が入るディレクトリの名前 `judged` も拒否されます。
   `nuka do` では、record の隣にある system の directory の名前 `system` も拒否されます。
   `process-<n>.stdout.txt`、`process-<n>.stderr.txt`、`process-<n>.stdin.txt`、`process-<n>.json` という形の `name` も拒否されます。
@@ -3241,9 +3241,8 @@ system の URL は primary のサービスの URL です。
   - `events` は、system が止まるときに `{events}` が名指すファイルを数えます(「実行イベント」を参照)。
     すべての行、step の trace id を持つ行、そのうち step の record のあとに届いた行、それを持たない行、読めなかった行、そして形式が定めない種類の行を数えます。
     `url` のサービスでは `null` で、`{events}` を名指さないサービスと起動しなかった system には現れません。
-    読むのは primary のサービスのファイルだけです。
-    step の `observed.events`、実行イベントについての claim、`path` は primary のサービスの行を読みます。
-    `{events}` を名指すほかのサービスは、書き込むファイルを受け取りますが、`events` のエントリを持ちません。
+    `{events}` を名指すサービスはそれぞれ自分のファイルを持ち、ここで数えます。
+    step の `observed.events`、実行イベントについての claim、`path` は、step の trace id のもとで、そうしたすべてのサービスの行を読みます。
   - `lists` は、サービスが読んだ各一覧を種類ごとに持ちます。
     それぞれ、持つ項目の数か、読まなかった理由です(「一覧」を参照)。
 
@@ -3758,14 +3757,17 @@ export default defineConfig({
   プログラムは secret も含めてそのファイルに直接書き、run ディレクトリは CI がアップロードするものだからです。
   run ディレクトリに届くのは、行を redact した写しだけです。
   そのディレクトリは system が止まるとき、それより前に nukadoko が終わるときはそのときに消します。
+- `{events}` を名指すサービスは、それぞれ自分のファイルを持ちます。
+  2 つのサービスが 1 つのファイルに追記することはなく、行がどのサービスのものかは読んだファイルが決めるので、行が自分で名乗る必要はありません(「サービス」を参照)。
+  名指さないサービスは、ほかのサービスが何を名指してもファイルを持ちません。
 - nukadoko は、プログラムが名指さない変数を設定しません。
-  プログラムが `{events}` を名指さない system はファイルを持たず、その step record は `observed.events` を持ちません。
+  どのサービスも `{events}` を名指さない system はファイルを持たず、その step record は `observed.events` を持ちません。
 - nukadoko が serve しない system は、そのファイルを持ちません。
   `url` の system、`serve` も `url` も無い system、`build` のコマンドの `{events}` は、何かを実行する前に名前を挙げて拒否されます(「プレースホルダー」を参照)。
 - step は `env` のほかの値を受け取りますが(「env」を参照)、値が `{events}` を名指す変数は受け取りません。
   step が始めるプロセスは step の環境変数を受け継ぐので、それらも同じです。
   step 自身のコードが追記した行はプログラムが書いた行として読まれ、claim は step が選んだ値をプログラムが知らせた値と取り違えるからです。
-- `--concurrency` のもとでは親がファイルを作り、各 worker が自分の step のためにそれを読みます。
+- `--concurrency` のもとでは親が各サービスのファイルを作り、各 worker が自分の step のためにそれらを読みます。
 
 行は、その `trace` フィールドが持つ trace id の step のものです。
 `trace` は形式が定めるとおりに読み、system の 8 文字で始まる `traceparent` か trace id だけのものです。
@@ -3776,43 +3778,64 @@ export default defineConfig({
 その行は、その step のどの行でもありえたからです。
 よくあるのは、2 つの書き込みが継ぎ合わせた行です。
 
-step は、プログラムのログと同じようにファイルを読みます(「trace context とプログラムのログ」を参照)。
-待ちながら先へ読み、step が終わった時点と自分の最後の行のうち遅いほうから、自分の行が 30 ms 届かなくなるまで、全部で 300 ms まで待ちます。
-その行は step record の隣の `events.jsonl` に入ります。
+step は、プログラムのログと同じように各サービスのファイルを読みます(「trace context とプログラムのログ」を参照)。
+待ちながら先へ読み、step が終わった時点と自分の最後の行のうち遅いほうから、どのファイルにも自分の行が 30 ms 届かなくなるまで、全部で 300 ms まで待ちます。
+ファイルはまとめて読みます。
+1 つのサービスへのリクエストが別のサービスに行を書かせることがあり、片方だけを読むと、もう片方の行がまだ来る途中なのに待つのをやめてしまうからです。
+あるサービスの行は step record の隣の `events.<service>.jsonl` に入ります。
 そこにある各行は、解析した行を step の secret で redact し(trace id はそのまま残します)、JSON として書き直したものです。
 そのため、redact した値も JSON のままで、ファイルは読んだものをそのまま示します。
-`observed.events` がそれを数えます:
+`observed.events` が、step に 1 つとサービスごとに 1 つ、それを数えます:
 
 ```json
 "events": {
   "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
-  "lines": 5,
-  "file": "events.jsonl",
-  "kinds": { "db": 2, "job": 2, "request": 1 },
   "stamped": 1,
-  "stamped_spans": ["00f067aa0ba902b7"],
-  "unreadable": 0,
-  "unowned": 0,
+  "services": {
+    "shop": {
+      "lines": 5,
+      "file": "events.shop.jsonl",
+      "kinds": { "db": 2, "job": 2, "request": 1 },
+      "stamped": 1,
+      "stamped_spans": ["00f067aa0ba902b7"],
+      "unreadable": 0,
+      "unowned": 0,
+      "process_requests": 0
+    },
+    "billing": {
+      "lines": 1,
+      "file": "events.billing.jsonl",
+      "kinds": { "request": 1 },
+      "stamped": 0,
+      "stamped_spans": [],
+      "unreadable": 0,
+      "unowned": 0,
+      "process_requests": 0
+    }
+  },
   "process_spans": [],
-  "process_requests": 0,
   "whole": true,
   "open": []
 }
 ```
 
 - `trace_id` と `stamped` は、`observed.program_log` が持つものと同じです。
-- `stamped_spans` は、その `traceparent` を付けたリクエストの span id で、送った順に、多くて 1000 個です。
+  step の trace id は 1 つで、`stamped` は step が system のどのサービスへ送ったものでも、`traceparent` を付けたリクエストの数です。
+- `services` は、nukadoko がファイルを読むサービスごとに 1 つの要素を、プログラムがサービスを書く順に持ちます。
+  step がリクエストを送ったサービスのうち、イベントを読まないもの(`url` のサービス、`{events}` を名指さないサービス)は `null` です。
+  サービスが 1 つのプログラムは、`main` という 1 つの要素を持ちます。
+- サービスの `stamped` は、step がそのサービスへ送ったリクエストの数、`stamped_spans` はその span id で、送った順に、全サービスで多くて 1000 個です。
   あとで record を読むとき、それぞれのリクエストをその `request` の行と突き合わせられます。
-- `lines` は、step の record を書いたときにその trace id を持っていた、読める行の数です。
+- `lines` は、step の record を書いたときにそのサービスのファイルでその trace id を持っていた、読める行の数です。
 - `file` は、`lines` が 0 のとき `null` です。
 - `kinds` は、それらの行を `kind` ごとに数えます。
   書き手自身の `x_` の種類、形式が定めない種類、あとの版の行は、どれも行が名指す種類で数えます。
-- `unreadable` は、テキストがその trace id を持ち、読めなかった行の数です。
-- `unowned` は、step が読む途中で通り過ぎた読める行のうち、trace がどの step のものでもない行の数です。
+- `unreadable` は、そのサービスのファイルで、テキストがその trace id を持ち、読めなかった行の数です。
+- `unowned` は、そのサービスを読む途中で通り過ぎた読める行のうち、trace がどの step のものでもない行の数です。
   `ready` の確認や BeforeAll の hook のリクエストのように nukadoko が `traceparent` を付けなかったリクエストや、プログラムが自分で作った trace です。
 - `process_spans` は、step の `runCommand` のプロセスが受け取った `TRACEPARENT` の値の span id で(「trace context とプログラムのログ」を参照)、多くて 1000 個です。
-  `process_requests` は、そのどれかを持つ `request` の行の数です。
-  プロセスが、受け取った値を付けて system へ送ったリクエストです。
+  各サービスの `process_requests` は、そのどれかを持つそのサービスの `request` の行の数です。
+  プロセスが、受け取った値を付けてそのサービスへ送ったリクエストです。
   それらは step の行です。
   プロセスはいくつリクエストを送ってもよく、1 つも送らなくてもよいので、`whole` はそのどれもリクエストに対応させません。
   それらに上限を与えるのは、プロセスが終わることです(下の `processes-unbounded`)。
@@ -3820,8 +3843,13 @@ step は、プログラムのログと同じようにファイルを読みます
   1 つも無いときは現れません。
   HTTP で system へ送った呼び出しは、同じ span id で `traceparent` を付けたリクエストとして出ていくので、その span は `stamped_spans` にもあり、その `request` の行が呼び出しを閉じます。
   ほかの道で送った呼び出しには、それを閉じる行がありません(下の `mcp-unbounded`)。
-- `whole` は、step が `traceparent` を付けたリクエストを少なくとも 1 つ送るか、`runCommand` のプロセスを走らせるか、MCP の呼び出しを送り、送った MCP の呼び出しのそれぞれが `traceparent` を付けたリクエストとして出ていき、走らせたプロセスのそれぞれがプロセスグループのプロセスを 1 つも残さずに終わり(`"group": "ended"`、「Records」を参照)、付けたリクエストのそれぞれが自分の `request` の行を持ち(step が送った span id で対応させ、trace id だけの行は 1 つのリクエストとして数えます)、trace の中で積んだジョブのそれぞれが `enqueue` の行と少なくとも同じ数の `perform` の行を持ち、trace の行に読めないものが無く、step の行がファイルに収まり、ファイルが置き換えられなかったとき `true` です。
-- `open` は、`whole` が `false` である理由を、欠けを示す語 1 つずつで、この順に挙げます:
+- `whole` と `open` は、すべてのサービスの行にわたって、step に 1 つの答えです。
+  trace は 1 本で、ファイルが複数あるだけだからです。
+  別のサービスが渡したリクエストのためにあるサービスが書いた行も、同じ trace id を持つので、ほかの行と同じようにここで数えます。
+- `whole` は、step が `traceparent` を付けたリクエストを少なくとも 1 つ送るか、`runCommand` のプロセスを走らせるか、MCP の呼び出しを送り、送った MCP の呼び出しのそれぞれが `traceparent` を付けたリクエストとして出ていき、走らせたプロセスのそれぞれがプロセスグループのプロセスを 1 つも残さずに終わり(`"group": "ended"`、「Records」を参照)、step がリクエストを送ったサービスのそれぞれのイベントを nukadoko が読み、付けたリクエストのそれぞれがそのサービスのファイルに自分の `request` の行を持ち(step が送った span id で対応させ、trace id だけの行は、それを書いたサービスの 1 つのリクエストとして数えます)、trace の中で積んだジョブのそれぞれが、それを積んだサービスのファイルで `enqueue` の行と少なくとも同じ数の `perform` の行を持ち、trace の行に読めないものが無く、各サービスの行がそのファイルに収まり、どのファイルも置き換えられなかったとき `true` です。
+- `open` は、`whole` が `false` である理由を、欠けを示す語 1 つずつで、この順に挙げます。
+  サービスに関わる欠けは、その `service` を持ちます。
+  同じ欠けの 2 つのサービスは 2 つの要素になり、サービス名の順に並びます:
   - `no-requests`: step が system へ `traceparent` を付けたリクエストを 1 つも送らず、`runCommand` のプロセスも 1 つも走らせず、MCP の呼び出しも 1 つも送りませんでした。
     行が終わりを知らせる仕事を引き起こしておらず、何の仕事も引き起こさなかったと言える行もありません。
     ページを読むだけの Then がよくある例です。
@@ -3832,13 +3860,18 @@ step は、プログラムのログと同じようにファイルを読みます
   - `calls` を伴う `mcp-unbounded`: step の MCP の呼び出しのうち、その数が、終わりを知らせる行の無い道でサーバに届きました。
     stdio か、system とは別のオリジンへの HTTP です。
     サーバはそうした呼び出しのためにまだ仕事をしているかもしれず、そのために system へいくつリクエストを送ってもかまいません。
-  - `no-lines`: step はリクエストに `traceparent` を付けましたが、その trace id を持つ行がありません。
+  - `service` を伴う `service-unrecorded`: step はそのサービスへリクエストを送りましたが、nukadoko はそのサービスの実行イベントを 1 つも読みません。
+    そのサービスが `{events}` を名指さないか、`url` で動いているからです。
+    そのサービスの仕事がどこで終わったかを言う行がありません。
+  - `service` を伴う `no-lines`: step はそのサービスへのリクエストに `traceparent` を付けましたが、そのサービスのファイルにその trace id を持つ行がありません。
     書き手が無い、変数が違う、行が遅れた、のどれかです。
-  - `requests` を伴う `request-unreported`: `traceparent` を付けたリクエストのうち、その数が `request` の行を持ちません。
-  - `job_ids` を伴う `jobs-pending`: trace の中で積んだジョブのうち、`perform` の行が `enqueue` の行より少ないものです。
-  - `lines` を伴う `unreadable`: `unreadable` が持つ数です。
-  - `truncated`: step の行が 16 MiB を超え、ファイルはその初めのほうを持ちます。
-  - `file-replaced`: system が動いているあいだにファイルが置き換えられたか短くなり、そのあとは何も読んでいません。
+  - `service` と `requests` を伴う `request-unreported`: step がそのサービスへ `traceparent` を付けて送ったリクエストのうち、その数が `request` の行を持ちません。
+  - `service` と `job_ids` を伴う `jobs-pending`: そのサービスが trace の中で積んだジョブのうち、`perform` の行が `enqueue` の行より少ないものです。
+    enqueue と perform は(サービス, `job_id`)ごとに突き合わせるので、あるサービスが積んで別のサービスが perform したジョブは積まれたままになります。
+    `job_id` はプログラム自身のもので、2 つのサービスがそれぞれ同じ id を持てるからです。
+  - `service` と `lines` を伴う `unreadable`: そのサービスの `unreadable` が持つ数です。
+  - `service` を伴う `truncated`: そのサービスの step の行が 16 MiB を超え、そのファイルはその初めのほうを持ちます。
+  - `service` を伴う `file-replaced`: system が動いているあいだにそのサービスのファイルが置き換えられたか短くなり、そのあとは何も読んでいません。
 
 `whole: false` は、それ以上何も起きなかったとは決して言いません。
 プログラムの仕事がまだ続いているか、行が失われたかもしれず、`open` がどちらかを言います。
@@ -3848,22 +3881,22 @@ system へ何も送らず、`runCommand` のプロセスも走らせず、MCP �
 そのプロセスが始めたものは、もう新しいリクエストを送れません。
 そして step の切り出しは、そのプロセスが送ったリクエストの行を、`traceparent` を付けたリクエストの行と同じように待ってあります(「trace context とプログラムのログ」を参照)。
 デーモンが `setsid` でするように、自分のプロセスグループを離れたプロセスは見えません。
-そのプロセスがあとでした仕事が step の trace で書いた行は、step の `events-late.jsonl` に入ります。
+そのプロセスがあとでした仕事が step の trace で書いた行は、step の `events-late.<service>.jsonl` に入ります。
 その行が届く前に step の行を数えた claim は、system が止まったときに見つかります(下の `after_system_stop`)。
 
 record を書いたあとに届いた step の行も、その step のものです。
 ストリームした本文のあとにプログラムが書くリクエストの行や、あとで perform するジョブの行です。
 record は書き直しません。
-system が止まるとき、プログラムが止まったあとに、ファイル全体を 1 回読んでそうした行を step record の隣の `events-late.jsonl` に、同じように redact して書きます。
-`run.json` の step は `"events_late": { "lines", "file" }` を持ち、16 MiB を超えたときは `"truncated": true` も持ちます。
-run サマリは「What this run does not show」のその step の `after-record` の要素でその行たちを名指し、`nuka do` は stderr の `events-late` の注記と、system が止まったあとに書く自身の record の `events_late` で、そのファイルを名指します。
+system が止まるとき、プログラムが止まったあとに、各サービスのファイル全体を 1 回読んでそうした行を step record の隣の `events-late.<service>.jsonl` に、同じように redact して書きます。
+`run.json` の step は `"events_late"` を持ち、遅れた行があるサービスごとに 1 つの要素が `{ "lines", "file" }` で、16 MiB を超えたときは `"truncated": true` も持ちます。
+run サマリは「What this run does not show」のその step の `after-record` の要素でその行たちを名指し、`nuka do` は stderr の `events-late` の注記と、system が止まったあとに書く自身の record の `events_late` で、それぞれのファイルを名指します。
 
-同じ 1 回の読みで、system のファイルの写し `systems/<environment>/events.jsonl` も書きます。
+同じ 1 回の読みで、各サービスのファイルの写し `systems/<environment>/<service>/events.jsonl` も、そのサービスの `program.log` の隣に書きます。
 各行は同じように redact し、読めなかった行は redact したテキストのまま残します。
-そしてファイルを数えて `run.json` に書きます:
+そしてファイルを数えて `run.json` のそのサービスの要素に書きます:
 
 ```json
-"events": { "file": "systems/default/events.jsonl", "lines": 18, "owned": 15, "late": 1, "unowned": 1, "unreadable": 2, "undefined_kinds": {} }
+"events": { "file": "systems/default/main/events.jsonl", "lines": 18, "owned": 15, "late": 1, "unowned": 1, "unreadable": 2, "undefined_kinds": {} }
 ```
 
 - `lines` はファイルのすべての行の数です。
@@ -3871,12 +3904,13 @@ run サマリは「What this run does not show」のその step の `after-recor
   `undefined_kinds` は、形式が定めない種類の行を種類ごとに数えます。
 - `file` は、写しを書けなかったとき `null` です。
 
-プログラムが 1 行も書かなかったとき、またはどの step record も持たない行をファイルが持つとき、system は `run.json` の `limits` と run サマリの「What this run does not show」に `unrecorded-events` の要素を持ちます。
-遅れた行はその step 自身の要素が名指し、system の要素が名指すのは基点の木か old の木の system のときだけです:
+プログラムが 1 行も書かなかったとき、またはどの step record も持たない行をファイルが持つとき、サービスは `run.json` の `limits` と run サマリの「What this run does not show」に `unrecorded-events` の要素を持ちます。
+要素はサービスごとに 1 つで、サービスが 2 つ以上の system では、それぞれの要素がサービスを名指します。
+遅れた行はその step 自身の要素が名指し、サービスの要素が名指すのは基点の木か old の木の system のときだけです:
 
 ```text
 - **The program's execution events** (`unrecorded-events`, 1): what of them no step's record holds
-  - system default: 2 lines are not one readable line of the format; the whole file is in `systems/default/events.jsonl`
+  - system default, service shop: 2 lines are not one readable line of the format; the whole file is in `systems/default/shop/events.jsonl`
 ```
 
 ```text
@@ -3884,7 +3918,7 @@ run サマリは「What this run does not show」のその step の `after-recor
 ```
 
 `url` の system には、nukadoko が読めるファイルがありません。
-各 step の `observed.events` は `null` で、`run.json` の system の `events` も `null` です。
+各 step の `observed.events` は `null` で、`run.json` の各サービスの `events` も `null` です。
 その要素はこう言います:
 
 ```text
@@ -3899,45 +3933,49 @@ step の record のあとに届いた行も、record の中の行と同じよう
 
 ```json
 "path": {
-  "requests": [{ "method": "POST", "route": "/rooms/:room_id/scores", "status": 303 }],
+  "requests": [{ "service": "main", "method": "POST", "route": "/rooms/:room_id/scores", "status": 303 }],
   "entries": [
-    { "kind": "db", "table": "rankings", "op": "update", "count": 1 },
-    { "kind": "db", "table": "scores", "op": "insert", "count": 1 },
-    { "kind": "job", "name": "ScoreRecalcJob", "phase": "enqueue", "count": 1 },
-    { "kind": "job", "name": "ScoreRecalcJob", "phase": "perform", "count": 1 },
-    { "kind": "flag", "name": "score_input_slider", "side": "off", "count": 1, "gates": ["boolean"] }
+    { "kind": "db", "service": "main", "table": "rankings", "op": "update", "count": 1 },
+    { "kind": "db", "service": "main", "table": "scores", "op": "insert", "count": 1 },
+    { "kind": "job", "service": "main", "name": "ScoreRecalcJob", "phase": "enqueue", "count": 1 },
+    { "kind": "job", "service": "main", "name": "ScoreRecalcJob", "phase": "perform", "count": 1 },
+    { "kind": "flag", "service": "main", "name": "score_input_slider", "side": "off", "count": 1, "gates": ["boolean"] }
   ],
   "maybe": 0,
   "open": []
 }
 ```
 
-- `requests` は、各 `request` の行の `method`、`route`、`status` を持ちます。
+- `requests` は、各 `request` の行を報告した `service` と、その `method`、`route`、`status` を持ちます。
   順は step がリクエストを送った順(その span の `stamped_spans` での位置)で、そのあとに、trace id だけの行と、step の `runCommand` のプロセスのリクエストが、届いた順に続きます。
-- `entries` は、ほかの行を、その種類が残すフィールドごとに数えます。
+- `entries` は、ほかの行を、それを持っていたサービスと、その種類が残すフィールドごとに数えます。
   種類の順はこうです: `error` は `class` と `handled`、`db` は `table` と `op`、`http` は `method`、`origin`、`path`、`status`、`job` は `name` と `phase`、`flag` は `name` と `side` で数えます。
   `flag` は、行が名指した `gate` を、`flags` のセルと同じように `gates` に持ちます。
-  同じ種類の中では、値の順に並びます。
+  同じ種類の中では、サービスを先に、値の順に並びます。
+  そのため、あるサービスのデータベースへの書き込みは別のサービスへの書き込みとは別の項目になり、サービスが渡したリクエストは、それを処理したところで数えます。
+  system が複数のサービスを動かせるようになる前に書かれた record の項目は `service` を持たず、`service` の無い鍵は、`service` を持つ鍵と同じ鍵には決してなりません。
 - 実行経路は、データベースの読み取り、`tx` の行、行の id、`actor` を持ちません。
   読み取りは、今のところ入れません。
   クエリの数はキャッシュのたびに動くので、ほかに何も変わらなくても、同じ受け入れ基準の 2 回の実行の間で違ってしまうからです。
   実行経路はコミットの状態も読まないので、ロールバックした書き込みも書いたものとして数えます。
-- system のテーブルの一覧が記帳か基盤を持つとするテーブルへの書き込みも、実行経路は持ちます。
-  その `db` の項目は、それを `holds` で言います: `{ "kind": "db", "table": "events", "op": "insert", "count": 1, "holds": "bookkeeping" }`。
+- 書き込んだサービスのテーブルの一覧が記帳か基盤を持つとするテーブルへの書き込みも、実行経路は持ちます。
+  その `db` の項目は、それを `holds` で言います: `{ "kind": "db", "service": "main", "table": "events", "op": "insert", "count": 1, "holds": "bookkeeping" }`。
   そうした書き込みを扱う文はありませんが、そのテーブルを読むほかの読み手は扱うかもしれません(「テーブルが持つもの」を参照)。
+  各サービスの一覧は自分の行にだけ印を付けるので、同じ名前のテーブルを持つ 2 つのサービスが、違うものを持っていてもかまいません。
 - `maybe` は、trace の行のうち、どの行でもありうる行を数えます。
   読めずテキストに trace id を持つ行、形式が定めない種類の行、あとの版の行です。
   書き手自身の `x_` の種類は数えません。
 - `open` は、`observed.events.open` の規則で trace の欠けを名指します。
-  system が止まったときにファイルにあったすべての行で決めるので、step の record のあとに perform したジョブは、もう欠けになりません。
-- system に実行イベントのファイルが無いとき、また step が走らなかったとき、step は `path` を持ちません。
+  system が止まったときに各サービスのファイルにあったすべての行で決めるので、step の record のあとに perform したジョブは、もう欠けになりません。
+- system のどのサービスにも実行イベントのファイルが無いとき、また step が走らなかったとき、step は `path` を持ちません。
 
-head の step の実行経路の flag の項目から、`run.json` の `flags` を作り、flag と側の組ごとに 1 つの要素にします。
+head の step の実行経路の flag の項目から、`run.json` の `flags` を作り、サービスと flag と側の組ごとに 1 つの要素にします。
 flag を全員に有効にするかを決める読み手が、どの受け入れ基準がそれぞれの側で走り、その行が何になったかを見つけられるようにするためです:
 
 ```json
 "flags": [
   {
+    "service": "main",
     "name": "quick_reorder",
     "side": "on",
     "criteria": [
@@ -3960,10 +3998,13 @@ flag を全員に有効にするかを決める読み手が、どの受け入れ
 - 側(`side`)は各行が名指すもので、environment の `conditions` では決してありません。
   condition は宣言で、scenario は off と宣言した system の中で 1 人にだけ flag を有効にできるからです。
   step が両方の側を評価した実行は、上の例のように、その受け入れ基準を両方の要素に入れます。
-- head の step の行が名指す `name` と `side` の組ごとに 1 つの要素があり、名前、次に側の順に並びます。
+- head の step の行が名指す `service`、`name`、`side` の組ごとに 1 つの要素があり、サービス、名前、側の順に並びます。
+  同じ名前の flag を評価する 2 つのサービスは 2 つの要素です。
+  プログラムはそれぞれ自分の切り替えを持ち、それを有効にしようとしている読み手は、1 つのサービスについて読んでいるからです。
+  `service` は行を持っていたサービスで、system が複数のサービスを動かせるようになる前に書かれた record から読んだ要素にはありません。
   どの行も flag を名指さないとき、`flags` はありません。
   そのため、flag を報告しないプログラムの run は、以前と同じに読めます。
-- head の system がプログラムの flag の一覧を読むと(「一覧」を参照)、一覧が宣言するすべての側も要素を持ちます。
+- head の system がプログラムの flag の一覧を読むと(「一覧」を参照)、一覧が宣言するすべての側も、その一覧を持つ primary のサービスのもとで要素を持ちます。
   どの受け入れ基準も評価しなかった側の要素には `criteria` がありません。
   そのため読む人は、どの step も届かなかった側を、届いた側と並べて見つけられます。
   このとき各要素は `listed_in` を持ち、一覧がその側を宣言する各 environment を run の順に名指します。
@@ -3997,16 +4038,22 @@ flag を全員に有効にするかを決める読み手が、どの受け入れ
   そのセルは、表がすでに読んでいるからです。
   消えた受け入れ基準も、実行が無いので要素を生みません。
 
-run サマリは、各要素に「Flags」の下の 1 行を付けます:
+run サマリは、各要素に「Flags」の下の 1 行を付けます。
+サービスを名指すのは要素が 2 つ以上のサービスを名指すときだけで、サービスが 1 つのプログラムと、1 つのサービスだけが flag を報告した run は、以前と同じに読めます:
 
 ```text
 - `quick_reorder` `on`, 5 criteria: 3 held, 1 proven, 1 failed; gates `boolean`, `actor`
 ```
 
+```text
+- service `shop` `quick_reorder` `on`, 5 criteria: 3 held, 1 proven, 1 failed; gates `boolean`, `actor`
+```
+
 run は、各受け入れ基準の 2 つの側の step の実行経路を比べます。
 変更を全員に有効にしようとする人が、もう一方の側でプログラムが何を違うふうにしたかを読めるようにするためです。
 `nuka run --base` のもとでは、各 environment の base の system と head の system が組になり、base の system がそこで走らせた行を比べます。
-両方のプログラムが `{events}` を名指すなら、それはそこで head のセルが required で走ったすべての行です(「断定」を参照)。
+両方のプログラムのサービスが `{events}` を名指すなら、それはそこで head のセルが required で走ったすべての行です(「断定」を参照)。
+組の鍵はサービスを持つので、片方の側でだけイベントを書くサービスは自分の鍵すべてが違いとして現れ、側のあいだで名前が変わったサービスは、1 つ消えて 1 つ増えたものとして読めます。
 また、run の 2 つの environment が宣言する `conditions` がちょうど 1 つの condition だけ違うとき、その 2 つが組になります。
 `run.json` の `paths` は、組ごとに 1 つの要素を持ち、基点との組が先に来ます:
 
@@ -4184,6 +4231,13 @@ Bookkeeping and infrastructure writes that differ, which no sentence is about, t
 - `url` の system と、`{events}` が名指すファイルではない場所に行を書くプログラムには届きません。
 - system が止まったあとにプログラムのプロセスが書く行(止めたあとも残る、ジョブを実行するプロセスなど)は、どのファイルにも入りません。
   止めるときの読みはもうファイルを読み終えていて、ファイルは消されるからです。
+- あるサービスが積んで別のサービスが perform したジョブは、積まれたままになります。
+  enqueue と perform はサービスごとに突き合わせ、`job_id` はプログラム自身のもので、2 つのサービスがそれぞれ同じ id を持てるからです。
+- サマリの「Changed paths」の行は、項目をプログラム自身の語で、サービスを付けずに名指します。
+  そのため、同じ名前のテーブルに書き込む 2 つのサービスは、そこでは同じに読めます。
+  サービスは `run.json` の鍵が名指します。
+- 変更の意図は、行を実行経路が残すフィールドで絞り、サービスでは絞りません。
+  そのため、あるサービスのテーブルへの書き込みについての行は、別のサービスの同じ名前のテーブルへの書き込みも数えます。
 - 実行経路は、各行がしたことを数え、それより細かくはしません。
   読み取り、行の id、actor、書き込みが永続したか、書き込みがどこで走ったか(リクエストの中かジョブの中か)、数を超えたリクエストの順は数えません。
   書き手自身の種類(`x_decision`)は、変更の意図がそのフィールドを名指さない限り、種類だけで数えます。
@@ -4316,6 +4370,12 @@ export default defineStep({
   テーブルを名指す選び方は、そのテーブルが何を持っていても、それを数えます。
   書き手自身の `x_` の種類、形式が定めない種類やフィールド、フィールドの値の外の値は、import の時点で拒否されます。
   TypeScript の step のファイルでは、先に選び方の型がそれを拒否します。
+- `service` はプログラムのサービスを 1 つ名指し、そのときキーはそのサービスの行だけを数えます: `{ of: PlaceScore, count: { ... }, service: "billing" }`。
+  書かなければ、step の trace のすべてのサービスの行を数えるので、「何も書き込まれなかった」はどのサービスも書かなかったことを意味します。
+  run が起動する system のどのサービスにもない `service` はエラー `events-service-unknown` で、`nuka check` が何かを実行する前に報告します。
+  そのメッセージはプログラム自身のサービスを名指します。
+  いないサービスの数は何も数えず、それについての claim はどれも 0 を読むからです。
+  名前はサービスの名前の形です: 小文字の英字、数字、`_`、`-`。
 - そのキーについての claim は数だけを読み、`view`、`at`、`count`、`each`、その中へのパスを持ちません。
   比較は `equal`、`not-equal`、`greater-than`、`at-least`、`less-than`、`at-most` で、期待値は文が述べる数です。
   つまり `{n:int}` のようなキャプチャか、リテラルの規則が許すリテラルです(数字、数の語、`once`、`twice` はどの比較でも、0 を決める `never`、`no`、`none`、`nothing` は `equal` でだけ)。
@@ -4380,6 +4440,7 @@ claim step の record は、各読みをキーごとに `events_read` に持ち�
 - `of` は実行イベントを読んだ step で、`trace_id` はその trace id です。
   前のどの行も走らせなかったとき、どちらも `null` です。
 - `count` は選び方で、文から取った値は埋めてあります。
+  `service` はキーが名指した 1 つのサービスで、すべてのサービスの行を数えるときはありません。
 - `range` は `{ "at_least", "at_most" }` で、読みがそろっていないとき `at_most` は `null` です。
 - `counted` は、`at_least` が数える行を、それぞれが報告することでグループにまとめ、行の多いグループから並べます: `{ "kind": "db", "fields": { "op": "insert", "table": "events" }, "lines": 1 }`。
   グループのフィールドは下の表にあります。
@@ -4387,6 +4448,8 @@ claim step の record は、各読みをキーごとに `events_read` に持ち�
   テーブルの一覧が印を付けたテーブルの行を `counted` と同じくグループにまとめ、各グループはそのテーブルが持つものを持ちます: `{ "kind": "db", "fields": { "op": "insert", "table": "events" }, "lines": 1, "holds": "bookkeeping" }`。
   行を除くのは `at_least` がその行を数えたはずのときだけなので、ロールバックした書き込みはどちらにも入りません。
 - `whole` と `open` は `observed.events` と同じで、読みの欠けである `producer-not-run`、`system-unread`、`inlet-unnamed`、`kind-unreported` が加わります。
+  1 つのサービスを名指すキーでも、これは trace のもので、すべてのサービスにわたります。
+  別のサービスの欠けは、そのサービスがこれから送る仕事かもしれないので、trace がそろっていない間は 1 つのサービスの行の数もそろっていません。
 - `lines` は読みが数えた trace の読める行、`unreadable` はテキストが trace id を持ち読めなかった行、`unowned` は読んだ範囲の、どの step のものでもない読める行の数です。
 - 読みが 1 行も数えなかったとき `file` は `null` で、行が 16 MiB を超えたときは `"truncated": true` があります。
 - `waited_ms` は読みが待った時間です。
@@ -4410,7 +4473,8 @@ claim step の record は、各読みをキーごとに `events_read` に持ち�
 
 claim の record は、範囲が 1 つの数のときは数を `actual` に、そうでないときは `actual_range` に持ち、両方は持ちません。
 読みの `counted` と `left_out` も、自分のものとして持ちます。
-`actual_from` は `events:<step>@<line> count <selection>` で、`measured` は claim step 自身の `events_read.<key>` を名指します:
+`actual_from` は `events:<step>@<line> count <selection>` で、サービスを名指すキーではそのあとに ` in service <name>` が付きます。
+`measured` は claim step 自身の `events_read.<key>` を名指します:
 
 ```text
 0 (events:open-room@4 count db where op in [insert, update, delete, other], committed true) equal 0 (literal:nothing) held; measured: events_read.writes
@@ -4671,8 +4735,10 @@ lists: {
 複数のメソッドに答えるルートは、メソッドごとに 1 行を持ちます。
 mount したアプリケーションには controller が無いので、`handler` がありません。
 
-各コマンドは、nukadoko が起動し、プログラムが `{events}` を名指す system で、system ごとに 1 回実行します。
-`routes` と `flags` のコマンドは run を始めた tree の system で実行し、`tables` のコマンドはどの tree のそうした system でも実行します(「テーブルが持つもの」を参照):
+各コマンドは、nukadoko が起動し、プログラムが `{events}` を名指すサービスで、サービスごとに 1 回実行します。
+`lists` はサービス自身のキーです。
+`routes` と `flags` のコマンドは run を始めた tree の system で実行し、`tables` のコマンドはどの tree のそうした system でも実行します(「テーブルが持つもの」を参照)。
+`run.json` の `routes` と `flags` は、step が届く primary のサービスのルートと flag の一覧を読み、各サービスのテーブルの一覧はそのサービスの行だけに印を付けます:
 
 - `serve` が `ready` に答え、`setup` が終わったあとに実行します。
   そのため、コマンドは API のクライアントがするように、動いているプログラムに問い合わせられます。
@@ -4680,7 +4746,7 @@ mount したアプリケーションには controller が無いので、`handler
   語は `prepare` のコマンドと同じプレースホルダーを埋めます。
   stderr に出力したものは `program.log` に入り、stdout に出力したものが一覧です。
 - 終わるまでの持ち時間は 60,000 ms です(「持ち時間」を参照)。
-- `url` の system、`serve` も `url` も無い system、イベントのファイルが無い system は、一覧を読みません。
+- `url` のサービス、`serve` も `url` も無いサービス、イベントのファイルが無いサービスは、一覧を読みません。
 - `nuka run --base` の base と old の system、そして `nuka do` は、ルートの一覧と flag の一覧を読みません。
   どちらも run の step の行と突き合わせて読むもので、それを持つ system はほかに無いからです。
 - environment の `lists` は、トップレベルのものを丸ごと置き換えます。
@@ -5382,8 +5448,8 @@ run が終わったとき、最後の step record と run サマリの後に、�
     その対照は、プログラムが何をしても通るからです。
   - `unmeasured`: `observed.unmeasured` を持つ head の step で、最大 3 つを名指して残りを数え、`child_process` があるときは `fix` を付けます。
   - `after-record`: `after_step_end`、`program_log_late`、`events_late` のどれかを持つ head の step で、record を書いたあとにそのファイルに届いたものです。
-  - `unrecorded-log`: ログを読まなかった system、ログが trace id を持たなかった system、step たちの行をどれも間に合うように付けなかった system(「テスト対象のプログラム」を参照)。
-  - `unrecorded-events`: 実行イベントを読まなかった system、1 行も受け取らなかった system、どの step record も持たない行を持つ system(「実行イベント」を参照)。
+  - `unrecorded-log`: ログを読まなかったサービス、ログが trace id を持たなかったサービス、step たちの行をどれも間に合うように付けなかったサービス(「テスト対象のプログラム」を参照)。
+  - `unrecorded-events`: 実行イベントを読まなかったサービス、1 行も受け取らなかったサービス、どの step record も持たない行を持つサービス(「実行イベント」を参照)。
   - `judgment`: 判断の上に成り立った行(「判断」を参照)。
     行ごとに 1 つで、判断した人を名指します。
     nukadoko が確かめたのは値が判断した値であることで、判断そのものではありません。
@@ -6118,7 +6184,7 @@ id はまず `do/` で、次に各 run の `steps/` で探されるので、`nuk
 
 claim step の `events` のキー(「実行イベントの数についての claim」を参照)も、同じように step record を受け取ります。
 キーの `of` がその step を名指す step record が、そのキーの実行イベントを供給します。
-claim は、その record が残した行、つまり `events.jsonl` と `events-late.jsonl` を数え、プログラムが報告した種類には system のファイルの写しを使います。
+claim は、その record が残した行、つまり各サービスの `events.<service>.jsonl` と `events-late.<service>.jsonl` を数え、そのサービスのプログラムが報告した種類には、各サービスのファイルの写しを使います。
 読みの `of` はその record を名指し、claim の `actual_from` は producer を `<step>@<step record id>` として名指します。
 1 つのキーに 2 つの step record を渡すと拒否されます。
 claim は 1 つの実行のイベントを数えるからです。
@@ -6128,7 +6194,7 @@ record の読みが読む範囲は、producer の切り出しまでです。
 `nuka do` は system を止める前に、その step 自身の実行イベントがまだそろいうる間(行のまだないリクエスト、まだ perform していないジョブ)、最大 10 秒待ちます。
 そこでは、あとの step のタイミングが変わることがないからです。
 record は step の切り出しが読んだものを保ちます。
-その間に届いたものは `events-late.jsonl` にあり、record の `events_late` はそうした行がすべてそろっているかを示すので、あとの `--use` は自分の読みがそろいうるかを知ります。
+その間に届いたものは `events-late.<service>.jsonl` にあり、record の `events_late` はそうした行がサービスごとにすべてそろっているかを示すので、あとの `--use` は自分の読みがそろいうるかを知ります。
 まだ 1 行も書いていないプログラムの system は待ちません。
 
 claim step の `files` のキー(「前の step が変えたファイル」を参照)も、同じように step record を受け取ります。
@@ -6440,7 +6506,7 @@ scenario record は独立したファイルではなく、その run の `run.js
   ページを読んだ claim step には、その瞬間のための `judged_view` があります(「ページが見せていたもの」を参照)。
 - `observed` は、その実行が届いたものとしてツールが見たものを、チャネルごとに 1 つのキーで持ちます。
   キーは `processes`、`http`、`files`、`unmeasured` で、step が `measureMcp` を通して MCP の呼び出しを送ったときは `mcp` もあり、run に system の URL があるときは `program_log` もあります。
-  system のプログラムが `{events}` を名指すとき、または system が `url` にあるときは `events` もあります。
+  system のプログラムのサービスが `{events}` を名指すとき、または system が `url` にあるときは `events` もあります。
   どのチャネルも 1 つの規則に従います。
   正確に計測できるものは計測し、計測できないものはそうと印を付け、メソッドから書き込みを推測しません。
   実行が一度も届かなかったチャネルは `0` ではなく `null` です。
@@ -6559,8 +6625,10 @@ scenario record は独立したファイルではなく、その run の `run.js
 - `observed.program_log` は、プログラムのログのうち step の切り出しで、`{ "trace_id", "lines", "file", "stamped" }` です。
   `url` の system では、nukadoko がそのログを読まないので `null` です。
   run に system の URL が無いときは現れません(「テスト対象のプログラム」、「trace context とプログラムのログ」を参照)。
-- `observed.events` は、プログラムの実行イベントのうち step の切り出しで、`{ "trace_id", "lines", "file", "kinds", "stamped", "stamped_spans", "unreadable", "unowned", "process_spans", "process_requests", "whole", "open" }` で、step が MCP の呼び出しを送ったときは `"mcp_spans"` も持ちます。
-  `url` の system では `null` で、system のプログラムが `{events}` を名指さないときは現れません(「実行イベント」を参照)。
+- `observed.events` は、プログラムの実行イベントのうち step の切り出しで、`{ "trace_id", "stamped", "services", "process_spans", "whole", "open" }` で、step が MCP の呼び出しを送ったときは `"mcp_spans"` も持ちます。
+  `url` の system では `null` です。
+  `services` の各要素は `{ "lines", "file", "kinds", "stamped", "stamped_spans", "unreadable", "unowned", "process_requests" }` で、実行イベントを読まないサービスでは `null` です。
+  system のプログラムのどのサービスも `{events}` を名指さないときは現れません(「実行イベント」を参照)。
 - `observed.mcp` は、`measureMcp` が包んだ transport を通して step が送った MCP の呼び出しと通知を数えます。
   それぞれは step の mcp.jsonl の 1 行です(下の `evidence.mcp`、「MCP の呼び出し」を参照)。
   1 つも送らなかったときは現れないので、MCP のクライアントを使わない step は前と同じに読めます。
@@ -6739,7 +6807,7 @@ scenario record は独立したファイルではなく、その run の `run.js
   ディスク上に存在すると確認できたファイルだけが載るという、`evidence.http`/`evidence.trace` がすでに従っている「証跡は存在するファイルだけを指す」規則と同じです。
   `path()` で払い出したファイルが実際に書かれたかどうかは、harness が確認して決めるのであって、fixture 自身が呼び出しを覚えておいて決めるのではありません。
   パス区切りを含む、あるいは `.`/`..`/空文字列のいずれかと等しい `name` は、何も書き込む前に拒否され、黙って安全な形に書き換えられることはありません。
-  `record.json`、`final.png`、`trace.zip`、`http.jsonl`、どのサービス名についても `program-log.<service>.txt` と `program-log-late.<service>.txt`、`events.jsonl`、`events-late.jsonl`、`events-read.jsonl`、`mcp.jsonl`、`judged`(claim step の `judged_view` が入るディレクトリ)と等しい `name`、`nuka do` での `system` という `name`、有効な `pageAs` の名前についての `trace.<name>.zip` と `final.<name>.png` という形の `name`、そして `process-<n>.stdout.txt`、`process-<n>.stderr.txt`、`process-<n>.stdin.txt`、`process-<n>.json` という形の `name` も、同じように拒否されます(`ReservedEvidenceNameError`)。
+  `record.json`、`final.png`、`trace.zip`、`http.jsonl`、どのサービス名についても `program-log.<service>.txt` と `program-log-late.<service>.txt` と `events.<service>.jsonl` と `events-late.<service>.jsonl`、`events-read.jsonl`、`mcp.jsonl`、`judged`(claim step の `judged_view` が入るディレクトリ)と等しい `name`、`nuka do` での `system` という `name`、有効な `pageAs` の名前についての `trace.<name>.zip` と `final.<name>.png` という形の `name`、そして `process-<n>.stdout.txt`、`process-<n>.stderr.txt`、`process-<n>.stdin.txt`、`process-<n>.json` という形の `name` も、同じように拒否されます(`ReservedEvidenceNameError`)。
   大文字小文字だけが違う綴りも拒否されます。
   それらは harness がこの directory に自分で書くファイルです。
   100 件で上限を設け、`at` で並べ替えます。

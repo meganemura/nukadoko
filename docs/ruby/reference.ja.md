@@ -121,6 +121,7 @@ claim はそのキーを実際の値として読みます([spec](../spec.ja.md) 
 
 `events writes: { of: PlaceScore, count: { kind: "db", op: %w[insert update delete other], committed: true } }` は、前の step の実行イベントを数え、claim はそのキーを実際の値として読みます([spec](../spec.ja.md) の「実行イベントの数についての claim」)。
 数え方の値は、`table: { sentence: "table" }` のように文から取れます。
+`count` の隣に `service: "billing"` を書いたキーはそのサービスの行だけを数え、サービスを名指さないキーはすべてのサービスの行を数えます。
 step は claim を判定する前にその step の trace の行を読み、読んだものを record の `events_read` に残します。
 
 ## 連鎖(`from`)
@@ -220,9 +221,9 @@ environment は `policy: "read-only"` を取り、mutates を宣言する step �
 system に値がないプレースホルダ(`serve` も `url` もない system の `{port}`、`build` の `{root}` 以外)は、`nuka check` で `program-placeholder-unfilled` になります。
 `{system}` の以前の名前である `{world}` は、`program-placeholder-renamed` になります。
 
-nukadoko が起動する system のプログラムが `{events}` を名指すと、run ディレクトリの外に空のファイルができ、プログラムはそこに実行イベントを書き足します。
-各 step の行は record の隣に残り、`observed.events` にまとめられます。
-system が止まると、redact した system 全体の写しが `program.log` の隣に入ります([spec](../spec.ja.md) の「実行イベント」)。
+nukadoko が起動する system のサービスのうち `{events}` を名指すものは、run ディレクトリの外に空のファイルを 1 つずつもらい、プログラムはそこに実行イベントを書き足します。
+各 step の各サービスの行は record の隣に残り、`observed.events` の `services` にサービスごとに 1 つずつまとめられます。
+system が止まると、redact した各サービスの写しがそのサービスの `program.log` の隣に入ります([spec](../spec.ja.md) の「実行イベント」)。
 
 ## Compat steps(移行の扉)
 

@@ -60,14 +60,13 @@ For each pause, before you say anything about the step:
 What each part of `observed` says (a `null` channel means nothing was
 measured there, not that nothing happened):
 
-- `processes` lists each `runCommand`, with its command, `cwd`, `exit_code`,
-  `group` (`running` if a process it started still ran in its group), `files`
-  (what it added, changed, or removed under its working directory), `stdout` and
-  `stderr` (the files in the record's directory that hold what it printed),
-  `stdin` (the file that holds what it was given), and `env` (how its
-  environment differed from the runner's: each name, with a value only when it
-  is an existing absolute path, a decimal integer, or a boolean, else its
-  `hidden_bytes`).
+- `processes` lists each `runCommand`, with its command, `cwd`, `exit_code`, `group`
+  (`running` if a process it started still ran in its group), `files` (what it added,
+  changed, or removed under its working directory), `stdout` and `stderr` (the files
+  in the record's directory that hold what it printed), `stdin` (the file that holds
+  what it was given), and `env` (how its environment differed from the runner's: each
+  name, with a value only when it is an existing absolute path, a decimal integer, or
+  a boolean, else its `hidden_bytes`).
 - `http` counts the requests the step sent. Each is a line in `http.jsonl` with
   its method, URL, status, request body, and response body. A line marked
   `after_step_end` started after the record was written, so the record does not
@@ -80,8 +79,9 @@ measured there, not that nothing happened):
   (late ones in `program-log-late.<service>.txt`): what it did for this step.
   `lines: 0` with `stamped` above 0 is explained by the run summary's line
   for the system (`program.md`); a service's `null`: it runs at a `url`.
-- `events` counts the step's execution events by kind, in `events.jsonl`
-  (late ones in `events-late.jsonl`); `open` names why `whole` is false.
+- `events.services` counts each service's execution events by kind, in
+  `events.<service>.jsonl` (late ones in `events-late.<service>.jsonl`); `whole` and
+  `open` are the step's one answer over them all, a gap about one service naming it.
 - `mcp` and `websocket` count the lines of `mcp.jsonl` and `websocket.jsonl` (`evidence.md`).
 - `files` lists the paths the step changed in a scratch directory or wrote
   through `node:fs`, each with its content after the step. A file the step asked

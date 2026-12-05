@@ -56,8 +56,8 @@ need more than a glance.
 4. `program-log.<service>.txt` beside the record, when `observed.program_log`
    names it, and `program-log-late.<service>.txt` when the summary names one:
    the lines each service wrote for this step's own requests, such as the error
-   behind a 500, and `events.jsonl` when `observed.events` names it: each
-   statement, job, and call it made (`program.md`).
+   behind a 500, and `events.<service>.jsonl` when `observed.events.services`
+   names it: each statement, job, and call that service made (`program.md`).
 5. `nuka do <step> --use <upstream-step-record-id>` when the record
    sharpens a hypothesis rather than confirming it ("Testing a hypothesis
    without a full re-run").

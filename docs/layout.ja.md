@@ -338,7 +338,7 @@ Ruby エンジンは常に `.nukadoko/` を使います。
 - `runs/<run_id>/systems/<environment>/<service>/` は `program.log` を持ちます。
   これは、run が起動したプログラムの 1 つのサービスのログで、サービスが 1 つのプログラムでは `main` です([サービス](spec.ja.md#サービス))。
   run は、選んだ environment ごとに system を 1 つ起動します([Environment](spec.ja.md#environment))。
-  プログラムが実行イベントを書くときは、その system の redact 済みの `events.jsonl` もここにあります([実行イベント](execution-events.ja.md))。
+  そのサービスが実行イベントを書くときは、そのサービスの redact 済みの `events.jsonl` もここにあります([実行イベント](execution-events.ja.md))。
 - `runs/<run_id>/exports` は、`nuka report` がその run のために state ディレクトリの下に書いた各ファイルを挙げます。
   TypeScript エンジンでは、retention と `nuka clean` が、これらのファイルを run といっしょに消します。
   Ruby エンジンには retention がなく、その `nuka clean` はこのファイルを読みません(下の表を参照)。

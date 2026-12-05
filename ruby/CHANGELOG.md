@@ -52,6 +52,28 @@ Each release's notes come from the section below whose heading starts with `## [
   set of scenarios and steps runs against local services and against
   deployed ones alike. A program that writes no `services` is one service
   named `main`. The same as the TypeScript engine.
+- Every service's execution events count, not the primary service's
+  alone. Each service that names `{events}` gets a file of its own, a
+  step's slice of it is `events.<service>.jsonl` beside the step record,
+  and `observed.events` holds one entry per service under `services`,
+  with `nil` for a service whose events nukadoko does not read. The
+  files are read together, since a request to one service can make
+  another write, and `whole` and `open` stay one answer for the step:
+  the trace is one, so a line a service wrote for a request another
+  passed on closes the work that one left open. A gap about one service
+  carries its `service`, and the new gap `service-unrecorded` says the
+  step sent a service a request and nukadoko reads none of its events,
+  so no line says where that service's work ended. A step's `path`
+  counts each service apart: its `entries` and `requests` carry
+  `service`, each service's tables list marks its own `db` lines, and
+  run.json's `flags` has one row per service, flag, and side. An events
+  key of a claim step takes `service:` to count one service's lines
+  alone, and leaves it out to count every service's; `nuka check`
+  reports `events-service-unknown`, an error, for a `service` no service
+  of a system the run would start has. Each line of a step's http.jsonl
+  names the `service` of the system that answered it, absent for a
+  request to no service's origin. The same as the TypeScript engine, and
+  a conformance scenario holds both to it.
 - `nuka check`, `nuka run`, and `nuka do` report
   `program-service-root-missing` for a service whose `root` is no
   directory, before anything builds.
@@ -154,6 +176,25 @@ Each release's notes come from the section below whose heading starts with `## [
   new path. A step may now attach evidence named `program-log.txt`, and a
   name of the shape `program-log.<service>.txt` or
   `program-log-late.<service>.txt` is refused instead.
+- Breaking: a step record's execution events are keyed by service, the
+  same as the TypeScript engine's. `observed.events` is
+  `{ trace_id, stamped, services, process_spans, whole, open }`:
+  `lines`, `file`, `kinds`, `stamped`, `stamped_spans`, `unreadable`,
+  `unowned`, and `process_requests` move into `services[<name>]`, where
+  a program of one service has the one entry `main`. To upgrade, read
+  `observed.events.services.main.lines` where you read
+  `observed.events.lines`. A step's slice moves from `events.jsonl` to
+  `events.<service>.jsonl`, and its late lines to
+  `events-late.<service>.jsonl`; run.json's `events_late` is one entry
+  per service, each `{ lines, file, truncated? }`, where it was one
+  object. A CI step or a script that opens these files by path takes the
+  new path, and a step may now attach evidence named `events.jsonl`,
+  while a name of the shape `events.<service>.jsonl` or
+  `events-late.<service>.jsonl` is refused instead. A gap of `open`
+  that is about one service carries `service`, and its sentence names it
+  (`1 of the step's requests to service shop has no request line`). A
+  `flags` row carries `service`, and a `path` entry and request do too;
+  a key with no service is never the same key as one that has it.
 - Breaking: an environment that writes `url` no longer takes the top
   level's `build`, `prepare`, or `root`. They are for the code the top
   level starts, and a `url` reaches code nukadoko does not start, so an

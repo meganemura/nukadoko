@@ -119,6 +119,41 @@ This part does not change release to release.
   A reader that opens these files by path, such as a CI step that uploads
   `program.log` or a script that reads `program-log.txt`, takes the new
   path.
+- **A step's execution events are keyed by service too.** Every service
+  that names `{events}` gets a file of its own and is read, where only
+  the primary service's file was. A program of one service needs no
+  change to its config, and its records move:
+
+  - `observed.events` is
+    `{ trace_id, stamped, services, process_spans, whole, open }`, with
+    `mcp_spans` when the step sent an MCP call. `lines`, `file`,
+    `kinds`, `stamped`, `stamped_spans`, `unreadable`, `unowned`, and
+    `process_requests` are in `services[<name>]`, where `main` is the
+    only entry for a program of one service. A script that read
+    `observed.events.lines` reads
+    `observed.events.services.main.lines`. A service whose events
+    nukadoko does not read, one at a `url` or one that names no
+    `{events}`, has `null` for its entry.
+  - `whole` and `open` stay where they were, one answer for the step.
+    A gap about one service carries `service`, so a reader that matched
+    a gap by `gap` alone still matches, and one that printed a gap's
+    sentence reads the service in it.
+  - The step's slice beside the record is `events.<service>.jsonl`, not
+    `events.jsonl`, its late lines are in
+    `events-late.<service>.jsonl`, and `run.json`'s step carries
+    `events_late: { main: { lines, file } }` where it carried
+    `events_late: { lines, file }`.
+  - A step may now write evidence named `events.jsonl`. A name of the
+    shape `events.<service>.jsonl` or `events-late.<service>.jsonl` is
+    refused with `ReservedEvidenceNameError` instead, for any service
+    name.
+  - A `flags` row in `run.json` carries `service`, and so does every
+    `path` entry and request. A script that joined a flag by `name` and
+    `side`, or a path key by its fields, reads `service` too: a key
+    with no service is never the same key as one that has it.
+
+  A reader that opens a step's events by path, or compares path keys
+  between two runs, takes the new shape.
 - **An environment that writes `url` no longer takes the top level's
   `build`, `prepare`, or `root`.** Those are for the code the top level
   starts, and a `url` reaches code nukadoko does not start, so a run
@@ -156,6 +191,13 @@ This part does not change release to release.
   the `SetupResult` interface, and `setup` receives `services` and
   `conditions` to make it. See "Steps reach" in
   [docs/spec.md](../spec.md#steps-reach).
+- New, and nothing to do: an events key of a claim step takes `service`
+  to count one service's lines alone, the new gap `service-unrecorded`
+  names a service the step sent a request to whose events are not read,
+  and `nuka check` reports `events-service-unknown` for a `service` no
+  service of a system the run would start has. A line of a step's
+  http.jsonl names the `service` that answered it. See "Execution
+  events" in [docs/spec.md](../spec.md#execution-events).
 - New, and nothing to do: a program can name several services (`services`,
   `primary`, `root`, `external`), reach one from another through
   `{service.<name>.url}` and `{service.<name>.port}`, and a step reads

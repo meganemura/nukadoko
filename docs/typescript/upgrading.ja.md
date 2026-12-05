@@ -79,6 +79,26 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
     代わりに、どのサービス名についても、`program-log.<service>.txt` と `program-log-late.<service>.txt` という形の名前が `ReservedEvidenceNameError` で拒否されます。
 
   これらのファイルをパスで開く読み手(`program.log` をアップロードする CI の手順や、`program-log.txt` を読むスクリプト)は、新しいパスを使います。
+- **step の実行イベントもサービスごとの鍵になります。**
+  `{events}` を名指すサービスはそれぞれ自分のファイルを持ち、すべて読まれます。
+  これまで読んでいたのは primary のサービスのファイルだけでした。
+  サービスが 1 つのプログラムは config を変える必要がなく、record が移ります。
+
+  - `observed.events` は `{ trace_id, stamped, services, process_spans, whole, open }` で、step が MCP の呼び出しを送ったときは `mcp_spans` も持ちます。
+    `lines`、`file`、`kinds`、`stamped`、`stamped_spans`、`unreadable`、`unowned`、`process_requests` は `services[<name>]` にあり、サービスが 1 つのプログラムでは `main` が唯一のエントリです。
+    `observed.events.lines` を読んでいたスクリプトは `observed.events.services.main.lines` を読みます。
+    nukadoko が実行イベントを読まないサービス(`url` のサービス、`{events}` を名指さないサービス)のエントリは `null` です。
+  - `whole` と `open` はそのままの場所で、step に 1 つの答えです。
+    1 つのサービスに関わる欠けは `service` を持つので、`gap` だけで欠けを突き合わせていた読み手はそのまま突き合わせられ、欠けの文を表示していた読み手はその中にサービスを読みます。
+  - record の隣の切り出しは `events.jsonl` ではなく `events.<service>.jsonl` になり、遅れて届いた行は `events-late.<service>.jsonl` に入ります。
+    `run.json` の step は、`events_late: { lines, file }` を持っていたところで `events_late: { main: { lines, file } }` を持ちます。
+  - step は `events.jsonl` という名前の evidence を書けるようになります。
+    代わりに、どのサービス名についても、`events.<service>.jsonl` と `events-late.<service>.jsonl` という形の名前が `ReservedEvidenceNameError` で拒否されます。
+  - `run.json` の `flags` の要素は `service` を持ち、`path` の項目とリクエストも持ちます。
+    flag を `name` と `side` で、実行経路の鍵をそのフィールドで突き合わせていたスクリプトは、`service` も読みます。
+    `service` の無い鍵は、`service` を持つ鍵と同じ鍵には決してなりません。
+
+  step の実行イベントをパスで開く読み手や、2 つの run の実行経路の鍵を比べる読み手は、新しい形を使います。
 - **`url` を書いた environment は、トップレベルの `build`、`prepare`、`root` を引き継がなくなります。**
   それらはトップレベルが起動するコードのためのもので、`url` は nukadoko が起動しないコードに届くので、配備されたサーバに対する run は何も build しません。
   それを止めるためにそうした environment が書いていた `build: []` と `prepare: []` は消してかまいません。
@@ -100,6 +120,10 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   `"url"` を宣言した environment やプログラムは、`runCommand` を `CommandRefusedError` で拒否し、起動しなかったコマンドを記録し、その実行のセルを `broke` にし、run で `command-refused` を報告し、`nuka check` で `steps-reach-command` を報告します。
   step は system のテストのテナントを `setupResult` fixture から読み、その形はプロジェクトが `SetupResult` インタフェースを宣言して 1 か所で決め、`setup` はそれを作るために `services` と `conditions` を受け取ります。
   docs/spec.ja.md の「Steps reach(step が届く範囲)」を参照してください。
+- 新しく加わったもので、することはありません。
+  claim step の events のキーは `service` を取って 1 つのサービスの行だけを数え、新しい欠け `service-unrecorded` は、step がリクエストを送ったのに実行イベントを読まないサービスを名指し、`nuka check` は run が起動する system のどのサービスにもない `service` について `events-service-unknown` を報告します。
+  step の http.jsonl の行は、それに答えた `service` を名指します。
+  docs/spec.ja.md の「実行イベント」を参照してください。
 - 新しく加わったもので、することはありません。
   プログラムは複数のサービス(`services`、`primary`、`root`、`external`)を名指し、`{service.<name>.url}` と `{service.<name>.port}` で互いに届き、step は `services` fixture でそれらを読みます。
   `nuka check` は、`root` がディレクトリでないサービスについて `program-service-root-missing` を報告します。

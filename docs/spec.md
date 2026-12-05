@@ -704,7 +704,8 @@ The fixture names:
   `name` that contains a path separator is refused. A `name` equal to `.`,
   `..`, or the empty string is also refused. A `name` of `record.json`,
   `final.png`, `trace.zip`, `http.jsonl`, `program-log.<service>.txt`,
-  `program-log-late.<service>.txt`, `events.jsonl`, `events-late.jsonl`,
+  `program-log-late.<service>.txt`, `events.<service>.jsonl`,
+  `events-late.<service>.jsonl`,
   `events-read.jsonl`, `mcp.jsonl`, or `judged` (the directory a claim step's
   `judged_view` goes in), under `nuka do` a `name` of `system` (the system's
   directory beside the record), or a `name` of the shape
@@ -4106,10 +4107,10 @@ them:
     format does not define.
     It is `null` for a service at a `url`, and absent for a service that
     does not name `{events}` or a system that did not start.
-    Only the primary service's file is read: a step's `observed.events`,
-    its claims on execution events, and its `path` read the primary
-    service's lines, and another service that names `{events}` gets a
-    file to write to and no `events` entry.
+    Every service that names `{events}` gets a file of its own and is
+    counted here: a step's `observed.events`, its claims on execution
+    events, and its `path` read every such service's lines under the
+    step's trace id.
   - `lists` holds each list the service read, by kind, with how many
     entries it holds or why it was not read (see "Lists").
 
@@ -4800,8 +4801,12 @@ export default defineConfig({
   Only redacted copies of its lines reach the run directory.
   The directory is removed when the system stops, and when nukadoko exits
   before that.
+- Each service that names `{events}` gets a file of its own, so two
+  services never append to one file and each line's service is where it
+  was read, not something a line has to say (see "Services").
+  A service that does not name it gets none, whatever the others name.
 - nukadoko sets no variable the program does not name.
-  A system whose program does not name `{events}` gets no file, and
+  A system where no service names `{events}` gets no file, and
   its step records have no `observed.events`.
 - A system nukadoko does not serve has no such file: `{events}` in a system
   at a `url`, in a system with neither `serve` nor `url`, or in a `build`
@@ -4812,8 +4817,8 @@ export default defineConfig({
   A line a step's own code appended would read as one the program
   wrote, and a claim would take a value the step chose for one the
   program reported.
-- Under `--concurrency` the parent makes the file, and every worker reads
-  it for its own steps.
+- Under `--concurrency` the parent makes each service's file, and every
+  worker reads them for its own steps.
 
 A line belongs to the step whose trace id its `trace` field holds, read
 as the format defines it: a `traceparent` or a bare trace id that starts
@@ -4826,53 +4831,81 @@ When its text carries a step's trace id by the program log's rule, that
 step counts it in `unreadable`: the line may have been any of its lines.
 A line two writes spliced together is the usual one.
 
-A step reads the file the way it reads the program's log (see "Trace
-context and the program's log"): forward, as it waits, until no line of
-its own has arrived for 30 ms after the later of the step's end and its
-last such line, and no longer than 300 ms in all.
-Its lines go to `events.jsonl` beside the step record.
+A step reads every service's file the way it reads the program's log
+(see "Trace context and the program's log"): forward, as it waits, until
+no line of its own has arrived in any of them for 30 ms after the later
+of the step's end and its last such line, and no longer than 300 ms in
+all.
+The files are read together, since a request to one service can make
+another service write, and reading one alone would stop waiting while
+the other's lines were still on their way.
+A service's lines go to `events.<service>.jsonl` beside the step record.
 Each line there is the line as it parsed, redacted with the step's
 secrets, trace ids kept whole, and written again as JSON, so a redacted
 value is still JSON and the file shows exactly what was read.
-`observed.events` counts them:
+`observed.events` counts them, once for the step and once per service:
 
 ```json
 "events": {
   "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
-  "lines": 5,
-  "file": "events.jsonl",
-  "kinds": { "db": 2, "job": 2, "request": 1 },
   "stamped": 1,
-  "stamped_spans": ["00f067aa0ba902b7"],
-  "unreadable": 0,
-  "unowned": 0,
+  "services": {
+    "shop": {
+      "lines": 5,
+      "file": "events.shop.jsonl",
+      "kinds": { "db": 2, "job": 2, "request": 1 },
+      "stamped": 1,
+      "stamped_spans": ["00f067aa0ba902b7"],
+      "unreadable": 0,
+      "unowned": 0,
+      "process_requests": 0
+    },
+    "billing": {
+      "lines": 1,
+      "file": "events.billing.jsonl",
+      "kinds": { "request": 1 },
+      "stamped": 0,
+      "stamped_spans": [],
+      "unreadable": 0,
+      "unowned": 0,
+      "process_requests": 0
+    }
+  },
   "process_spans": [],
-  "process_requests": 0,
   "whole": true,
   "open": []
 }
 ```
 
-- `trace_id` and `stamped` are the ones `observed.program_log` holds.
-- `stamped_spans` are the span ids of those stamped requests, in the
-  order sent, at most 1000, so a later reading of the record can match
-  each request to its `request` line.
-- `lines` is how many readable lines carried the trace id when the
-  step's record was written.
+- `trace_id` and `stamped` are the ones `observed.program_log` holds:
+  one trace id for the step, and every request it sent to any service of
+  the system with a `traceparent`.
+- `services` holds one entry per service whose file nukadoko reads, in
+  the order the program writes its services, and `null` for a service
+  the steps reached whose events are not read (a service at a `url`, or
+  one that names no `{events}`).
+  A program of one service has the one entry, `main`.
+- `stamped` on a service is the requests the step sent to that service,
+  and `stamped_spans` their span ids, in the order sent, at most 1000
+  over every service, so a later reading of the record can match each
+  request to its `request` line.
+- `lines` is how many readable lines of that service's file carried the
+  trace id when the step's record was written.
 - `file` is `null` when `lines` is 0.
 - `kinds` counts those lines by `kind`.
   A writer's own `x_` kind, a kind the format does not define, and a
   later version's line are each counted under the kind the line names.
-- `unreadable` is how many lines whose text carries the trace id did not
-  read.
-- `unowned` is how many readable lines the step's read passed whose trace
-  is no step's: a request nukadoko did not stamp, such as the `ready`
-  check or a BeforeAll hook's, or a trace the program made itself.
+- `unreadable` is how many lines of that service's file whose text
+  carries the trace id did not read.
+- `unowned` is how many readable lines the step's read of that service
+  passed whose trace is no step's: a request nukadoko did not stamp,
+  such as the `ready` check or a BeforeAll hook's, or a trace the
+  program made itself.
 - `process_spans` are the span ids of the `TRACEPARENT` values the
   step's `runCommand` processes got (see "Trace context and the
-  program's log"), at most 1000, and `process_requests` counts the
-  `request` lines that carry one of them: the requests a process sent to
-  the system with the value it got.
+  program's log"), at most 1000, and each service's `process_requests`
+  counts its `request` lines that carry one of them: the requests a
+  process sent to that service with the value it got.
   They are the step's lines.
   `whole` matches none of them to a request, since a process may send
   any number of requests or none: what bounds them is the end of the
@@ -4885,17 +4918,25 @@ value is still JSON and the file shows exactly what was read.
   `request` line closes it.
   A call that went another way has no line that closes it
   (`mcp-unbounded`, below).
+- `whole` and `open` are one answer for the step, over every service's
+  lines: the trace is one, and only the files are several.
+  A line a service wrote for a request another service passed on carries
+  the same trace id, so it counts here like any other.
 - `whole` is `true` when the step stamped at least one request, ran
   a `runCommand` process, or sent an MCP call, every MCP call it sent
   went out in a stamped request, every process it ran closed with no process
-  of its group left (`"group": "ended"`, see "Records"), every request
-  it stamped has its `request` line, matched by the span id the step
-  sent (a line with a bare trace id counts for one request), every job
-  enqueued in the trace has at least as many `perform` lines as
-  `enqueue` lines, no line of the trace was unreadable, the step's lines
-  fit its file, and the file was not replaced.
+  of its group left (`"group": "ended"`, see "Records"), nukadoko reads
+  the events of every service the step sent a request to, every request
+  it stamped has its `request` line in that service's file, matched by
+  the span id the step sent (a line with a bare trace id counts for one
+  request of the service that wrote it), every job enqueued in the trace
+  has at least as many `perform` lines as `enqueue` lines in the file of
+  the service that enqueued it, no line of the trace was unreadable, each
+  service's lines fit its file, and no file was replaced.
 - `open` names each reason `whole` is `false`, one gap word each, in
-  this order:
+  this order, and a gap about one service carries its `service`.
+  Two services with the same gap give two entries, ordered by service
+  name:
   - `no-requests`: the step sent the system no request with a
     `traceparent`, ran no `runCommand` process, and sent no MCP call,
     so it caused no work a line could report the end of, and no line can say that it
@@ -4913,17 +4954,28 @@ value is still JSON and the file shows exactly what was read.
     stdio, or over HTTP to another origin than the system's.
     The server may still work for such a call, and may send the system
     any number of requests for it;
-  - `no-lines`: the step stamped requests, and no line carries its trace
-    id: no writer, a wrong variable, or lines that came late;
-  - `request-unreported`, with `requests`: that many of the stamped
-    requests have no `request` line;
-  - `jobs-pending`, with `job_ids`: the jobs enqueued in the trace with
-    fewer `perform` lines than `enqueue` lines;
-  - `unreadable`, with `lines`: the count `unreadable` holds;
-  - `truncated`: the step's lines came to more than 16 MiB, and the file
-    holds the first of them;
-  - `file-replaced`: the file was replaced or made shorter while the
-    system ran, and nothing after that was read.
+  - `service-unrecorded`, with `service`: the step sent that service a
+    request and nukadoko reads none of its execution events, since it
+    names no `{events}` or runs at a `url`.
+    No line says where its work ended;
+  - `no-lines`, with `service`: the step stamped requests to that
+    service, and no line of its file carries the trace id: no writer, a
+    wrong variable, or lines that came late;
+  - `request-unreported`, with `service` and `requests`: that many of
+    the requests the step stamped to that service have no `request`
+    line;
+  - `jobs-pending`, with `service` and `job_ids`: the jobs that service
+    enqueued in the trace with fewer `perform` lines than `enqueue`
+    lines.
+    Enqueue and perform are matched per service and `job_id`, so a job
+    one service enqueues and another performs stays pending: a `job_id`
+    is the program's own, and two services may each have one;
+  - `unreadable`, with `service` and `lines`: the count that service's
+    `unreadable` holds;
+  - `truncated`, with `service`: the step's lines of that service came
+    to more than 16 MiB, and its file holds the first of them;
+  - `file-replaced`, with `service`: that service's file was replaced or
+    made shorter while the system ran, and nothing after that was read.
 
 `whole: false` never says that nothing more happened: the program's work
 may still be going on, or a line may be lost, and `open` says which.
@@ -4937,29 +4989,32 @@ program's log").
 A process that leaves its group, as a daemon does with `setsid`, is not
 seen.
 A line its later work writes in the step's trace reaches the step's
-`events-late.jsonl`, and a claim that counted the step's lines before
-it arrived is found when the system stops (`after_system_stop`, below).
+`events-late.<service>.jsonl`, and a claim that counted the step's lines
+before it arrived is found when the system stops (`after_system_stop`,
+below).
 
 A line of a step that arrives after its record was written is still
 that step's: a request line the program writes after a streamed body,
 or a job that performs later.
 The record is not rewritten.
-When the system stops, after the program has, one pass over the whole
-file writes those lines to `events-late.jsonl` beside the step record,
-redacted the same way.
-The step in `run.json` carries `"events_late": { "lines", "file" }`,
-with `"truncated": true` past 16 MiB, the run summary names the lines on
-the step's `after-record` entry under "What this run does not show", and `nuka do` names the file
+When the system stops, after the program has, one pass over each
+service's whole file writes those lines to `events-late.<service>.jsonl`
+beside the step record, redacted the same way.
+The step in `run.json` carries `"events_late"`, one entry per service
+whose late lines it has, each `{ "lines", "file" }` with
+`"truncated": true` past 16 MiB, the run summary names the lines on
+the step's `after-record` entry under "What this run does not show", and `nuka do` names each file
 in an `events-late` note on stderr and in its record's `events_late`,
 which it writes after the system stops.
 
-The same pass writes the system's copy of the file,
-`systems/<environment>/events.jsonl`, every line redacted the same way, a
+The same pass writes each service's copy of its file,
+`systems/<environment>/<service>/events.jsonl`, beside that service's
+`program.log`, every line redacted the same way, a
 line that did not read kept as its redacted text, and counts the file
-into `run.json`:
+into that service's entry in `run.json`:
 
 ```json
-"events": { "file": "systems/default/events.jsonl", "lines": 18, "owned": 15, "late": 1, "unowned": 1, "unreadable": 2, "undefined_kinds": {} }
+"events": { "file": "systems/default/main/events.jsonl", "lines": 18, "owned": 15, "late": 1, "unowned": 1, "unreadable": 2, "undefined_kinds": {} }
 ```
 
 - `lines` is every line of the file; `owned`, the readable lines that
@@ -4969,15 +5024,17 @@ into `run.json`:
   lines of each kind the format does not define, by kind.
 - `file` is `null` when the copy could not be written.
 
-The system gets an `unrecorded-events` entry in `run.json`'s `limits` and
-under the run summary's "What this run does not show" when the program
-wrote no line at all, or when the file holds lines no step record holds.
-A late line is named on its step's own entry, and on the system's only
+A service gets an `unrecorded-events` entry in `run.json`'s `limits` and
+under the run summary's "What this run does not show" when its program
+wrote no line at all, or when its file holds lines no step record holds.
+There is one entry per service, and a system of more than one service
+names the service on each.
+A late line is named on its step's own entry, and on the service's only
 for a system of the base or the old tree:
 
 ```text
 - **The program's execution events** (`unrecorded-events`, 1): what of them no step's record holds
-  - system default: 2 lines are not one readable line of the format; the whole file is in `systems/default/events.jsonl`
+  - system default, service shop: 2 lines are not one readable line of the format; the whole file is in `systems/default/shop/events.jsonl`
 ```
 
 ```text
@@ -4985,7 +5042,7 @@ for a system of the base or the old tree:
 ```
 
 A system at a `url` has no file nukadoko can read.
-Each step's `observed.events` is `null`, the system's `events` in
+Each step's `observed.events` is `null`, each service's `events` in
 `run.json` is `null`, and the entry says:
 
 ```text
@@ -5002,30 +5059,39 @@ The path of the request in the format's example
 
 ```json
 "path": {
-  "requests": [{ "method": "POST", "route": "/rooms/:room_id/scores", "status": 303 }],
+  "requests": [{ "service": "main", "method": "POST", "route": "/rooms/:room_id/scores", "status": 303 }],
   "entries": [
-    { "kind": "db", "table": "rankings", "op": "update", "count": 1 },
-    { "kind": "db", "table": "scores", "op": "insert", "count": 1 },
-    { "kind": "job", "name": "ScoreRecalcJob", "phase": "enqueue", "count": 1 },
-    { "kind": "job", "name": "ScoreRecalcJob", "phase": "perform", "count": 1 },
-    { "kind": "flag", "name": "score_input_slider", "side": "off", "count": 1, "gates": ["boolean"] }
+    { "kind": "db", "service": "main", "table": "rankings", "op": "update", "count": 1 },
+    { "kind": "db", "service": "main", "table": "scores", "op": "insert", "count": 1 },
+    { "kind": "job", "service": "main", "name": "ScoreRecalcJob", "phase": "enqueue", "count": 1 },
+    { "kind": "job", "service": "main", "name": "ScoreRecalcJob", "phase": "perform", "count": 1 },
+    { "kind": "flag", "service": "main", "name": "score_input_slider", "side": "off", "count": 1, "gates": ["boolean"] }
   ],
   "maybe": 0,
   "open": []
 }
 ```
 
-- `requests` holds the `method`, `route`, and `status` of each
+- `requests` holds the `service` whose file reported it, and the
+  `method`, `route`, and `status` of each
   `request` line, in the order the step sent the request (its span's
   place in `stamped_spans`), then the lines with a bare trace id and the
   requests of the step's `runCommand` processes, as they arrived.
-- `entries` counts every other line by the fields its kind keeps, in
+- `entries` counts every other line by the service whose file held it
+  and the fields its kind keeps, in
   this order of kinds: `error` by `class` and `handled`, `db` by
   `table` and `op`, `http` by `method`, `origin`, `path`, and
   `status`, `job` by `name` and `phase`, and `flag` by `name` and
   `side`, with `gates`, each `gate` its lines named, as the cells of
   `flags` name them.
-  Within a kind, the entries are in the order of their values.
+  Within a kind, the entries are in the order of their values, the
+  service first.
+  So a write to one service's database is a different entry from a write
+  to another's, and a request a service passed on counts where it was
+  served.
+  A record written before a system could run several services has
+  entries with no `service`, and a key with no `service` is never the
+  same key as one that has it.
 - A path leaves out a database read, a `tx` line, row ids, and
   `actor`.
   Reads stay out for now: a count of queries moves with every cache, so
@@ -5033,29 +5099,33 @@ The path of the request in the format's example
   did.
   A path does not read commit state either, so a write that rolled back
   counts as written.
-- A path keeps a write to a table the system's tables list marks as
-  holding bookkeeping or infrastructure, and its `db` entry says so in
-  `holds`: `{ "kind": "db", "table": "events", "op": "insert", "count": 1, "holds": "bookkeeping" }`.
+- A path keeps a write to a table that the tables list of the service
+  that wrote it marks as holding bookkeeping or infrastructure, and its
+  `db` entry says so in
+  `holds`: `{ "kind": "db", "service": "main", "table": "events", "op": "insert", "count": 1, "holds": "bookkeeping" }`.
   No sentence is about such a write, but another reader of that table
   may be (see "What a table holds").
+  Each service's list marks its own lines alone, so two services with a
+  table of one name may hold different things in it.
 - `maybe` counts the lines of the trace that may be any line: one that
   did not read and whose text carries the trace id, one of a kind the
   format does not define, and one of a later version.
   A writer's own `x_` kind is not counted.
 - `open` names the trace's gaps by the rules of `observed.events.open`,
-  over every line the file held when the system stopped, so a job that
-  performed after the step's record leaves it open no longer.
-- A step has no `path` when its system has no events file, and when it
-  did not run.
+  over every line each service's file held when the system stopped, so a
+  job that performed after the step's record leaves it open no longer.
+- A step has no `path` when no service of its system has an events file,
+  and when it did not run.
 
 The flag entries of the head steps' paths make `run.json`'s `flags`,
-one row per flag and side, so a reader deciding whether to turn a flag
-on for everyone finds which criteria ran on each side and what their
-rows came to:
+one row per service, flag, and side, so a reader deciding whether to
+turn a flag on for everyone finds which criteria ran on each side and
+what their rows came to:
 
 ```json
 "flags": [
   {
+    "service": "main",
     "name": "quick_reorder",
     "side": "on",
     "criteria": [
@@ -5080,12 +5150,19 @@ rows came to:
   flag on for one actor in a system declared off.
   An execution whose steps evaluated both sides puts its criterion in
   both rows, as the one above does.
-- There is one row per `name` and `side` that a head step's lines name,
-  by name and then side.
-  `flags` is absent when they name none, so a run of a program that
+- There is one row per `service`, `name`, and `side` that a head step's
+  lines name, by service, then name, then side.
+  Two services that evaluate a flag of one name are two rows: each
+  program has its own switch, and a reader turning one on is reading
+  about one service.
+  `service` is the service whose file held the lines, and it is absent
+  on a row read from a record written before a system could run several
+  services.
+  `flags` is absent when the lines name none, so a run of a program that
   reports no flag reads as it did before.
 - When a head system reads the program's flags list (see "Lists"), every
-  side it declares has a row too, and a side no criterion evaluated has
+  side it declares has a row too, under the primary service, whose list
+  it is, and a side no criterion evaluated has
   one with no `criteria`, so a reader finds the sides no step reached
   beside the ones that were.
   Each row then has `listed_in`, each environment whose list declares
@@ -5126,19 +5203,29 @@ rows came to:
   cells the table already reads, nor a removed criterion, which has no
   execution.
 
-The run summary gives each row one line under "Flags":
+The run summary gives each row one line under "Flags", and names the
+service only where the rows name more than one, so a program of one
+service, and a run where one service alone reported a flag, read as they
+did before:
 
 ```text
 - `quick_reorder` `on`, 5 criteria: 3 held, 1 proven, 1 failed; gates `boolean`, `actor`
+```
+
+```text
+- service `shop` `quick_reorder` `on`, 5 criteria: 3 held, 1 proven, 1 failed; gates `boolean`, `actor`
 ```
 
 The run compares the steps' paths of two sides of each criterion, so a
 person about to turn a change on for everyone reads what the program did
 differently on the other side.
 Under `nuka run --base`, each environment's base system and its head
-system are a pair, for the rows the base system ran there: where both
-programs name `{events}`, every row whose head cell there is
-required and ran (see "Verdicts").
+system are a pair, for the rows the base system ran there: where a
+service of both programs names `{events}`, every row whose head cell
+there is required and ran (see "Verdicts").
+A pair's keys carry the service, so a service that writes events on one
+side only shows every key of its own as a difference, and a service
+renamed between the sides reads as one gone and one new.
 And when two environments of a run declare `conditions` that differ in
 exactly one condition, the two are a pair.
 `run.json`'s `paths` holds one entry per pair, the base pairs first:
@@ -5368,6 +5455,15 @@ What this does not reach, in one list:
 - A line a process of the program writes after the system stopped, such
   as a worker that outlives the stop, is in no file: the stop's pass has
   read the file, and the file is removed.
+- A job one service enqueues and another performs stays pending, since
+  enqueue and perform are matched per service: a `job_id` is the
+  program's own, and two services may each have one.
+- The summary's "Changed paths" lines name an entry in the program's own
+  words, without its service, so two services that write a table of one
+  name read alike there; `run.json`'s key names the service.
+- The change's intent narrows a line by the fields a path keeps, not by
+  its service, so a row about a write to one service's table counts a
+  write to another service's table of that name too.
 - A path counts what each line did and no finer: not a read, a row's
   ids, an actor, whether a write persisted, where a write ran (in the
   request or in a job), or the order of requests beyond their counts.
@@ -5534,6 +5630,18 @@ export default defineStep({
   A writer's own `x_` kind, a kind or a field the format does not
   define, and a value outside a field's values are refused at import;
   in a TypeScript step file the selection's type refuses them first.
+- `service` names one service of the program, and the key then counts
+  that service's lines alone: `{ of: PlaceScore, count: { ... },
+  service: "billing" }`.
+  Without it the key counts every service's lines under the step's
+  trace, so "nothing was written" means that no service wrote.
+  A `service` no service of a system the run would start has is the
+  error `events-service-unknown`, which `nuka check` reports before
+  anything runs; its message names the program's own services, since a
+  count of a service that is not there counts nothing and every claim
+  on it reads 0.
+  The name has the shape of a service's name: lowercase letters,
+  digits, `_`, or `-`.
 - A claim on the key reads the count alone, with no `view`, `at`,
   `count`, `each`, or path inside it.
   It compares with `equal`, `not-equal`, `greater-than`, `at-least`,
@@ -5621,7 +5729,8 @@ beside it:
 - `of` is the step whose events were read, and `trace_id` its trace
   id; both are `null` when no earlier line ran one.
 - `count` is the selection, with each value from the sentence filled
-  in.
+  in, and `service` the one service the key named, absent for a count
+  over every service's lines.
 - `range` is `{ "at_least", "at_most" }`, `at_most` `null` when the
   reading is not whole.
 - `counted` groups the lines `at_least` counts by what each one
@@ -5637,6 +5746,10 @@ beside it:
 - `whole` and `open` are as for `observed.events`, with the gaps of a
   reading added: `producer-not-run`, `system-unread`, `inlet-unnamed`,
   and `kind-unreported`.
+  They are the trace's, over every service, even for a key that names
+  one: a gap at another service may be work that service has yet to
+  send, so a count of one service's lines is not whole while the trace
+  is not.
 - `lines` counts the readable lines of the trace the reading counted,
   `unreadable` the lines whose text carries the trace id and did not
   read, and `unowned` the readable lines no step owns in the window it
@@ -5667,7 +5780,8 @@ for every line the count counts.
 The claim's record holds the count as `actual` when the range is one
 number, and as `actual_range` when it is not, never both, and the
 reading's `counted` and `left_out` as its own.
-`actual_from` is `events:<step>@<line> count <selection>`, and
+`actual_from` is `events:<step>@<line> count <selection>`, with
+` in service <name>` for a key that names one, and
 `measured` names the claim step's own `events_read.<key>`:
 
 ```text
@@ -5987,11 +6101,14 @@ lists: {
 A route that answers more than one method has one line per method, and
 a mounted application, which has no controller, has no `handler`.
 
-Each command runs once per system, in a system nukadoko serves whose
-program names `{events}`.
+Each command runs once per service, in a service nukadoko serves whose
+program names `{events}`, and `lists` is a service's own key.
 The `routes` and `flags` commands run in the systems of the tree the run
 was started in, and the `tables` command in such a system of every tree
-(see "What a table holds"):
+(see "What a table holds").
+`run.json`'s `routes` and `flags` read the primary service's routes and
+flags lists, the one the steps reach, while each service's tables list
+marks the lines of that service alone:
 
 - It runs after `serve` answers `ready` and `setup` has run, so a
   command may ask the running program, as a client of its API does.
@@ -5999,8 +6116,8 @@ was started in, and the `tables` command in such a system of every tree
   placeholders a `prepare` command's do, what it prints on stderr goes
   to `program.log`, and what it prints on stdout is the list.
 - It has 60,000 ms to finish (see "Limits").
-- A system at a `url`, a system with neither `serve` nor `url`, and a
-  system with no events file read no list.
+- A service at a `url`, a service with neither `serve` nor `url`, and a
+  service with no events file read no list.
   The base and old systems of `nuka run --base`, and `nuka do`, read no
   routes or flags list: each is read against the lines of a run's steps,
   which no other system has.
@@ -6903,9 +7020,9 @@ to act on the run without opening another file:
   - `after-record`: a head step with `after_step_end`,
     `program_log_late`, or `events_late`: what reached its files after
     its record was written.
-  - `unrecorded-log`: a system whose log was not read, carries no trace
+  - `unrecorded-log`: a service whose log was not read, carries no trace
     ids, or tagged none of the steps' lines in time (see "Program").
-  - `unrecorded-events`: a system whose execution events were not read, got no
+  - `unrecorded-events`: a service whose execution events were not read, got no
     line, or hold lines no step record holds (see "Execution events").
   - `judgment`: a row held on a judgment (see "Judgments"), once per
     row, naming its judges: nukadoko checked that the value is the one judged, never the
@@ -7870,9 +7987,10 @@ one a scenario drove.
 A claim step's `events` keys (see "A claim on a count of events") take a
 step record the same way.
 A step record whose step a key's `of` names supplies that key's
-execution events, and the claim counts the lines the record kept: its
-`events.jsonl` and `events-late.jsonl`, with the system's copy of the
-file for the kinds the program reported.
+execution events, and the claim counts the lines the record kept: each
+service's `events.<service>.jsonl` and `events-late.<service>.jsonl`,
+with each service's copy of its file for the kinds that service's
+program reported.
 The reading's `of` names the record, and the claim's `actual_from`
 names the producer as `<step>@<step record id>`.
 Two step records for one key are refused, since a claim counts the
@@ -7886,9 +8004,9 @@ step's own execution events may still become whole (a request with no
 line yet, a job not yet performed), since no later step's timing can
 change there.
 The record keeps what the step's slice read; what arrives meanwhile is
-in `events-late.jsonl`, and `events_late` in the record says whether
-every such line is there, so a later `--use` knows whether its reading
-can be whole.
+in `events-late.<service>.jsonl`, and `events_late` in the record says,
+per service, whether every such line is there, so a later `--use` knows
+whether its reading can be whole.
 A system whose program has written no line is not waited for.
 
 A claim step's `files` keys (see "Files an earlier step changed") take a
@@ -8281,8 +8399,9 @@ its scenario record's id, so either record leads to the other.
 - `observed` holds what the tool saw the execution reach, one key per
   channel: `processes`, `http`, `files`, and `unmeasured`, `mcp` when
   the step sent an MCP call through `measureMcp`, and, when the
-  run has a system URL, `program_log`, and `events` when the system's
-  program names `{events}` or the system is at a `url`. Every channel
+  run has a system URL, `program_log`, and `events` when a service of
+  the system's program names `{events}` or the system is at a `url`.
+  Every channel
   follows one rule: measure what can be measured exactly, mark what
   cannot, and never infer a write from a method. A channel the execution
   never reached is `null`, never `0`: "nothing was measured" and
@@ -8461,12 +8580,14 @@ its scenario record's id, so either record leads to the other.
   log nukadoko does not read; it is absent when the run has no system URL
   (see "Program", "Trace context and the program's log").
 - `observed.events` is the step's slice of the program's execution
-  events, `{ "trace_id", "lines", "file", "kinds", "stamped",
-  "stamped_spans", "unreadable", "unowned", "process_spans",
-  "process_requests", "whole", "open" }`, with `"mcp_spans"` when the
-  step sent an MCP call, or `null` for a system at a
-  `url`; it is absent when the system's program does not name
-  `{events}` (see "Execution events").
+  events, `{ "trace_id", "stamped", "services", "process_spans",
+  "whole", "open" }`, with `"mcp_spans"` when the step sent an MCP call,
+  or `null` for a system at a `url`; each entry of `services` is
+  `{ "lines", "file", "kinds", "stamped", "stamped_spans", "unreadable",
+  "unowned", "process_requests" }`, or `null` for a service whose events
+  are not read.
+  It is absent when no service of the system's program names `{events}`
+  (see "Execution events").
 - `observed.mcp` counts the MCP calls and notifications the step sent
   through a transport `measureMcp` wrapped, each one line of the step's
   mcp.jsonl (`evidence.mcp`, below, and "MCP calls"); it is absent when
@@ -8734,7 +8855,7 @@ its scenario record's id, so either record leads to the other.
   empty string, is refused before anything is written, never silently
   rewritten into something safe. A `name` of `record.json`, `final.png`,
   `trace.zip`, `http.jsonl`, `program-log.<service>.txt` and `program-log-late.<service>.txt` for any service name,
-  `events.jsonl`, `events-late.jsonl`, `events-read.jsonl`, `mcp.jsonl`, or `judged` (the directory a claim step's `judged_view` goes in), under `nuka do` a `name` of `system`, of the shape `trace.<name>.zip` or
+  `events.<service>.jsonl` and `events-late.<service>.jsonl` for any service name, `events-read.jsonl`, `mcp.jsonl`, or `judged` (the directory a claim step's `judged_view` goes in), under `nuka do` a `name` of `system`, of the shape `trace.<name>.zip` or
   `final.<name>.png` for a valid `pageAs` name, or of the shape
   `process-<n>.stdout.txt`, `process-<n>.stderr.txt`, `process-<n>.stdin.txt`, or `process-<n>.json`, is refused the same way
   (`ReservedEvidenceNameError`), including a spelling that differs only by
