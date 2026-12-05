@@ -1,5 +1,5 @@
 import type { Conditions } from "../condition/condition.js";
-import { commandWords, type ProgramRecipe, type ServiceRecipe } from "../config/program-schema.js";
+import { commandWords, type ProgramReach, type ProgramRecipe, type ServiceRecipe } from "../config/program-schema.js";
 
 // Responsibility: fill the placeholders a program writes in its
 // commands and its env (docs/spec.md "Program"), and name each one a world
@@ -35,6 +35,12 @@ import { commandWords, type ProgramRecipe, type ServiceRecipe } from "../config/
 // environment does not declare has no value here, though a tag reads it
 // as off: an empty or made-up "false" would set a switch nobody declared.
 //
+// `{service.<name>.url}` and `{service.<name>.port}` are another
+// service's address, which every service knows before any of them runs a
+// command (src/program/world.ts): a service names the others in its env,
+// so two that call each other need no order. A service the program does
+// not write, or one with neither `serve` nor `url`, has no address.
+//
 // Which placeholders a world has follows from its recipe alone, so the
 // refusal does not wait for a world to start: `placeholderGaps` names
 // each one from the recipe, and `nuka check`, `nuka run`, and `nuka do`
@@ -47,19 +53,50 @@ export const PLACEHOLDER_NAMES = ["port", "url", "dir", "root", "world", "token"
  * environment: `{condition.banner}`. */
 export const CONDITION_PLACEHOLDER_PREFIX = "condition.";
 
-export type PlaceholderName = (typeof PLACEHOLDER_NAMES)[number] | `${typeof CONDITION_PLACEHOLDER_PREFIX}${string}`;
+/** The prefix of the placeholders that name another service's address:
+ * `{service.shop.url}`, `{service.shop.port}`. */
+export const SERVICE_PLACEHOLDER_PREFIX = "service.";
 
-/** The values one world fills: one per fixed name it has, and the
- * conditions its environment declares, which fill `{condition.<name>}`. */
+export type PlaceholderName =
+  | (typeof PLACEHOLDER_NAMES)[number]
+  | `${typeof CONDITION_PLACEHOLDER_PREFIX}${string}`
+  | `${typeof SERVICE_PLACEHOLDER_PREFIX}${string}.${"url" | "port"}`;
+
+/** One service's address, as text. */
+export interface ServiceAddressValues {
+  readonly url?: string;
+  readonly port?: string;
+}
+
+/** The values one world fills: one per fixed name it has, the
+ * conditions its environment declares, which fill `{condition.<name>}`,
+ * and every service's address, which fills `{service.<name>.url}`. */
 export type PlaceholderValues = Readonly<Partial<Record<(typeof PLACEHOLDER_NAMES)[number], string>>> & {
   readonly conditions?: Conditions | undefined;
+  readonly services?: Readonly<Record<string, ServiceAddressValues>> | undefined;
 };
 
-// A condition's name is CONDITION_NAME_PATTERN's character set.
-const PLACEHOLDER = new RegExp(`\\{(${PLACEHOLDER_NAMES.join("|")}|${CONDITION_PLACEHOLDER_PREFIX.replace(".", "\\.")}[A-Za-z0-9_.-]+)\\}`, "g");
+// A condition's name is CONDITION_NAME_PATTERN's character set, and a
+// service's SERVICE_NAME_PATTERN's.
+const PLACEHOLDER = new RegExp(
+  `\\{(${PLACEHOLDER_NAMES.join("|")}|${CONDITION_PLACEHOLDER_PREFIX.replace(".", "\\.")}[A-Za-z0-9_.-]+|${SERVICE_PLACEHOLDER_PREFIX.replace(".", "\\.")}[a-z0-9_-]+\\.(?:url|port))\\}`,
+  "g",
+);
+
+/** The service and the field a `{service.<name>.<field>}` names. */
+function serviceField(name: string): { readonly service: string; readonly field: "url" | "port" } {
+  const rest = name.slice(SERVICE_PLACEHOLDER_PREFIX.length);
+  const dot = rest.lastIndexOf(".");
+  return { service: rest.slice(0, dot), field: rest.slice(dot + 1) as "url" | "port" };
+}
 
 /** The text a placeholder fills, or `undefined` when `values` has none. */
 function valueOf(name: PlaceholderName, values: PlaceholderValues): string | undefined {
+  if (name.startsWith(SERVICE_PLACEHOLDER_PREFIX)) {
+    const { service, field } = serviceField(name);
+    const address = values.services !== undefined && Object.hasOwn(values.services, service) ? values.services[service] : undefined;
+    return address?.[field];
+  }
   if (!name.startsWith(CONDITION_PLACEHOLDER_PREFIX)) return values[name as (typeof PLACEHOLDER_NAMES)[number]];
   const condition = name.slice(CONDITION_PLACEHOLDER_PREFIX.length);
   const conditions = values.conditions;
@@ -104,6 +141,20 @@ export function placeholderAbsence(name: PlaceholderName, reach: ServiceRecipe["
   return undefined;
 }
 
+/** Why a service of a world whose services are `peers` (each one's
+ * reach, by name) has no value for `{service.<name>.<field>}`, or
+ * `undefined` when it has one. */
+function serviceAbsence(name: string, peers: ReadonlyMap<string, ProgramReach["kind"]>): string | undefined {
+  const { service } = serviceField(name);
+  const reach = peers.get(service);
+  if (reach === undefined) {
+    const names = [...peers.keys()];
+    return `the program has no service "${service}" (${names.length === 1 ? "its one service is" : "its services are"} ${names.join(", ")})`;
+  }
+  if (reach === "none") return `service ${service} has neither serve nor url`;
+  return undefined;
+}
+
 /** Why a world whose environment declares `conditions` has no value for
  * `{condition.<name>}`, or `undefined` when it has one. */
 function conditionAbsence(name: string, conditions: Conditions | undefined): string | undefined {
@@ -120,8 +171,12 @@ export function placeholderGaps(
   recipe: Pick<ServiceRecipe, "build" | "prepare" | "reach" | "env"> & {
     readonly lists?: ServiceRecipe["lists"] | undefined;
     readonly conditions?: Conditions | undefined;
+    /** Every service of the world, this one among them, by name, with
+     * its reach: what `{service.<name>.url}` can name. */
+    readonly peers?: ReadonlyMap<string, ProgramReach["kind"]> | undefined;
   },
 ): PlaceholderGap[] {
+  const peers = recipe.peers ?? new Map<string, ProgramReach["kind"]>();
   const fields: { readonly where: string; readonly texts: readonly string[]; readonly reach: ServiceRecipe["reach"]["kind"] | "build" }[] = [
     ...recipe.build.map(({ command }, index) => ({ where: `build[${index}]`, texts: commandWords(command), reach: "build" as const })),
     ...recipe.prepare.map(({ command }, index) => ({ where: `prepare[${index}]`, texts: commandWords(command), reach: recipe.reach.kind })),
@@ -138,9 +193,13 @@ export function placeholderGaps(
         if (seen.has(name)) continue;
         seen.add(name);
         const why =
-          name.startsWith(CONDITION_PLACEHOLDER_PREFIX) && field.reach !== "build"
-            ? conditionAbsence(name.slice(CONDITION_PLACEHOLDER_PREFIX.length), recipe.conditions)
-            : placeholderAbsence(name, field.reach);
+          field.reach === "build"
+            ? placeholderAbsence(name, field.reach)
+            : name.startsWith(CONDITION_PLACEHOLDER_PREFIX)
+              ? conditionAbsence(name.slice(CONDITION_PLACEHOLDER_PREFIX.length), recipe.conditions)
+              : name.startsWith(SERVICE_PLACEHOLDER_PREFIX)
+                ? serviceAbsence(name, peers)
+                : placeholderAbsence(name, field.reach);
         if (why !== undefined) gaps.push({ where: field.where, name, why });
       }
     }
@@ -154,9 +213,15 @@ export function placeholderGaps(
  * service to edit; a program of one service keeps the field alone. */
 export function recipeGaps(recipe: Pick<ProgramRecipe, "services" | "conditions">): PlaceholderGap[] {
   const named = recipe.services.length > 1;
+  const peers = new Map(recipe.services.map((service) => [service.name, service.reach.kind] as const));
   return recipe.services.flatMap((service) =>
-    placeholderGaps({ ...service, conditions: recipe.conditions }).map((gap) => (named ? { ...gap, where: `services.${service.name}.${gap.where}` } : gap)),
+    placeholderGaps({ ...service, conditions: recipe.conditions, peers }).map((gap) => (named ? { ...gap, where: `services.${service.name}.${gap.where}` } : gap)),
   );
+}
+
+/** Whether a gap's field is a build command, whichever service it is of. */
+function inBuild(gap: PlaceholderGap): boolean {
+  return /(^|\.)build\[/.test(gap.where);
 }
 
 /** Whether `text`, as the program wrote it, names placeholder
@@ -212,7 +277,7 @@ export function conditionOutsideEnvironmentsFix(
   environments: ProgramEnvironments,
   programFile: string,
 ): { readonly fix: string; readonly environment: string | undefined } | undefined {
-  if (!gap.name.startsWith(CONDITION_PLACEHOLDER_PREFIX) || gap.where.startsWith("build")) return undefined;
+  if (!gap.name.startsWith(CONDITION_PLACEHOLDER_PREFIX) || inBuild(gap)) return undefined;
   const condition = gap.name.slice(CONDITION_PLACEHOLDER_PREFIX.length);
   const declaring = Object.entries(environments)
     .filter(([, environment]) => environment.conditions !== undefined && Object.hasOwn(environment.conditions, condition))
@@ -245,12 +310,15 @@ export function placeholderGapFix(gap: PlaceholderGap, world: string, programFil
     const outside = conditionOutsideEnvironmentsFix(gap, environments, programFile);
     if (outside !== undefined) return outside.fix;
   }
-  if (gap.name.startsWith(CONDITION_PLACEHOLDER_PREFIX) && !gap.where.startsWith("build")) {
+  if (gap.name.startsWith(CONDITION_PLACEHOLDER_PREFIX) && !inBuild(gap)) {
     const condition = gap.name.slice(CONDITION_PLACEHOLDER_PREFIX.length);
     return `Declare ${condition} under conditions of world ${world} in ${programFile}, or remove {${gap.name}} from ${gap.where}.`;
   }
-  if (gap.where.startsWith("build")) {
+  if (inBuild(gap)) {
     return `Write only {root} in ${gap.where} of ${programFile}, or move the command to prepare, which runs once per world.`;
+  }
+  if (gap.name.startsWith(SERVICE_PLACEHOLDER_PREFIX)) {
+    return `Remove {${gap.name}} from ${gap.where} of ${programFile}, or name a service of world ${world} that has serve or url.`;
   }
   if (gap.name === "events") {
     // A url world is told to serve in place of its url, never beside it,

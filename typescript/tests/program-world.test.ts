@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -459,6 +459,135 @@ describe("a world nukadoko does not serve", () => {
       ],
     });
     expect(existsSync(path.join(runDir, "worlds", "pr-12", "main", "program.log"))).toBe(false);
+  });
+});
+
+// Two services that name each other: shop asks billing for its answer
+// on /relay, so a request to shop reaches billing too.
+const RELAY = [
+  'import { createServer } from "node:http";',
+  "console.log(`${process.env.NAME} listening`);",
+  "createServer(async (req, res) => {",
+  '  if (req.url === "/relay") {',
+  "    const peer = await (await fetch(`${process.env.PEER_URL}/`)).json();",
+  '    res.writeHead(200, { "content-type": "application/json" });',
+  "    res.end(JSON.stringify({ name: process.env.NAME, peer }));",
+  "    return;",
+  "  }",
+  '  res.writeHead(200, { "content-type": "application/json" });',
+  "  res.end(JSON.stringify({ name: process.env.NAME, dir: process.env.DIR, token: process.env.TOKEN }));",
+  "}).listen(Number(process.env.PORT));",
+  "",
+].join("\n");
+
+const TWO = {
+  primary: "shop",
+  env: { PORT: "{port}", DIR: "{dir}", TOKEN: "{token}" },
+  services: {
+    shop: { serve: { command: "node relay.mjs" }, env: { NAME: "shop", PEER_URL: "{service.billing.url}" } },
+    billing: { root: "billing", serve: { command: "node ../relay.mjs" }, env: { NAME: "billing", PEER_URL: "{service.shop.url}", SHOP_PORT: "{service.shop.port}" } },
+  },
+} as const;
+
+describe("a world of more than one service", () => {
+  beforeEach(() => {
+    writeFileSync(path.join(rootDir, "relay.mjs"), RELAY);
+    mkdirSync(path.join(rootDir, "billing"));
+  });
+
+  it("knows every service's address before any starts, so each names the others, and records each service apart", async () => {
+    const progress = createCaptureSink();
+    const world = await startOk(await starter(progress).start("default", recipe(TWO), []));
+    const [shop, billing] = world.view.services;
+    const shopDir = path.join(runDir, "worlds", "default", "shop");
+    const billingDir = path.join(runDir, "worlds", "default", "billing");
+
+    expect(world.view.primary).toBe("shop");
+    expect(main(world)).toBe(shop);
+    expect(shop!.env.PEER_URL).toBe(billing!.url);
+    expect(billing!.env.PEER_URL).toBe(shop!.url);
+    expect(billing!.env.SHOP_PORT).toBe(String(shop!.port));
+    // `{token}` is the world's, one for both; `{dir}` is each service's own.
+    expect(billing!.env.TOKEN).toBe(shop!.env.TOKEN);
+    expect([shop!.env.DIR, billing!.env.DIR]).toEqual([shopDir, billingDir]);
+    expect(billing!.root).toBe(path.join(rootDir, "billing"));
+    expect(await (await fetch(`${shop!.url}/relay`)).json()).toEqual({ name: "shop", peer: { name: "billing", dir: billingDir, token: shop!.env.TOKEN } });
+    const lines = progress.text().split("\n");
+    expect(lines.filter((line) => line.includes("serve started")).sort()).toEqual([
+      `world default: billing: serve started: node ../relay.mjs, waiting for ${billing!.url}/`,
+      `world default: shop: serve started: node relay.mjs, waiting for ${shop!.url}/`,
+    ]);
+    expect(lines).toContain(`world default: shop ${shop!.url}, billing ${billing!.url}  (project/worlds/default)`);
+
+    await world.stop();
+    expect(readFileSync(path.join(shopDir, "program.log"), "utf8")).toBe("$ node relay.mjs\nshop listening\n");
+    expect(readFileSync(path.join(billingDir, "program.log"), "utf8")).toBe("$ node ../relay.mjs\nbilling listening\n");
+    const record = world.record();
+    expect(record).toMatchObject({ name: "default", primary: "shop", url: shop!.url, error: null });
+    expect(record.services.map((service) => [service.name, service.code, service.root, service.url, service.log])).toEqual([
+      ["shop", "tree", ".", shop!.url, "worlds/default/shop/program.log"],
+      ["billing", "tree", "billing", billing!.url, "worlds/default/billing/program.log"],
+    ]);
+  });
+
+  it("stops every service when one does not start, and names that one", async () => {
+    const broken = { ...TWO, services: { ...TWO.services, billing: { ...TWO.services.billing, serve: { command: ["node", "-e", "process.exit(4)"] } } } };
+    const world = await starter().start("default", recipe(broken), []);
+
+    expect(world.ok).toBe(false);
+    if (world.ok) return;
+    expect(world.message).toMatch(/^the program did not start for world default: service billing: serve command node -e 'process\.exit\(4\)' exited with code 4 before /);
+    const record = world.record();
+    expect(record.error).toMatch(/^service billing: serve command/);
+    expect(record.services.find((service) => service.name === "billing")!.error).toMatch(/^serve command/);
+    expect(record.services.find((service) => service.name === "shop")!.error).toBeNull();
+    const shopPort = Number(new URL(record.services[0]!.url!).port);
+    expect(await answers(shopPort)).toBe(false);
+  });
+
+  it("reaches a service with external: true at its url, and runs nothing of it", async () => {
+    const world = await startOk(
+      await starter().start(
+        "default",
+        recipe({ ...TWO, services: { shop: TWO.services.shop, billing: { external: true, url: "https://billing.example" } } }),
+        [],
+      ),
+    );
+    expect(world.view.services[0]!.env.PEER_URL).toBe("https://billing.example");
+    await world.stop();
+    expect(world.record().services[1]).toEqual({
+      name: "billing",
+      code: "external",
+      url: "https://billing.example",
+      commands: [],
+      timings: {},
+      log: null,
+      error: null,
+      program_log: null,
+      events: null,
+    });
+  });
+
+  it("gives a url function the service it answers for, and setup every service", async () => {
+    const seen: string[] = [];
+    let services: Record<string, unknown> = {};
+    const world = await startOk(
+      await starter().start(
+        "default",
+        recipe({
+          ...TWO,
+          services: { shop: TWO.services.shop, billing: { url: ({ service }: { service: string }) => (seen.push(service), "https://billing.example") } },
+          setup: (setupWorld: { services: Record<string, unknown> }) => {
+            services = setupWorld.services;
+          },
+        }),
+        [],
+      ),
+    );
+    expect(seen).toEqual(["billing"]);
+    expect(Object.keys(services)).toEqual(["shop", "billing"]);
+    expect(services.billing).toMatchObject({ url: "https://billing.example", port: 443, root: rootDir, dir: path.join(runDir, "worlds", "default", "billing") });
+    expect(services.shop).toMatchObject({ url: main(world).url, env: main(world).env });
   });
 });
 

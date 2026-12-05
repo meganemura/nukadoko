@@ -97,6 +97,22 @@ describe("programSchema", () => {
     [{ url: { resolve: () => "http://a.example", timeout_ms: 1.5 } }, "timeout_ms"],
     [{ baseURL: "http://a.example" }, "baseURL"],
     [{ defaultEnvironments: [] }, "must name at least one environment"],
+    [{ services: { a: { serve: { command: "x" } } }, serve: { command: "y" } }, "is a field of one service, and this program writes services: move it under services.<name>"],
+    [{ services: { a: {} }, environments: { e: { build: ["make"] } } }, "move it under environments.e.services.<name>"],
+    [{ services: { a: {}, b: {} } }, "must name the service the steps reach, one of \\\"a\\\", \\\"b\\\", since services names more than one"],
+    [{ services: { a: {} }, primary: "b" }, "names \\\"b\\\", which is no service of this program (it has \\\"a\\\")"],
+    [{ services: { Shop: {} } }, "must be a service name of lowercase letters"],
+    [{ services: {} }, "must name at least one service"],
+    [{ services: { a: {} }, environments: { e: { services: { b: { url: "http://b.example" } } } } }, "names \\\"b\\\", which is no service of this program"],
+    [{ services: { a: { external: true, url: "http://a.example", build: ["make"] } } }, "is not a field of a service with external: true"],
+    [{ services: { a: { external: true } } }, "is required for a service with external: true"],
+    [{ services: { a: { external: true, url: "http://a.example" } }, environments: { e: { services: { a: { root: "x" } } } } }, "is not a field of a service with external: true"],
+    [{ services: { a: { serve: { command: "x", port: 3000 } }, b: { serve: { command: "y", port: 3000 } } }, primary: "a" }, "is 3000, which service a takes too in world default"],
+    [{ services: { a: { serve: { command: "x", port: 3000 } }, b: {} }, primary: "a", environments: { e: { services: { b: { serve: { command: "y", port: 3000 } } } } } }, "which service a takes too in world e"],
+    [{ primary: "main" }, "names one of services, and this program writes none"],
+    [{ environments: { e: { services: {} } } }, "changes services, and this program writes none"],
+    [{ services: { a: { root: "" } } }, "must name a directory"],
+    [{ root: "../shop" }, "root"],
     [{ defaultEnvironments: ["staging"] }, "which is neither default nor an environment of this file (it defines none)"],
     [{ environments: { a: {} }, defaultEnvironments: ["b"] }, "which is neither default nor an environment of this file (it defines \\\"a\\\")"],
     [{ environments: { a: {} }, defaultEnvironments: ["a", "a"] }, "more than once"],
@@ -125,8 +141,12 @@ describe("layerProgram", () => {
       const recipe = layerProgram(top, environment).services[0]!;
 
       const timed = (commands: unknown[]): unknown[] => commands.map((command) => ({ command, timeout_ms: DEFAULT_COMMAND_TIMEOUT_MS }));
-      expect(recipe.build).toEqual(timed(environment?.build ?? top.build ?? []));
-      expect(recipe.prepare).toEqual(timed(environment?.prepare ?? top.prepare ?? []));
+      // An environment that reaches the program at a url builds and
+      // prepares only what it writes itself.
+      const inherited = environment?.url !== undefined ? {} : top;
+      expect(recipe.build).toEqual(timed(environment?.build ?? inherited.build ?? []));
+      expect(recipe.prepare).toEqual(timed(environment?.prepare ?? inherited.prepare ?? []));
+      expect(recipe.root).toBe(".");
       for (const [key, value] of Object.entries(recipe.env)) {
         expect(value).toBe(environment?.env?.[key] ?? top.env?.[key]);
       }
@@ -136,6 +156,69 @@ describe("layerProgram", () => {
       else if (own?.url !== undefined) expect(recipe.reach).toEqual({ kind: "url", url: own.url, timeout_ms: DEFAULT_URL_TIMEOUT_MS });
       else expect(recipe.reach).toEqual({ kind: "none" });
     }));
+
+  it("layers each service by the same rules, keeps the program's order, and gives each the program's env under its own", () =>
+    hegel.test((tc) => {
+      const names = tc.draw(gs.arrays(gs.sampledFrom(["shop", "billing", "mail", "main"]), { minSize: 1, maxSize: 3, unique: true }));
+      const roots = gs.oneOf(gs.just(undefined), gs.sampledFrom(["../shop", "apps/billing", "/srv/mail"]));
+      const services = Object.fromEntries(
+        names.map((name) => [name, { root: tc.draw(roots), build: tc.draw(optionalCommands), prepare: tc.draw(optionalCommands), env: tc.draw(optionalEnv), ...tc.draw(optionalReach) }]),
+      );
+      const overlays = Object.fromEntries(
+        names
+          .filter(() => tc.draw(gs.booleans()))
+          .map((name) => [name, { root: tc.draw(roots), build: tc.draw(optionalCommands), prepare: tc.draw(optionalCommands), env: tc.draw(optionalEnv), ...tc.draw(optionalReach) }]),
+      );
+      const program = programSchema.parse({
+        services,
+        primary: names[names.length - 1],
+        env: tc.draw(optionalEnv),
+        environments: { e: { env: tc.draw(optionalEnv), services: overlays } },
+      });
+      const environment = tc.draw(gs.booleans()) ? program.environments!.e : undefined;
+      const recipe = layerProgram(program, environment);
+
+      expect(recipe.services.map((service) => service.name)).toEqual(names);
+      expect(recipe.primary).toBe(names[names.length - 1]);
+      const timed = (commands: unknown[]): unknown[] => commands.map((command) => ({ command, timeout_ms: DEFAULT_COMMAND_TIMEOUT_MS }));
+      for (const service of recipe.services) {
+        const top = program.services![service.name]!;
+        const overlay = environment?.services?.[service.name];
+        const inherited = overlay?.url !== undefined ? {} : top;
+        expect(service.root).toBe(overlay?.root ?? inherited.root ?? ".");
+        expect(service.build).toEqual(timed(overlay?.build ?? inherited.build ?? []));
+        expect(service.prepare).toEqual(timed(overlay?.prepare ?? inherited.prepare ?? []));
+        const layers = [program.env, environment?.env, top.env, overlay?.env];
+        expect(Object.keys(service.env).sort()).toEqual([...new Set(layers.flatMap((layer) => Object.keys(layer ?? {})))].sort());
+        for (const [key, value] of Object.entries(service.env)) {
+          expect(value).toBe([...layers].reverse().find((layer) => layer !== undefined && Object.hasOwn(layer, key))![key]);
+        }
+        const own = overlay?.serve !== undefined || overlay?.url !== undefined ? overlay : top;
+        if (own?.serve !== undefined) expect(service.reach).toEqual({ kind: "serve", serve: own.serve });
+        else if (own?.url !== undefined) expect(service.reach).toEqual({ kind: "url", url: own.url, timeout_ms: DEFAULT_URL_TIMEOUT_MS });
+        else expect(service.reach).toEqual({ kind: "none" });
+      }
+    }));
+
+  it("reads a program that writes no services as one service, main, with the tree's root", () => {
+    const recipe = layerProgram(programSchema.parse({ serve: { command: "node server.js" }, env: { A: "1" } }), undefined);
+    expect(recipe.primary).toBe("main");
+    expect(recipe.services).toEqual([
+      { name: "main", root: ".", build: [], prepare: [], reach: { kind: "serve", serve: { command: "node server.js", port: "auto", ready: "/", timeout_ms: 60_000 } }, lists: [], env: { A: "1" } },
+    ]);
+  });
+
+  it("gives a service with external: true its url alone, in every environment", () => {
+    const program = programSchema.parse({
+      services: { app: { serve: { command: "x" } }, crm: { external: true, url: "https://sandbox.example" } },
+      primary: "app",
+      env: { TOKEN: "{token}" },
+      environments: { staging: { services: { crm: { url: "https://staging-crm.example" } } } },
+    });
+    const crm = (environment?: ProgramEnvironment) => layerProgram(program, environment).services[1];
+    expect(crm()).toEqual({ name: "crm", root: null, build: [], prepare: [], reach: { kind: "url", url: "https://sandbox.example", timeout_ms: DEFAULT_URL_TIMEOUT_MS }, lists: [], env: {} });
+    expect(crm(program.environments!.staging)!.reach).toEqual({ kind: "url", url: "https://staging-crm.example", timeout_ms: DEFAULT_URL_TIMEOUT_MS });
+  });
 
   it("takes lists whole from the environment when it writes them, so lists: {} reads none there", () => {
     const top = programSchema.parse({

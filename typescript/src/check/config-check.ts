@@ -8,6 +8,7 @@ import type { LoadedProgram } from "../config/load-program.js";
 import type { NukadokoConfig } from "../config/schema.js";
 import { worldsToStart } from "../environment/resolve-environment.js";
 import { describePlaceholderGap, placeholderGapFix, recipeGaps } from "../program/placeholders.js";
+import { describeMissingServiceRoot, missingServiceRootFix, missingServiceRoots } from "../program/world.js";
 import { classifyEnvFiles } from "../secrets/classify-env-files.js";
 import { MIN_REDACTABLE_LENGTH } from "../secrets/types.js";
 import type { CheckIssue } from "./types.js";
@@ -181,7 +182,8 @@ export async function checkConfig(
   // a top-level `{condition.<name>}` has no value there, and a run of the
   // environments that declare it never starts default.
   if (program !== null) {
-    for (const world of worldsToStart(program.program, envs)) {
+    const worlds = worldsToStart(program.program, envs);
+    for (const world of worlds) {
       for (const gap of recipeGaps(world.recipe)) {
         errors.push({
           code: "program-placeholder-unfilled",
@@ -190,6 +192,13 @@ export async function checkConfig(
           fix: placeholderGapFix(gap, world.name, programFile, program.program.environments ?? {}),
         });
       }
+    }
+    // A checkout this invocation's worlds run in and the machine does not
+    // have: an environment that reaches the service at a url names no
+    // root of the top level's, so a run against deployed services never
+    // needs the clone.
+    for (const missing of missingServiceRoots(worlds, rootDir)) {
+      errors.push({ code: "program-service-root-missing", message: describeMissingServiceRoot(missing), file: programFile, fix: missingServiceRootFix(missing, programFile) });
     }
   }
 

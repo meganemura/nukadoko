@@ -5,7 +5,7 @@
 
 export type { NukadokoConfig, NukadokoConfigInput } from "./config/schema.js";
 export { defineConfig } from "./config/define-config.js";
-export type { ProgramInput, ProgramWorld, ProgramWorldPlace } from "./config/program-schema.js";
+export type { ProgramInput, ProgramService, ProgramWorld, ProgramWorldPlace } from "./config/program-schema.js";
 export { ConfigError } from "./config/errors.js";
 export type { FixtureBag, ReplaceableFixtures, Scratch, StepFixtures } from "./step/context.js";
 export {

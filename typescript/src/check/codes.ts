@@ -384,6 +384,12 @@ const CHECK_CODES = {
     severity: "error",
     fix: "Remove the placeholder from the field the message names, or give the world what fills it: serve or url for {port} or {url}, the condition under its environment's conditions for {condition.<name>}; in a build command, write only {root}, or move the command to prepare.",
   },
+  "program-service-root-missing": {
+    description:
+      "A service of the program in nukadoko.config.ts names a root, the directory its commands run in, that is no directory, in a world that nuka run with the same --env flags would start: a checkout of another repository that is not there, or a path with a mistake. nuka run and nuka do refuse such a world before anything builds.",
+    severity: "error",
+    fix: "Check out the service's code at the root that the message names, or point the service's root in nukadoko.config.ts at the directory that holds it.",
+  },
   "scenario-without-then": {
     description:
       "A scenario judges no claim, so it passes whenever its steps run without an error: it has steps of its own and no Then step, in it or in its Background (a scenario of only * lines included, since a * line has no position), or each of its Then lines binds a step that is not a claim step, such as a compat step.",
