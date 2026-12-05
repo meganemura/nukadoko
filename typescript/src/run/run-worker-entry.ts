@@ -210,7 +210,14 @@ async function main(): Promise<void> {
     tree !== null && tree.check
       ? await (async () => {
           const analysis = await inTree("nuka check did not finish", () => analyzeRunSelectionKeepingSteps(rootDir, features, [resolvedEnv.name]));
-          const errors = analysis.report.errors.filter((issue) => !issue.code.startsWith("condition-") && issue.code !== "events-inlet-missing");
+          // A service's root is read from head's project in every tree
+          // (src/program/service-code.ts), and head's own check already
+          // named a missing one: read from the tree, a checkout such as
+          // `../shop` would name a directory beside the tree, which never
+          // holds it.
+          const errors = analysis.report.errors.filter(
+            (issue) => !issue.code.startsWith("condition-") && issue.code !== "events-inlet-missing" && issue.code !== "program-service-root-missing",
+          );
           const first = errors[0];
           if (first !== undefined) {
             const where = first.file === undefined ? "" : ` at ${first.file}${first.line === undefined ? "" : `:${first.line}`}`;

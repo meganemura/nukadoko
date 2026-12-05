@@ -484,10 +484,15 @@ const route = z.looseObject({
 // its routes list was read.
 const worldList = z.union([z.looseObject({ entries: count, error: z.null() }), z.looseObject({ entries: z.null(), error: z.string() })]);
 
-// One service of run.json's `worlds[]`: the summary reads its log, and
-// what its program log, its events, and its lists came to.
+// One service of run.json's `worlds[]`: the summary reads its log, where
+// its code is and the commit a checkout had, and what its program log,
+// its events, and its lists came to.
 const worldService = z.looseObject({
   name: z.string(),
+  code: z.string().optional(),
+  root: z.string().optional(),
+  commit: z.string().nullable().optional(),
+  dirty: z.boolean().nullable().optional(),
   log: z.string().nullable().optional(),
   error: z.string().nullable().optional(),
   program_log: z

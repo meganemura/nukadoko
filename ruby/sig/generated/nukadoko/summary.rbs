@@ -205,6 +205,15 @@ module Nukadoko
       # : (Hash[Symbol, untyped]) -> Array[String]
       def self?.condition: (Hash[Symbol, untyped]) -> Array[String]
 
+      # A checkout holds code the run's commit does not name: it sits
+      # outside the repository. One line per checkout says which commit the
+      # worlds ran, and, under --base, that head's worlds and the base's ran
+      # the same one, since a checkout is the same directory in every tree.
+      # A dirty checkout fails nothing; the line says so, as the commit
+      # line does.
+      # : (Hash[Symbol, untyped]) -> Array[String]
+      def self?.checkout_lines: (Hash[Symbol, untyped]) -> Array[String]
+
       # The claim as ClaimLine writes it, then where its values were
       # measured: a value no recorded channel holds is what a constant in
       # step code looks like, so the line says `measured: none`.

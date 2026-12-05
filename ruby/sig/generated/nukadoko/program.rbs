@@ -112,6 +112,14 @@ module Nukadoko
       # : (Hash[Symbol, untyped]) -> void
       def initialize: (Hash[Symbol, untyped]) -> void
 
+      # The builds this program already ran, by the directory and the
+      # commands: the world that ran each one, as its lines name it, and
+      # "failed" when it failed. A `--base` tree's pass runs in a process
+      # of its own, so the run hands each pass what ran before it and takes
+      # back what the pass ran: a checkout is the same directory in every
+      # tree, and builds once a run.
+      attr_reader builds: Hash[String, [ String, String? ]]
+
       # The worlds a run starts: each --env in the order given; without one,
       # defaultEnvironments in its order, else every environment that
       # declares conditions, else the top level under the name default.
@@ -253,11 +261,15 @@ module Nukadoko
       # under `dir`. Every service's port and URL are known before any of
       # them runs a command, so each can name the others in its env; every
       # served service starts at once, and each waits for its own ready.
-      # `repository_root` is the root of the repository `project` is in,
+      # `head_root` is head's project root, which a service's root is read
+      # from in every tree: `project` when absent. A base or an old tree
+      # sits in the run's own directory, so a checkout written as `../shop`
+      # names head's neighbour there too, not a directory beside the tree.
+      # `repository_root` is the root of the repository `head_root` is in,
       # which decides whether a service's root is a directory of the tree
       # or a checkout (Program.service_code): found with git when absent.
-      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?repository_root: String?) -> World
-      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?repository_root: String?) -> World
+      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?) -> World
+      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?) -> World
 
       # Where `root` puts a service's code, as the TypeScript engine says
       # it: a directory inside the repository is part of the tree, which
@@ -265,15 +277,33 @@ module Nukadoko
       # outside it is a checkout, the same directory whichever tree a world
       # runs. Where the code is decides, rather than how the config is
       # written. `root` is as the program writes it, relative to
-      # `tree_root` or absolute; nil is a service with `external: true`.
-      # `repository_root` is in the same terms as `tree_root`. A tree
-      # service's path is relative to `tree_root`, "." for the root
-      # itself; a checkout's is absolute. Pure.
+      # `tree_root` (head's project root, whichever tree a world runs, so
+      # a checkout is head's directory and a tree directory keeps its place
+      # in the tree: Program.service_directory) or absolute; nil is a
+      # service with `external: true`. `repository_root` is in the same
+      # terms as `tree_root`. A tree service's path is relative to
+      # `tree_root`, "." for the root itself; a checkout's is absolute.
+      # Pure.
       # : (String?, String, String) -> Hash[Symbol, untyped]
       def self.service_code: (String?, String, String) -> Hash[Symbol, untyped]
 
-      # The directory a service's commands run in, absolute. A service
-      # nukadoko only reaches runs no command, so the tree's root stands in.
+      # A checkout's commit and whether it had an uncommitted change, an
+      # untracked file included, from `git status --porcelain=v2 --branch`
+      # in it, as the TypeScript engine reads it: both nil in no
+      # repository, before the first commit, or when git does not answer.
+      # A dirty checkout fails nothing; the summary says so.
+      # : (String) -> Hash[Symbol, untyped]
+      def self.checkout_state: (String) -> Hash[Symbol, untyped]
+
+      # The commit git's status header names, and whether a line other than
+      # a header follows. Pure.
+      # : (String) -> Hash[Symbol, untyped]
+      def self.checkout_state_of: (String) -> Hash[Symbol, untyped]
+
+      # The directory a service's commands run in, absolute, in the tree at
+      # `tree_root`: a tree service's place in it, or the checkout every
+      # tree shares. A service nukadoko only reaches runs no command, so
+      # the tree's root stands in.
       # : (Hash[Symbol, untyped], String) -> String
       def self.service_directory: (Hash[Symbol, untyped], String) -> String
 

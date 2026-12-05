@@ -134,6 +134,38 @@ class ProgramPropertiesTest < Minitest::Test
     end
   end
 
+  def test_a_root_is_read_in_heads_terms_for_every_tree_so_a_checkout_is_heads_and_a_tree_directory_keeps_its_place
+    check do |tc|
+      repository = "/work/repo"
+      head_root = File.join(repository, *Array.new(tc.draw(integers(min_value: 0, max_value: 2))) { tc.draw(sampled_from(%w[packages billing])) })
+      # A base or old tree, laid out under the run's directory with the
+      # project at the same place below its top as head's.
+      tree_top = File.join(head_root, ".nukadoko", "runs", "r1", "trees", tc.draw(sampled_from(%w[base old])))
+      tree_root = File.join(tree_top, Pathname(head_root).relative_path_from(Pathname(repository)).to_s)
+      relative = Array.new(tc.draw(integers(min_value: 1, max_value: 4))) { tc.draw(sampled_from(["..", "apps", "shop", ".", "billing"])) }.join("/")
+      root = tc.draw(booleans) ? relative : File.join("/work", relative)
+      code = P.service_code(root, head_root, repository)
+      in_head = File.expand_path(root, head_root)
+      expected = code[:kind] == "checkout" ? in_head : File.expand_path(Pathname(in_head).relative_path_from(Pathname(repository)).to_s, tree_top)
+      assert_equal expected, P.service_directory(code, tree_root), root
+    end
+  end
+
+  def test_a_checkouts_commit_is_the_one_gits_status_header_names_and_it_is_dirty_exactly_when_a_change_line_follows
+    check do |tc|
+      oid = tc.draw(sampled_from(%w[9f2c1e0a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e 0123456789abcdef0123456789abcdef01234567]))
+      headers = ["# branch.oid #{oid}", "# branch.head main", *Array.new(tc.draw(integers(min_value: 0, max_value: 2))) { tc.draw(sampled_from(["# branch.upstream origin/main", "# branch.ab +0 -0"])) }]
+      changes = Array.new(tc.draw(integers(min_value: 0, max_value: 3))) { tc.draw(sampled_from(["? notes.txt", "1 .M N... 100644 100644 100644 a b src/x.rb", "u UU N... 1 2 3 4 a b c x"])) }
+      lines = tc.draw(booleans) ? headers + changes : changes + headers
+      assert_equal({ commit: oid, dirty: !changes.empty? }, P.checkout_state_of("#{lines.join("\n")}\n"))
+    end
+  end
+
+  def test_a_checkout_before_its_first_commit_has_no_commit_and_no_dirt_known
+    assert_equal({ commit: nil, dirty: nil }, P.checkout_state_of("# branch.oid (initial)\n# branch.head main\n? a.txt\n"))
+    assert_equal({ commit: nil, dirty: nil }, P.checkout_state_of(""))
+  end
+
   def test_a_service_with_external_runs_at_the_tree_root
     assert_equal({ kind: "external" }, P.service_code(nil, "/work/repo", "/work/repo"))
     assert_equal "/work/repo", P.service_directory({ kind: "external" }, "/work/repo")

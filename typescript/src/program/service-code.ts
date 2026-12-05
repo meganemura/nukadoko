@@ -12,13 +12,19 @@ import type { ServiceCode } from "../config/program-schema.js";
 // Where the code is decides, rather than how the config is written: a
 // service the program writes at its top level and one under `services`
 // are rebuilt for the base by the same rule.
+//
+// A root is read from head's project in every tree. The base and the old
+// tree sit in the run's own directory, so `../shop` read from there would
+// name a directory beside the tree, which holds nothing; read from head's
+// project it names the checkout head runs, and a directory of the tree
+// keeps its place in whichever tree a world builds (`serviceDirectory`).
 
 /** Where `root` puts a service's code. `root` is as the program writes
- * it, relative to `treeRoot` or absolute; `null` is a service with
- * `external: true`. `repositoryRoot` is in the same terms as `treeRoot`
- * (both real, or both as the caller found them). A tree service's `path`
- * is relative to `treeRoot`, `.` for the root itself; a checkout's is
- * absolute. */
+ * it, relative to `treeRoot` (head's project root) or absolute; `null`
+ * is a service with `external: true`. `repositoryRoot` is in the same
+ * terms as `treeRoot` (both real, or both as the caller found them). A
+ * tree service's `path` is relative to `treeRoot`, `.` for the root
+ * itself; a checkout's is absolute. */
 export function serviceCode(root: string | null, treeRoot: string, repositoryRoot: string): ServiceCode {
   if (root === null) return { kind: "external" };
   const absolute = path.resolve(treeRoot, root);
@@ -29,8 +35,10 @@ export function serviceCode(root: string | null, treeRoot: string, repositoryRoo
   return { kind: "tree", path: fromTree === "" ? "." : fromTree.split(path.sep).join("/") };
 }
 
-/** The directory a service's commands run in, absolute. A service
- * nukadoko only reaches runs no command, so the tree's root stands in. */
+/** The directory a service's commands run in, absolute, in the tree at
+ * `treeRoot`: a tree service's place in it, or the checkout every tree
+ * shares. A service nukadoko only reaches runs no command, so the tree's
+ * root stands in. */
 export function serviceDirectory(code: ServiceCode, treeRoot: string): string {
   if (code.kind === "checkout") return code.path;
   if (code.kind === "tree") return path.resolve(treeRoot, code.path);

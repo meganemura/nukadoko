@@ -142,3 +142,30 @@ Feature: a world runs every service of the program
         "shop": null
       }
       """
+
+  Scenario: under --base a service of the tree is built again from the base's tree, and a checkout outside the repository builds once for both worlds
+    Given the project "services-base" in a git repository, beside its checkout "shop"
+    When the file "name.txt" reads
+      """
+      invoices
+      """
+    And the file "features/services.feature" reads
+      """
+      Feature: shop reaches billing
+
+        Scenario: shop asks billing
+          When I ask shop to relay
+          Then the relay answered from "invoices"
+      """
+    And nuka runs "run --base HEAD --json"
+    Then it exits with 0
+    And the project's file "../shop/built.txt" is
+      """
+      built
+      """
+    And the run.json at "worlds[1].services[1].log" is
+      """
+      "worlds/default@base/billing/program.log"
+      """
+    And the summary holds the line "| proven | `features/services.feature:3` shop asks billing | changed | pass | fail@5 (2 runs) |"
+    And the summary holds the line "- service shop: checkout `../shop` at `<commit>`, the same for head and base"

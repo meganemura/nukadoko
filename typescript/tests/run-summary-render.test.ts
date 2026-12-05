@@ -756,6 +756,46 @@ function world(name: string, url: string | null, own: Partial<RunService> = {}):
   return { name, tree: "head", primary: "main", url, error: null, timings: {}, services: [{ name: "main", code: "tree", root: ".", url, commands: [], timings: {}, log: null, error: null, ...own }] };
 }
 
+describe("the checkout lines of the summary", () => {
+  const checkout = (name: string, root: string, commit: string | null, dirty: boolean | null): RunService => ({
+    name,
+    code: "checkout",
+    root,
+    commit,
+    dirty,
+    url: "http://localhost:41874",
+    commands: [],
+    timings: {},
+    log: null,
+    error: null,
+  });
+  const twoServices = (tree: "head" | "base" | "old", ...services: RunService[]): RunWorld => ({
+    ...world("default", "http://localhost:41873"),
+    tree,
+    services: [{ name: "main", code: "tree", root: ".", url: "http://localhost:41873", commands: [], timings: {}, log: null, error: null }, ...services],
+  });
+  const conditionLines = (markdown: string): string[] => markdown.split("\n").filter((line) => line.startsWith("- service "));
+
+  it("names each checkout once with the commit it had, and says when head's worlds and the base's ran the same one", () => {
+    const sha = "9f2c1e0a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e";
+    const markdown = renderRunSummary(
+      run({
+        worlds: [
+          twoServices("head", checkout("shop", "../shop", sha, false), checkout("crm", "../crm", sha, true), checkout("seed", "/opt/seed", null, null)),
+          twoServices("base", checkout("shop", "../shop", sha, false)),
+        ],
+      }),
+    );
+    expect(conditionLines(markdown)).toEqual([
+      "- service shop: checkout `../shop` at `9f2c1e0`, the same for head and base",
+      "- service crm: checkout `../crm` at `9f2c1e0` with uncommitted changes",
+      "- service seed: checkout `/opt/seed`, commit unknown (no git state was readable)",
+    ]);
+    // A service of the tree is the run's own commit, which its line names.
+    expect(markdown).not.toContain("- service main");
+  });
+});
+
 const NO_TRACE_IDS = "carries no trace ids";
 const CAME_LATE = "arrived after that step ended";
 const BUFFERED = "buffers its output on a pipe";

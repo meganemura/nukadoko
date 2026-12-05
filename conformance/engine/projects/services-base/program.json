@@ -1,0 +1,14 @@
+{
+  "primary": "shop",
+  "services": {
+    "shop": {
+      "root": "../shop",
+      "build": ["node build.mjs"],
+      "serve": { "command": "node relay.mjs --port {port}", "ready": "/whoami" },
+      "env": { "NAME": "shop", "PEER_URL": "{service.billing.url}" }
+    },
+    "billing": {
+      "serve": { "command": "node billing.mjs --port {port}", "ready": "/whoami" }
+    }
+  }
+}

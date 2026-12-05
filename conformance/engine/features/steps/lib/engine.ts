@@ -16,6 +16,15 @@ export function engine(): "typescript" | "ruby" {
   return name;
 }
 
+// Copies projects/<name>/beside/<checkout> into dir: code of the project's
+// that sits outside its repository, the way a team keeps another
+// service's clone next to its own.
+export function buildBeside(name: string, checkout: string, dir: string): void {
+  const source = path.join(engineRoot, "projects", name, "beside", checkout);
+  if (!existsSync(source)) throw new Error(`no checkout ${checkout} beside project ${name} under conformance/engine/projects`);
+  cpSync(source, dir, { recursive: true });
+}
+
 // Copies the project's features and the steps written for this engine into dir.
 export function buildProject(name: string, dir: string): void {
   const source = path.join(engineRoot, "projects", name);

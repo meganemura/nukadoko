@@ -4,6 +4,7 @@ import path from "node:path";
 import { nuka, programFile, sameStepFiles } from "./lib/engine.ts";
 import theProject from "./the-project.ts";
 import theProjectInGit from "./the-project-in-a-git-repository.ts";
+import theProjectBeside from "./the-project-in-a-git-repository-beside-its-checkout.ts";
 
 // Words split on spaces; a word in single quotes keeps its spaces.
 function words(argv: string): string[] {
@@ -52,7 +53,7 @@ export default defineStep({
     argv: z.string().describe("Arguments after `nuka`, split on spaces; a word in single quotes keeps its spaces, and the word <last-step-record> is the id of the newest record nuka do wrote, a word <path>.* outside features/steps is the program this engine's --command step runs (.mjs or .rb), and a word that starts with <project>/ starts with the project's absolute path instead"),
     dir: theProject.returns.shape.dir,
   }),
-  from: { dir: [[theProject, "dir"], [theProjectInGit, "dir"]] },
+  from: { dir: [[theProject, "dir"], [theProjectInGit, "dir"], [theProjectBeside, "dir"]] },
   returns: z.object({
     exitCode: z.number().nullable().describe("The process exit code"),
     stdout: z.string().describe("Everything nuka wrote to stdout"),
