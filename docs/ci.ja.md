@@ -486,7 +486,7 @@ workflows:
   この config は orb を使いません。
   orb はリポジトリの外から来て job の中で動くコードで、上の step はどれもそれを必要としないからです。
 - **secret は context かプロジェクトの環境変数から、env file を通して渡します。**
-  `env` fixture はプロセスの環境変数を決して読みません(docs/spec.ja.md の「[Environment、secret](spec.ja.md#environmentsecret)」を参照)。
+  `env` fixture はプロセスの環境変数を決して読みません([docs/spec.ja.md](spec.ja.md#environmentsecret) の「Environment、secret」を参照)。
   そのため job は、step が読む値を env file に書き出します。
   config がそのファイルを `Nukadoko.config(envFiles: [".env.ci"], program: ...)` のように名指しし、`.gitignore` がそれを載せます。
   無視される env file は secret の出どころなので、その中の値はすべて記録から伏せられます。
