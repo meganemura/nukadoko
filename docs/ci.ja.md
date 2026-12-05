@@ -4,7 +4,7 @@
 `nuka check` と `nuka run` は普通の CLI コマンドで、すべてが保たれていれば `0` で終了し、何かが壊れた瞬間に非ゼロで終了します([README.md](../README.ja.md#running-this-in-ci) と [docs/spec.ja.md](spec.ja.md#cli-summary) の「CLI summary」を参照)。
 だからどの CI システムからでも呼び出せます。
 このページが埋めるのは 2 行の抜粋には書けないものです。
-すなわち、丸ごと 2 つの workflow ファイル(CLI や API のプロジェクトのための 1 つの job と、ブラウザのプロジェクトの workflow)、そのうち 3 行が存在する理由、そして `npx playwright test` から来たプロジェクトが自分の手で足す必要があり、`nuka run` が自分では決してやらない 4 つのことです。
+すなわち、丸ごと 2 つの workflow ファイル(CLI や API のプロジェクトのための 1 つの job と、ブラウザのプロジェクトの workflow)、CircleCI の config にした Ruby のブラウザの workflow、そのうち 3 行が存在する理由、そして `npx playwright test` から来たプロジェクトが自分の手で足す必要があり、`nuka run` が自分では決してやらない 4 つのことです。
 
 ## CLI や API のプロジェクト: job は 1 つ
 
@@ -420,6 +420,86 @@ fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git
   merge のたびと毎晩に走る永続ランナーは数日で 20 に達し、`nuka report` と `nuka do --use` は保持された run しか読みません。
   数字を決める前に、1 週間の速さを測ってください。
 
+## CircleCI での Ruby のプロジェクト
+
+上のブラウザの workflow を、`nukadoko.config.rb` に program を持つ Ruby のプロジェクトのための 1 つの `.circleci/config.yml` にしたものです。
+job は 1 つです。
+`nuka check` はブラウザをインストールするどの step よりも先に走り、error があれば `1` で終了して、そこで job を止めます。
+`nuka run` は、scenario か受け入れ基準が失敗すると `1` で、拒否して何も実行しなかったときは `2` で終了します。
+CircleCI は `0` 以外の終了で job を失敗にします。
+
+<!-- engine: ruby -->
+```yaml
+version: 2.1
+
+jobs:
+  scenarios:
+    docker:
+      # cimg/ruby:3.4.13-node, named by its digest
+      - image: cimg/ruby@sha256:2b3e8e5d16b1e1f223977665a939b192f96b08318e201a47cd97f041d0924398
+    steps:
+      # A full clone: the default blobless clone leaves out the files of
+      # older commits, and `--base` builds the base commit's tree.
+      - checkout:
+          method: full
+      - run: bundle install
+      # A step reads secrets from env files only, never from the job's
+      # environment. `envFiles` names this file and .gitignore lists it,
+      # so every value in it is redacted from the records. The single
+      # quotes keep a `#` in a value.
+      - run: printf "API_KEY='%s'\n" "$API_KEY" > .env.ci
+      # Static, seconds, no browser: an error stops the job here.
+      - run: bundle exec nuka check
+      # playwright-ruby-client starts the driver of the Node `playwright`
+      # package with `npx playwright`, at the version package.json pins.
+      # The Ruby engine launches Chromium only.
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      # `nuka run` starts the program in nukadoko.config.rb itself. On a
+      # branch, it compares each criterion with where the branch left main.
+      - run: |
+          if [ "$CIRCLE_BRANCH" = main ]; then
+            bundle exec nuka run features/
+          else
+            git fetch --no-tags origin "main:refs/remotes/origin/main"
+            bundle exec nuka run features/ --base "$(git merge-base HEAD origin/main)"
+          fi
+      # store_artifacts runs after a failed step too: a red run is the one
+      # somebody opens.
+      - store_artifacts:
+          path: .nukadoko/runs
+          destination: nukadoko-runs
+
+workflows:
+  nukadoko:
+    jobs:
+      - scenarios:
+          context: nukadoko-secrets
+```
+
+- **image はダイジェストで名指しします。**
+  cimg のタグは付け替えられることがあります。
+  `3.4` は 2026-11-19 に新しいビルドへ移りました。
+  ダイジェストは動きません。
+  GitHub の workflow がタグではなくコミットを名指しするのと同じ理由です。
+  `-node` の版には、Playwright の driver が動く Node が入っています。
+  この config は orb を使いません。
+  orb はリポジトリの外から来て job の中で動くコードで、上の step はどれもそれを必要としないからです。
+- **secret は context かプロジェクトの環境変数から、env file を通して渡します。**
+  `env` fixture はプロセスの環境変数を決して読みません(docs/spec.ja.md の「[Environment、secret](spec.ja.md#environmentsecret)」を参照)。
+  そのため job は、step が読む値を env file に書き出します。
+  config がそのファイルを `Nukadoko.config(envFiles: [".env.ci"], program: ...)` のように名指しし、`.gitignore` がそれを載せます。
+  無視される env file は secret の出どころなので、その中の値はすべて記録から伏せられます。
+  プログラムは job の環境変数をそのまま受け取ります([env](spec.ja.md#env))。
+- **`--base` は merge base と比べます。**
+  CircleCI はブランチを merge コミットとしてではなく、そのまま checkout します。
+  そのため run は、上の `push` イベントのときと同じく、ブランチが `main` から分かれたコミットと比べます。
+  pull request の merge 先のブランチを `main` の代わりに書いてください。
+- **run ディレクトリが artifact です。**
+  `.nukadoko/runs/<run_id>/` は、`run.json`、run サマリの `summary.md`、そして trace を持つ各 step record を持ちます。
+  Ruby エンジンはサマリをそこにしか書きません。
+  trace は伏せられません(次の節を参照)。
+
 ## このページが主張しないこと
 
 上のどの workflow も、GitHub Actions の中で実際に実行してはいません。
@@ -444,6 +524,16 @@ Ruby の workflow については、このリポジトリの `ruby/` ディレ�
 そこにある `action.yml` は、この step が使う入力をすべて宣言しています。
 アップロードの step そのものは実行していません。
 この workflow は、実際のランナー上で green になるのを見届けたファイルとしてではなく、手を加えるための出発点として読んでください。
+
+CircleCI の config も、CircleCI の上では実行していません。
+その `run` の step は、`bash -eo pipefail` のもとで順に、Ruby 3.4.10 で、`origin` を持つ使い捨ての git リポジトリの中で実行しました。
+gem は `ruby/` から作って Gemfile の `path:` で入れ、ブラウザの scenario を使いました。
+`main` では、run は `0` で終了しました。
+受け入れ基準を 1 つも変えないブランチでは、`--base` の run では 2 つの受け入れ基準が成り立ち(`held`)、`0` で終了しました。
+基点がすでに通る scenario を足したブランチでは、`criterion-unproven` で `1` で終了しました。
+gem は `#` を含む secret を env file から欠けずに読み、run はそれを `http.jsonl` で伏せました。
+image、`checkout`、context、`store_artifacts` は試していません。
+ダイジェストはタグ `3.4.13-node` について Docker Hub のレジストリから読み、`checkout` と `store_artifacts` のキーは CircleCI の設定リファレンスから読みました。
 
 `nuka report --format allure` で Allure の出力を描き出すプロジェクトについて、ジョブの後でそれがどこへ行くかも、このページは何も言いません(run 自身は何も書きません)。
 trace と screenshot は伏せられません(docs/spec.ja.md の「Environment、secret」を参照)。

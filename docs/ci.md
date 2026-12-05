@@ -6,7 +6,8 @@ something is wrong (see [README.md](../README.md#running-this-in-ci) and
 "CLI summary" in [docs/spec.md](spec.md#cli-summary)), so any CI system can
 run them. This page fills in what a two-line excerpt cannot: two whole
 workflow files (one job for a CLI or API project, and a browser
-project's workflow), why three of their lines exist, and the four things a
+project's workflow), the Ruby browser workflow as a CircleCI config, why
+three of their lines exist, and the four things a
 project coming from `npx playwright test` usually has to add by hand
 that `nuka run` never does on its own.
 
@@ -491,6 +492,88 @@ Five things the workflow above leaves to the team, each small.
   the retained runs, so measure the pace for a week before deciding the
   number.
 
+## A Ruby project on CircleCI
+
+The browser workflow above, as one `.circleci/config.yml` for a Ruby
+project whose `nukadoko.config.rb` has a program. It is one job. `nuka
+check` runs before any step installs a browser, and its exit `1` on an
+error stops the job there. `nuka run` exits `1` when a scenario or a criterion
+failed and `2` when it refused and ran nothing, and CircleCI fails the job
+on any exit other than `0`.
+
+<!-- engine: ruby -->
+```yaml
+version: 2.1
+
+jobs:
+  scenarios:
+    docker:
+      # cimg/ruby:3.4.13-node, named by its digest
+      - image: cimg/ruby@sha256:2b3e8e5d16b1e1f223977665a939b192f96b08318e201a47cd97f041d0924398
+    steps:
+      # A full clone: the default blobless clone leaves out the files of
+      # older commits, and `--base` builds the base commit's tree.
+      - checkout:
+          method: full
+      - run: bundle install
+      # A step reads secrets from env files only, never from the job's
+      # environment. `envFiles` names this file and .gitignore lists it,
+      # so every value in it is redacted from the records. The single
+      # quotes keep a `#` in a value.
+      - run: printf "API_KEY='%s'\n" "$API_KEY" > .env.ci
+      # Static, seconds, no browser: an error stops the job here.
+      - run: bundle exec nuka check
+      # playwright-ruby-client starts the driver of the Node `playwright`
+      # package with `npx playwright`, at the version package.json pins.
+      # The Ruby engine launches Chromium only.
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      # `nuka run` starts the program in nukadoko.config.rb itself. On a
+      # branch, it compares each criterion with where the branch left main.
+      - run: |
+          if [ "$CIRCLE_BRANCH" = main ]; then
+            bundle exec nuka run features/
+          else
+            git fetch --no-tags origin "main:refs/remotes/origin/main"
+            bundle exec nuka run features/ --base "$(git merge-base HEAD origin/main)"
+          fi
+      # store_artifacts runs after a failed step too: a red run is the one
+      # somebody opens.
+      - store_artifacts:
+          path: .nukadoko/runs
+          destination: nukadoko-runs
+
+workflows:
+  nukadoko:
+    jobs:
+      - scenarios:
+          context: nukadoko-secrets
+```
+
+- **The image is named by its digest.** A cimg tag can be repointed: `3.4`
+  moved to a new build on 2026-11-19. A digest cannot move, for the same
+  reason the GitHub workflows name a commit and not a tag. The `-node`
+  variant brings the Node that the Playwright driver runs on. The config
+  uses no orb: an orb is code from outside the repository that runs in the
+  job, and the steps above need none.
+- **Secrets come from a context or from project environment variables,
+  through an env file.** The `env` fixture never reads the process
+  environment (see "Environments and secrets" in
+  [docs/spec.md](spec.md#environments-and-secrets)), so the job writes each
+  value a step reads into an env file. The config names it,
+  `Nukadoko.config(envFiles: [".env.ci"], program: ...)`, and `.gitignore`
+  lists it. An ignored env file is a secret source, so every value in it
+  is redacted from the records. The program gets the job's environment as
+  it is ([env](spec.md#env)).
+- **`--base` compares with the merge base.** CircleCI checks the branch
+  out as it is, not as a merge commit, so the run compares with the commit
+  where the branch left `main`, as for a `push` event above. Name the
+  branch that pull requests merge into in place of `main`.
+- **The run directory is the artifact.** `.nukadoko/runs/<run_id>/` holds
+  `run.json`, the run summary `summary.md`, and each step record with its
+  trace. The Ruby engine writes the summary only there. Traces are not
+  redacted (see the next section).
+
 ## What this page does not claim
 
 None of the workflows above has been run inside GitHub Actions itself; nothing
@@ -526,6 +609,19 @@ the tag `v7.0.2` names that commit, the newest release tag as of this
 writing, and its `action.yml` there declares each input the step uses.
 The upload step itself was not run. Read the workflow as a starting shape to adapt, not as a
 file this project has watched go green on a real runner.
+
+The CircleCI config has not run on CircleCI either. Its `run` steps ran
+in order under `bash -eo pipefail`, on Ruby 3.4.10, in a scratch git
+repository with an `origin`, a gem built from `ruby/` through a Gemfile
+`path:` entry, and a browser scenario. On `main` the run exited `0`. On a
+branch that changed no criterion, the `--base` run held both criteria and
+exited `0`. On a branch that added a scenario the base already passed, it
+exited `1` with `criterion-unproven`. The gem read a secret that holds a
+`#` from the env file whole, and the run redacted it in `http.jsonl`. The image, `checkout`,
+the context, and `store_artifacts` were not exercised: the digest was
+read from Docker Hub's registry for the tag `3.4.13-node`, and the keys
+of `checkout` and `store_artifacts` from CircleCI's configuration
+reference.
 
 It also says nothing about where the Allure output goes after the job,
 for a project that renders it with `nuka report --format allure` (a run
