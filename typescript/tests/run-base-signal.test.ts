@@ -6,16 +6,16 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { copyFixtureToTempDir, removeTempDir, repoRoot, sourceNodeArgs } from "./helpers/fixtures.js";
 import { writeProgram } from "./helpers/fixtures.js";
 
-// Responsibility: a signal during `nuka run --base`'s base world stops
+// Responsibility: a signal during `nuka run --base`'s base system stops
 // the base's program and removes the trees, as a signal during head's
-// world stops head's program (tests/program-start-signal.test.ts): while
-// the base world starts, the start is aborted; once it runs, the world is
+// system stops head's program (tests/program-start-signal.test.ts): while
+// the base system starts, the start is aborted; once it runs, the system is
 // stopped the way a pass stops it, with SIGTERM and its grace period. A
 // program left running in a removed tree would outlive nukadoko.
 //
 // Head's program answers, so head's pass runs. Each base below is a
-// commit whose copy of the program writes its pid beside the world's
-// database and then waits: one never answers, so its world never starts,
+// commit whose copy of the program writes its pid beside the system's
+// database and then waits: one never answers, so its system never starts,
 // and one answers the ready check and never a step's request (the one that
 // carries a `traceparent`), so its pass never ends. The child is
 // `src/cli.ts` under nukadoko's own loader: a signal delivered to this
@@ -77,7 +77,7 @@ async function stillAlive(pid: number): Promise<boolean> {
   return isAlive(pid);
 }
 
-describe.runIf(process.platform !== "win32")("a signal during nuka run --base's base world", () => {
+describe.runIf(process.platform !== "win32")("a signal during nuka run --base's base system", () => {
   let rootDir: string;
   const children: ChildProcess[] = [];
   const basePids: number[] = [];
@@ -102,9 +102,9 @@ describe.runIf(process.platform !== "win32")("a signal during nuka run --base's 
     git("commit", "-qam", "a program that never answers a step");
     git("branch", "never-answers-a-step");
     // Head: a program that answers, and a new criterion, which runs in the
-    // base world once head passes it.
+    // base system once head passes it.
     writeFileSync(path.join(rootDir, "app", "server.mjs"), server);
-    const feature = path.join(rootDir, "features", "world.feature");
+    const feature = path.join(rootDir, "features", "system.feature");
     writeFileSync(
       feature,
       `${readFileSync(feature, "utf8").trimEnd()}\n\n  Scenario: the program answers again\n    When I ask the program who it is\n    Then the program and the step saw the same database\n`,
@@ -128,7 +128,7 @@ describe.runIf(process.platform !== "win32")("a signal during nuka run --base's 
 
   /** Runs `nuka run --base <ref>`, sends SIGTERM once the base's program
    * has written its pid, and waits for the run to end. */
-  async function signalledRun(ref: string): Promise<{ code: number | null; elapsedMs: number; pid: number; worldDir: string; runDir: string }> {
+  async function signalledRun(ref: string): Promise<{ code: number | null; elapsedMs: number; pid: number; systemDir: string; runDir: string }> {
     const runs = path.join(rootDir, ".nukadoko", "runs");
     const before = new Set(existsSync(runs) ? readdirSync(runs) : []);
     const child = spawn(process.execPath, [...sourceNodeArgs, path.join(repoRoot, "src", "cli.ts"), "run", "--base", ref], {
@@ -145,9 +145,9 @@ describe.runIf(process.platform !== "win32")("a signal during nuka run --base's 
     const closed = new Promise<number | null>((resolve) => child.once("close", (code) => resolve(code)));
     for (;;) {
       const runDir = (existsSync(runs) ? readdirSync(runs) : []).filter((name) => !before.has(name)).map((name) => path.join(runs, name))[0];
-      const worldDir = runDir === undefined ? undefined : path.join(runDir, "worlds", "default@base", "main");
-      const pidFile = worldDir === undefined ? undefined : path.join(worldDir, "server-pid.txt");
-      if (runDir !== undefined && worldDir !== undefined && pidFile !== undefined && existsSync(pidFile)) {
+      const systemDir = runDir === undefined ? undefined : path.join(runDir, "systems", "default@base", "main");
+      const pidFile = systemDir === undefined ? undefined : path.join(systemDir, "server-pid.txt");
+      if (runDir !== undefined && systemDir !== undefined && pidFile !== undefined && existsSync(pidFile)) {
         const text = readFileSync(pidFile, "utf8");
         if (text.endsWith("\n")) {
           const pid = Number(text.trim());
@@ -155,7 +155,7 @@ describe.runIf(process.platform !== "win32")("a signal during nuka run --base's 
           const signalledAt = Date.now();
           child.kill("SIGTERM");
           const code = await closed;
-          return { code, elapsedMs: Date.now() - signalledAt, pid, worldDir, runDir };
+          return { code, elapsedMs: Date.now() - signalledAt, pid, systemDir, runDir };
         }
       }
       if (child.exitCode !== null || child.signalCode !== null) {
@@ -171,7 +171,7 @@ describe.runIf(process.platform !== "win32")("a signal during nuka run --base's 
   };
 
   it(
-    "aborts the base world's start, removes the trees, and exits",
+    "aborts the base system's start, removes the trees, and exits",
     async () => {
       const { code, elapsedMs, pid, runDir } = await signalledRun("never-ready");
       expect(elapsedMs).toBeLessThan(STOP_WITHIN_MS);
@@ -183,15 +183,15 @@ describe.runIf(process.platform !== "win32")("a signal during nuka run --base's 
   );
 
   it(
-    "stops the running base world with SIGTERM, removes the trees, and exits",
+    "stops the running base system with SIGTERM, removes the trees, and exits",
     async () => {
-      const { code, elapsedMs, pid, worldDir, runDir } = await signalledRun("never-answers-a-step");
+      const { code, elapsedMs, pid, systemDir, runDir } = await signalledRun("never-answers-a-step");
       expect(elapsedMs).toBeLessThan(STOP_WITHIN_MS);
       expect(code).toBe(143);
       expect(await stillAlive(pid)).toBe(false);
-      // The world's stop, and not the kill at exit that only SIGKILL can
+      // The system's stop, and not the kill at exit that only SIGKILL can
       // be, ended it.
-      expect(existsSync(path.join(worldDir, "got-sigterm.txt"))).toBe(true);
+      expect(existsSync(path.join(systemDir, "got-sigterm.txt"))).toBe(true);
       treesGone(runDir);
     },
     SPAWNED_TEST_TIMEOUT_MS,

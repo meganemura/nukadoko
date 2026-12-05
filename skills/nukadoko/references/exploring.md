@@ -97,7 +97,7 @@ fills the `from` keys of the next step from a record you already have.
 A claim step's `events` keys take a record the same way:
 `nuka do nothing-was-written --use <place-score's record id>` counts the
 execution events that record kept (`references/program.md`). Before
-`nuka do` stops its world, it waits up to 10 s for the step's own events
+`nuka do` stops its system, it waits up to 10 s for the step's own events
 to be whole, so the lines of a job that performs after the response are
 there for that count.
 A `files` key takes one the same way, and reads the files that record's
@@ -136,7 +136,7 @@ Say before the first call that the browser acts on the real application
 with whatever login it holds. A click that submits a form there is the
 same as a `mutates: true` step: it needs a go-ahead first.
 
-A world many calls deep is not reproducible, by anyone, and nothing the
+A system many calls deep is not reproducible, by anyone, and nothing the
 MCP server did is a step record. What you found counts once it is a
 scenario: write the steps it needs, write the scenario from what you did
 ("Then fix what you found" below), and run `nuka check` on it, then

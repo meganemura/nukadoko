@@ -245,7 +245,7 @@ jobs:
 変わっていない受け入れ基準は、step が変わったとき基点の step のもとで走ります。
 そのため job には基点の build に要るものが必要です。
 TypeScript では、基点はこの checkout の `node_modules` からパッケージを解決します。
-base や old の world を要する行だけがそこで走るので、増える時間は 1 回の build と変わった scenario、そして step ファイルが変わったときは変わっていないすべての scenario です。
+base や old の system を要する行だけがそこで走るので、増える時間は 1 回の build と変わった scenario、そして step ファイルが変わったときは変わっていないすべての scenario です。
 fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git fetch` を `do:` の行に出します。
 
 ## 上の workflow が action を固定し、インストールスクリプトを止め、権限を絞る理由

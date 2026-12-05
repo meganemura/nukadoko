@@ -82,18 +82,18 @@ export interface RunStep {
    * started after its record was written. */
   readonly after_step_end?: AfterStepEndCounts;
   /** The lines of each service's log that carry the step's trace id and
-   * arrived after its record was written, found when the world stopped,
+   * arrived after its record was written, found when the system stopped,
    * by service: only a service with such a line. Present only when there
    * is one. */
   readonly program_log_late?: Readonly<Record<string, RunProgramLogLate>>;
   /** The lines of the program's execution events that carry the step's
    * trace id and arrived after its record was written, found when the
-   * world stopped. Present only when there is one. */
+   * system stopped. Present only when there is one. */
   readonly events_late?: RunEventsLate;
   /** What the program's execution events say the step did, counted by
    * what each line did, from every line of its trace: its slice and its
-   * late lines alike, found when the world stopped. Absent when the
-   * world has no events file, or the step read none. */
+   * late lines alike, found when the system stopped. Absent when the
+   * system has no events file, or the step read none. */
   readonly path?: StepPath;
   /** A claim step's claims, as its step record holds them, with each value
    * whose JSON is longer than `CLAIM_VALUE_MAX_BYTES` cut (`RunClaim`). */
@@ -189,20 +189,20 @@ export interface RunEventsLate {
 export type RunClaim = ClaimRecord & {
   readonly actual_bytes?: number;
   readonly expected_bytes?: number;
-  readonly after_world_stop?: RunAfterWorldStop;
+  readonly after_system_stop?: RunAfterSystemStop;
   /** On a `for-judgment` claim: the digest of the value the step record
    * holds whole (`sha256:` and the hex of its JSON with object keys
    * sorted), which a judgment cites (docs/spec.md "Judgments"). */
   readonly value_digest?: string;
 };
 
-/** A claim on a count of execution events, judged again once the world
+/** A claim on a count of execution events, judged again once the system
  * stopped, over every line of the producer's trace the program wrote:
  * present only when lines of that trace arrived after the claim was
  * judged. When `outcome` is not the claim's own, the claim was judged on
  * lines that were still on their way, and the run marks the cell
  * `broke`. */
-export interface RunAfterWorldStop {
+export interface RunAfterSystemStop {
   /** The readable lines of the trace, all of them. */
   readonly lines: number;
   readonly range: CountRange;
@@ -254,15 +254,15 @@ export interface RunScenario {
    * on a step's `path`) its cell accepts. Absent when it ran under
    * none. */
   readonly expects?: readonly string[];
-  /** The world this execution ran in, for an execution of the base or the
-   * old world of `nuka run --base`; absent for head's. */
-  readonly world?: "base" | "old";
-  /** For an execution of the base or the old world: the row of the table
+  /** The system this execution ran in, for an execution of the base or the
+   * old system of `nuka run --base`; absent for head's. */
+  readonly system?: "base" | "old";
+  /** For an execution of the base or the old system: the row of the table
    * it is a cell of. `feature` and `line` above, and each step's
-   * `line`, are where it ran, in that world's own feature file, which for
-   * the old world is the ref's. */
+   * `line`, are where it ran, in that system's own feature file, which for
+   * the old system is the ref's. */
   readonly row?: { readonly feature: string; readonly line: number };
-  /** Present for an execution the base world ran for `paths` alone, which
+  /** Present for an execution the base system ran for `paths` alone, which
    * is no cell of the table: what it came to, in a cell's words, since no
    * cell holds it. */
   readonly for_paths?: Pick<RunPathExecution, "outcome" | "line">;
@@ -302,14 +302,14 @@ export interface RunScenarioClaims {
  * `not-run` when none ran, with the reason. */
 export type RunCellOutcome = "pass" | "fail" | "broke" | "stopped" | "flaky" | "not-run";
 
-/** A world of the run (docs/spec.md "Verdicts"): `head`, the tree the run
+/** A system of the run (docs/spec.md "Verdicts"): `head`, the tree the run
  * was started in; `base`, the ref's code under head's criteria and
  * mapping; `old`, head's code under the ref's criteria and mapping. */
-export type RunWorldName = "head" | "base" | "old";
+export type RunSystemName = "head" | "base" | "old";
 
-/** One criterion in one world and environment (src/run/verdict-table.ts). */
+/** One criterion in one system and environment (src/run/verdict-table.ts). */
 export interface RunTableCell {
-  readonly world: RunWorldName;
+  readonly system: RunSystemName;
   readonly environment: string;
   readonly role: "required" | "control";
   /** What the role came from: for each condition the row's tags name, the
@@ -413,19 +413,19 @@ export interface RunTableRow {
    * one. */
   readonly change: RunRowChange | null;
   /** For an `unchanged` criterion the ref holds under another name or in
-   * another file: where. Its row runs in the old world, as a retagged
+   * another file: where. Its row runs in the old system, as a retagged
    * one does. */
   readonly renamed_from?: { readonly feature: string; readonly name: string };
   /** For an `unchanged` criterion whose tags differ from the ref's: `true`.
-   * Its row runs in the old world, as one under a changed mapping does. */
+   * Its row runs in the old system, as one under a changed mapping does. */
   readonly retagged?: true;
   /** The criterion's condition tags and `@held`, as written, each once. */
   readonly conditions: readonly string[];
   /** The criterion's `@expects:` tags that read, as written, each once.
    * Absent when it has none. */
   readonly expects?: readonly string[];
-  /** One cell per world and environment the criterion runs in, in the
-   * order of `worlds`. A `removed` criterion has none. */
+  /** One cell per system and environment the criterion runs in, in the
+   * order of `systems`. A `removed` criterion has none. */
   readonly cells: readonly RunTableCell[];
   readonly verdict: RunRowVerdict;
   /** Why the row has its verdict, in one sentence. */
@@ -447,11 +447,11 @@ export interface RunMappingChanges {
   readonly conditions: readonly string[];
   readonly default_environments: boolean;
   /** Why the comparison could not see the mapping whole, each a reason
-   * that makes `mapping_changed` true (src/run/world-obstacles.ts). */
+   * that makes `mapping_changed` true (src/run/system-obstacles.ts). */
   readonly unseen: readonly string[];
 }
 
-/** run.json's `table`: one row per criterion, one cell per world and
+/** run.json's `table`: one row per criterion, one cell per system and
  * environment (docs/spec.md "Verdicts"). */
 export interface RunTable {
   /** The ref `nuka run --base` compared against, and the commit it named
@@ -473,8 +473,8 @@ export interface RunTable {
    * judgment changes no step), so a reviewer reads them here. Absent
    * without `--base`. */
   readonly judgments_changed?: readonly string[];
-  /** The table's columns, in order: each world and environment. */
-  readonly worlds: readonly { readonly world: RunWorldName; readonly environment: string }[];
+  /** The table's columns, in order: each system and environment. */
+  readonly systems: readonly { readonly system: RunSystemName; readonly environment: string }[];
   readonly rows: readonly RunTableRow[];
   /** How many selected criteria the run left out because `--env` named
    * no environment that meets their conditions: each would have had no
@@ -499,7 +499,7 @@ export interface RunFlagRow {
    * on this side, in the table's row order. */
   readonly criteria: readonly RunFlagCriterion[];
   readonly counts: RunPlaceCounts;
-  /** Present when a head world's flags list was read: each environment
+  /** Present when a head system's flags list was read: each environment
    * whose list declares this side of the flag, in the run's order; empty
    * for a side the lines named and no list declares. A row whose
    * `criteria` is empty is a declared side no criterion evaluated. */
@@ -557,7 +557,7 @@ export interface RunPlaceCounts {
 }
 
 /** run.json's `routes`: one entry per method and route that a routes
- * list of a head world names or a `request` line of a head step names
+ * list of a head system names or a `request` line of a head step names
  * (docs/spec.md "Lists"), so a route no step requested stands beside the
  * ones that were (src/run/route-rows.ts). A request line says which route
  * the program matched, never that a step checked what it answered, so an
@@ -599,8 +599,8 @@ export interface RunRouteCell extends RunPlaceCell {
  * change on for everyone reads what the program did differently on one
  * side than on the other. Evidence, not a verdict. */
 export interface RunPathComparison {
-  /** What the two sides differ in: `base`, an environment's base world
-   * (side `a`) against its head world under `nuka run --base`; or
+  /** What the two sides differ in: `base`, an environment's base system
+   * (side `a`) against its head system under `nuka run --base`; or
    * `condition`, two environments of the run whose declared
    * `conditions` differ in `name` alone, `a` holding the value where it
    * is `false` or not declared (`null`). */
@@ -610,7 +610,7 @@ export interface RunPathComparison {
   readonly a: RunPathSide;
   readonly b: RunPathSide;
   /** Why no criterion of the pair was compared, such as a side whose
-   * world wrote no execution events; `null` when they were. */
+   * system wrote no execution events; `null` when they were. */
   readonly unread: string | null;
   /** The criteria by `result`, and those not compared. */
   readonly counts: {
@@ -666,9 +666,9 @@ export interface RunIntentRow {
   readonly not_happening: readonly { readonly feature: string; readonly line: number }[];
 }
 
-/** One side of a comparison: a world and an environment. */
+/** One side of a comparison: a system and an environment. */
 export interface RunPathSide {
-  readonly world: RunWorldName;
+  readonly system: RunSystemName;
   readonly environment: string;
 }
 
@@ -738,7 +738,7 @@ export interface RunEnvironment {
   readonly name: string;
   /** What the environment's version probe answered, `null` without one. */
   readonly target_version: string | null;
-  /** The URL of the environment's world (`worlds[].url`), `null` without
+  /** The URL of the environment's system (`systems[].url`), `null` without
    * one, so the run names the instance it judged and not only the commit.
    * Absent in a run.json an earlier build wrote. */
   readonly base_url?: string | null;
@@ -747,8 +747,8 @@ export interface RunEnvironment {
   readonly conditions?: Readonly<Record<string, boolean | string>>;
 }
 
-/** One command a world ran, in the order it ran. */
-export interface RunWorldCommand {
+/** One command a system ran, in the order it ran. */
+export interface RunSystemCommand {
   readonly phase: "build" | "prepare" | "serve" | "lists";
   readonly argv: readonly string[];
 }
@@ -756,14 +756,14 @@ export interface RunWorldCommand {
 /** One pass of the run against one program (docs/spec.md "Program"): one
  * per environment of each tree the run builds. What belongs to one
  * service of the program (its commands, its log, its events) is under
- * `services`; what the world holds once (its trace ids, its `{token}`,
+ * `services`; what the system holds once (its trace ids, its `{token}`,
  * `setup`) is here. */
-export interface RunWorld {
-  /** The environment the world ran, the `environment` of its scenarios. */
+export interface RunSystem {
+  /** The environment the system ran, the `environment` of its scenarios. */
   readonly name: string;
-  /** Which tree the program was built from (`RunWorldName`). */
-  readonly tree: RunWorldName;
-  /** `true` on a base world whose ref holds no program, so it was
+  /** Which tree the program was built from (`RunSystemName`). */
+  readonly tree: RunSystemName;
+  /** `true` on a base system whose ref holds no program, so it was
    * built and started from head's. */
   readonly program_from_head?: true;
   /** The service every page and request of a step resolves against, a
@@ -771,25 +771,25 @@ export interface RunWorld {
    * `services`. */
   readonly primary: string;
   /** The primary service's URL, the base URL every page and request
-   * resolved against. `null` for a world whose primary has neither
+   * resolved against. `null` for a system whose primary has neither
    * `serve` nor `url`. */
   readonly url: string | null;
-  /** Why the program did not start, or `null` when it did. In a world
+  /** Why the program did not start, or `null` when it did. In a system
    * of more than one service it starts `service <name>: `, and that
    * service's own `error` holds the same reason. */
   readonly error: string | null;
-  /** Milliseconds of the phases the whole world runs once, for those that ran. */
+  /** Milliseconds of the phases the whole system runs once, for those that ran. */
   readonly timings: Readonly<Partial<Record<"setup_ms" | "stop_ms", number>>>;
-  /** What the world's `setup` gave back, redacted: which test tenant, or
-   * whatever else it made, the world's scenarios ran against. Absent for
-   * a world whose program declares no `setup`, or whose `setup` gave
+  /** What the system's `setup` gave back, redacted: which test tenant, or
+   * whatever else it made, the system's scenarios ran against. Absent for
+   * a system whose program declares no `setup`, or whose `setup` gave
    * nothing back. */
   readonly setup_result?: JsonValue;
   /** Every service of the program, in the order the program writes them. */
   readonly services: readonly RunService[];
 }
 
-/** One service of a world (docs/spec.md "Services"). */
+/** One service of a system (docs/spec.md "Services"). */
 export interface RunService {
   readonly name: string;
   /** Where its code is: in the tree (`nuka run --base` builds it again
@@ -802,63 +802,63 @@ export interface RunService {
    * `checkout`. Absent for `external`. */
   readonly root?: string;
   /** For `checkout` only: the commit its directory had checked out when
-   * the world started (`git rev-parse HEAD` there), or `null` when the
+   * the system started (`git rev-parse HEAD` there), or `null` when the
    * directory is in no git repository or has no commit yet. A run with
-   * `--base` reads it from both worlds, which run the same directory. */
+   * `--base` reads it from both systems, which run the same directory. */
   readonly commit?: string | null;
   /** For `checkout` only: whether its repository had an uncommitted
-   * change, an untracked file included, when the world started; `null`
+   * change, an untracked file included, when the system started; `null`
    * with `commit`. A dirty checkout fails nothing: the summary says so. */
   readonly dirty?: boolean | null;
   /** Where it answered: the port nukadoko gave `serve`, or its `url`.
    * `null` for a service with neither. */
   readonly url: string | null;
-  /** What the service ran: build commands appear in the first world that
+  /** What the service ran: build commands appear in the first system that
    * needed them, since a build runs once per run. */
-  readonly commands: readonly RunWorldCommand[];
+  readonly commands: readonly RunSystemCommand[];
   /** Milliseconds per phase, for the phases that ran. */
   readonly timings: Readonly<Partial<Record<"build_ms" | "prepare_ms" | "serve_ms" | "lists_ms", number>>>;
   /** Its `program.log`, relative to the run directory, or `null` when it
    * ran no command. */
   readonly log: string | null;
-  /** Why this service kept the world from starting, or `null`. */
+  /** Why this service kept the system from starting, or `null`. */
   readonly error: string | null;
   /** What the service's log held of the steps' requests (docs/spec.md
    * "Trace context and the program's log"). `null` for a service at a
    * `url`, whose log nukadoko does not read. Absent for a service with
-   * no URL, a world that did not start, and in a run.json an earlier
+   * no URL, a system that did not start, and in a run.json an earlier
    * build wrote. */
-  readonly program_log?: RunWorldProgramLog | null;
+  readonly program_log?: RunSystemProgramLog | null;
   /** What the service wrote to the file `{events}` names (docs/spec.md
    * "Execution events"). `null` for a service at a `url`, which
    * nukadoko does not start. Absent for a service that names no
-   * `{events}`, one with no URL, a world that did not start, and in a
+   * `{events}`, one with no URL, a system that did not start, and in a
    * run.json an earlier build wrote. */
-  readonly events?: RunWorldEvents | null;
-  /** Each list of the service's `lists` the world read (docs/spec.md
-   * "Lists"), by kind. Present only for a service of a head world that
+  readonly events?: RunSystemEvents | null;
+  /** Each list of the service's `lists` the system read (docs/spec.md
+   * "Lists"), by kind. Present only for a service of a head system that
    * nukadoko served with an events file, whose program names `lists`. */
-  readonly lists?: Readonly<Partial<Record<ListKind, RunWorldList>>>;
+  readonly lists?: Readonly<Partial<Record<ListKind, RunSystemList>>>;
 }
 
-/** One list a world read: how many entries it holds, or why it was not
+/** One list a system read: how many entries it holds, or why it was not
  * read, and then nothing of it counts. */
-export type RunWorldList = { readonly entries: number; readonly error: null } | { readonly entries: null; readonly error: string };
+export type RunSystemList = { readonly entries: number; readonly error: null } | { readonly entries: null; readonly error: string };
 
-/** A served service's execution events, counted when the world stopped. */
-export interface RunWorldEvents {
-  /** The world's copy of the file, every line redacted, relative to the
+/** A served service's execution events, counted when the system stopped. */
+export interface RunSystemEvents {
+  /** The system's copy of the file, every line redacted, relative to the
    * run directory; `null` when the copy could not be written. */
   readonly file: string | null;
   /** Every line the program wrote. */
   readonly lines: number;
-  /** The readable lines that carry a trace id of the world, whichever
+  /** The readable lines that carry a trace id of the system, whichever
    * step or hook it belongs to. */
   readonly owned: number;
   /** The owned lines that arrived after their step's record was written:
    * each step's `events-late.jsonl`. */
   readonly late: number;
-  /** The readable lines whose trace is none of the world's. */
+  /** The readable lines whose trace is none of the system's. */
   readonly unowned: number;
   /** The lines that are not one readable line of the format. */
   readonly unreadable: number;
@@ -868,16 +868,16 @@ export interface RunWorldEvents {
   readonly undefined_kinds: Readonly<Record<string, number>>;
 }
 
-/** A served service's program log, counted when the world stopped. */
-export interface RunWorldProgramLog {
-  /** The requests the steps sent to the world with a `traceparent`. */
+/** A served service's program log, counted when the system stopped. */
+export interface RunSystemProgramLog {
+  /** The requests the steps sent to the system with a `traceparent`. */
   readonly stamped: number;
   /** The lines that went into a step's slice. */
   readonly lines: number;
   /** The lines that carry a step's trace id and arrived after its record
    * was written: each step's `program-log-late.<service>.txt`. */
   readonly late: number;
-  /** Every line that carries a trace id of the world, whichever step or
+  /** Every line that carries a trace id of the system, whichever step or
    * hook it belongs to. 0 when the program does not tag its lines. */
   readonly tagged: number;
 }
@@ -914,10 +914,10 @@ export type RunFields = {
    * program's order, or `default` alone when none does. Each
    * selected scenario ran once per environment. */
   readonly environments: readonly RunEnvironment[];
-  /** One per world the run started, in the order it started them; empty
+  /** One per system the run started, in the order it started them; empty
    * when the tree has no program. Absent in a run.json an earlier
    * build wrote. */
-  readonly worlds?: readonly RunWorld[];
+  readonly systems?: readonly RunSystem[];
   /** `partial` when a `:line` target left out some scenarios of its file,
    * or `--tag` left out a scenario, so the run covers less than the
    * files it names. */
@@ -958,7 +958,7 @@ export type RunFields = {
   /** Present only when a `flag` line of a head step names a flag: one row
    * per flag and side (`RunFlagRow`). */
   readonly flags?: readonly RunFlagRow[];
-  /** Present only when a routes list of a head world was read: one entry
+  /** Present only when a routes list of a head system was read: one entry
    * per method and route (`RunRoute`). */
   readonly routes?: readonly RunRoute[];
   /** Present only when the run compared the steps' paths of a pair of
@@ -968,7 +968,7 @@ export type RunFields = {
    * intent file (`RunIntent`). */
   readonly intent?: RunIntent;
   /** Present only for a run started with `nuka run --step`: each pause,
-   * and how it was answered. Between steps the world and the browser were
+   * and how it was answered. Between steps the system and the browser were
    * open to anything, so a reader or a gate tells such a run apart by
    * this field. */
   readonly walk?: RunWalk;
@@ -999,17 +999,17 @@ export type RunLimitKind =
 export interface RunLimit {
   readonly kind: RunLimitKind;
   /** The criterion, or the step's line in its feature file, the entry is
-   * about; absent for an entry about the whole run or about a world. */
+   * about; absent for an entry about the whole run or about a system. */
   readonly feature?: string;
   readonly line?: number;
   /** The criterion's name, or the step's text, as its line reads. */
   readonly text?: string;
-  /** The environment: the scenario's for a step, the world's for a
-   * world. */
+  /** The environment: the scenario's for a step, the system's for a
+   * system. */
   readonly environment?: string;
-  /** For an entry about a world: which tree it was built from. */
-  readonly world?: RunWorldName;
-  /** For an entry about one service of a world of more than one: its
+  /** For an entry about a system: which tree it was built from. */
+  readonly system?: RunSystemName;
+  /** For an entry about one service of a system of more than one: its
    * name. */
   readonly service?: string;
   /** The step record that holds what the entry is about, relative to the
@@ -1074,10 +1074,10 @@ export interface RunDocument extends RunFields {
 }
 
 /** The counts of `scenarios` and `table`, of head's executions and
- * cells: the base and the old world are the table's to read. An entry
+ * cells: the base and the old system are the table's to read. An entry
  * without a `role` counts as required. */
-export function countScenarios(scenarios: readonly Pick<RunScenario, "status" | "role" | "world">[], table: Pick<RunTable, "rows">): RunFields["counts"] {
-  const head = scenarios.filter((scenario) => scenario.world === undefined);
+export function countScenarios(scenarios: readonly Pick<RunScenario, "status" | "role" | "system">[], table: Pick<RunTable, "rows">): RunFields["counts"] {
+  const head = scenarios.filter((scenario) => scenario.system === undefined);
   const required = head.filter((scenario) => scenario.role !== "control");
   const passed = required.filter((scenario) => scenario.status === "passed").length;
   const stopped = required.filter((scenario) => scenario.status === "stopped").length;
@@ -1093,7 +1093,7 @@ export function countScenarios(scenarios: readonly Pick<RunScenario, "status" | 
 }
 
 function notRunCells(table: Pick<RunTable, "rows">, role: RunTableCell["role"]): number {
-  return table.rows.reduce((total, row) => total + row.cells.filter((cell) => cell.world === "head" && cell.role === role && cell.outcome === "not-run").length, 0);
+  return table.rows.reduce((total, row) => total + row.cells.filter((cell) => cell.system === "head" && cell.role === role && cell.outcome === "not-run").length, 0);
 }
 
 export function runResultPath(rootDir: string, stateDir: string, runId: string): string {

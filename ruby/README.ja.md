@@ -57,7 +57,7 @@ end
 - `context` は `page` が属するブラウザコンテキストです。`page_as.("aki", { javaScriptEnabled: false })` は、その名前だけのブラウザコンテキストのページを返します。シナリオに 2 人目がいても、その人の cookie は別になります。同じ名前で後から呼ぶと、同じページが返ります。呼んだステップには `trace.aki.zip` が残り、シナリオの終わりに `final.aki.png` が残ります。
 - `section.("label")` は本体がどこまで進んだかを記録の `sections` に残します。`poll.(description: "the order", timeout: 30_000, interval: 500) { 値か nil }` は、ブロックが値を返すまで呼び直します。時間切れなら `Nukadoko::PollTimeoutError` を出し、呼び出しごとに `polls` に残します。`evidence.attach(name, body)` はステップ自身のディレクトリにファイルを書き、`evidence.path(name)` はそこに書くためのパスを返します。どちらも記録の `evidence.attachments` に載ります。`result_of.(MakeTotal)` は、シナリオの前のステップが最後に返した値を読みます。まだなければ nil です。
 - `base_url:`、`require_env:`、`page_as:`、`result_of:` は、`baseURL`、`requireEnv`、`pageAs`、`resultOf` の snake_case の名前です。RuboCop の命名の cop に引っかかりません。どちらの名前でも同じフィクスチャです。`require_env.("KEY")` はキーがないか空のときに例外を出し、記録の `required_env` に聞いたキーを並べます。
-- Then ステップは `claims` と、世界を読む `observe` を書きます。claim の判定は nukadoko が行います。claim が比べる args のキーは `observe` に渡されません。
+- Then ステップは `claims` と、systemを読む `observe` を書きます。claim の判定は nukadoko が行います。claim が比べる args のキーは `observe` に渡されません。
 
 ## コマンド
 
@@ -68,7 +68,7 @@ Rakefile に `scenarios` タスクがなければ、`bundle exec nuka run` を�
 - `nuka check [--json] [--fail-on <code>]... [--env <name>]...` は、実行前にまちがいを報告します。
   `--fail-on` は、そのコードの指摘を注意も含めて検査の失敗にします。
   `nuka check --codes` はすべてのコードと意味を並べます。
-- `nuka run [<feature[:line]|dir>...] [--tag <expression>]... [--env <name>]... [--order file|shuffled[:<seed>]] [--repeat <n>] [--concurrency <n>] [--proof-runs <n>] [--step] [--records] [--json] [--no-check]` は、選んだ world ごとにプログラムを起動し、選んだシナリオを実行して、ステップごとの記録を `.nukadoko/runs/` に書きます。
+- `nuka run [<feature[:line]|dir>...] [--tag <expression>]... [--env <name>]... [--order file|shuffled[:<seed>]] [--repeat <n>] [--concurrency <n>] [--proof-runs <n>] [--step] [--records] [--json] [--no-check]` は、選んだ system ごとにプログラムを起動し、選んだシナリオを実行して、ステップごとの記録を `.nukadoko/runs/` に書きます。
 対象を書かなければ `features/` を実行します。
 `--order shuffled` は、ファイルを、そしてファイルの中のシナリオを、seed が決める順番で実行します。
 seed が同じなら、TypeScript 版と同じ順番です。
@@ -118,7 +118,7 @@ gem が入れる実行ファイルには、`bundle binstubs <gem>` が `bin/<nam
   `timeout:` で止めた実行には終了コードがないので、`Timeout::Error` を投げます。
   プログラムは nuka の環境変数を受け継ぎ、`bundle exec` の下では nuka の Gemfile を指します。
   別の Ruby プロジェクトのコマンド(`bin/rails runner` など)を動かすときは、`unbundled: true` で Bundler が入る前の環境変数を使います。
-- `Nukadoko.config(envFiles: [".env"])` は env ファイルを `env` フィクスチャに読み込みます。config の `program:` の環境は、その後ろに自分の `envFiles:` を足せます。git が追跡していないファイルと HEAD と違うファイルは秘密の出どころです。その 4 文字以上の値は、ステップの記録、`http.jsonl`、world の `program.log`、`nuka do` の出力で `{{secret.NAME}}` に置き換わります。ステップが表示したものは、秘密を伏せて stderr に出ます。`secrets: { public: [...], redact: [...] }` で、そのようなキーを平文のままにしたり、追跡しているファイルのキーを伏せたりできます。`nuka check` は、無いファイル、読み飛ばした行、どのファイルにもない `secrets` のキーを警告し、値は表示しません。
+- `Nukadoko.config(envFiles: [".env"])` は env ファイルを `env` フィクスチャに読み込みます。config の `program:` の環境は、その後ろに自分の `envFiles:` を足せます。git が追跡していないファイルと HEAD と違うファイルは秘密の出どころです。その 4 文字以上の値は、ステップの記録、`http.jsonl`、system の `program.log`、`nuka do` の出力で `{{secret.NAME}}` に置き換わります。ステップが表示したものは、秘密を伏せて stderr に出ます。`secrets: { public: [...], redact: [...] }` で、そのようなキーを平文のままにしたり、追跡しているファイルのキーを伏せたりできます。`nuka check` は、無いファイル、読み飛ばした行、どのファイルにもない `secrets` のキーを警告し、値は表示しません。
 - `Nukadoko.config(parameterTypes: [{ name: "priority", regexp: /高|低/, transformer: ->(s) { s == "高" ? "high" : "low" } }])` は、TypeScript の config の `parameterTypes` と同じようにパラメータ型を登録します。前後に空白のない文の中の値も、`{p:priority}` で読めます。regexp は Ruby の Regexp か文字列です。transformer は省いてもよく、regexp が捕まえたグループを受け取ります。`nuka check` は、組み込みの名前を使う型、どのパターンも使わない型、transformer が書き換えた値と比べる主張を報告します。
 - cucumber-ruby のスイートは、そのまま取り込めます。step 定義と `features/support/` のファイルは cucumber-ruby と同じ順に読み込まれ、`Given`、`When`、`Then`、`Before`、`After`、`AfterStep`、`BeforeAll`、`AfterAll`、`World`、`ParameterType` がトップレベルにあります。compat step が受け持つ行は、`compat: <pattern>` という名前の step record をそれぞれ持って動き、step は 1 つずつ `Nukadoko::Step` に移せます。compat step には契約がないので、Then の位置にあれば `nuka check` が警告します(`then-compat-step`)。扉が受け付けるものと拒否するものは [docs/ruby/reference.ja.md](../docs/ruby/reference.ja.md#compat-steps移行の扉) にあります。
 - プロジェクトのフィクスチャは `nukadoko.config.rb` に書きます。ブロックは値を `use` に渡し、その後ろが後片付けです。例: `Nukadoko.fixture(:store) { |use| use.(Store.new) }`。`scope: :process` にすると、環境ごとの実行全体で 1 つの値を使います。キーワード引数は、フィクスチャが使うもの(別のプロジェクトのフィクスチャか、`page`、`request`、`env`、`requireEnv`、`baseURL`、`scratch` などの組み込み)を表します。組み込みと同じ名前のフィクスチャは、すべてのステップでそれを置き換えます。そのフィクスチャ自身の `page:` は組み込みの page なので、包んで渡せます。例: `Nukadoko.fixture(:page) { |use, page:| page.set_default_navigation_timeout(10_000); use.(page) }`。`page`、`context`、`pageAs` のどれも受け取らない `page` の上書きは、`nuka check` が `page-override-unowned` で止めます。
@@ -137,7 +137,7 @@ Nukadoko.config(
 )
 ```
 
-`ready` が `timeout_ms`(既定は 60000)のうちに 2xx を返した時点で、world の準備ができたとみなします。
+`ready` が `timeout_ms`(既定は 60000)のうちに 2xx を返した時点で、system の準備ができたとみなします。
 コマンドは空白で分け、シェルは通しません。
 すべてのフィールドは [docs/ruby/reference.ja.md](../docs/ruby/reference.ja.md#プログラム) にあります。
 

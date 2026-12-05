@@ -7,13 +7,13 @@ import type { RunPlaceCell, RunPlaceCounts, RunPlaceCriterion, RunScenario, RunT
 // table row's verdict and their cells there, and their counts by
 // verdict. One reading for every kind of place, so a criterion stands
 // under a flag and under a route by the same rule. Pure. Boundary: what
-// an execution's lines reached is read when its world stops
+// an execution's lines reached is read when its system stops
 // (src/context/events-file.ts), what a cell gains from those lines is
 // the caller's, and the table is src/run/verdict-table.ts's; this module
 // adds no verdict.
 //
-// Only head's executions are read: the base world runs the ref's code,
-// and the old world the ref's criteria, so their cells are read in the
+// Only head's executions are read: the base system runs the ref's code,
+// and the old system the ref's criteria, so their cells are read in the
 // table, where they already decide each row's verdict.
 //
 // A criterion counts under its row's verdict only where it has a required
@@ -33,7 +33,7 @@ export interface Visit<Place, Detail> {
 /** The run whose table a place's criteria come from. */
 export interface PlaceRun {
   /** Every execution of the run. */
-  readonly scenarios: readonly Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "world">[];
+  readonly scenarios: readonly Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "system">[];
   readonly table: Pick<RunTable, "rows">;
 }
 
@@ -67,7 +67,7 @@ export function criteriaByPlace<Place, Detail, Cell extends object>(input: Place
   const rowIndex = new Map(input.table.rows.map((row, index) => [`${row.feature}\u0000${row.line}`, index]));
   const reached = new Map<string, Reached<Place, Detail>>();
   for (const scenario of input.scenarios) {
-    if (scenario.world !== undefined) continue;
+    if (scenario.system !== undefined) continue;
     const index = rowIndex.get(`${scenario.feature}\u0000${scenario.line}`);
     if (index === undefined) continue;
     for (const visit of input.visits(scenario.scenario_record_id)) {
@@ -86,7 +86,7 @@ export function criteriaByPlace<Place, Detail, Cell extends object>(input: Place
     // A removed row has no cells, and so no execution to read.
     if (row.verdict === "removed") return undefined;
     const atPlace = row.cells.flatMap((cell) => {
-      const details = cell.world === "head" ? cells.get(cell.environment) : undefined;
+      const details = cell.system === "head" ? cells.get(cell.environment) : undefined;
       if (details === undefined) return [];
       return [{ environment: cell.environment, role: cell.role, outcome: cell.outcome, ...(cell.line === undefined ? {} : { line: cell.line }), ...input.cellOf(details) }];
     });

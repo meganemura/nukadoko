@@ -62,7 +62,7 @@ export interface ShownValue {
 /** Why `row` of `run` cannot be judged, or `null`. Pure. */
 export function unjudgeable(row: RunTableRow | undefined, target: string, run: RunDocument, values: readonly JudgedValue[]): string | null {
   if (row === undefined) return `${run.run_id} ran no criterion at ${target}`;
-  const required = row.cells.filter((cell) => cell.world === "head" && cell.role === "required");
+  const required = row.cells.filter((cell) => cell.system === "head" && cell.role === "required");
   if (required.length === 0 || required.some((cell) => cell.outcome !== "pass")) {
     return `${target} did not pass in ${run.run_id} (${row.reason}), and only a criterion whose required cells passed has a value to judge`;
   }
@@ -89,7 +89,7 @@ function runNamed(runs: readonly RunDocument[], name: string | undefined): RunDo
 }
 
 function seenOf(document: RunDocument, read: RunJudgedRead): string[] {
-  const scenario = document.scenarios.find((entry) => entry.world === undefined && entry.environment === read.environment && entry.steps.some((step) => step.line === read.line && step.text === read.step));
+  const scenario = document.scenarios.find((entry) => entry.system === undefined && entry.environment === read.environment && entry.steps.some((step) => step.line === read.line && step.text === read.step));
   const step = scenario?.steps.find((entry) => entry.line === read.line && entry.text === read.step);
   return (step?.judged_view?.pages ?? []).flatMap((page) => [page.screenshot?.file, page.aria?.file].filter((file): file is string => typeof file === "string"));
 }

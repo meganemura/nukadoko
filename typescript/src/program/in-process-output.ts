@@ -2,15 +2,15 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { format } from "node:util";
 
 // Responsibility: send what one function running in nukadoko's own
-// process prints (a world's `setup` or `url` function) somewhere other
+// process prints (a system's `setup` or `url` function) somewhere other
 // than the terminal, and nothing any other code prints. Boundary: where the
 // captured text goes, and what a later write is redacted with, are the
-// caller's (src/program/world.ts); this module only routes writes.
+// caller's (src/program/system.ts); this module only routes writes.
 //
 // The route is an AsyncLocalStorage store entered around the function, so
 // it follows the function's own async work (a timer it armed, a request
 // it sent, a server it started) and nothing else. Swapping the streams for
-// the process while the function ran captured every other world's
+// the process while the function ran captured every other system's
 // progress and every step's output under `--concurrency`, and, for a
 // function past its limit, everything after it until it ended.
 //

@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 
 // Answers with what its process got, and prints its token, so a test sees
-// the world's env reach the program and the token leave no record. `/write`
+// the system's env reach the program and the token leave no record. `/write`
 // writes a file beside the database, as a program keeps its state.
 console.log(`listening with token ${process.env.TOKEN}`);
 createServer((req, res) => {

@@ -86,7 +86,7 @@ export interface WalkRun {
   /** Relative to the project root. */
   readonly run_dir: string;
   readonly scenario: WalkScenario;
-  readonly world: { readonly url: string } | null;
+  readonly system: { readonly url: string } | null;
 }
 
 /** How a walk ended. `finished`: run.json was written, and `findings` are
@@ -126,7 +126,7 @@ export type WalkEvent =
 export class WalkTransitionError extends Error {}
 
 function runOf(state: WalkStart & WalkRun): WalkRun {
-  return { run_id: state.run_id, run_dir: state.run_dir, scenario: state.scenario, world: state.world };
+  return { run_id: state.run_id, run_dir: state.run_dir, scenario: state.scenario, system: state.system };
 }
 
 function startOf(state: WalkStart): WalkStart {
@@ -368,12 +368,12 @@ export interface StepReport {
 
 function runFields(state: WalkState): Partial<WalkRun> {
   if (state.state === "starting") return {};
-  const { run_id, run_dir, scenario, world } = state;
+  const { run_id, run_dir, scenario, system } = state;
   return {
     ...(run_id === undefined ? {} : { run_id }),
     ...(run_dir === undefined ? {} : { run_dir }),
     ...(scenario === undefined ? {} : { scenario }),
-    ...(world === undefined ? {} : { world }),
+    ...(system === undefined ? {} : { system }),
   };
 }
 
@@ -393,7 +393,7 @@ export function stepReport(seen: WalkFound, call: StepCall): StepReport {
         {
           severity: "failed",
           code: "walk-gone",
-          message: `the nuka run --step process (pid ${seen.last.pid}) ended without recording how: it was killed or it crashed, so its world and browser may still run`,
+          message: `the nuka run --step process (pid ${seen.last.pid}) ended without recording how: it was killed or it crashed, so its system and browser may still run`,
           do: restartCommand(seen.last.target),
         },
       ],

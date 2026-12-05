@@ -164,9 +164,9 @@ describe("the program's keys, moved to the program in nukadoko.config.ts", () =>
     expect(findings[0]!.message).toBe(
       `Invalid config at nukadoko.config.ts: baseURL was removed: the program under test is the program function of nukadoko.config.ts. ` +
         'Write url there for a program nukadoko does not start (program: () => ({ url: "http://localhost:3000" })), or serve for one it starts; ' +
-        "the world's URL is the baseURL every page and request resolves against. " +
+        "the system's URL is the baseURL every page and request resolves against. " +
         "environments was removed: write each environment in the program in nukadoko.config.ts, with its policy, envFiles, and version; its baseURL is url there, " +
-        "and --env starts that environment's world.",
+        "and --env starts that environment's system.",
     );
     expect(findings[0]!.fix).toBe(
       "Remove baseURL and environments from nukadoko.config.ts: write baseURL as url in the program in nukadoko.config.ts (or serve, for a program nukadoko starts), " +

@@ -18,7 +18,7 @@ Feature: failures underneath the steps
         "reason": "the step at line 4 got a 503 response to POST /ask/down, which no @expects tag of the scenario names",
         "role": "required",
         "runs": 1,
-        "world": "head"
+        "system": "head"
       }
       """
     And the run.json at "table.rows[2].cells[0].reason" is
@@ -55,7 +55,7 @@ Feature: failures underneath the steps
     Then it exits with 0
     And the findings are "expects-unseen"
 
-  Scenario: a page of a named context sends the step's trace context to the world
+  Scenario: a page of a named context sends the step's trace context to the system
     Given the project "underneath"
     When nuka runs "run --json features/underneath.feature:41"
     Then it exits with 0

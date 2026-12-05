@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-# A world's program.log, the one file that holds what its build, prepare,
+# A system's program.log, the one file that holds what its build, prepare,
 # serve, and lists commands printed, and what its setup and url function
 # printed, each line redacted as it arrives, as the TypeScript engine
 # writes it. Which commands run is Program's.
@@ -14,7 +14,7 @@
 # still one line when it is redacted, and a stdout line and a stderr line
 # never splice. A line is written as soon as it is complete, so a step
 # that reads the log at its end sees what the program printed while the
-# step ran. The file opens at the first line, so a world that runs no
+# step ran. The file opens at the first line, so a system that runs no
 # command leaves no empty log behind.
 module Nukadoko
   module Engine

@@ -7,7 +7,7 @@
 # The files sit in `judgments/` at the project root, one per feature file
 # at the same relative path with `.json` added, outside the features
 # directory on purpose: there every file is mapping, so a judgment added
-# would make `--base` run each unchanged criterion again in the old world,
+# would make `--base` run each unchanged criterion again in the old system,
 # when a judgment changes no step. Nor do they live in the run directory,
 # which retention removes and nobody reviews: a judgment is committed, and
 # the commit and its review are the record of who judged.

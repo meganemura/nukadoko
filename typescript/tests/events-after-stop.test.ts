@@ -5,7 +5,7 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { collectWorldEvents, createEventsReader, type Recounted } from "../src/context/events-file.js";
+import { collectSystemEvents, createEventsReader, type Recounted } from "../src/context/events-file.js";
 import { readEvents, tallyInputsOfSlice } from "../src/context/events-read.js";
 import type { StampedBoundaryTrace } from "../src/context/observed.js";
 import { compareCount, COUNT_COMPARES } from "../src/execution-events/count.js";
@@ -14,14 +14,14 @@ import type { EventSelection } from "../src/execution-events/selection.js";
 import { createTraceTally, type MaybeCounts } from "../src/execution-events/tally.js";
 import type { RunClaim, RunScenario, RunStep } from "../src/record/run-result.js";
 import type { EventsReadRecord, EventsSlice } from "../src/record/types.js";
-import { afterWorldStop, readingsToRecount, stepJudgedTooEarly, withAfterWorldStop } from "../src/run/events-after-stop.js";
+import { afterSystemStop, readingsToRecount, stepJudgedTooEarly, withAfterSystemStop } from "../src/run/events-after-stop.js";
 import { executionOutcome } from "../src/run/verdict-table.js";
 import { op, PREFIX, render, SPANS, T, traceparent, U } from "./helpers/event-lines.js";
 
 // Responsibility: a claim on a count of execution events, judged again
-// once the world stopped (src/run/events-after-stop.ts), over the count
-// the world's stop takes of every line of the producer's trace
-// (collectWorldEvents in src/context/events-file.ts). The stop's count
+// once the system stopped (src/run/events-after-stop.ts), over the count
+// the system's stop takes of every line of the producer's trace
+// (collectSystemEvents in src/context/events-file.ts). The stop's count
 // does not depend on where other traces' lines fall; a claim is judged
 // again only when lines of the trace arrived after it; and an execution
 // whose claim the whole count judges otherwise is `broke` in its cell.
@@ -90,14 +90,14 @@ const recountedOf = (yes: number, lines: number, over: Partial<Recounted> = {}):
   ...over,
 });
 
-describe("the world's stop counts a reading again", () => {
+describe("the system's stop counts a reading again", () => {
   it("counts the line that arrived after the claim, and the cell of the claim that held on fewer lines is broke", async () => {
     const file = path.join(dir, "events.jsonl");
     writeFileSync(file, "");
     const reader = createEventsReader(file, PREFIX, []);
     const slice = await reader.slice(path.join(dir, "producer"), producerTrace);
     append(file, [insertLine(), requestLine()]);
-    const readings = await readEvents([{ key: "writes", producer: { source: "live", of: OF, start: reader.producer(T)!, file: reader.world }, selection: WRITES }], {
+    const readings = await readEvents([{ key: "writes", producer: { source: "live", of: OF, start: reader.producer(T)!, file: reader.system }, selection: WRITES }], {
       until: Date.now() + 1500,
       dir: path.join(dir, "reader"),
       secrets: [],
@@ -111,14 +111,14 @@ describe("the world's stop counts a reading again", () => {
     const { places, recounts } = readingsToRecount([scenario]);
     expect(places).toEqual([{ scenario: 0, step: 1, key: "writes" }]);
     expect(recounts).toEqual([{ traceId: T, inputs: tallyInputsOfSlice(slice), selection: WRITES, replaced: false }]);
-    const { recounted } = collectWorldEvents(file, PREFIX, [], [], path.join(dir, "world", "events.jsonl"), recounts);
+    const { recounted } = collectSystemEvents(file, PREFIX, [], [], path.join(dir, "system", "events.jsonl"), recounts);
     expect(recounted).toEqual([{ lines: 3, unreadable: 0, count: { yes: 2, maybe: NO_MAYBE, counted: [scores(2)], left_out: [] }, open: [] }]);
 
-    const judged = withAfterWorldStop(scenario, (step, key) => (step === 1 && key === "writes" ? recounted[0] : undefined));
+    const judged = withAfterSystemStop(scenario, (step, key) => (step === 1 && key === "writes" ? recounted[0] : undefined));
     expect(judged.steps[1]!.claims).toEqual([
       {
         ...claimOn("writes"),
-        after_world_stop: {
+        after_system_stop: {
           lines: 3,
           range: { at_least: 2, at_most: 2 },
           outcome: "broken",
@@ -133,7 +133,7 @@ describe("the world's stop counts a reading again", () => {
     expect(executionOutcome(judged, () => true)).toEqual({ kind: "broke", line: 5, reason: "a claim at line 5 was judged before every execution event it counts had arrived" });
   });
 
-  it("counts the same over the producer's lines wherever other traces' lines fall, and names a kind no line of the world reported", () =>
+  it("counts the same over the producer's lines wherever other traces' lines fall, and names a kind no line of the system reported", () =>
     hegel.test((tc) => {
       const own = tc.draw(gs.arrays(op, { maxSize: 10 })).map((entry) => render(entry, T, U, ""));
       const others = tc.draw(gs.arrays(op, { maxSize: 6 })).map((entry) => render(entry, U, T, ""));
@@ -145,7 +145,7 @@ describe("the world's stop counts a reading again", () => {
       const file = path.join(dir, `events-${Math.random().toString(16).slice(2)}.jsonl`);
       writeFileSync(file, mixed.map((text) => `${text}\n`).join(""));
       const inputs = { spans: SPANS.slice(0, 2), spansNotKept: 0, processes: "none" as const, processSpans: [] };
-      const { recounted } = collectWorldEvents(file, PREFIX, [], [], path.join(dir, "copy.jsonl"), [{ traceId: T, inputs, selection: WRITES, replaced: false }]);
+      const { recounted } = collectSystemEvents(file, PREFIX, [], [], path.join(dir, "copy.jsonl"), [{ traceId: T, inputs, selection: WRITES, replaced: false }]);
 
       const alone = createTraceTally({ ...inputs, selections: [WRITES] });
       for (const text of own) {
@@ -161,7 +161,7 @@ describe("the world's stop counts a reading again", () => {
       expect(open.filter((gap) => gap.gap !== "kind-unreported")).toEqual(expected.open);
     }));
 
-  it("leaves a reading of a step another world ran, or of nothing, to no recount", () => {
+  it("leaves a reading of a step another system ran, or of nothing, to no recount", () => {
     const slice = { trace_id: T, stamped: 1, stamped_spans: [SPANS[0]!], open: [], process_spans: [] } as unknown as EventsSlice;
     const foreign = readRecord({ trace_id: U });
     const nothing = readRecord({ of: null, trace_id: null, open: [{ gap: "producer-not-run" }] });
@@ -173,7 +173,7 @@ describe("the world's stop counts a reading again", () => {
   });
 });
 
-describe("afterWorldStop", () => {
+describe("afterSystemStop", () => {
   const compare = gs.sampledFrom(COUNT_COMPARES);
 
   it("judges nothing again when no line of the trace arrived after the claim", () =>
@@ -183,7 +183,7 @@ describe("afterWorldStop", () => {
       const claim = claimOn("writes", { compare: tc.draw(compare), expected: tc.draw(gs.integers({ minValue: 0, maxValue: 8 })), outcome: tc.draw(gs.sampledFrom(["held", "broken", "unjudged"])) });
       const read = readRecord({ lines: judged - unreadable, unreadable });
       const recounted = recountedOf(tc.draw(gs.integers({ minValue: 0, maxValue: judged })), judged - unreadable, { unreadable });
-      expect(afterWorldStop(claim, read, recounted)).toBeUndefined();
+      expect(afterSystemStop(claim, read, recounted)).toBeUndefined();
     }));
 
   it("judges a whole count over every line as its one number does", () =>
@@ -193,44 +193,44 @@ describe("afterWorldStop", () => {
       const yes = tc.draw(gs.integers({ minValue: 0, maxValue: all }));
       const which = tc.draw(compare);
       const expected = tc.draw(gs.integers({ minValue: 0, maxValue: 8 }));
-      const after = afterWorldStop(claimOn("writes", { compare: which, expected }), readRecord({ lines: judged }), recountedOf(yes, all));
+      const after = afterSystemStop(claimOn("writes", { compare: which, expected }), readRecord({ lines: judged }), recountedOf(yes, all));
       expect(after).toMatchObject({ lines: all, range: { at_least: yes, at_most: yes }, outcome: compareCount(yes, which, expected) ? "held" : "broken" });
     }));
 
   it("keeps the lines no step owns in the reading's window, and says why a count that is still open answers nothing", () => {
     const read = readRecord({ lines: 1, maybe: { ...NO_MAYBE, unowned: 1 } });
-    expect(afterWorldStop(claimOn("writes", { compare: "equal", expected: 0 }), read, recountedOf(0, 2))).toEqual({
+    expect(afterSystemStop(claimOn("writes", { compare: "equal", expected: 0 }), read, recountedOf(0, 2))).toEqual({
       lines: 2,
       range: { at_least: 0, at_most: 1 },
       outcome: "unjudged",
       reason: '1 line of the trace of step "place-score" arrived after this claim was judged on 1 line; 1 line carries no step\'s trace id and may be the step\'s, so the count is between 0 and 1, and equal 0 is not known',
     });
     const pending = recountedOf(1, 3, { open: [{ gap: "jobs-pending", job_ids: ["3f2a9c41"] }] });
-    expect(afterWorldStop(claimOn("writes", { compare: "at-least", expected: 1 }), readRecord({ lines: 1 }), pending)).toMatchObject({ range: { at_least: 1, at_most: null }, outcome: "held" });
+    expect(afterSystemStop(claimOn("writes", { compare: "at-least", expected: 1 }), readRecord({ lines: 1 }), pending)).toMatchObject({ range: { at_least: 1, at_most: null }, outcome: "held" });
   });
 
   it("names what the whole count counted that the claim's did not, and nothing when it counted no more", () => {
     const rankings = { kind: "db" as const, fields: { op: "update", table: "rankings" }, lines: 1 };
-    const more = afterWorldStop(claimOn("writes", { compare: "equal", expected: 1 }), readRecord({ lines: 1 }), recountedOf(3, 4, { count: { yes: 3, maybe: NO_MAYBE, counted: [scores(2), rankings], left_out: [] } }));
+    const more = afterSystemStop(claimOn("writes", { compare: "equal", expected: 1 }), readRecord({ lines: 1 }), recountedOf(3, 4, { count: { yes: 3, maybe: NO_MAYBE, counted: [scores(2), rankings], left_out: [] } }));
     expect(more?.reason).toBe(
       '3 lines of the trace of step "place-score" arrived after this claim was judged on 1 line, and the stop counted 2 more lines: 1 db insert into scores, 1 db update rankings; over all 4 lines, the count is exactly 3, so the claim breaks',
     );
-    const fewer = afterWorldStop(claimOn("writes", { compare: "equal", expected: 1 }), readRecord({ lines: 1 }), recountedOf(0, 2));
+    const fewer = afterSystemStop(claimOn("writes", { compare: "equal", expected: 1 }), readRecord({ lines: 1 }), recountedOf(0, 2));
     expect(fewer?.reason).toBe('1 line of the trace of step "place-score" arrived after this claim was judged on 1 line; over all 2 lines, the count is exactly 0, so the claim breaks');
   });
 
   it("judges again no claim that is not on a count, and none that observed nothing", () => {
     const recounted = recountedOf(2, 5);
-    expect(afterWorldStop(claimOn("writes", { compare: "contains-text", expected: "x" }), readRecord(), recounted)).toBeUndefined();
-    expect(afterWorldStop(claimOn("writes", { expected: "1" }), readRecord(), recounted)).toBeUndefined();
-    expect(afterWorldStop(claimOn("writes", { outcome: "unobserved" }), readRecord(), recounted)).toBeUndefined();
+    expect(afterSystemStop(claimOn("writes", { compare: "contains-text", expected: "x" }), readRecord(), recounted)).toBeUndefined();
+    expect(afterSystemStop(claimOn("writes", { expected: "1" }), readRecord(), recounted)).toBeUndefined();
+    expect(afterSystemStop(claimOn("writes", { outcome: "unobserved" }), readRecord(), recounted)).toBeUndefined();
   });
 });
 
 describe("stepJudgedTooEarly", () => {
   it("names the first step whose claim the stop judged otherwise, and no step when every claim kept its outcome", () => {
-    const kept = claimOn("writes", { after_world_stop: { lines: 3, range: { at_least: 1, at_most: 1 }, outcome: "held", reason: "kept" } });
-    const moved = claimOn("writes", { after_world_stop: { lines: 3, range: { at_least: 2, at_most: 2 }, outcome: "broken", reason: "moved" } });
+    const kept = claimOn("writes", { after_system_stop: { lines: 3, range: { at_least: 1, at_most: 1 }, outcome: "held", reason: "kept" } });
+    const moved = claimOn("writes", { after_system_stop: { lines: 3, range: { at_least: 2, at_most: 2 }, outcome: "broken", reason: "moved" } });
     const steps = (claims: readonly RunClaim[]) => scenarioOf(null, {}, claims).steps;
     expect(stepJudgedTooEarly(steps([kept, claimOn("writes")]))).toBe(-1);
     expect(stepJudgedTooEarly(steps([kept, moved]))).toBe(1);

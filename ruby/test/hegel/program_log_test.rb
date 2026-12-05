@@ -6,7 +6,7 @@ require "nukadoko"
 # Properties of how program.log is redacted: the lines a stream gives do
 # not depend on where its reads ended, so a secret or a character a read
 # cuts in two is whole again before it is redacted; and redaction leaves a
-# world's trace ids as they are, whatever secret occurs in one, while it
+# system's trace ids as they are, whatever secret occurs in one, while it
 # still writes the secret's characters outside the id as its token.
 class ProgramLogPropertiesTest < Minitest::Test
   include Hegel::Syntax::Methods
@@ -42,7 +42,7 @@ class ProgramLogPropertiesTest < Minitest::Test
       id = prefix + hex(tc, 24)
       traceparent = "00-#{id}-#{hex(tc, 16)}-01"
       # Shorter than an id, since a secret that holds a whole id of the
-      # world is one more id wherever it is written.
+      # system is one more id wherever it is written.
       from = tc.draw(integers(min_value: 0, max_value: traceparent.size - 4))
       secret = traceparent[from, tc.draw(integers(min_value: 4, max_value: [traceparent.size - from, 31].min))].to_s
       secrets = S.new({ "KEY" => secret }, [prefix])

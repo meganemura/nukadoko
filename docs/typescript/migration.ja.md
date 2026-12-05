@@ -277,7 +277,7 @@ compat の step は claim を宣言できず、compat の扉はその動作を�
   1 つの壊れたファイル自身の step が語彙から消えることは、それ以外の方法だと無関係な undefined step の山にしか見えません。
   まず import の失敗を直してください。
   抑え込まれていた findings は、そのファイルが問題なく import できるようになった時点で、本物の `undefined-step` エラーとして再び現れます。
-- step record は実行時に同じ話を語ります: スイートがより多く typed step に昇格し、その読み手が `from` 経由でそれを読むようになるにつれて(キー名で表せない読みは `resultOf`)、`world`(compat の step のみ)と `declared` が縮んでいきます。
+- step record は実行時に同じ話を語ります: スイートがより多く typed step に昇格し、その読み手が `from` 経由でそれを読むようになるにつれて(キー名で表せない読みは `resultOf`)、`system`(compat の step のみ)と `declared` が縮んでいきます。
 
 ## 戻り道
 

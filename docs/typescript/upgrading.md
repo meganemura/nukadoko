@@ -48,30 +48,30 @@ This part does not change release to release.
 
 ## 0.29.0 to 0.30.0
 
-- **A world's program is a list of services, and its record moves with
+- **A system's program is a list of services, and its record moves with
   it.** A program that writes no `services` is one service named `main`,
   so its config needs no change. What moves is where the record keeps
   what that service did:
 
-  - `run.json`'s `worlds[]` keeps `name`, `tree`, `url`, and `error`,
+  - `run.json`'s `systems[]` keeps `name`, `tree`, `url`, and `error`,
     gains `primary`, and keeps only `setup_ms` and `stop_ms` in
     `timings`. `commands`, `log`, `program_log`, `events`, `lists`, and
     the `build_ms`, `prepare_ms`, `serve_ms`, and `lists_ms` timings move
-    to `worlds[].services[]`, where `main` is the only entry. A script
-    that read `worlds[0].log` reads `worlds[0].services[0].log`.
-  - The world's log moves from `worlds/<environment>/program.log` to
-    `worlds/<environment>/main/program.log`, its copy of the execution
-    events from `worlds/<environment>/events.jsonl` to
-    `worlds/<environment>/main/events.jsonl`, and `{dir}` names
-    `worlds/<environment>/main/`. `nuka do` keeps the log at
-    `world/main/program.log` beside its record.
+    to `systems[].services[]`, where `main` is the only entry. A script
+    that read `systems[0].log` reads `systems[0].services[0].log`.
+  - The system's log moves from `systems/<environment>/program.log` to
+    `systems/<environment>/main/program.log`, its copy of the execution
+    events from `systems/<environment>/events.jsonl` to
+    `systems/<environment>/main/events.jsonl`, and `{dir}` names
+    `systems/<environment>/main/`. `nuka do` keeps the log at
+    `system/main/program.log` beside its record.
   - A step's `observed.program_log` is
     `{ trace_id, stamped, services: { main: { lines, file, stamped } } }`,
     and the slice beside the record is `program-log.main.txt`, not
     `program-log.txt`. The late lines are in `program-log-late.main.txt`,
     and `run.json`'s step carries `program_log_late: { main: { lines,
     file } }`.
-  - A world at a `url` records `observed.program_log` as
+  - A system at a `url` records `observed.program_log` as
     `{ trace_id, stamped, services: { main: null } }`, where it was
     `null`, so a step's count of stamped requests is there too.
   - A step may now write evidence named `program-log.txt`. A name of the
@@ -91,19 +91,19 @@ This part does not change release to release.
   `prepare`, to seed the deployed server for one, writes its own
   `prepare` now. The same holds for a service an environment moves to a
   `url` under its own `services`.
-- **A world's `setup` has to return a JSON value, or nothing.** What it
+- **A system's `setup` has to return a JSON value, or nothing.** What it
   returns now reaches every step as the `setupResult` fixture, so it
   crosses to a `--concurrency` worker and into `run.json` as JSON. A
   `setup` that returned something else, a `Date` or a class instance among
   them, failed nothing before, because nothing read the value; it fails
-  the world with `program-start-failed` now, naming the path of the part
+  the system with `program-start-failed` now, naming the path of the part
   that cannot cross (`setup returned a value that is not JSON at
   .customer.created`). A `setup` that only prepares data and happens to
   return its last expression returns nothing instead, or the JSON value a
   step should read.
 - **`exit_code` and `duration_ms` of a step record's
   `observed.processes[]` entry are optional.** The entry of a command a
-  world's `stepsReach: "url"` refused holds `refused: "steps-reach-url"`
+  system's `stepsReach: "url"` refused holds `refused: "steps-reach-url"`
   and neither of them, since a measurement of a process that never ran
   would be a lie. A script that read `exit_code` from every entry reads it
   as optional, and treats an entry that carries `refused` as a command
@@ -114,7 +114,7 @@ This part does not change release to release.
   `"url"` refuses `runCommand` with `CommandRefusedError`, records the
   command it did not start, makes that execution's cell `broke`, reports
   `command-refused` in the run, and reports `steps-reach-command` from
-  `nuka check`. A step reads the world's test tenant from the
+  `nuka check`. A step reads the system's test tenant from the
   `setupResult` fixture, whose shape a project declares once by augmenting
   the `SetupResult` interface, and `setup` receives `services` and
   `conditions` to make it. See "Steps reach" in
@@ -125,7 +125,7 @@ This part does not change release to release.
   them in the `services` fixture. `nuka check` reports
   `program-service-root-missing` for a service whose `root` is no
   directory. A service whose code is a checkout outside the repository is
-  built once for head's world and the base's under `nuka run --base`, and
+  built once for head's system and the base's under `nuka run --base`, and
   the run records the commit it had checked out. See "Services" in
   [docs/spec.md](../spec.md#services).
 
@@ -162,7 +162,7 @@ This part does not change release to release.
   `defineConfig`. A config that still imports `defineProgram` is
   refused with `config-invalid`. A `--base` ref from before the move
   needs nothing: the run still reads that ref's program file for its base
-  world. The upgrade is done when `nuka check` is green.
+  system. The upgrade is done when `nuka check` is green.
 
 ## 0.25.0 to 0.26.0
 
@@ -223,7 +223,7 @@ This part does not change release to release.
 - **The run summary moved its gap sections into one.** "Scenarios with
   no claim", "Unmeasured actions", the line under the table that counts
   criteria `--env` left out, and the condition lines `check: skipped`,
-  `program log of world ...`, and `events of world ...` are gone; each
+  `program log of system ...`, and `events of system ...` are gone; each
   is an entry under "What this run does not show", right after the
   table's reasons. A job that searched `summary.md` for one of those
   headings or lines reads run.json's `limits` instead, by `kind`
@@ -308,7 +308,7 @@ This part does not change release to release.
   `await client.connect(measureMcp(new StdioClientTransport({ command, args })))`.
   Each call a step sends is then a line of the step's `mcp.jsonl`, and
   carries the step's trace context in `params._meta.traceparent`. Over
-  streamable HTTP to the world, the program's lines for the call are the
+  streamable HTTP to the system, the program's lines for the call are the
   step's, and a count claim on them can be exact. Over stdio, an exact
   count claim on the server's work is `unjudged` (`mcp-unbounded`):
   claim `at-least`, or reach the server over HTTP. A transport written
@@ -368,7 +368,7 @@ This part does not change release to release.
   step file changes; a reader that relied on the named channel reads the
   value from the step record itself.
 - **The `--base` summary line and the `moved` and `unproven` reasons
-  read differently.** When the old world ran fewer unchanged criteria
+  read differently.** When the old system ran fewer unchanged criteria
   than needed it, the line says how many it ran; a reason names every
   environment whose cell came to the same thing. No verdict or exit code
   changes. Update a script that matched the old text.
@@ -539,7 +539,7 @@ This part does not change release to release.
   states, so an exit code of 0 or a status of 200 under a sentence that
   names neither has no claim to carry it. Check it in the When that ran
   the command or sent the request, and throw when it does not hold: the
-  step fails at its own line, and no Then is judged on a world that was
+  step fails at its own line, and no Then is judged on a system that was
   never in the state the scenario meant.
 
 - **A parameter type with a transformer cannot fill a claim's expected
@@ -689,7 +689,7 @@ This part does not change release to release.
   is refused with `config-key-removed`:
 
   ```text
-  refused	config-key-removed	-	Invalid config at nukadoko.config.ts: baseURL was removed: the program under test is described in nukadoko.program.ts. Write url there for a program nukadoko does not start (export default defineProgram({ url: "http://localhost:3000" })), or serve for one it starts; the world's URL is the baseURL every page and request resolves against. environments was removed: write each environment in nukadoko.program.ts, with its policy, envFiles, and version; its baseURL is url there, and --env starts that environment's world.
+  refused	config-key-removed	-	Invalid config at nukadoko.config.ts: baseURL was removed: the program under test is described in nukadoko.program.ts. Write url there for a program nukadoko does not start (export default defineProgram({ url: "http://localhost:3000" })), or serve for one it starts; the system's URL is the baseURL every page and request resolves against. environments was removed: write each environment in nukadoko.program.ts, with its policy, envFiles, and version; its baseURL is url there, and --env starts that environment's system.
     fix: Remove baseURL and environments from nukadoko.config.ts: write baseURL as url in nukadoko.program.ts (or serve, for a program nukadoko starts), and write each environment under environments in nukadoko.program.ts.
   ```
 
@@ -742,7 +742,7 @@ This part does not change release to release.
   accepts a connection. It starts once per run instead of once per
   scenario, so a scenario that relied on an empty server gets its state
   from a Given, or the program's state goes in `{dir}` and `prepare`
-  resets it per world. A step that read `server.url` reads `baseURL`.
+  resets it per system. A step that read `server.url` reads `baseURL`.
 
   A `baseURL` and environments, with a server someone else starts:
 
@@ -776,8 +776,8 @@ This part does not change release to release.
 
   `nuka init --server` and `--server-url` refuse with `removed-flag`;
   run `nuka init` and write the program file by hand. A reader of
-  run.json finds the new `worlds` array, and each step record a new
-  `world_name`; both are additive. A CI step that started the app before
+  run.json finds the new `systems` array, and each step record a new
+  `system_name`; both are additive. A CI step that started the app before
   `nuka run` can go, once `serve` starts it.
 
   A command-line tool whose steps run build output git ignores (`dist/`)
@@ -789,17 +789,17 @@ This part does not change release to release.
   `tsconfig.json` `include` or a lint or module-boundary checker's
   exclude list, names `nukadoko.program.ts` beside it.
 
-- **Requests to the world carry a `traceparent`, and `observed` has
-  `program_log` when the run has a world URL.** A step's requests to the
-  world's origin now carry a W3C `traceparent` header; a request that
+- **Requests to the system carry a `traceparent`, and `observed` has
+  `program_log` when the run has a system URL.** A step's requests to the
+  system's origin now carry a W3C `traceparent` header; a request that
   sets its own keeps it. A reader that compares `observed` as a whole
   adds `program_log` (`{ "trace_id", "lines", "file", "stamped" }`, or
-  `null` for a world at a `url`), and one that compares http.jsonl lines
+  `null` for a system at a `url`), and one that compares http.jsonl lines
   as a whole adds `traceparent` to a line of a request nukadoko stamped.
   To get each step's lines of the program's log, make the program write
   the request's trace id into its log lines, and write them unbuffered:
   docs/spec.md "Trace context and the program's log" shows the Rails and
-  Node lines. Until then, the run summary says once per world that the
+  Node lines. Until then, the run summary says once per system that the
   log carries no trace ids, or that its lines arrived after the steps
   ended.
 
@@ -878,7 +878,7 @@ This part does not change release to release.
 
   The one commit that upgrades from 0.21.0 cannot pass `--base` with a
   ref from before the upgrade. Its Thens become claim steps, so the
-  mapping changed, and every unchanged criterion runs in the old world:
+  mapping changed, and every unchanged criterion runs in the old system:
   the new release on the ref's step files, whose Thens still run code.
   That tree does not pass `nuka check` (or its config does not load), so
   every such row is `moved`, its `do:` line gives the same result, and
@@ -904,9 +904,9 @@ This part does not change release to release.
   `lines` hold the base's sentences. `since.step_files` has no
   successor: the mapping is compared as one unit, and `table.mapping_changes`
   names the files that changed. Under `--base`, `scenarios` also holds
-  the executions of the base and the old world, each with `world` and
+  the executions of the base and the old system, each with `system` and
   `row`; a reader that counts head's executions skips the entries that
-  have `world`, as `counts` does.
+  have `system`, as `counts` does.
 
 - **The run summary has no "Criteria since" section.** Under `--base`,
   one line above the table counts what changed and says whether the
@@ -921,7 +921,7 @@ This part does not change release to release.
   code matches the `base-*` one.
 
 - **A step-file refactor runs every unchanged criterion in the old
-  world.** The old world is head's code under the base's feature files and
+  system.** The old system is head's code under the base's feature files and
   the base's steps, so a refactor that changes the mapping (a step file,
   a helper under the features directory, the config's `fixtures`, an
   environment's `conditions`) makes each unchanged row prove it still
@@ -940,15 +940,15 @@ This part does not change release to release.
   with a base that has the new steps.
 
 - **A `url` function receives `tree`, and may return nothing for the
-  base.** `tree` is `"base"` for the base world of `--base` and
+  base.** `tree` is `"base"` for the base system of `--base` and
   `"head"` otherwise. A function that has no URL for the base returns
-  `undefined`, `null`, or `""`, and the base world runs no cell; a
-  function that returns nothing for head fails the world with
-  `program-start-failed`, as it did. A base world whose environment
+  `undefined`, `null`, or `""`, and the base system runs no cell; a
+  function that returns nothing for head fails the system with
+  `program-start-failed`, as it did. A base system whose environment
   writes a fixed `url` runs no cell either, since that URL is head's.
   An existing `url` function has to branch on `tree` before `--base`
   can use it: one that returns head's URL for the base too leaves the
-  base world's cells not run, with the reason `` the url function returned
+  base system's cells not run, with the reason `` the url function returned
   head's URL for the base tree; branch on `tree` ``.
 
 - **A run that selects no scenario exits 1.** A CI job that runs
@@ -968,9 +968,9 @@ This part does not change release to release.
   its record. A script that read the value back from nukadoko's stderr
   reads it from the env file instead.
 
-- **A world's progress lines name paths from the project root.** A
-  `{dir}` or `{root}` in a command reads `.nukadoko/runs/<run_id>/worlds/<environment>`
-  or `.` on stderr; run.json's `worlds[].commands` keeps the words the
+- **A system's progress lines name paths from the project root.** A
+  `{dir}` or `{root}` in a command reads `.nukadoko/runs/<run_id>/systems/<environment>`
+  or `.` on stderr; run.json's `systems[].commands` keeps the words the
   program received.
 
 - **A step that calls `process.exit` fails.** `nuka run` and `nuka do`

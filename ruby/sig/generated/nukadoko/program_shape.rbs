@@ -4,7 +4,7 @@
 # the TypeScript engine's program schema reads it: every key is one this
 # engine reads, every value is one it can use, and `serve` gets its
 # defaults. A key the program does not know is refused, never skipped: a
-# misspelt `ready` left the world ready on any answer from "/", which no
+# misspelt `ready` left the system ready on any answer from "/", which no
 # record would show. A key the TypeScript engine reads and this one does
 # not yet is refused too, naming it, so a program never describes a step
 # that silently does not happen. Boundary: shape only; starting the
@@ -77,15 +77,15 @@ module Nukadoko
       def self.external: (Hash[Symbol, untyped], String, Array[String]) -> void
 
       # services replaces the top level's service fields, never sits beside
-      # them, so one world has one way to be written; with more than one
+      # them, so one system has one way to be written; with more than one
       # service, primary names the one the steps reach; an environment
       # changes only services the top level names; and no two services of
-      # one world take the same fixed port.
+      # one system take the same fixed port.
       # : (Hash[Symbol, untyped], Array[String]) -> void
       def self.services_shaped: (Hash[Symbol, untyped], Array[String]) -> void
 
-      # No two services of one world take the same fixed port. The top
-      # level's ports are checked once, for the default world; an
+      # No two services of one system take the same fixed port. The top
+      # level's ports are checked once, for the default system; an
       # environment's only where it writes a port of its own, so a clash
       # the top level makes is named once.
       # : (Hash[untyped, untyped], Hash[String, Hash[Symbol, untyped]], Array[String]) -> void
@@ -121,7 +121,7 @@ module Nukadoko
       # : (untyped, String, Array[String]) -> void
       def self.setup: (untyped, String, Array[String]) -> void
 
-      # Why `ready` cannot be the path polled on the world's own server: a
+      # Why `ready` cannot be the path polled on the system's own server: a
       # second "/" or a "\" after the first names another host, which could
       # answer for a program that never started.
       # : (String) -> String?

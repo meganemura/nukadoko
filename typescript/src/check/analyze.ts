@@ -53,7 +53,7 @@ import { resolveStepOccurrences } from "./step-bindings.js";
 import { findUnusedParameterTypes } from "./unused-parameter-type.js";
 import { findPartCycles, findPartMutatesContradictions } from "./parts-check.js";
 import { stateShapeIssues } from "./state-order.js";
-import { findEventsWorldGaps } from "./events-check.js";
+import { findEventsSystemGaps } from "./events-check.js";
 import { findPlaywrightMissing, playwrightImportMissing } from "./playwright-check.js";
 import { checkCodeFix } from "./codes.js";
 import { importSuppressionFix } from "./suppressed-fix.js";
@@ -165,7 +165,7 @@ function outlineDoesNotRunMessage(issue: OutlineDoesNotRun): string {
 
 /** The report a `nuka check` with no target gives: every feature under
  * featuresDir and additionalFeatureDirs. `envs` are `--env`'s names: they
- * choose the worlds whose placeholders are checked, and the environments
+ * choose the systems whose placeholders are checked, and the environments
  * the condition tags are read against; empty reads them against the
  * environments a run with no `--env` selects. */
 export async function analyzeProject(rootDir: string, envs: readonly string[] = []): Promise<CheckReport> {
@@ -276,7 +276,7 @@ async function analyze(
   rootDir: string,
   loadFeatures: (config: Config) => LoadFeaturesResult,
   selection: boolean,
-  /** The `--env` names, which choose the worlds whose placeholders are
+  /** The `--env` names, which choose the systems whose placeholders are
    * checked (src/check/config-check.ts). */
   envs: readonly string[],
 ): Promise<RunSelectionAnalysis> {
@@ -285,7 +285,7 @@ async function analyze(
   // that does not load is, before any step file is read.
   const program = await loadProgram(rootDir);
   // An `--env` name the program does not define is refused by name,
-  // as `nuka run` refuses it, instead of checking no world for it.
+  // as `nuka run` refuses it, instead of checking no system for it.
   for (const name of envs) resolveEnvironment(config, program?.program ?? null, name, true);
   // Tolerant mode: a broken step file
   // becomes a report entry (`importFailures`, handled below) instead of
@@ -683,7 +683,7 @@ async function reportFor(
   });
   errors.push(...findPlaywrightMissing(featureResult.boundSteps, vocabulary, fixtureGraph, isPlaywrightInstalled));
   errors.push(...findUnstatedPolls(featureResult.boundSteps, vocabulary, fixtureGraph));
-  const eventsGaps = findEventsWorldGaps(featureResult.boundSteps, vocabulary, program, envs, program?.fileName ?? CONFIG_FILE_NAME);
+  const eventsGaps = findEventsSystemGaps(featureResult.boundSteps, vocabulary, program, envs, program?.fileName ?? CONFIG_FILE_NAME);
   errors.push(...eventsGaps.errors);
   warnings.push(...eventsGaps.warnings);
   errors.push(...findTransformedExpected(featureResult.boundSteps, vocabulary, [...config.parameterTypes, ...compatParameterTypes]));
@@ -723,7 +723,7 @@ async function reportFor(
   // bound in a file it left out unbound, and `nuka run` refuses only over
   // errors, so it would pay for findings it never reads.
   const notes = selection ? [] : projectNotes(rootDir, config, vocabulary, bindingResult.patterns, features, fixtureGraph, walkedFiles);
-  // How far the selected worlds let the code that runs with the scenarios
+  // How far the selected systems let the code that runs with the scenarios
   // reach into the program: the error is judged for a target too, since
   // reading a value no setup makes throws whichever lines a run selects.
   const stepsReach = findStepsReachIssues({

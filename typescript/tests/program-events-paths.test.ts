@@ -8,7 +8,7 @@ import { writeProgram } from "./helpers/fixtures.js";
 
 // Responsibility: each step's coarse execution path in run.json, end to
 // end, against tests/fixtures/events-project served in two environments
-// that declare the two sides of the flag `quick_reorder`. The world's
+// that declare the two sides of the flag `quick_reorder`. The system's
 // stop folds the path over every line of the step's trace, so the
 // receipt's job, which performs after its step's record was written,
 // counts in its step's path, and that path is whole. The two
@@ -74,7 +74,7 @@ describe("each step's path in run.json, and the paths of two environments compar
   let rootDir: string;
   let exitCode: number;
 
-  // One run serves every test here: it starts two worlds.
+  // One run serves every test here: it starts two systems.
   beforeAll(async () => {
     rootDir = await copyFixtureToTempDir("events-project");
     writeProgram(rootDir, PROGRAM);
@@ -121,7 +121,7 @@ describe("each step's path in run.json, and the paths of two environments compar
 
     // The receipt's job performs 600 ms after its request: after the
     // step's record, whose own reading is still open. Its path, read when
-    // the world stopped, holds the job's lines and is whole.
+    // the system stopped, holds the job's lines and is whole.
     const receipt = step("reorder-on", 23);
     expect(receipt.events_late).toMatchObject({ lines: 3 });
     expect(receipt.path).toEqual({
@@ -143,8 +143,8 @@ describe("each step's path in run.json, and the paths of two environments compar
     const [pair] = run.paths;
     expect(pair).toMatchObject({
       between: { kind: "condition", name: "quick_reorder", a: false, b: true },
-      a: { world: "head", environment: "reorder-off" },
-      b: { world: "head", environment: "reorder-on" },
+      a: { system: "head", environment: "reorder-off" },
+      b: { system: "head", environment: "reorder-on" },
       unread: null,
       counts: { changed: 1, open: 0, same_so_far: 1, marked_only: 0, same: 4, not_compared: 0 },
       not_compared: [],

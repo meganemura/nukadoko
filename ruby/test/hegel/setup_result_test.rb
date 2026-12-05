@@ -3,7 +3,7 @@
 require "hegel"
 require "nukadoko"
 
-# Properties of what a world's setup may give back. The value has to cross
+# Properties of what a system's setup may give back. The value has to cross
 # to run.json and to a worker as JSON, so the check accepts exactly what
 # JSON carries, and names the path of the first part it does not: a round
 # trip would say only that the two values differ. The TypeScript engine

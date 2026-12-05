@@ -5,9 +5,9 @@ import type { ServiceCode } from "../config/program-schema.js";
 // program writes, the tree's root, and the repository's (docs/spec.md
 // "Services"). A directory inside the repository is part of the tree:
 // `nuka run --base` builds it again from the base's tree. A directory
-// outside it is a checkout, the same directory whichever tree a world
+// outside it is a checkout, the same directory whichever tree a system
 // runs. Pure: paths in, a code out. Boundary: finding the repository's
-// root is the caller's (src/program/world.ts).
+// root is the caller's (src/program/system.ts).
 //
 // Where the code is decides, rather than how the config is written: a
 // service the program writes at its top level and one under `services`
@@ -17,7 +17,7 @@ import type { ServiceCode } from "../config/program-schema.js";
 // tree sit in the run's own directory, so `../shop` read from there would
 // name a directory beside the tree, which holds nothing; read from head's
 // project it names the checkout head runs, and a directory of the tree
-// keeps its place in whichever tree a world builds (`serviceDirectory`).
+// keeps its place in whichever tree a system builds (`serviceDirectory`).
 
 /** Where `root` puts a service's code. `root` is as the program writes
  * it, relative to `treeRoot` (head's project root) or absolute; `null`

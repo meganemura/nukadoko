@@ -10,7 +10,7 @@ what the README or CI script already runs. How the config writes it is
 `environments`, and `defaultEnvironments`, and the rest of this page is the
 TypeScript engine's.
 
-`nuka run` starts one world per environment: it runs `build` and
+`nuka run` starts one system per environment: it runs `build` and
 `prepare`, starts `serve` on a free port, waits until `ready` answers
 2xx, runs the scenarios against that URL (the base URL of `page`,
 `request`, and the `baseURL` fixture), and stops the program after the
@@ -27,31 +27,31 @@ not followed, so name a path that answers 200 with no login (`/up`, `/health`).
 | Placeholder | Its value |
 | --- | --- |
 | `{port}`, `{url}` | the service's port (the one `serve` got, or the `url`'s, 443 or 80 when it names none) and URL |
-| `{service.<name>.url}`, `{service.<name>.port}` | another service's URL and port in the same world |
-| `{dir}` | the service's own directory under the run, `worlds/<environment>/<service>/`: its database, its pid file |
+| `{service.<name>.url}`, `{service.<name>.port}` | another service's URL and port in the same system |
+| `{dir}` | the service's own directory under the run, `systems/<environment>/<service>/`: its database, its pid file |
 | `{root}` | the directory the service's commands run in, the one placeholder `build` may name |
-| `{world}` | the environment's name |
-| `{token}` | random per world, redacted as `{{secret.WORLD_TOKEN}}` in every record |
-| `{events}` | a private empty file a world nukadoko serves gets for its program's execution events |
+| `{system}` | the environment's name |
+| `{token}` | random per system, redacted as `{{secret.SYSTEM_TOKEN}}` in every record |
+| `{events}` | a private empty file a system nukadoko serves gets for its program's execution events |
 | `{condition.<name>}` | the value the environment declares for that condition: `true`, `false`, or the string |
-A placeholder a world has no value for (`{port}` or `{url}` with neither `serve`
+A placeholder a system has no value for (`{port}` or `{url}` with neither `serve`
 nor `url`, `{events}` without `serve`, `{condition.<name>}` where the
 environment does not declare it, anything but `{root}` in `build`) is
-`program-placeholder-unfilled`: `nuka check` reports it for the worlds a `nuka
+`program-placeholder-unfilled`: `nuka check` reports it for the systems a `nuka
 run` with the same `--env` flags would start, and `nuka run` and `nuka do`
 refuse it before any command runs.
 
-One world serves every scenario of an environment, so what one scenario
+One system serves every scenario of an environment, so what one scenario
 writes is there for the next: a scenario creates what it reads and claims
 only on that (`scenario-rules.md`, S8, and `typescript/examples/http-api.md`).
 
 A step reads the same `env`: in `process.env` during the run and in the
-`env` fixture, after the config's env files. `setup(world)` runs once per world before the
+`env` fixture, after the config's env files. `setup(system)` runs once per system before the
 first scenario, to make its test tenant and seed data, and every step reads what it returns, a
 JSON value, as the `setupResult` fixture; reading it where no `setup` makes one is
 `setup-result-missing`. `stepsReach: "url"` makes a service URL the only way in, so `runCommand`
 is refused there (`command-refused`, a `broke` cell, and the `check` note `steps-reach-command`),
-and a world a team starts itself declares `stepsReach: "any"`, the default. What `setup` prints
+and a system a team starts itself declares `stepsReach: "any"`, the default. What `setup` prints
 reaches stderr and `program.log` redacted. A `setup` or `url` function past its
 limit is abandoned and its `signal` aborted: it stops only if it honours it.
 
@@ -59,13 +59,13 @@ Every phase has a limit: 600 s for each `build` or `prepare` command, 60 s for
 `serve` to answer `ready`, `setup`, and a `url` function. Write `{ command,
 timeout_ms }` for a command, `serve.timeout_ms`, `setup: { run, timeout_ms }`,
 or `url: { resolve, timeout_ms }` for another, in whole milliseconds up to
-2147483647, the longest delay a Node.js timer keeps. Each phase prints `world
+2147483647, the longest delay a Node.js timer keeps. Each phase prints `system
 <name>: <phase> started` on stderr, so a long wait names what it waits on. A
 `build` or `prepare` command's process group is killed when the command exits:
 a service that has to outlive `prepare`, such as a database, starts with
 `setsid`, as a daemon does. `serve.command` stays in the foreground: one that
 daemonizes, as `rails server -d` does, exits before `ready` answers and fails
-the world, and the daemon keeps running, out of nukadoko's reach.
+the system, and the daemon keeps running, out of nukadoko's reach.
 
 ## Several services
 
@@ -82,17 +82,17 @@ its commit. docs/spec.md "Services" has every rule.
 
 ## When it does not start
 
-A world that does not start fails the run with `program-start-failed`,
+A system that does not start fails the run with `program-start-failed`,
 which names the command, how it ended (a phase past its limit included),
 and the end of the failing service's `program.log`: read that file first,
-at `.nukadoko/runs/<run_id>/worlds/<environment>/<service>/program.log`
+at `.nukadoko/runs/<run_id>/systems/<environment>/<service>/program.log`
 (`main` for one service). No scenario runs in that environment. A fixed
 `port` something else already answers on is refused the same way, since
 every request would reach a server nukadoko did not start.
 `program-exited` (a warning) says the program died during the run, which the failed steps alone would not.
 
-`run.json`'s `worlds` names what each service ran (`services`), its URL, timings, log, and
-the world's own `setup_result`; each step record names its world in `world_name`.
+`run.json`'s `systems` names what each service ran (`services`), its URL, timings, log, and
+the system's own `setup_result`; each step record names its system in `system_name`.
 
 ## Each step's lines of the program's log
 
@@ -107,10 +107,10 @@ that arrived after the step ended is still that step's, in
 `program-log-late.<service>.txt`; the summary names it on `after-record`.
 
 `lines: 0` with `stamped` above 0 says only that no line carried the step's
-trace id by the time its record was written. Read the world's `unrecorded-log`
-entry in the summary, decided from the whole log once the world stopped:
+trace id by the time its record was written. Read the system's `unrecorded-log`
+entry in the summary, decided from the whole log once the system stopped:
 "carries no trace ids" means the program does not tag its lines; a late line is
-on its step's `after-record` entry. When the world's entry says none came in
+on its step's `after-record` entry. When the system's entry says none came in
 time, output buffered on a pipe is a possible cause: `STDOUT.sync = true` fixes
 it in Ruby and `PYTHONUNBUFFERED=1` in Python. For Rails, send the test log to
 stdout and tag it, in `config/environments/test.rb`:
@@ -149,7 +149,7 @@ read and wrote, which jobs it enqueued and ran.
 
 `whole: true` says every request the step stamped has its `request` line, every
 job it enqueued performed, each `runCommand` process it ran ended with its
-process group, and each MCP call went to the world over HTTP. `whole: false`
+process group, and each MCP call went to the system over HTTP. `whole: false`
 never says nothing more happened: `open` names why, one word each: `no-requests`
 (no stamped request, `runCommand` process, or MCP call, such as a Then that only
 reads the page), `processes-unbounded` (a process it ran still runs, left its
@@ -158,7 +158,7 @@ or to another origin), `no-lines` (no writer, or a wrong variable),
 `request-unreported`, `jobs-pending` (with `job_ids`), `unreadable` (a line
 spliced or cut), `truncated`, `file-replaced`. A line that arrived later is in
 `events-late.jsonl`, and the run summary names it. The whole file, redacted, is
-in `worlds/<environment>/<service>/events.jsonl`; a world at a `url` has none, and
+in `systems/<environment>/<service>/events.jsonl`; a system at a `url` has none, and
 `observed.events` is `null` there. run.json's step gets `path`, what its trace
 did, late lines included (writes, jobs, requests, flags; no reads); its flags
 and requests make run.json's `flags` and `routes`, and `lists` (docs/spec.md
@@ -174,7 +174,7 @@ naming the gap, while the count is a range: an absence holds on a whole reading
 only. Its line and `events_read` name what it `counted`, and what a `db` count
 with no `table` left out on tables `lists.tables` marks (`left_out`,
 `references/diagnosing.md`); a line after the claim makes the cell `broke`.
-`events-inlet-missing` and `events-unread` name a world that reads none (a
+`events-inlet-missing` and `events-unread` name a system that reads none (a
 `--base` ref without `{events}` still runs).
 
 ## Environments and programs nukadoko does not start
@@ -194,7 +194,7 @@ that runs elsewhere, such as a staging server, and starts nothing: it takes
 none of the top level's `build`, `prepare`, or `root`, so it writes its own
 only to run one there, and it wants `policy: "read-only"` when the data there
 belongs to someone else. Under `nuka run --base`, a `url` function receives `tree` and branches on it: one
-that answers the base world with head's URL leaves that world not run.
+that answers the base system with head's URL leaves that system not run.
 
-A tree with no program starts no world, which suits a command-line tool whose
+A tree with no program starts no system, which suits a command-line tool whose
 steps run commands with `runCommand`. "Program" in docs/spec.md has every field.

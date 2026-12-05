@@ -130,7 +130,7 @@ module Nukadoko
       # starts; a selection --env names is a choice of where to run.
       selected = (Engine::Program.new(Nukadoko.program_options).environments if Array(@options["--env"]).empty?) rescue nil
       check = Engine::Check.new(steps, scenarios, features: Dir.exist?(File.join(@project, "features")), full: @command == "check" && targets.empty?,
-                                conditions: declared, environments: selected, problems: problems, config: env_findings, worlds: started_worlds)
+                                conditions: declared, environments: selected, problems: problems, config: env_findings, systems: started_systems)
       findings = check.findings.map { relative(_1).to_h }
       # steps and describe print what they could read and name the step
       # files they could not, never the rest of what check reports.
@@ -261,8 +261,8 @@ module Nukadoko
       raise Engine::Refusal.new("step-needs-one-scenario", "nuka run --step walks one execution of one scenario, and #{reason}", run: again)
     end
 
-    # A run checks the scenarios it selected, then runs them in each world
-    # it selected; a target or a world it cannot reach is refused first.
+    # A run checks the scenarios it selected, then runs them in each system
+    # it selected; a target or a system it cannot reach is refused first.
     #: (Array[singleton(Step)]) -> Integer
     def run(steps)
       repeat = count_flag("--repeat")
@@ -280,7 +280,7 @@ module Nukadoko
       progress = @json ? File.open(File::NULL, "w") : $stderr
       ref = @options["--base"].last
       if @walk && (repeat > 1 || ref)
-        why = repeat > 1 ? "--repeat #{repeat} runs it #{repeat} times" : "--base runs it in more than one world"
+        why = repeat > 1 ? "--repeat #{repeat} runs it #{repeat} times" : "--base runs it in more than one system"
         raise Engine::Refusal.new("step-needs-one-scenario", "nuka run --step walks one execution of one scenario, and #{why}",
                                   run: Engine::Walk.restart_command(@walk_target))
       end
@@ -297,7 +297,7 @@ module Nukadoko
       default = @options["--env"].empty?
       declared = program.declared.values.flat_map { (_1[:conditions] || {}).keys.map(&:to_s) }
       check = Engine::Check.new(steps, default ? selection.scenarios : kept, conditions: declared,
-                                environments: (environments if default), problems: selection.problems, config: env_findings, worlds: started_worlds)
+                                environments: (environments if default), problems: selection.problems, config: env_findings, systems: started_systems)
       # The TypeScript engine refuses a declaration as its step file loads, so
       # such a step file stops its run even under --no-check, naming the
       # first one.
@@ -324,7 +324,7 @@ module Nukadoko
         return finish("run", false, findings: errors + [stop], verdict: "refused", exit_code: 2)
       end
       # A missing checkout stops the run under --no-check too, before any
-      # world builds, as the TypeScript engine stops it.
+      # system builds, as the TypeScript engine stops it.
       rootless = Engine::Program.service_root_refusal(environments.map { [_1.name, program.recipe(_1)] }, @project, Engine::CONFIG)
       return refuse(rootless) if rootless
       if kept.empty? && left_out.any?
@@ -353,7 +353,7 @@ module Nukadoko
       passed = result.delete(:passed)
       teardown = result.delete(:teardown_warnings)
       findings += (@json ? teardown : []) + result.delete(:failures)
-      started = result.slice(:run_id, :run_dir, :started_at, :finished_at, :commit, :environments, :worlds)
+      started = result.slice(:run_id, :run_dir, :started_at, :finished_at, :commit, :environments, :systems)
       rest = result.except(*started.keys)
       envelope = { **head("run", passed ? "passed" : "failed", findings), **started, selection: selection.selection, tag_selection: selection.tag_selection,
                    **rest.slice(:order), check: @no_check ? "skipped" : "ran", **rest.except(:order) } #: Hash[Symbol, untyped]
@@ -404,7 +404,7 @@ module Nukadoko
     end
 
     # One pass of a `--base` tree, in the tree's own directory: the plan
-    # names the world, the environment, and the rows at their place in this
+    # names the system, the environment, and the rows at their place in this
     # tree, and the result goes to the file it names.
     #: (Array[singleton(Step)]) -> Integer
     def tree(steps)
@@ -419,22 +419,22 @@ module Nukadoko
         found = Dir.chdir(@project) { Engine.load_features(targets.map { _1[:feature] }.uniq) }
         scenarios = targets.filter_map { |target| found.find { _1.uri == target[:feature] && _1.line == target[:line] } }
         if scenarios.empty?
-          { results: [], worlds: [] }
+          { results: [], systems: [] }
         else
           usable = Engine::Check.new(steps, scenarios).usable
           run = Engine::Run.new(@project, usable, scenarios, Nukadoko.program_options, environments: [environment],
-                                world: plan[:world], dir: plan[:dir], out: @out, head: plan[:head])
-          { results: run.tree_pass, worlds: run.world_entries, builds: run.builds }
+                                system: plan[:system], dir: plan[:dir], out: @out, head: plan[:head])
+          { results: run.tree_pass, systems: run.system_entries, builds: run.builds }
         end
       rescue Engine::Refusal => e
-        { not_run: "the #{plan[:world]} tree's program does not give this environment: #{e.message}" }
+        { not_run: "the #{plan[:system]} tree's program does not give this environment: #{e.message}" }
       end
       File.write(plan[:result], JSON.generate(result))
       0
     end
 
     # `nuka do <step>`: one step alone, its args from --args and from the
-    # records --use names, in a world started for it. The step record goes
+    # records --use names, in a system started for it. The step record goes
     # to stdout and to .nukadoko/do/<id>/record.json, where a later
     # `nuka do --use` reads it. A refusal goes to stderr, since stdout is
     # the record's.
@@ -520,7 +520,7 @@ module Nukadoko
       record = run.do_step(step, args, origins, texts, environment, files, events, drops)
       if (late = record[:events_late])
         where = late[:file] ? "see #{File.join(".nukadoko", "do", id, late[:file])}" : "they could not be written beside the record"
-        message = "world #{environment.name}: #{late[:lines]} line(s) of the program's execution events carry the step's trace id and arrived after the step ended; #{where}"
+        message = "system #{environment.name}: #{late[:lines]} line(s) of the program's execution events carry the step's trace id and arrived after the step ended; #{where}"
         $stderr.puts ["note", "events-late", "-", message].join("\t"), "  fix: #{Engine::Codes.fix("events-late")}"
       end
       written = run.redact(do_record(record, id, step, given, origins, used, environment))
@@ -632,7 +632,7 @@ module Nukadoko
 
     # Where a finished step record's execution events are: its directory
     # with its slice and late lines, whether the late lines are all there,
-    # and the world's copy, whose kinds count as reported. A late file
+    # and the system's copy, whose kinds count as reported. A late file
     # whose count no record names may be cut short, so it counts as
     # truncated: an absence then stays unjudged.
     #: (String, Hash[String, untyped]) -> Hash[Symbol, untyped]
@@ -650,9 +650,9 @@ module Nukadoko
       of = { step_record_id: id, step: symbolized[:step], line: step && step[:line] }
       observed = symbolized[:observed] || {}
       slice = observed[:events]
-      return { source: "unread", of: of, gap: "world-unread" } if observed.key?(:events) && slice.nil?
+      return { source: "unread", of: of, gap: "system-unread" } if observed.key?(:events) && slice.nil?
       log_read = (observed.dig(:program_log, :services) || {}).values.any?
-      return { source: "unread", of: of, gap: log_read ? "inlet-unnamed" : "world-unread" } unless slice
+      return { source: "unread", of: of, gap: log_read ? "inlet-unnamed" : "system-unread" } unless slice
 
       may_miss = lambda do |late|
         next File.exist?(File.join(dir, Engine::Events::LATE_FILE)) if late.nil?
@@ -660,13 +660,13 @@ module Nukadoko
         late[:truncated] == true || (late[:lines].to_i.positive? && late[:file].nil?)
       end
       if run_id.nil?
-        world = File.join(dir, "world", Engine::Events::WORLD_FILE)
-        return { source: "recorded", of: of, dir: dir, slice: slice, late_truncated: may_miss.(symbolized[:events_late]), **(File.exist?(world) ? { world: world } : {}) }
+        system = File.join(dir, "system", Engine::Events::SYSTEM_FILE)
+        return { source: "recorded", of: of, dir: dir, slice: slice, late_truncated: may_miss.(symbolized[:events_late]), **(File.exist?(system) ? { system: system } : {}) }
       end
 
-      copy = scenario && run[:worlds]&.find { _1[:name] == scenario[:environment] && _1[:tree] == (scenario[:world] || "head") }&.dig(:events, :file)
-      world = copy && File.join(@project, ".nukadoko", "runs", run_id, copy)
-      { source: "recorded", of: of, dir: dir, slice: slice, late_truncated: may_miss.(step&.[](:events_late)), **(world ? { world: world } : {}) }
+      copy = scenario && run[:systems]&.find { _1[:name] == scenario[:environment] && _1[:tree] == (scenario[:system] || "head") }&.dig(:events, :file)
+      system = copy && File.join(@project, ".nukadoko", "runs", run_id, copy)
+      { source: "recorded", of: of, dir: dir, slice: slice, late_truncated: may_miss.(step&.[](:events_late)), **(system ? { system: system } : {}) }
     end
 
     # The record `nuka do` prints, in the TypeScript engine's shape.
@@ -686,7 +686,7 @@ module Nukadoko
       processes = record[:processes]
       { schema_version: Engine::RunRecord::SCHEMA_VERSION, nukadoko: VERSION, step_record_id: id, step: step.step_name, kind: "do",
         args: record[:args] || given, args_origin: args_origin, **outcome, status: record[:status], environment: environment.name,
-        world_name: Engine::Program.new(Nukadoko.program_options).file? ? environment.name : nil, **(record[:target_version] ? { target_version: record[:target_version] } : {}),
+        system_name: Engine::Program.new(Nukadoko.program_options).file? ? environment.name : nil, **(record[:target_version] ? { target_version: record[:target_version] } : {}),
         scenario_record_id: nil, run_id: nil, started_at: record[:started_at], finished_at: record[:finished_at],
         evidence: { dir: File.join(".nukadoko", "do", id), screenshots: [] },
         observed: { processes: processes&.any? ? processes : nil,
@@ -1050,14 +1050,14 @@ module Nukadoko
       raise Engine::Refusal.new("env-file-unreadable", e.message)
     end
 
-    # A placeholder a world this invocation starts has no value for fails
-    # that world before its program starts, and the program alone says so.
-    # The worlds a run with this invocation's --env starts, each with how
+    # A placeholder a system this invocation starts has no value for fails
+    # that system before its program starts, and the program alone says so.
+    # The systems a run with this invocation's --env starts, each with how
     # it is reached, whether its program names {events}, whether it
     # declares setup, and what it declares with stepsReach; nil with no
     # program, and none when --env names no environment.
     #: () -> Array[Hash[Symbol, untyped]]?
-    def started_worlds
+    def started_systems
       program = Engine::Program.new(Nukadoko.program_options)
       return nil unless program.file?
 
@@ -1071,7 +1071,7 @@ module Nukadoko
       []
     end
 
-    # A world no command of this invocation starts is not checked.
+    # A system no command of this invocation starts is not checked.
     #: () -> Array[Engine::Finding]
     def placeholder_findings
       program = Engine::Program.new(Nukadoko.program_options)
@@ -1084,10 +1084,10 @@ module Nukadoko
         Engine::Program.placeholder_gap_list(program.recipe(environment)).map do |gap|
           text = "#{gap[:where]} names {#{gap[:name]}}, which has no value here: #{gap[:why]}"
           fix = Engine::Program.placeholder_gap_fix(gap, environment.name, Engine::CONFIG, Nukadoko.program_options[:environments] || {})
-          Engine::Finding.new("error", "program-placeholder-unfilled", Engine::CONFIG, nil, nil, "world #{environment.name}: #{text}", fix, nil)
+          Engine::Finding.new("error", "program-placeholder-unfilled", Engine::CONFIG, nil, nil, "system #{environment.name}: #{text}", fix, nil)
         end
       end
-      # A checkout this invocation's worlds run in and the machine does not
+      # A checkout this invocation's systems run in and the machine does not
       # have: an environment that reaches the service at a url names no
       # root of the top level's, so a run against deployed services never
       # needs the clone.
@@ -1164,7 +1164,7 @@ module Nukadoko
       table = envelope[:table] #: Hash[Symbol, untyped]
       rows = table[:rows] #: Array[Hash[Symbol, untyped]]
       based = !table[:base].nil?
-      if based || counts[:controls].positive? || envelope[:scenarios].any? { !_1[:world] && Engine::Underneath.demoting(_1) }
+      if based || counts[:controls].positive? || envelope[:scenarios].any? { !_1[:system] && Engine::Underneath.demoting(_1) }
         count = ->(word) { rows.count { _1[:verdict] == word } }
         extra = based ? ", #{count.("unproven")} unproven, #{count.("moved")} moved, #{count.("removed")} removed" : ""
         io.puts "criteria: #{count.("held")} held, #{count.("proven")} proven, #{count.("failed")} failed#{extra}"
@@ -1190,7 +1190,7 @@ module Nukadoko
     #: (Array[Hash[Symbol, untyped]], IO) -> void
     def repeat_tallies(scenarios, io)
       named = @options["--env"].size > 1
-      scenarios.reject { _1[:world] }.group_by { _1.values_at(:feature, :line, :environment) }.each_value do |runs|
+      scenarios.reject { _1[:system] }.group_by { _1.values_at(:feature, :line, :environment) }.each_value do |runs|
         passed = runs.count { _1[:status] == "passed" }
         next if passed == runs.size
 

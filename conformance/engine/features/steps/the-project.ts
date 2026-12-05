@@ -2,7 +2,7 @@ import { defineStep, z } from "nukadoko";
 import { buildProject } from "./lib/engine.ts";
 
 export default defineStep({
-  description: "Copy a project from conformance/engine/projects into a fresh scratch directory, with the steps written for this world's engine",
+  description: "Copy a project from conformance/engine/projects into a fresh scratch directory, with the steps written for this system's engine",
   pattern: "the project {name:string}",
   args: z.object({
     name: z.string().describe("The project's directory name under conformance/engine/projects"),

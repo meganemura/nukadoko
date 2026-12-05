@@ -33,7 +33,7 @@ import {
 import type { HookParameter, HookRegistration } from "../compat/hooks.js";
 import { hookApplies } from "../compat/tag-expression.js";
 import type { InstantiatedWorld } from "../compat/world.js";
-import { primaryOf, type WorldView } from "../program/world-view.js";
+import { primaryOf, type SystemView } from "../program/system-view.js";
 import type { NukadokoConfig } from "../config/schema.js";
 import type { StepContext } from "../step/context.js";
 import { createStepContext, type DisposeResult } from "../context/create-context.js";
@@ -274,11 +274,11 @@ export interface RunScenarioOptions {
    * pass in a tree of `nuka run --base` runs from the tree and records
    * into head's run (src/run/tree-pass.ts). */
   readonly records?: { readonly root: string; readonly stateDir: string };
-  /** The world this scenario runs against: its URL is the base URL every
+  /** The system this scenario runs against: its URL is the base URL every
    * page and request resolves against, and its name goes on each step
    * record. `null` when the tree has no program. Not the compat
    * World, which this file calls `world`. */
-  readonly programWorld: WorldView | null;
+  readonly programSystem: SystemView | null;
   readonly pickle: Pickle;
   readonly relativeFeaturePath: string;
   /** This pickle's own feature file, already parsed (src/feature/load-
@@ -739,7 +739,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
   const {
     rootDir,
     config,
-    programWorld,
+    programSystem,
     pickle,
     relativeFeaturePath,
     gherkinDocument,
@@ -958,18 +958,18 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
     }
   }
 
-  const primary = programWorld === null ? null : primaryOf(programWorld);
+  const primary = programSystem === null ? null : primaryOf(programSystem);
   const contextHandle = createStepContext({
     config,
     baseURL: primary?.url,
     programLog: primary?.log,
-    services: programWorld?.services,
-    setupResult: programWorld?.setupResult,
-    hasWorld: programWorld !== null,
+    services: programSystem?.services,
+    setupResult: programSystem?.setupResult,
+    hasSystem: programSystem !== null,
     events: primary?.events,
-    tracePrefix: programWorld?.tracePrefix,
+    tracePrefix: programSystem?.tracePrefix,
     tables: primary?.tables,
-    worldDir: primary?.dir,
+    systemDir: primary?.dir,
     evidenceDir: scenarioDir,
     rootDir,
     ...(onRequestScreenFailed === undefined ? {} : { onRequestScreenFailed }),
@@ -1331,7 +1331,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
             ...(chainKey?.returnsDropped === undefined ? {} : { returns_dropped: [...chainKey.returnsDropped] }),
             status: "passed",
             environment,
-            world_name: programWorld?.name ?? null,
+            system_name: programSystem?.name ?? null,
             target_version: targetVersion,
             scenario_record_id: scenarioId,
             run_id: runId,
@@ -1387,7 +1387,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
             error: stepError(errorMessage, errorKind ?? "step_error", thrown),
             status: "failed",
             environment,
-            world_name: programWorld?.name ?? null,
+            system_name: programSystem?.name ?? null,
             target_version: targetVersion,
             scenario_record_id: scenarioId,
             run_id: runId,
@@ -1602,7 +1602,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
       try {
         // The hook's body runs in its own boundary's recording scope, as a
         // step's does, here and in the AfterStep and After loops: a request
-        // it sends to the world through `fetch`, `node:http`, or
+        // it sends to the system through `fetch`, `node:http`, or
         // `node:https` carries the hook's own trace id, so the program's
         // lines for it belong to no step. BeforeAll and AfterAll run in no
         // boundary, so their requests go without one.
@@ -2426,7 +2426,7 @@ export async function runScenario(options: RunScenarioOptions): Promise<Scenario
           error: { message, kind: "step_error" },
           status: "failed",
           environment,
-          world_name: programWorld?.name ?? null,
+          system_name: programSystem?.name ?? null,
           target_version: targetVersion,
           scenario_record_id: scenarioId,
           run_id: runId,

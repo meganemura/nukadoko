@@ -1,4 +1,4 @@
 Feature: the admin
 
-  Scenario: the world is up
-    Given the world is up
+  Scenario: the system is up
+    Given the system is up

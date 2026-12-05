@@ -426,7 +426,7 @@ describe("nuka run --step and nuka step", () => {
         walk: "paused",
         scenario: { feature: "features/order.feature", line: 3, name: "an order is placed", environment: "default" },
         pause: { pause: 1, of: 3, line: 4, text: "a cart with 2 items", step: "a-cart", status: "passed", remaining: 2, views: [] },
-        world: null,
+        system: null,
         do: { next: "nuka step next 1 --walk 1", stop: "nuka step stop 1 --walk 1" },
       });
       expect(paused.document["run_dir"]).toMatch(/^\.nukadoko\/runs\//);
@@ -669,7 +669,7 @@ describe("nuka run --step and nuka step", () => {
       async () => {
         const run = nukaRun(rootDir, ["features/poll.feature:3", "--step"]);
         const first = await nukaStep(rootDir, "wait", ...FIRST_WAIT);
-        expect(first.stdout).toContain("  world: http://127.0.0.1:");
+        expect(first.stdout).toContain("  system: http://127.0.0.1:");
         const state = walkState(rootDir);
         const runDir = state["run_dir"] as string;
         const stepHttp = path.join(rootDir, runDir, state["pause"]["record"] as string, "http.jsonl");

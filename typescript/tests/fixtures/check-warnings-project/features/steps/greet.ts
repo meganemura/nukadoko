@@ -7,7 +7,7 @@ export default defineStep({
   description: "Greet someone",
   args: z.object({ name: z.string() }),
   async observe() {
-    return { greeted: "world" };
+    return { greeted: "system" };
   },
   claims: [{ actual: "greeted", compare: "equal", expected: "name" }],
 });

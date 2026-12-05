@@ -2,28 +2,28 @@ import type { Conditions } from "../condition/condition.js";
 import { commandWords, type ProgramReach, type ProgramRecipe, type ServiceRecipe } from "../config/program-schema.js";
 
 // Responsibility: fill the placeholders a program writes in its
-// commands and its env (docs/spec.md "Program"), and name each one a world
+// commands and its env (docs/spec.md "Program"), and name each one a system
 // has no value for before anything runs. Pure: values in, text out.
-// Boundary: which values a running world has is src/program/world.ts's;
-// which worlds a command checks is the command's.
+// Boundary: which values a running system has is src/program/system.ts's;
+// which systems a command checks is the command's.
 //
 // Only the seven names below and `{condition.<name>}` are placeholders.
 // Any other text in braces is left as written, so a command that passes
-// JSON or a shell brace needs no escape. A placeholder this world has no
-// value for (`{port}` or `{url}` in a world with neither `serve` nor
-// `url`, `{events}` in a world nukadoko does not serve, anything but
+// JSON or a shell brace needs no escape. A placeholder this system has no
+// value for (`{port}` or `{url}` in a system with neither `serve` nor
+// `url`, `{events}` in a system nukadoko does not serve, anything but
 // `{root}` in a build command) is refused by name instead of becoming an
 // empty string, which would start a server on no port, point a database
 // at no directory, or leave a program writing its events where nobody
 // reads them.
 //
 // `{events}` is the file the program appends its execution events to
-// (docs/execution-events.md). nukadoko makes it only for a world it
+// (docs/execution-events.md). nukadoko makes it only for a system it
 // serves, and only when the program names `{events}`
 // (`namesPlaceholder`): it sets no variable a program did not ask for,
 // and a program that writes no events gets no file.
 //
-// Every world with a URL has a port: the one nukadoko gave `serve`, or the
+// Every system with a URL has a port: the one nukadoko gave `serve`, or the
 // port of the `url` (written, or the scheme's), so an environment that
 // swaps `serve` for `url` keeps the top level's `PORT: "{port}"`.
 //
@@ -37,19 +37,19 @@ import { commandWords, type ProgramReach, type ProgramRecipe, type ServiceRecipe
 //
 // `{service.<name>.url}` and `{service.<name>.port}` are another
 // service's address, which every service knows before any of them runs a
-// command (src/program/world.ts): a service names the others in its env,
+// command (src/program/system.ts): a service names the others in its env,
 // so two that call each other need no order. A service the program does
 // not write, or one with neither `serve` nor `url`, has no address.
 //
-// Which placeholders a world has follows from its recipe alone, so the
-// refusal does not wait for a world to start: `placeholderGaps` names
+// Which placeholders a system has follows from its recipe alone, so the
+// refusal does not wait for a system to start: `placeholderGaps` names
 // each one from the recipe, and `nuka check`, `nuka run`, and `nuka do`
-// refuse, for the worlds they resolve, before a build or a prepare
+// refuse, for the systems they resolve, before a build or a prepare
 // command has run.
 
-export const PLACEHOLDER_NAMES = ["port", "url", "dir", "root", "world", "token", "events"] as const;
+export const PLACEHOLDER_NAMES = ["port", "url", "dir", "root", "system", "token", "events"] as const;
 
-/** The prefix of the placeholder that names one condition of the world's
+/** The prefix of the placeholder that names one condition of the system's
  * environment: `{condition.banner}`. */
 export const CONDITION_PLACEHOLDER_PREFIX = "condition.";
 
@@ -68,7 +68,7 @@ export interface ServiceAddressValues {
   readonly port?: string;
 }
 
-/** The values one world fills: one per fixed name it has, the
+/** The values one system fills: one per fixed name it has, the
  * conditions its environment declares, which fill `{condition.<name>}`,
  * and every service's address, which fills `{service.<name>.url}`. */
 export type PlaceholderValues = Readonly<Partial<Record<(typeof PLACEHOLDER_NAMES)[number], string>>> & {
@@ -118,21 +118,21 @@ export function fillPlaceholders(text: string, values: PlaceholderValues): { rea
   return missing === undefined ? { text: filled } : { missing };
 }
 
-/** A field of a recipe that names a placeholder its world has no value for. */
+/** A field of a recipe that names a placeholder its system has no value for. */
 export interface PlaceholderGap {
   /** The field, as a message names it: `build[0]`, `prepare[1]`,
    * `serve.command`, `lists.routes`, or `env.PORT`. */
   readonly where: string;
   readonly name: PlaceholderName;
-  /** Why the world has no value for it. */
+  /** Why the system has no value for it. */
   readonly why: string;
 }
 
-const BUILD_WHY = "build runs once per tree, before any world exists";
-const NO_URL_WHY = "this world has neither serve nor url";
-const URL_EVENTS_WHY = "nukadoko does not start this world's program, so it reads no file the program writes";
+const BUILD_WHY = "build runs once per tree, before any system exists";
+const NO_URL_WHY = "this system has neither serve nor url";
+const URL_EVENTS_WHY = "nukadoko does not start this system's program, so it reads no file the program writes";
 
-/** Why a world of `reach` has no value for `name`, or `undefined` when it
+/** Why a system of `reach` has no value for `name`, or `undefined` when it
  * has one. A build has `{root}` alone. */
 export function placeholderAbsence(name: PlaceholderName, reach: ServiceRecipe["reach"]["kind"] | "build"): string | undefined {
   if (reach === "build") return name === "root" ? undefined : BUILD_WHY;
@@ -141,7 +141,7 @@ export function placeholderAbsence(name: PlaceholderName, reach: ServiceRecipe["
   return undefined;
 }
 
-/** Why a service of a world whose services are `peers` (each one's
+/** Why a service of a system whose services are `peers` (each one's
  * reach, by name) has no value for `{service.<name>.<field>}`, or
  * `undefined` when it has one. */
 function serviceAbsence(name: string, peers: ReadonlyMap<string, ProgramReach["kind"]>): string | undefined {
@@ -155,7 +155,7 @@ function serviceAbsence(name: string, peers: ReadonlyMap<string, ProgramReach["k
   return undefined;
 }
 
-/** Why a world whose environment declares `conditions` has no value for
+/** Why a system whose environment declares `conditions` has no value for
  * `{condition.<name>}`, or `undefined` when it has one. */
 function conditionAbsence(name: string, conditions: Conditions | undefined): string | undefined {
   if (conditions !== undefined && Object.hasOwn(conditions, name)) return undefined;
@@ -163,15 +163,15 @@ function conditionAbsence(name: string, conditions: Conditions | undefined): str
 }
 
 /** Each field of one service, and each placeholder it names, that its
- * world has no value for, in the order the world would reach them: build,
+ * system has no value for, in the order the system would reach them: build,
  * prepare, serve, lists, then env. A placeholder named twice in one field
- * is one gap. A `lists` command runs only in a world nukadoko serves, so
- * only a served world's are read. */
+ * is one gap. A `lists` command runs only in a system nukadoko serves, so
+ * only a served system's are read. */
 export function placeholderGaps(
   recipe: Pick<ServiceRecipe, "build" | "prepare" | "reach" | "env"> & {
     readonly lists?: ServiceRecipe["lists"] | undefined;
     readonly conditions?: Conditions | undefined;
-    /** Every service of the world, this one among them, by name, with
+    /** Every service of the system, this one among them, by name, with
      * its reach: what `{service.<name>.url}` can name. */
     readonly peers?: ReadonlyMap<string, ProgramReach["kind"]> | undefined;
   },
@@ -231,7 +231,7 @@ export function textNamesPlaceholder(text: string, name: (typeof PLACEHOLDER_NAM
 }
 
 /** Whether `recipe`, one service's, names placeholder `name` in a field
- * its world fills: `env`, `prepare`, or `serve.command`. */
+ * its system fills: `env`, `prepare`, or `serve.command`. */
 export function namesPlaceholder(recipe: Pick<ServiceRecipe, "prepare" | "reach" | "env">, name: (typeof PLACEHOLDER_NAMES)[number]): boolean {
   const texts = [
     ...recipe.prepare.flatMap(({ command }) => commandWords(command)),
@@ -242,32 +242,32 @@ export function namesPlaceholder(recipe: Pick<ServiceRecipe, "prepare" | "reach"
 }
 
 /** One gap as a sentence: `prepare[1] names {port}, which has no value
- * here: this world does not serve`. */
+ * here: this system does not serve`. */
 export function describePlaceholderGap(gap: PlaceholderGap): string {
   return `${gap.where} names {${gap.name}}, which has no value here: ${gap.why}`;
 }
 
-/** The refusal for the worlds a command is about to start, before any of
- * them runs a command: every gap of every world in one message, and the
- * edit for the first. `undefined` when no world has a gap. */
+/** The refusal for the systems a command is about to start, before any of
+ * them runs a command: every gap of every system in one message, and the
+ * edit for the first. `undefined` when no system has a gap. */
 export function placeholderRefusal(
-  worlds: readonly { readonly name: string; readonly recipe: Parameters<typeof recipeGaps>[0] }[],
+  systems: readonly { readonly name: string; readonly recipe: Parameters<typeof recipeGaps>[0] }[],
   programFile: string,
   environments: ProgramEnvironments,
-): { readonly message: string; readonly fix: string; readonly first: { readonly world: string; readonly gap: PlaceholderGap } } | undefined {
-  const gaps = worlds.flatMap((world) => recipeGaps(world.recipe).map((gap) => ({ world: world.name, gap })));
+): { readonly message: string; readonly fix: string; readonly first: { readonly system: string; readonly gap: PlaceholderGap } } | undefined {
+  const gaps = systems.flatMap((system) => recipeGaps(system.recipe).map((gap) => ({ system: system.name, gap })));
   const first = gaps[0];
   if (first === undefined) return undefined;
   return {
-    message: `${gaps.map(({ world, gap }) => `world ${world}: ${describePlaceholderGap(gap)}`).join("; ")}; nothing ran`,
-    fix: placeholderGapFix(first.gap, first.world, programFile, environments),
+    message: `${gaps.map(({ system, gap }) => `system ${system}: ${describePlaceholderGap(gap)}`).join("; ")}; nothing ran`,
+    fix: placeholderGapFix(first.gap, first.system, programFile, environments),
     first,
   };
 }
 
-/** The edit for a `{condition.<name>}` gap in a world that is no
- * environment of the program: the default world when `environments`
- * has no `default` entry. Such a world declares no conditions, and the
+/** The edit for a `{condition.<name>}` gap in a system that is no
+ * environment of the program: the default system when `environments`
+ * has no `default` entry. Such a system declares no conditions, and the
  * file has no place to declare one for it, so the edit is to run in an
  * environment that declares the condition. `environment` is the first of
  * them, for a command to name; `undefined` when none does. `undefined` as
@@ -282,7 +282,7 @@ export function conditionOutsideEnvironmentsFix(
   const declaring = Object.entries(environments)
     .filter(([, environment]) => environment.conditions !== undefined && Object.hasOwn(environment.conditions, condition))
     .map(([name]) => name);
-  const outside = "The default world declares no conditions, and only an environment can";
+  const outside = "The default system declares no conditions, and only an environment can";
   if (declaring.length === 0) {
     return {
       fix: `${outside}; none in ${programFile} declares ${condition}. Declare it under conditions of an environment, or remove {${gap.name}} from ${gap.where}.`,
@@ -298,33 +298,33 @@ export function conditionOutsideEnvironmentsFix(
 /** The program's `environments`, as far as a fix reads them. */
 export type ProgramEnvironments = Readonly<Record<string, { readonly conditions?: Conditions | undefined }>>;
 
-/** The edit that closes `gap` in world `world` of `programFile`: it names
- * only what the world lacks. Outside a build, only a world with neither
+/** The edit that closes `gap` in system `system` of `programFile`: it names
+ * only what the system lacks. Outside a build, only a system with neither
  * `serve` nor `url` lacks a value (`placeholderAbsence`), so the edit
- * offers either one; a world that has one of them is never told to add
+ * offers either one; a system that has one of them is never told to add
  * the other, which the file refuses beside it. A condition is declared on
- * the world's environment, and a world that is no entry of `environments`
+ * the system's environment, and a system that is no entry of `environments`
  * is sent to one that declares it. */
-export function placeholderGapFix(gap: PlaceholderGap, world: string, programFile: string, environments: ProgramEnvironments): string {
-  if (!Object.hasOwn(environments, world)) {
+export function placeholderGapFix(gap: PlaceholderGap, system: string, programFile: string, environments: ProgramEnvironments): string {
+  if (!Object.hasOwn(environments, system)) {
     const outside = conditionOutsideEnvironmentsFix(gap, environments, programFile);
     if (outside !== undefined) return outside.fix;
   }
   if (gap.name.startsWith(CONDITION_PLACEHOLDER_PREFIX) && !inBuild(gap)) {
     const condition = gap.name.slice(CONDITION_PLACEHOLDER_PREFIX.length);
-    return `Declare ${condition} under conditions of world ${world} in ${programFile}, or remove {${gap.name}} from ${gap.where}.`;
+    return `Declare ${condition} under conditions of system ${system} in ${programFile}, or remove {${gap.name}} from ${gap.where}.`;
   }
   if (inBuild(gap)) {
-    return `Write only {root} in ${gap.where} of ${programFile}, or move the command to prepare, which runs once per world.`;
+    return `Write only {root} in ${gap.where} of ${programFile}, or move the command to prepare, which runs once per system.`;
   }
   if (gap.name.startsWith(SERVICE_PLACEHOLDER_PREFIX)) {
-    return `Remove {${gap.name}} from ${gap.where} of ${programFile}, or name a service of world ${world} that has serve or url.`;
+    return `Remove {${gap.name}} from ${gap.where} of ${programFile}, or name a service of system ${system} that has serve or url.`;
   }
   if (gap.name === "events") {
-    // A url world is told to serve in place of its url, never beside it,
+    // A url system is told to serve in place of its url, never beside it,
     // which the file refuses.
-    const edit = gap.why === URL_EVENTS_WHY ? `serve world ${world} in place of its url` : `give world ${world} serve`;
+    const edit = gap.why === URL_EVENTS_WHY ? `serve system ${system} in place of its url` : `give system ${system} serve`;
     return `Remove {events} from ${gap.where} of ${programFile}, or ${edit}: nukadoko makes the events file only for a program it starts.`;
   }
-  return `Remove {${gap.name}} from ${gap.where} of ${programFile}, or give world ${world} serve or url.`;
+  return `Remove {${gap.name}} from ${gap.where} of ${programFile}, or give system ${system} serve or url.`;
 }

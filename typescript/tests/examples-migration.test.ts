@@ -104,7 +104,7 @@ describe("examples/migration", () => {
     const stashReadStepRecord = await readStepRecord(rootDir, stashReadStep.step_record_id);
     expect(stashReadStepRecord.world).toEqual({ reads: ["note"], writes: [] });
 
-    // The seeding step: both its http.jsonl (2 POSTs) and `world` (the one
+    // The seeding step: both its http.jsonl (2 POSTs) and `system` (the one
     // declared key, seededCount) show up beside the same step record -- the
     // exact claim README.md's "measured for free" section quotes.
     const seedStepRecord = await readStepRecord(rootDir, seedStep.step_record_id);

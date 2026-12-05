@@ -86,7 +86,7 @@ import { writeMadeByPlaywrightServer } from "./write-origin.js";
 // the step that the step only reads from is not seen: nothing marks a read
 // as the step's.
 //
-// A request to the world's origin also gets a `traceparent` header here,
+// A request to the system's origin also gets a `traceparent` header here,
 // the recorder's (observed.ts, trace-context.ts), so the program's log can
 // say which step sent it, and only where adding it changes nothing else
 // the caller passed. A caller's own `traceparent` is kept. A request's
@@ -102,7 +102,7 @@ import { writeMadeByPlaywrightServer } from "./write-origin.js";
 // untouched, and the header is added to each hop on its own: undici
 // publishes every request it creates, the first and each redirect, on the
 // `undici:request:create` diagnostics channel, and the subscriber adds
-// the header to a hop whose origin is the world's, through the request's
+// the header to a hop whose origin is the system's, through the request's
 // own `addHeader`. A hop's headers are made again from the caller's
 // arguments, so a header added to one hop never reaches the next. One
 // `fetch` call has one value, asked of the recorder at its first stamped
@@ -199,15 +199,15 @@ export interface ChannelRecorder {
   noteSocket(use: SocketUse, how: "connect" | "write"): void;
   /** The `traceparent` for a request to `url` (resolved against `base`
    * when relative), counted as sent, or `undefined` when the URL is not
-   * the world's or the run has no world. Called only once the caller knows
+   * the system's or the run has no system. Called only once the caller knows
    * it will add the header. */
   traceparentFor?(url: string, base?: string): string | undefined;
   /** The `traceparent` for a request to `url`, counted only once
    * `sent` is called: for a client that learns whether the value went out
    * only after handing it over. `undefined` as for `traceparentFor`. */
   draftTraceparent?(url: string, base?: string): { readonly value: string; sent(): void } | undefined;
-  /** Whether a request to `url` goes to the world, counting nothing. */
-  isWorldUrl?(url: string, base?: string): boolean;
+  /** Whether a request to `url` goes to the system, counting nothing. */
+  isSystemUrl?(url: string, base?: string): boolean;
   /** Writes one event of a global `WebSocket` into the step. */
   webSocketEvent?(seen: WebSocketSeen): void;
 }
@@ -469,7 +469,7 @@ function fetchMethod(args: FetchArgs): string {
 }
 
 /** One `fetch` call's stamp: the recorder that hands out the value, the
- * value once a hop to the world was given it, and what went out on the
+ * value once a hop to the system was given it, and what went out on the
  * hops, whoever set it (this file's header). */
 interface FetchStamp {
   readonly rec: ChannelRecorder;
@@ -503,7 +503,7 @@ export function traceparentIn(headers: unknown): string | undefined {
 }
 
 /** Adds the `fetch` call's `traceparent` to one hop that goes to the
- * world and carries none of its own (this file's header). */
+ * system and carries none of its own (this file's header). */
 function stampFetchHop(message: unknown): void {
   const stamp = fetchStamps.getStore();
   if (stamp === undefined) return;
@@ -525,7 +525,7 @@ function stampFetchHop(message: unknown): void {
     if (stamp.ours === undefined) {
       stamp.ours = stamp.rec.traceparentFor?.(url);
       if (stamp.ours === undefined) return;
-    } else if (stamp.rec.isWorldUrl?.(url) !== true) {
+    } else if (stamp.rec.isSystemUrl?.(url) !== true) {
       return;
     }
     request.addHeader(TRACEPARENT, stamp.ours);
@@ -672,7 +672,7 @@ function sentTraceparent(req: http.ClientRequest): string | undefined {
 }
 
 /** The hook `req`'s `write`, `end`, and `flushHeaders` call before the
- * original: the moment its headers are sent, a request to the world that
+ * original: the moment its headers are sent, a request to the system that
  * carries no `traceparent` gets nukadoko's, counted once it went out
  * (this file's header). Headers given as an array are already sent when
  * the request is created, so such a request goes as it was. */

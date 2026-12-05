@@ -44,7 +44,7 @@ import { originOf, TRACEPARENT } from "./trace-context.js";
 // redact-and-append call site for both paths, so neither can drift into
 // redacting differently than the other.
 //
-// Inside a step, a call to the world's origin gets a `traceparent` header
+// Inside a step, a call to the system's origin gets a `traceparent` header
 // from the recorder (trace-context.ts), added to the call's own
 // `headers` option. A relative URL is resolved against the request
 // context's base URL to find its origin. A call that sets its own

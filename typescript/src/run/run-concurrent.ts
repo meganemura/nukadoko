@@ -25,7 +25,7 @@ import { createLineBuffer } from "../sink/line-buffer.js";
 import { exitCodeForSignal, HANDLED_SIGNALS } from "./process-signal.js";
 import { exitProcess } from "./project-exit.js";
 import { parseWorkerEnvelope, type WorkerEnvelope } from "./worker-protocol.js";
-import { serializeWorldView, type WorldView } from "../program/world-view.js";
+import { serializeSystemView, type SystemView } from "../program/system-view.js";
 
 // Responsibility: `nuka run --concurrency <n>`'s own parent-side
 // orchestration (n > 1 and more than one feature file: every
@@ -87,9 +87,9 @@ import { serializeWorldView, type WorldView } from "../program/world-view.js";
 // worker's IPC channel. A worker treats that as its first signal, or, when
 // a forwarded signal came first, lets the teardown it started finish.
 //
-// The parent owns each pass's world (src/program/world.ts): it starts the
+// The parent owns each pass's system (src/program/system.ts): it starts the
 // program before the pass's first worker and stops it after the last one,
-// and every worker reads the world from a file the parent wrote. A world
+// and every worker reads the system from a file the parent wrote. A system
 // that does not start fails the pass, whose scenarios then have no record;
 // the caller has already reported why, so the count below does not report
 // them a second time as an incomplete run.
@@ -98,7 +98,7 @@ import { serializeWorldView, type WorldView } from "../program/world-view.js";
 // the wire, but its failure is the table's to read, so it never fails the
 // pass, never counts as a failed scenario, and never joins the scenario
 // count or the repeat tallies. After a pass's workers, a control that
-// failed at a Then line runs again, in the same world, until it has broken
+// failed at a Then line runs again, in the same system, until it has broken
 // the same claim at that line `--proof-runs` times or a run disagrees: one worker per
 // round, which runs every due target one after another, so a
 // `@nukadoko:serial` file still runs alone and a round never races
@@ -134,11 +134,11 @@ export interface ConcurrentPass {
   readonly environment: string;
   readonly targetVersion: string | undefined;
   readonly secrets: SecretSet;
-  /** Starts the pass's world: `null` when the tree has no program,
+  /** Starts the pass's system: `null` when the tree has no program,
    * `"failed"` when the program did not start (the caller has reported
    * why). `close` stops the program after the pass. `abort` fires on the
    * first signal, and stops a start that is still waiting at once. */
-  readonly openWorld: (abort: AbortSignal) => Promise<{ readonly view: WorldView; close(): Promise<void> } | "failed" | null>;
+  readonly openSystem: (abort: AbortSignal) => Promise<{ readonly view: SystemView; close(): Promise<void> } | "failed" | null>;
 }
 
 /** The caller's view of the table's cells (src/run/verdict-table.ts),
@@ -407,7 +407,7 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
     targets: readonly string[],
     worker: number,
     envArg: string | null,
-    world: WorldView | null,
+    system: SystemView | null,
     round: ProofRound | null,
   ): Promise<WorkerGroupResult> {
     const filesWithRecords = new Set<string>();
@@ -418,13 +418,13 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
     const featureListPath = path.join(tmpDir, "features.txt");
     try {
       await writeFile(featureListPath, `${targets.join("\n")}\n`, "utf8");
-      const worldPath = world === null ? null : path.join(tmpDir, "world.json");
-      if (worldPath !== null && world !== null) await writeFile(worldPath, serializeWorldView(world), "utf8");
+      const systemPath = system === null ? null : path.join(tmpDir, "system.json");
+      if (systemPath !== null && system !== null) await writeFile(systemPath, serializeSystemView(system), "utf8");
       // A signal can arrive during the two awaits above.
       if (interruptedBy !== null) {
         return { exitCode: exitCodeForSignal(interruptedBy), filesWithRecords };
       }
-      const child = spawnRunWorker({ rootDir, runId, env: envArg, featureListPath, repeat: round !== null ? 1 : repeat, worldPath });
+      const child = spawnRunWorker({ rootDir, runId, env: envArg, featureListPath, repeat: round !== null ? 1 : repeat, systemPath });
       liveWorkers.add(child);
 
       const stdoutBuffer = createLineBuffer((line) => {
@@ -490,7 +490,7 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
 
   const failedFiles = new Set<string>();
 
-  // The parent starts each world, and a signal while one is starting
+  // The parent starts each system, and a signal while one is starting
   // stops it at once instead of waiting for it to answer.
   const startAbort = new AbortController();
   const onSignal = (signal: NodeJS.Signals): void => {
@@ -508,8 +508,8 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
       if (interruptedBy !== null) break;
       if (passes.length > 1) progress.write(`environment ${pass.environment}\n`);
       currentEnvironment = pass.environment;
-      const world = hasPickles ? await pass.openWorld(startAbort.signal) : null;
-      if (world === "failed") {
+      const system = hasPickles ? await pass.openSystem(startAbort.signal) : null;
+      if (system === "failed") {
         // A start the signal stopped leaves this environment's scenarios
         // without records, which is what makes the run incomplete.
         if (interruptedBy !== null) break;
@@ -519,17 +519,17 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
         continue;
       }
       try {
-        await runPass(pass.envArg, world?.view ?? null);
-        await runProofRounds(pass, world?.view ?? null);
+        await runPass(pass.envArg, system?.view ?? null);
+        await runProofRounds(pass, system?.view ?? null);
       } finally {
-        await world?.close();
+        await system?.close();
       }
     }
   } finally {
     for (const signal of HANDLED_SIGNALS) process.off(signal, onSignal);
   }
 
-  async function runPass(envArg: string | null, world: WorldView | null): Promise<void> {
+  async function runPass(envArg: string | null, system: SystemView | null): Promise<void> {
     const workerCount = Math.min(concurrency, parallelFeatures.length);
     if (workerCount > 0) {
       const buckets: SelectedFeature[][] = Array.from({ length: workerCount }, () => []);
@@ -537,7 +537,7 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
         buckets[index % workerCount]!.push(feature);
       });
 
-      const results = await Promise.all(buckets.map((bucket, bucketIndex) => runWorkerGroup(targetsOf(bucket), bucketIndex + 1, envArg, world, null)));
+      const results = await Promise.all(buckets.map((bucket, bucketIndex) => runWorkerGroup(targetsOf(bucket), bucketIndex + 1, envArg, system, null)));
       for (const [bucketIndex, result] of results.entries()) {
         if (result.exitCode !== 0) {
           for (const feature of buckets[bucketIndex]!) {
@@ -555,7 +555,7 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
     for (const feature of serialFeatures) {
       // Worker 1: a `@nukadoko:serial` file runs alone, so there is never a
       // second number to tell it apart from.
-      const result = await runWorkerGroup(targetsOf([feature]), 1, envArg, world, null);
+      const result = await runWorkerGroup(targetsOf([feature]), 1, envArg, system, null);
       if (result.exitCode !== 0 && !result.filesWithRecords.has(feature.relativePath)) {
         failedFiles.add(envArg === null ? feature.relativePath : `${feature.relativePath} (${envArg})`);
       }
@@ -568,7 +568,7 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
   // `broke` with the reason, and its missing records are not counted as
   // missing from the run, since the cells account for them. A signal that
   // stopped the round leaves the count to report them.
-  async function runProofRounds(pass: ConcurrentPass, world: WorldView | null): Promise<void> {
+  async function runProofRounds(pass: ConcurrentPass, system: SystemView | null): Promise<void> {
     for (;;) {
       if (interruptedBy !== null) return;
       const due = flatPickles.filter(({ feature, pickle }) => cells.needsProof(feature.relativePath, pickle.location?.line ?? 0, pass.environment));
@@ -583,7 +583,7 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
         round.cells.map((cell) => pickleKey(cell.feature, cell.line)),
         1,
         pass.envArg,
-        world,
+        system,
         round,
       );
       if (interruptedBy !== null) return;

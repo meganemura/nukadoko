@@ -11,7 +11,7 @@ import { buildTable, type ExecutionOutcome } from "../src/run/verdict-table.js";
 // verdict table judges as `nuka run` does: two environments that declare
 // the two sides of a condition, criteria tagged with it or not, each
 // execution with its own outcome and its own flag lines, and executions
-// of the base world mixed in. Every flag line of a head execution lands
+// of the base system mixed in. Every flag line of a head execution lands
 // in exactly one row per side and in one cell there; no row holds a cell
 // no line put there; a row's counts sum to its criteria; and a criterion
 // is counted under a verdict only where a required cell of it stands on
@@ -31,7 +31,7 @@ interface Execution {
   readonly id: string;
   readonly criterion: number;
   readonly environment: string;
-  readonly world?: "base";
+  readonly system?: "base";
   readonly outcome: ExecutionOutcome;
   readonly evaluations: readonly FlagEvaluation[];
 }
@@ -59,7 +59,7 @@ const runGen = gs.composite((tc) => {
           id: `scn-${executions.length}`,
           criterion,
           environment: environment.name,
-          ...(tc.draw(gs.integers({ minValue: 0, maxValue: 4 })) === 0 ? { world: "base" as const } : {}),
+          ...(tc.draw(gs.integers({ minValue: 0, maxValue: 4 })) === 0 ? { system: "base" as const } : {}),
           outcome: tc.draw(outcome),
           evaluations: tc.draw(gs.arrays(evaluation, { maxSize: 3 })),
         });
@@ -75,20 +75,20 @@ function build(tagged: readonly boolean[], executions: readonly Execution[], lis
   const table = buildTable({
     criteria: tagged.map((withX, index) => ({ feature: "features/f.feature", line: index + 1, name: `c${index}`, tags: withX ? ["@with:x"] : [] })),
     environments: ENVIRONMENTS,
-    outcomes: (_feature, line, environment, world = "head") =>
+    outcomes: (_feature, line, environment, system = "head") =>
       executions
-        .filter((entry) => entry.criterion === line - 1 && entry.environment === environment && (entry.world ?? "head") === world)
+        .filter((entry) => entry.criterion === line - 1 && entry.environment === environment && (entry.system ?? "head") === system)
         .map((entry) => entry.outcome),
     notRunReason: () => undefined,
     proofRuns: 2,
     leftOut: 0,
   });
-  const scenarios: Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "world">[] = executions.map((entry) => ({
+  const scenarios: Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "system">[] = executions.map((entry) => ({
     scenario_record_id: entry.id,
     feature: "features/f.feature",
     line: entry.criterion + 1,
     environment: entry.environment,
-    ...(entry.world === undefined ? {} : { world: entry.world }),
+    ...(entry.system === undefined ? {} : { system: entry.system }),
   }));
   const evaluated = new Map(executions.map((entry) => [entry.id, entry.evaluations]));
   return { table, rows: flagRows({ scenarios, evaluated: (id) => evaluated.get(id) ?? [], table, ...(listed === undefined ? {} : { listed }) }) };
@@ -101,7 +101,7 @@ const listedFlag = gs.composite(
   }),
 );
 
-// Each environment's list or none, as a world reads one: a flag once,
+// Each environment's list or none, as a system reads one: a flag once,
 // with every side its lines declared.
 const listedGen = gs.composite((tc): Listed =>
   ENVIRONMENTS.flatMap((environment) => {
@@ -121,7 +121,7 @@ describe("run.json's flags", () => {
       const { tagged, executions } = tc.draw(runGen);
       const { rows } = build(tagged, executions);
       for (const execution of executions) {
-        if (execution.world !== undefined) continue;
+        if (execution.system !== undefined) continue;
         for (const line of execution.evaluations) {
           const matching = rows.filter((row) => row.name === line.name && row.side === line.side);
           expect(matching).toHaveLength(1);
@@ -142,7 +142,7 @@ describe("run.json's flags", () => {
         for (const criterion of row.criteria) {
           for (const cell of criterion.cells) {
             const gates = executions
-              .filter((entry) => entry.world === undefined && entry.criterion === criterion.line - 1 && entry.environment === cell.environment)
+              .filter((entry) => entry.system === undefined && entry.criterion === criterion.line - 1 && entry.environment === cell.environment)
               .flatMap((entry) => entry.evaluations.filter((line) => line.name === row.name && line.side === row.side).map((line) => line.gate));
             expect(gates.length).toBeGreaterThan(0);
             expect([...cell.gates].sort()).toEqual([...new Set(gates)].sort());

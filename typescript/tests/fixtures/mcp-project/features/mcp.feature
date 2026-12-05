@@ -1,4 +1,4 @@
-Feature: What an agent's MCP calls did to the world
+Feature: What an agent's MCP calls did to the system
 
   Scenario: a note added over HTTP is one insert
     When the agent adds the note "milk" over HTTP

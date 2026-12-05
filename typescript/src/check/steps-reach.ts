@@ -1,7 +1,7 @@
 import type { LoadedProgram } from "../config/load-program.js";
 import type { NukadokoConfig } from "../config/schema.js";
 import type { Vocabulary } from "../discover/discover-steps.js";
-import { worldsToStart } from "../environment/resolve-environment.js";
+import { systemsToStart } from "../environment/resolve-environment.js";
 import { closeFixtureNames, type FixtureGraph } from "../fixture/graph.js";
 import { fixtureSourceOf } from "../step/define-step.js";
 import { fixtureFnOf } from "../step/fixture-types.js";
@@ -14,21 +14,21 @@ import { codeOnly } from "./unseeded-random.js";
 // that runs with the scenarios reaches into the program (docs/spec.md
 // "Steps reach"): `setup-result-missing`, where a step demands a value no
 // `setup` makes, and `steps-reach-command`, where a body calls
-// `runCommand` in a world that refuses it.
+// `runCommand` in a system that refuses it.
 //
-// Both are judged for the worlds a `nuka run` with the same `--env` flags
+// Both are judged for the systems a `nuka run` with the same `--env` flags
 // would start, and only for steps a selected feature line binds: a step
 // nothing runs stops no run.
 //
 // `setup-result-missing` is an error, because destructuring is a
 // declaration rather than a branch: a bag that names `setupResult` builds
-// it every time the step runs, so in a world whose program declares no
+// it every time the step runs, so in a system whose program declares no
 // `setup` the step can only throw. The bag is closed with
 // `closeFixtureNames`, the function the resolver uses, so a project
 // fixture that reads `setupResult` for its step is judged with it.
 //
 // `steps-reach-command` is a note, because the body's text says only that
-// the call is written, never that it is reached: a branch, or a world the
+// the call is written, never that it is reached: a branch, or a system the
 // project does not select, may leave it alone. The run refuses the call
 // itself (`command-refused`), which is what catches a call made through a
 // helper, where the body's text names nothing. A job that must not ship
@@ -95,9 +95,9 @@ export interface StepsReachInput {
 }
 
 /** One `setup-result-missing` error per bound step whose bag builds
- * `setupResult` in a world whose program declares no `setup`, and one
+ * `setupResult` in a system whose program declares no `setup`, and one
  * `steps-reach-command` note per bound step or project fixture whose body
- * calls `runCommand` where a world declares `stepsReach: "url"`. Each
+ * calls `runCommand` where a system declares `stepsReach: "url"`. Each
  * step is named once, at its first line: the cause and the fix are the
  * step's, and every further line would repeat them. */
 export function findStepsReachIssues(input: StepsReachInput): { readonly errors: CheckIssue[]; readonly notes: CheckIssue[] } {
@@ -105,9 +105,9 @@ export function findStepsReachIssues(input: StepsReachInput): { readonly errors:
   const notes: CheckIssue[] = [];
   const { program } = input;
   if (program === null) return { errors, notes };
-  const worlds = worldsToStart(program.program, input.envs);
-  const withoutSetup = worlds.filter((world) => world.recipe.setup === undefined).map((world) => world.name);
-  const urlOnly = worlds.filter((world) => world.recipe.stepsReach === "url").map((world) => world.name);
+  const systems = systemsToStart(program.program, input.envs);
+  const withoutSetup = systems.filter((system) => system.recipe.setup === undefined).map((system) => system.name);
+  const urlOnly = systems.filter((system) => system.recipe.stepsReach === "url").map((system) => system.name);
   if (withoutSetup.length === 0 && urlOnly.length === 0) return { errors, notes };
 
   const reportedMissing = new Set<string>();
@@ -129,9 +129,9 @@ export function findStepsReachIssues(input: StepsReachInput): { readonly errors:
           code: "setup-result-missing",
           ...at,
           message:
-            `step ${JSON.stringify(bound.stepName)}, or a fixture it needs, destructures setupResult, and ${namedWorlds(withoutSetup)} ` +
+            `step ${JSON.stringify(bound.stepName)}, or a fixture it needs, destructures setupResult, and ${namedSystems(withoutSetup)} ` +
             "declares no setup, so nothing makes a value for it: reading it throws there, every time",
-          fix: `Write setup in the program in ${program.fileName} for ${namedWorlds(withoutSetup)} and return what the steps read, such as { tenant }, or stop the step and its fixtures destructuring setupResult.`,
+          fix: `Write setup in the program in ${program.fileName} for ${namedSystems(withoutSetup)} and return what the steps read, such as { tenant }, or stop the step and its fixtures destructuring setupResult.`,
         });
       }
     }
@@ -149,7 +149,7 @@ export function findStepsReachIssues(input: StepsReachInput): { readonly errors:
 
   if (urlOnly.length > 0) {
     // A project fixture is judged when a bound step needs it: its own
-    // text says nothing about which worlds would build it.
+    // text says nothing about which systems would build it.
     const needed = new Set(
       input.boundSteps.flatMap((bound) => {
         const entry = input.vocabulary.get(bound.stepName);
@@ -181,14 +181,14 @@ export function findStepsReachIssues(input: StepsReachInput): { readonly errors:
 const COMMAND_FIX =
   "Send the request to the service's URL instead (baseURL, or services.<name>.url), such as its test API, and create and read the state the scenario needs through that API.";
 
-function commandMessage(subject: string, worlds: readonly string[]): string {
+function commandMessage(subject: string, systems: readonly string[]): string {
   return (
-    `${subject} calls runCommand, which starts a process, and ${namedWorlds(worlds)} declares stepsReach: "url", ` +
-    "so that world refuses the call and the cell is broke (command-refused)"
+    `${subject} calls runCommand, which starts a process, and ${namedSystems(systems)} declares stepsReach: "url", ` +
+    "so that system refuses the call and the cell is broke (command-refused)"
   );
 }
 
-/** The worlds a finding names: `world staging-on`, or every one of them. */
-function namedWorlds(names: readonly string[]): string {
-  return names.length === 1 ? `world ${names[0]}` : `worlds ${names.join(", ")}`;
+/** The systems a finding names: `system staging-on`, or every one of them. */
+function namedSystems(names: readonly string[]): string {
+  return names.length === 1 ? `system ${names[0]}` : `systems ${names.join(", ")}`;
 }

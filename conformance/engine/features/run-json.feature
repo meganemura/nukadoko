@@ -1,7 +1,7 @@
 Feature: nuka run writes run.json, the record of the whole run
 
   run.json is the --json envelope, written into the run directory.
-  It holds the commit and worlds the run judged, the counts, every scenario execution with its steps, and the verdict table.
+  It holds the commit and systems the run judged, the counts, every scenario execution with its steps, and the verdict table.
   A field the engine cannot fill is null, never left out, so a reader finds the same fields from either engine.
 
   Scenario: run.json holds these fields, for a run with a passing and a failing scenario
@@ -77,6 +77,7 @@ Feature: nuka run writes run.json, the record of the whole run
       schema_version number
       selection string
       started_at string
+      systems array
       table.base null
       table.left_out number
       table.mapping_changed null
@@ -90,7 +91,7 @@ Feature: nuka run writes run.json, the record of the whole run
       table.rows[].cells[].outcome string
       table.rows[].cells[].role string
       table.rows[].cells[].runs number
-      table.rows[].cells[].world string
+      table.rows[].cells[].system string
       table.rows[].change null
       table.rows[].conditions array
       table.rows[].feature string
@@ -98,10 +99,9 @@ Feature: nuka run writes run.json, the record of the whole run
       table.rows[].name string
       table.rows[].reason string
       table.rows[].verdict string
-      table.worlds[].environment string
-      table.worlds[].world string
+      table.systems[].environment string
+      table.systems[].system string
       verdict string
-      worlds array
       """
     And the run.json at "counts" is
       """
@@ -132,7 +132,7 @@ Feature: nuka run writes run.json, the record of the whole run
             "outcome": "fail",
             "role": "required",
             "runs": 1,
-            "world": "head"
+            "system": "head"
           }
         ],
         "change": null,

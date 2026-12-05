@@ -11,7 +11,7 @@ import { copyFixtureToTempDir, createCaptureSink, latestRunDir, latestRunJson, r
 // "{condition.banner}". A condition is the environment's word, and this is
 // how the program and that word cannot disagree: editing the word edits
 // the program. Each cell of the table names the conditions its role came
-// from, and the summary's column headings show them. A world whose
+// from, and the summary's column headings show them. A system whose
 // environment does not declare the condition has no value for it, and is
 // refused by name before anything runs.
 
@@ -67,28 +67,28 @@ describe("{condition.<name>}", () => {
       expect(row.verdict).toBe("held");
     }));
 
-  it("is refused by name in a world whose environment does not declare the condition", () =>
+  it("is refused by name in a system whose environment does not declare the condition", () =>
     withProject(async (rootDir) => {
       const check = await cli(rootDir, ["check", "--env", "staging"]);
       expect(check.exitCode).toBe(1);
       expect(check.stdout).toContain(
-        'error\tprogram-placeholder-unfilled\tnukadoko.config.ts\tworld staging: env.BANNER names {condition.banner}, which has no value here: its environment declares no condition "banner" under conditions\n' +
-          "  fix: Declare banner under conditions of world staging in nukadoko.config.ts, or remove {condition.banner} from env.BANNER.\n",
+        'error\tprogram-placeholder-unfilled\tnukadoko.config.ts\tsystem staging: env.BANNER names {condition.banner}, which has no value here: its environment declares no condition "banner" under conditions\n' +
+          "  fix: Declare banner under conditions of system staging in nukadoko.config.ts, or remove {condition.banner} from env.BANNER.\n",
       );
       const run = await cli(rootDir, ["run", "--no-check", "--env", "staging"]);
       expect(run.exitCode).toBe(2);
       expect(run.stderr).toContain(
-        'refused\tprogram-placeholder-unfilled\t-\tworld staging: env.BANNER names {condition.banner}, which has no value here: its environment declares no condition "banner" under conditions; nothing ran\n',
+        'refused\tprogram-placeholder-unfilled\t-\tsystem staging: env.BANNER names {condition.banner}, which has no value here: its environment declares no condition "banner" under conditions; nothing ran\n',
       );
     }));
 
-  it("names, for nuka do in the default world, the environments that declare the condition, and its do: line runs", () =>
+  it("names, for nuka do in the default system, the environments that declare the condition, and its do: line runs", () =>
     withProject(async (rootDir) => {
       const refused = await cli(rootDir, ["do", "banner-reads", "--args", "{\"state\":\"false\"}"]);
       expect(refused.exitCode).toBe(2);
       expect(refused.stderr).toBe(
-        "refused\tprogram-placeholder-unfilled\t-\tworld default: env.BANNER names {condition.banner}, which has no value here: its environment declares no condition \"banner\" under conditions; nothing ran\n" +
-          "  fix: The default world declares no conditions, and only an environment can: flag-off, flag-on declare banner. Name one with --env, or remove {condition.banner} from env.BANNER.\n" +
+        "refused\tprogram-placeholder-unfilled\t-\tsystem default: env.BANNER names {condition.banner}, which has no value here: its environment declares no condition \"banner\" under conditions; nothing ran\n" +
+          "  fix: The default system declares no conditions, and only an environment can: flag-off, flag-on declare banner. Name one with --env, or remove {condition.banner} from env.BANNER.\n" +
           "  do: nuka do banner-reads --args '{\"state\":\"false\"}' --env flag-off\n",
       );
       const ran = await cli(rootDir, ["do", "banner-reads", "--args", "{\"state\":\"false\"}", "--env", "flag-off"]);
@@ -96,11 +96,11 @@ describe("{condition.<name>}", () => {
       expect((JSON.parse(ran.stdout) as { status: string }).status).toBe("passed");
     }));
 
-  it("is checked for the worlds a run with the same --env flags would start, and no other", () =>
+  it("is checked for the systems a run with the same --env flags would start, and no other", () =>
     withProject(async (rootDir) => {
       // Without --env a run starts flag-off and flag-on, the environments
       // that declare conditions, so neither staging nor the implicit
-      // default world, which declare no banner, is checked.
+      // default system, which declare no banner, is checked.
       const plain = await cli(rootDir, ["check"]);
       expect(plain.exitCode).toBe(0);
       expect(plain.stdout).not.toContain("program-placeholder-unfilled");
@@ -109,8 +109,8 @@ describe("{condition.<name>}", () => {
       expect(named.stdout).not.toContain("program-placeholder-unfilled");
       const both = await cli(rootDir, ["check", "--env", "flag-on", "--env", "default"]);
       expect(both.exitCode).toBe(1);
-      expect(both.stdout).toContain("program-placeholder-unfilled\tnukadoko.config.ts\tworld default: env.BANNER names {condition.banner}");
-      expect(both.stdout).not.toContain("world flag-on:");
-      expect(both.stdout).not.toContain("world staging:");
+      expect(both.stdout).toContain("program-placeholder-unfilled\tnukadoko.config.ts\tsystem default: env.BANNER names {condition.banner}");
+      expect(both.stdout).not.toContain("system flag-on:");
+      expect(both.stdout).not.toContain("system staging:");
     }));
 });

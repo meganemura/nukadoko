@@ -20,9 +20,9 @@ import { CONFIG_FILE_NAME, loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
 import { conditionOutsideEnvironmentsFix, placeholderRefusal } from "../program/placeholders.js";
 import { shellWord } from "../shell/shell-word.js";
-import { createWorldStarter, serviceRootRefusal, type StartedWorld, type WorldStep } from "../program/world.js";
+import { createSystemStarter, serviceRootRefusal, type StartedSystem, type SystemStep } from "../program/system.js";
 import { projectRelativeText } from "../run/base-run.js";
-import { applyWorldEnv, primaryOf } from "../program/world-view.js";
+import { applySystemEnv, primaryOf } from "../program/system-view.js";
 import { createStepContext, finalizeOpenRequests, installChannelPatches, type DisposeResult } from "../context/create-context.js";
 import { EnvFileUnreadableError, loadEnvFiles } from "../context/env.js";
 import { evidenceMetaFields, mergeTruncated } from "../context/evidence.js";
@@ -110,11 +110,11 @@ import type { WritableSink } from "../sink/writable-sink.js";
 // and its failure or timeout never fails the run. Only `target_version`
 // is omitted, with one stderr warning line.
 //
-// With a program, the tree's head world is started for this one
+// With a program, the tree's head system is started for this one
 // execution, before the step's context, and stopped after the step's
 // fixtures are torn down (docs/spec.md "Program"). Its directory sits in
 // the step record's own, so a failed step and the program's log are read
-// side by side. A world that does not start is a refusal like the setup
+// side by side. A system that does not start is a refusal like the setup
 // phase's: the step never ran, so no step record is written, and the
 // message carries the end of the program's log.
 //
@@ -131,9 +131,9 @@ import type { WritableSink } from "../sink/writable-sink.js";
 // written from it — never twice, independently, which could let the two
 // drift apart.
 
-/** The world's directory, beside the step record: `nuka do` has one step
- * and one world, so the record directory holds both. */
-const DO_WORLD_DIR_NAME = "world";
+/** The system's directory, beside the step record: `nuka do` has one step
+ * and one system, so the record directory holds both. */
+const DO_SYSTEM_DIR_NAME = "system";
 
 export interface RunDoOptions {
   rootDir: string;
@@ -201,7 +201,7 @@ export async function runDo(options: RunDoOptions): Promise<number> {
   const unfilled =
     resolvedEnv.program === null ? undefined : placeholderRefusal([{ name: resolvedEnv.name, recipe: resolvedEnv.program }], programFile, environments);
   if (unfilled !== undefined) {
-    // The default world declares no conditions, so a step that needs one
+    // The default system declares no conditions, so a step that needs one
     // runs in an environment that declares it.
     const elsewhere = Object.hasOwn(environments, resolvedEnv.name) ? undefined : conditionOutsideEnvironmentsFix(unfilled.first.gap, environments, programFile)?.environment;
     const rerun =
@@ -216,14 +216,14 @@ export async function runDo(options: RunDoOptions): Promise<number> {
   // Installed once this execution's fixture caches exist. `stop()` in the
   // `finally` below removes it on a normal return.
   let processSignal: ProcessSignal | undefined;
-  // Set once the head world runs, so the `finally` below stops it on every
+  // Set once the head system runs, so the `finally` below stops it on every
   // path out, a throw included.
-  let stopWorld: (() => Promise<void>) | undefined;
+  let stopSystem: (() => Promise<void>) | undefined;
   let eventsLateOfStep: StepRecord["events_late"];
   // The step's slice of the program's log, once its record's `observed`
-  // is read, so the world's stop can find its lines that came later. A
-  // signal before then stops the world with no step to look for.
-  let tracedSteps: WorldStep[] = [];
+  // is read, so the system's stop can find its lines that came later. A
+  // signal before then stops the system with no step to look for.
+  let tracedSteps: SystemStep[] = [];
 
   try {
     let vocabulary;
@@ -519,20 +519,20 @@ export async function runDo(options: RunDoOptions): Promise<number> {
       }
     }
 
-    // Installed before the world starts: a signal while it starts then
+    // Installed before the system starts: a signal while it starts then
     // exits through this listener, and the exit kills what the start
-    // spawned (src/program/world.ts), where the default action would end
+    // spawned (src/program/system.ts), where the default action would end
     // this process and leave the program running.
     processSignal = installProcessSignalHandlers();
-    let world: StartedWorld | null = null;
+    let system: StartedSystem | null = null;
     if (resolvedEnv.program !== null) {
       // The signal's cleanup aborts the start, so a running setup or url
       // function gets its signal and the start stops what it spawned
       // before the exit.
       const startAbort = new AbortController();
-      const starting = createWorldStarter({
+      const starting = createSystemStarter({
         rootDir,
-        worldDir: () => path.join(evidenceDir, DO_WORLD_DIR_NAME),
+        systemDir: () => path.join(evidenceDir, DO_SYSTEM_DIR_NAME),
         recordPath: (absolutePath) => path.relative(rootDir, absolutePath).split(path.sep).join("/"),
         displayPath: (absolutePath) => path.relative(rootDir, absolutePath).split(path.sep).join("/"),
         // A command is filled with absolute paths (`{root}`, `{dir}`), and
@@ -552,51 +552,51 @@ export async function runDo(options: RunDoOptions): Promise<number> {
         if (!started.aborted) stderr.write(formatFinding(withHint({ severity: "failed", code: "program-start-failed", message: started.message })));
         return FAILED_EXIT_CODE;
       }
-      world = started;
-      // A tables list the world did not read leaves the step's counts
+      system = started;
+      // A tables list the system did not read leaves the step's counts
       // unjudged, and the warning says why, as `nuka run`'s does.
       const named = started.view.services.length > 1;
       for (const service of started.record().services) {
         for (const [kind, list] of Object.entries(service.lists ?? {})) {
           if (list.error === null) continue;
           const log = service.log === null ? "" : `; see ${service.log}`;
-          warnings("program-list-unread").write(`world ${started.view.name}${named ? `, service ${service.name}` : ""}: the ${kind} list was not read: ${list.error}${log}\n`);
+          warnings("program-list-unread").write(`system ${started.view.name}${named ? `, service ${service.name}` : ""}: the ${kind} list was not read: ${list.error}${log}\n`);
         }
       }
       // The program outlives the fixtures, whose teardown may still talk
       // to it, on the signal path as on the normal one.
-      stopWorld = runOnce(async () => {
+      stopSystem = runOnce(async () => {
         const { exitedEarly, late, eventsLate } = await started.stop(tracedSteps);
         // One step, so at most one: the record, written after this stop,
         // names it, and a later --use reads whether every line is there.
         eventsLateOfStep = [...eventsLate.values()][0];
-        if (exitedEarly !== null) warnings("program-exited").write(`world ${started.view.name}: ${exitedEarly}\n`);
-        // A world of more than one service names the service whose log
+        if (exitedEarly !== null) warnings("program-exited").write(`system ${started.view.name}: ${exitedEarly}\n`);
+        // A system of more than one service names the service whose log
         // the lines are in.
         const named = started.view.services.length > 1;
         for (const byService of late.values()) {
           for (const [service, slice] of Object.entries(byService)) {
             const where = slice.file === null ? "they could not be written beside the record" : `see ${path.relative(rootDir, path.join(evidenceDir, slice.file))}`;
-            const message = `world ${started.view.name}: ${slice.lines} line(s) of ${named ? `service ${service}'s log` : "the program's log"} carry the step's trace id and arrived after the step ended; ${where}`;
+            const message = `system ${started.view.name}: ${slice.lines} line(s) of ${named ? `service ${service}'s log` : "the program's log"} carry the step's trace id and arrived after the step ended; ${where}`;
             stderr.write(formatFinding(withHint({ severity: "note", code: "program-log-late", message })));
           }
         }
         for (const slice of eventsLate.values()) {
           const where = slice.file === null ? "they could not be written beside the record" : `see ${path.relative(rootDir, path.join(evidenceDir, slice.file))}`;
-          const message = `world ${started.view.name}: ${slice.lines} line(s) of the program's execution events carry the step's trace id and arrived after the step ended; ${where}`;
+          const message = `system ${started.view.name}: ${slice.lines} line(s) of the program's execution events carry the step's trace id and arrived after the step ended; ${where}`;
           stderr.write(formatFinding(withHint({ severity: "note", code: "events-late", message })));
         }
       });
     }
-    const primary = world === null ? null : primaryOf(world.view);
-    const restoreEnv = primary === null ? () => {} : applyWorldEnv(primary.env);
-    // `nuka do` runs one step of the world it started, so the same rule
+    const primary = system === null ? null : primaryOf(system.view);
+    const restoreEnv = primary === null ? () => {} : applySystemEnv(primary.env);
+    // `nuka do` runs one step of the system it started, so the same rule
     // holds here (src/context/steps-reach.ts).
-    if (world !== null) setStepsReach({ reach: world.view.stepsReach, environment: world.view.name });
+    if (system !== null) setStepsReach({ reach: system.view.stepsReach, environment: system.view.name });
     const stepEnv = primary === null ? envVars : { ...envVars, ...primary.env };
-    if (world !== null) {
-      secrets = [...secrets, ...world.view.secrets];
-      options.redactProjectOutput?.(world.view.secrets);
+    if (system !== null) {
+      secrets = [...secrets, ...system.view.secrets];
+      options.redactProjectOutput?.(system.view.secrets);
     }
 
     const contextHandle = createStepContext({
@@ -604,17 +604,17 @@ export async function runDo(options: RunDoOptions): Promise<number> {
       onRequestScreenFailed: createRequestScreenWarner(warnings("show-requests-failed")),
       baseURL: primary?.url,
       programLog: primary?.log,
-      services: world?.view.services,
-      setupResult: world?.view.setupResult,
-      hasWorld: world !== null && world !== undefined,
+      services: system?.view.services,
+      setupResult: system?.view.setupResult,
+      hasSystem: system !== null && system !== undefined,
       events: primary?.events,
-      tracePrefix: world?.view.tracePrefix,
+      tracePrefix: system?.view.tracePrefix,
       tables: primary?.tables,
-      worldDir: primary?.dir,
+      systemDir: primary?.dir,
       evidenceDir,
-      // The world's directory is beside the record (worldDir above), so a
+      // The system's directory is beside the record (systemDir above), so a
       // step's evidence may not take its name.
-      reservedEvidenceNames: [DO_WORLD_DIR_NAME],
+      reservedEvidenceNames: [DO_SYSTEM_DIR_NAME],
       rootDir,
       env: stepEnv,
       secrets,
@@ -691,7 +691,7 @@ export async function runDo(options: RunDoOptions): Promise<number> {
       }
     });
     processSignal.setScenarioCleanup(tearDownFixtures);
-    if (stopWorld !== undefined) processSignal.setProcessCleanup(stopWorld);
+    if (stopSystem !== undefined) processSignal.setProcessCleanup(stopSystem);
     const startedAt = new Date();
 
     // `--use`'s actual effect — applied here, not in
@@ -846,11 +846,11 @@ export async function runDo(options: RunDoOptions): Promise<number> {
     const finishedAt = new Date();
 
     // The step's own lines still on their way land beside its record when
-    // the world stops, where a later --use reads them, so the stop waits
+    // the system stops, where a later --use reads them, so the stop waits
     // for them first, up to EVENTS_WAIT_MS: no later step's timing can
     // change here, as it would under nuka run.
     const ownEvents = observed.events;
-    if (world !== null && ownEvents !== undefined && ownEvents !== null && !ownEvents.whole) {
+    if (system !== null && ownEvents !== undefined && ownEvents !== null && !ownEvents.whole) {
       const producer = contextHandle.eventsProducer({ step_record_id: recordId, step: name, line: null }, ownEvents.trace_id);
       if (producer.source === "live") await settleEvents(producer, Date.now() + EVENTS_WAIT_MS);
     }
@@ -860,7 +860,7 @@ export async function runDo(options: RunDoOptions): Promise<number> {
     // failure never changes `status`.
     fixtureOutcome = status;
     await tearDownFixtures();
-    await stopWorld?.();
+    await stopSystem?.();
     restoreEnv();
     const { evidence } = disposeResult;
     // `dispose()` above is what closes this execution's own (only) trace
@@ -925,7 +925,7 @@ export async function runDo(options: RunDoOptions): Promise<number> {
             ...(outcome.status === "passed" && outcome.returnsDropped !== undefined ? { returns_dropped: [...outcome.returnsDropped] } : {}),
             status: "passed",
             environment: resolvedEnv.name,
-            world_name: world?.view.name ?? null,
+            system_name: system?.view.name ?? null,
             target_version: targetVersion,
             scenario_record_id: null,
             run_id: null,
@@ -973,7 +973,7 @@ export async function runDo(options: RunDoOptions): Promise<number> {
             error: { message: errorMessage, kind: errorKind ?? "step_error" },
             status: "failed",
             environment: resolvedEnv.name,
-            world_name: world?.view.name ?? null,
+            system_name: system?.view.name ?? null,
             target_version: targetVersion,
             scenario_record_id: null,
             run_id: null,
@@ -1021,7 +1021,7 @@ export async function runDo(options: RunDoOptions): Promise<number> {
     // A request the step left open after its record was written still
     // gets its line in http.jsonl (observed.ts).
     finalizeOpenRequests();
-    await stopWorld?.();
+    await stopSystem?.();
     processSignal?.stop();
   }
 }

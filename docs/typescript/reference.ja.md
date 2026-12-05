@@ -92,7 +92,7 @@ args: z.object({
 
 ## Claims
 
-Then の step は、`run` の代わりに `claims` と、世界を読む `observe` を宣言します。
+Then の step は、`run` の代わりに `claims` と、systemを読む `observe` を宣言します。
 各 claim は nukadoko が判定します([spec](../spec.ja.md#claims) の「Claims」)。
 
 ## 連鎖(`from`)

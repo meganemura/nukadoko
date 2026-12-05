@@ -1,7 +1,7 @@
 import * as gs from "@hegeldev/hegel/generators";
 
 // Lines of execution events for the tests of src/execution-events/ and
-// of the step reader: two traces of one world, the span ids a step
+// of the step reader: two traces of one system, the span ids a step
 // stamped, and a generator of every sort of line a trace can hold.
 
 export const PREFIX = "4bf92f35";

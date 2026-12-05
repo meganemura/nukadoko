@@ -10,10 +10,10 @@ import { fetchPatternsOf, stampPageRequests } from "../src/context/browser-trace
 import { createStepContext } from "../src/context/create-context.js";
 
 // Responsibility: the `traceparent` a Chromium page's requests to the
-// world carry (src/context/browser-trace.ts), measured through a step
-// context with a world URL. What stamping must not change is measured
+// system carry (src/context/browser-trace.ts), measured through a step
+// context with a system URL. What stamping must not change is measured
 // too: an image the page loaded stays cached on the next navigation, a
-// cross-origin request to the world gets no preflight, cookies still go,
+// cross-origin request to the system gets no preflight, cookies still go,
 // and a route the step adds itself still works.
 
 async function isChromiumAvailable(): Promise<boolean> {
@@ -82,16 +82,16 @@ function listen(handler: RequestListener): Promise<{ server: Server; origin: str
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ server, origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })));
 }
 
-describe.skipIf(!chromiumAvailable)("a page's requests to the world", () => {
+describe.skipIf(!chromiumAvailable)("a page's requests to the system", () => {
   let evidenceDir: string;
-  let world: { server: Server; origin: string };
+  let system: { server: Server; origin: string };
   let other: { server: Server; origin: string };
   const hits: Hit[] = [];
 
   beforeEach(async () => {
     hits.length = 0;
     evidenceDir = await mkdtemp(path.join(os.tmpdir(), "nukadoko-browser-trace-"));
-    world = await listen((req, res) => {
+    system = await listen((req, res) => {
       hits.push({ method: req.method ?? "", path: req.url ?? "", traceparent: header(req.headers.traceparent), cookie: req.headers.cookie });
       if (req.url === "/page") {
         res.writeHead(200, { "content-type": "text/html", "set-cookie": "sid=abc" });
@@ -111,18 +111,18 @@ describe.skipIf(!chromiumAvailable)("a page's requests to the world", () => {
         res.end();
       } else {
         res.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*" });
-        res.end("from-world");
+        res.end("from-system");
       }
     });
     other = await listen((req, res) => {
       hits.push({ method: req.method ?? "", path: `other${req.url ?? ""}`, traceparent: header(req.headers.traceparent), cookie: undefined });
       res.writeHead(200, { "content-type": "text/html" });
-      res.end(`<script>fetch("${world.origin}/cross").then((r) => r.text()).then((t) => { document.title = t; }, (e) => { document.title = "failed " + e; })</script>`);
+      res.end(`<script>fetch("${system.origin}/cross").then((r) => r.text()).then((t) => { document.title = t; }, (e) => { document.title = "failed " + e; })</script>`);
     });
   });
 
   afterEach(async () => {
-    for (const { server } of [world, other]) {
+    for (const { server } of [system, other]) {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
     }
@@ -130,7 +130,7 @@ describe.skipIf(!chromiumAvailable)("a page's requests to the world", () => {
   });
 
   it("stamps the page's document and fetch with the boundary's trace id, and keeps the cache, CORS, and cookies as they were", async () => {
-    const handle = createStepContext({ config: config(), baseURL: world.origin, evidenceDir, env: {}, stepTitle: "page step" });
+    const handle = createStepContext({ config: config(), baseURL: system.origin, evidenceDir, env: {}, stepTitle: "page step" });
     try {
       await handle.beginStep(path.join(evidenceDir, "one"), "one");
       const page = await handle.ctx.page();
@@ -158,10 +158,10 @@ describe.skipIf(!chromiumAvailable)("a page's requests to the world", () => {
       await handle.beginStep(path.join(evidenceDir, "two"), "two");
       await page.goto(`${other.origin}/`);
       await page.waitForFunction('document.title !== ""');
-      expect(await page.title()).toBe("from-world");
+      expect(await page.title()).toBe("from-system");
       const second = hits.splice(0);
       // The other origin got no header, and the cross-origin request to the
-      // world went with no preflight, under the new step's trace id, which
+      // system went with no preflight, under the new step's trace id, which
       // starts with the same prefix as the first step's.
       expect(second.map((hit) => [hit.method, hit.path, hit.traceparent === undefined])).toEqual([
         ["GET", "other/", true],
@@ -176,7 +176,7 @@ describe.skipIf(!chromiumAvailable)("a page's requests to the world", () => {
   });
 
   it("stamps a page the step opens from its first request, and leaves a route of the step's own working", async () => {
-    const handle = createStepContext({ config: config(), baseURL: world.origin, evidenceDir, env: {}, stepTitle: "page step" });
+    const handle = createStepContext({ config: config(), baseURL: system.origin, evidenceDir, env: {}, stepTitle: "page step" });
     try {
       const page = await handle.ctx.page();
       const opened = await page.context().newPage();
@@ -201,7 +201,7 @@ describe.skipIf(!chromiumAvailable)("a page's requests to the world", () => {
   });
 
   it("stamps a page's document, fetch, and EventSource on a Chromium that refuses EventSource in a Fetch filter", async () => {
-    const handle = createStepContext({ config: config(), baseURL: world.origin, evidenceDir, env: {}, stepTitle: "page step" });
+    const handle = createStepContext({ config: config(), baseURL: system.origin, evidenceDir, env: {}, stepTitle: "page step" });
     try {
       await handle.beginStep(path.join(evidenceDir, "one"), "one");
       const page = await handle.ctx.page();
@@ -222,7 +222,7 @@ describe.skipIf(!chromiumAvailable)("a page's requests to the world", () => {
   });
 
   it("names a page's requests it could not stamp when the DevTools session refuses Fetch, in each step that sent one", async () => {
-    const handle = createStepContext({ config: config(), baseURL: world.origin, evidenceDir, env: {}, stepTitle: "page step" });
+    const handle = createStepContext({ config: config(), baseURL: system.origin, evidenceDir, env: {}, stepTitle: "page step" });
     try {
       await handle.beginStep(path.join(evidenceDir, "one"), "one");
       const page = await handle.ctx.page();
@@ -237,12 +237,12 @@ describe.skipIf(!chromiumAvailable)("a page's requests to the world", () => {
       expect((await handle.observedSnapshot()).unmeasured).toEqual([
         {
           kind: "page_request",
-          detail: "requests a page sends to the world go without a traceparent: cdpSession.send: Protocol error (Fetch.enable): Internal error",
+          detail: "requests a page sends to the system go without a traceparent: cdpSession.send: Protocol error (Fetch.enable): Internal error",
         },
       ]);
       await handle.endStep();
 
-      // A step whose page sent nothing to the world has nothing to name.
+      // A step whose page sent nothing to the system has nothing to name.
       await handle.beginStep(path.join(evidenceDir, "two"), "two");
       expect((await handle.observedSnapshot()).unmeasured).toEqual([]);
       await handle.endStep();
@@ -252,7 +252,7 @@ describe.skipIf(!chromiumAvailable)("a page's requests to the world", () => {
   });
 });
 
-describe.skipIf(!chromiumAvailable)("a world at localhost", () => {
+describe.skipIf(!chromiumAvailable)("a system at localhost", () => {
   let evidenceDir: string;
   let server: Server;
   const seen: (string | undefined)[] = [];
@@ -274,7 +274,7 @@ describe.skipIf(!chromiumAvailable)("a world at localhost", () => {
     await rm(evidenceDir, { recursive: true, force: true });
   });
 
-  it("stamps a page on a name below localhost at the world's port, where a project keeps one person's cookies", async () => {
+  it("stamps a page on a name below localhost at the system's port, where a project keeps one person's cookies", async () => {
     const port = (server.address() as AddressInfo).port;
     const handle = createStepContext({ config: config(), baseURL: `http://localhost:${port}`, evidenceDir, env: {}, stepTitle: "page step" });
     try {
@@ -288,7 +288,7 @@ describe.skipIf(!chromiumAvailable)("a world at localhost", () => {
 });
 
 describe("stampPageRequests", () => {
-  it("matches the world's origin, and every name below localhost at its port, with the wildcards escaped", () => {
+  it("matches the system's origin, and every name below localhost at its port, with the wildcards escaped", () => {
     expect(fetchPatternsOf("http://localhost:41873")).toEqual(["http://localhost:41873/*", "http://*.localhost:41873/*"]);
     expect(fetchPatternsOf("https://staging.example.test")).toEqual(["https://staging.example.test/*"]);
     expect(fetchPatternsOf("http://127.0.0.1:3100")).toEqual(["http://127.0.0.1:3100/*"]);

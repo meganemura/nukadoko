@@ -10,13 +10,13 @@ import { writeProgram } from "./helpers/fixtures.js";
 
 // Responsibility: the `nuka check` findings for a claim step's `events`,
 // against tests/fixtures/events-project. Each one names a claim the run
-// could only leave unjudged, known before a world starts: no earlier line
+// could only leave unjudged, known before a system starts: no earlier line
 // runs the producer (`events-producer-missing`), two candidates ran
-// (`events-producer-ambiguous`), a served world names no `{events}`
-// (`events-inlet-missing`), and a world nukadoko does not serve
+// (`events-producer-ambiguous`), a served system names no `{events}`
+// (`events-inlet-missing`), and a system nukadoko does not serve
 // (`events-unread`). The order rule is checked as a property over
 // generated scenarios, each one judged by the rule as docs/spec.md states
-// it; the world findings by their exact text.
+// it; the system findings by their exact text.
 
 interface Finding {
   readonly code: string;
@@ -135,7 +135,7 @@ describe("nuka check: the order of an events producer", () => {
   });
 });
 
-describe("nuka check: a world that reads no execution events", () => {
+describe("nuka check: a system that reads no execution events", () => {
   let rootDir: string;
   beforeEach(async () => {
     rootDir = await copyFixtureToTempDir("events-project");
@@ -145,7 +145,7 @@ describe("nuka check: a world that reads no execution events", () => {
     await removeTempDir(rootDir);
   });
 
-  it("is an error for a served world whose program names no {events}", async () => {
+  it("is an error for a served system whose program names no {events}", async () => {
     writeProgram(rootDir, '{ serve: { command: "node app/server.mjs", ready: "/up" }, env: { PORT: "{port}" } }');
     const { exitCode, errors, warnings } = await check(rootDir);
     expect(exitCode).toBe(1);
@@ -154,14 +154,14 @@ describe("nuka check: a world that reads no execution events", () => {
       {
         code: "events-inlet-missing",
         message:
-          'world default: step "nothing-was-written" counts execution events, and the program names no {events}, so the program has no file to write them to: each claim on a count is unjudged (inlet-unnamed)',
+          'system default: step "nothing-was-written" counts execution events, and the program names no {events}, so the program has no file to write them to: each claim on a count is unjudged (inlet-unnamed)',
         file: "nukadoko.config.ts",
-        fix: 'Name {events} in env of nukadoko.config.ts for world default, such as env: { EXECUTION_EVENTS: "{events}" }, and have the program append its execution events to that file (docs/execution-events.md).',
+        fix: 'Name {events} in env of nukadoko.config.ts for system default, such as env: { EXECUTION_EVENTS: "{events}" }, and have the program append its execution events to that file (docs/execution-events.md).',
       },
     ]);
   });
 
-  it("is a warning for a world at a url, which the run still starts", async () => {
+  it("is a warning for a system at a url, which the run still starts", async () => {
     await writeUrlProgram(rootDir, "http://127.0.0.1:9");
     const { exitCode, errors, warnings } = await check(rootDir);
     expect(exitCode).toBe(0);
@@ -170,18 +170,18 @@ describe("nuka check: a world that reads no execution events", () => {
       {
         code: "events-unread",
         message:
-          'world default: step "nothing-was-written" counts execution events, and the program runs at a url, which nukadoko does not start, so nukadoko reads no execution events there: each claim on a count is unjudged (world-unread)',
+          'system default: step "nothing-was-written" counts execution events, and the program runs at a url, which nukadoko does not start, so nukadoko reads no execution events there: each claim on a count is unjudged (system-unread)',
         file: "nukadoko.config.ts",
-        fix: "Run these scenarios in a world nukadoko serves: give world default serve in nukadoko.config.ts, with {events} in env, or select one that has it with --env.",
+        fix: "Run these scenarios in a system nukadoko serves: give system default serve in nukadoko.config.ts, with {events} in env, or select one that has it with --env.",
       },
     ]);
   });
 
-  it("names the worlds the --env flags select, and only those", async () => {
+  it("names the systems the --env flags select, and only those", async () => {
     writeProgram(rootDir, ["{", '  serve: { command: "node app/server.mjs", ready: "/up" },', '  env: { PORT: "{port}", EXECUTION_EVENTS: "{events}", ADMIN_TOKEN: "{token}", JOBS_DIR: "{dir}/jobs" },', '  environments: { staging: { url: "http://127.0.0.1:9" } },', "}"].join("\n"));
     expect(eventsFindings((await check(rootDir)).warnings)).toEqual([]);
     const staging = await check(rootDir, ["--env", "staging"]);
-    expect(eventsFindings(staging.warnings).map((finding) => finding.message.split(":")[0])).toEqual(["world staging"]);
+    expect(eventsFindings(staging.warnings).map((finding) => finding.message.split(":")[0])).toEqual(["system staging"]);
   });
 
   it("is a warning for a project whose config has no program", async () => {
@@ -192,7 +192,7 @@ describe("nuka check: a world that reads no execution events", () => {
       {
         code: "events-unread",
         message:
-          'step "nothing-was-written" counts execution events, and nukadoko.config.ts has no program, so no world starts and nukadoko reads no execution events: each claim on a count is unjudged (world-unread)',
+          'step "nothing-was-written" counts execution events, and nukadoko.config.ts has no program, so no system starts and nukadoko reads no execution events: each claim on a count is unjudged (system-unread)',
         fix: 'Add program to nukadoko.config.ts with serve, the command that starts the program, and {events} in env, such as program: () => ({ serve: { command, ready }, env: { EXECUTION_EVENTS: "{events}" } }).',
       },
     ]);

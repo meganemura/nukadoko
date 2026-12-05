@@ -3,9 +3,9 @@ import path from "node:path";
 import { withoutChannelRecording } from "./channels.js";
 import { completeLines } from "./trace-context.js";
 
-// Responsibility: a file of lines a world's program fills while the
+// Responsibility: a file of lines a system's program fills while the
 // scenarios run, read forward per step, with the lines of each step kept
-// beside its record, and, once the world has stopped, the lines of each
+// beside its record, and, once the system has stopped, the lines of each
 // step that came after its record. The program's log and its execution
 // events are two such files (program-log-slice.ts, events-file.ts); the
 // forward read, the wait for a step's lines still on their way, the cap
@@ -31,7 +31,7 @@ import { completeLines } from "./trace-context.js";
 // process has closed. A step that did neither does not wait.
 //
 // A line that arrives after that is still the step's. Its record is
-// already written and is not rewritten, so when the world stops, one pass
+// already written and is not rewritten, so when the system stops, one pass
 // over the whole file counts each step's lines again: the slice held the
 // first `lines` of them, read in the order the file holds them, and every
 // one after those goes to the step's late file. The slice can skip none of
@@ -55,7 +55,7 @@ export const SLICE_CAP_BYTES = 16 * 1024 * 1024;
  * whole into memory. */
 const READ_CHUNK_BYTES = 1024 * 1024;
 
-/** How many late lines the world's stop holds before it appends them to
+/** How many late lines the system's stop holds before it appends them to
  * their files. */
 const LATE_FLUSH_BYTES = 4 * 1024 * 1024;
 
@@ -202,7 +202,7 @@ export function createTraceFileReader(filePath: string, readable: (offset: numbe
   };
 }
 
-/** A step the world's stop looks for late lines of. */
+/** A step the system's stop looks for late lines of. */
 export interface TracedStep {
   readonly traceId: string;
   /** How many of its lines its slice read. */
@@ -219,7 +219,7 @@ export interface LateSlice {
   readonly truncated?: true;
 }
 
-/** How the world's stop reads one kind of file. */
+/** How the system's stop reads one kind of file. */
 export interface LateReading<Line> {
   /** What one line is. */
   read(text: string): Line;
@@ -233,7 +233,7 @@ export interface LateReading<Line> {
   onLine?(line: Line, owner: string | undefined): void;
 }
 
-/** Reads the whole file of a stopped world, counts the lines that carry
+/** Reads the whole file of a stopped system, counts the lines that carry
  * a trace id of it (`owned`), and writes each step's lines past its slice
  * to its late file (module header). */
 export function collectLate<Line>(

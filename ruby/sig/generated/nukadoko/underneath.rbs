@@ -6,7 +6,7 @@
 # which turns a pass broke in its cell; and the findings that say so.
 # Pure, over a step's page events and the entries of its http.jsonl, and
 # over run.json's scenarios. Writing those is Run#execute's, and folding
-# the program's execution events into a step's `path` is the world's stop.
+# the program's execution events into a step's `path` is the system's stop.
 #
 # Only a measured failure is counted: an entry of http.jsonl with a status
 # from 500 to 599, and an error the page threw that nothing caught. Each is
@@ -63,7 +63,7 @@ module Nukadoko
 
       # What one step shows of one kind, each as the key a tag names, a
       # count, and where the first one is. An unhandled error is the step's
-      # `path` entry, which the world's stop folded from every line of its
+      # `path` entry, which the system's stop folded from every line of its
       # trace; a `handled: true` error is the program going on, not failing.
       # : (String, Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
       def self?.found_under: (String, Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
@@ -79,7 +79,7 @@ module Nukadoko
       def self?.first_unexpected: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
 
       # A request as a reason names it: its method and its path. The port
-      # of a world differs from run to run, so the full URL would make two
+      # of a system differs from run to run, so the full URL would make two
       # runs that failed the same way disagree.
       # : (Hash[Symbol, untyped]) -> String
       def self?.request_of: (Hash[Symbol, untyped]) -> String

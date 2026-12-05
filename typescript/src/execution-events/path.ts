@@ -9,7 +9,7 @@ import { markOf, NO_MARKED_TABLES, type MarkedHolds } from "./tables.js";
 // route and status. And the range a count of one entry lies in on a path,
 // by the gaps the trace leaves open. Pure. Boundary: which lines are the
 // trace's, and reading them, are the caller's (src/context/events-file.ts
-// folds every line of a world's file when the world stops); pairing two
+// folds every line of a system's file when the system stops); pairing two
 // paths and saying what changed is src/run/path-view.ts's.
 //
 // PATH_KINDS is the one table of what a path keeps. Its order is the
@@ -31,7 +31,7 @@ import { markOf, NO_MARKED_TABLES, type MarkedHolds } from "./tables.js";
 // trace that is not whole has none. Two facts of the format narrow that.
 // The step's own requests are written inside first, so under
 // `jobs-pending` alone every request line is in and a request count stays
-// bounded. And a step that sent the world nothing and has no line has an
+// bounded. And a step that sent the system nothing and has no line has an
 // exact empty path, since no trace of a step carries work it did not
 // send.
 //
@@ -48,7 +48,7 @@ import { markOf, NO_MARKED_TABLES, type MarkedHolds } from "./tables.js";
 // An outgoing call's origin on loopback (`localhost`, `127.0.0.1`,
 // `[::1]`) is kept without its port (`pathOrigin`). A test run starts the
 // services it calls on free ports, so the same call reaches another port on
-// every run and in every world, and a key with the port would make two runs
+// every run and in every system, and a key with the port would make two runs
 // of one criterion differ by nothing the program decided. Any other origin
 // keeps its port, since there a port names a different service. An intent
 // row's `origin` term reads the same way (src/run/intent.ts), so a row
@@ -153,7 +153,7 @@ export type PathEntry = PathKey & {
   readonly count: number;
   /** A flag's gates, as run.json's `flags` cells name them. */
   readonly gates?: readonly (string | null)[];
-  /** What a db entry's table holds, when the world's tables list marks
+  /** What a db entry's table holds, when the system's tables list marks
    * it as bookkeeping or infrastructure. */
   readonly holds?: MarkedHolds;
 };

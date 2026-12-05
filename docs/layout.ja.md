@@ -113,8 +113,8 @@ CI が実行するどのケースも、この fixture とヘルパーを持っ�
 テスト対象のプログラムは todo のサーバです。
 どちらのプロジェクトでも Node のプログラムなので、`command` は `node` でそれを起動します。
 Rails アプリでは、代わりに `bin/rails server -p {port}` を使います([Rails アプリでは](web-app.ja.md#rails-アプリでは))。
-nukadoko は world ごとに空いているポートを渡し、`{port}` の場所に入れます([serve](spec.ja.md#serve))。
-world は、1 つのプログラムに対する run の 1 回の pass です([World](spec.ja.md#world))。
+nukadoko は system ごとに空いているポートを渡し、`{port}` の場所に入れます([serve](spec.ja.md#serve))。
+system は、1 つのプログラムに対する run の 1 回の pass です([System](spec.ja.md#system))。
 
 ```ruby
 Nukadoko.config(
@@ -311,14 +311,14 @@ TypeScript のプロジェクトでも、同じ 3 つのコマンドのあとに
 ```text
 .nukadoko/do/step-20261203-230708-b08b/record.json
 .nukadoko/do/step-20261203-230708-b08b/process-1.stdout.txt
-.nukadoko/do/step-20261203-230708-b08b/world/main/program.log
+.nukadoko/do/step-20261203-230708-b08b/system/main/program.log
 .nukadoko/export/allure-results/
 .nukadoko/runs/run-20261203-230707-urk6/exports
 .nukadoko/runs/run-20261203-230707-urk6/run.json
 .nukadoko/runs/run-20261203-230707-urk6/sources.json
 .nukadoko/runs/run-20261203-230707-urk6/summary.md
 .nukadoko/runs/run-20261203-230707-urk6/steps/step-20261203-230707-b621/
-.nukadoko/runs/run-20261203-230707-urk6/worlds/default/main/program.log
+.nukadoko/runs/run-20261203-230707-urk6/systems/default/main/program.log
 ```
 
 TypeScript エンジンでは、`stateDir` キーでこのディレクトリを動かせます。
@@ -335,10 +335,10 @@ Ruby エンジンは常に `.nukadoko/` を使います。
 - `runs/<run_id>/scenarios/<id>/` は 1 つの scenario の evidence を持ちます。
   最後の screenshot と、ブラウザを使った各 hook の trace です。
   自分の evidence を何も書かない scenario にはディレクトリがないので、最初の一覧にはこのディレクトリがありません。
-- `runs/<run_id>/worlds/<environment>/<service>/` は `program.log` を持ちます。
+- `runs/<run_id>/systems/<environment>/<service>/` は `program.log` を持ちます。
   これは、run が起動したプログラムの 1 つのサービスのログで、サービスが 1 つのプログラムでは `main` です([サービス](spec.ja.md#サービス))。
-  run は、選んだ environment ごとに world を 1 つ起動します([Environment](spec.ja.md#environment))。
-  プログラムが実行イベントを書くときは、その world の redact 済みの `events.jsonl` もここにあります([実行イベント](execution-events.ja.md))。
+  run は、選んだ environment ごとに system を 1 つ起動します([Environment](spec.ja.md#environment))。
+  プログラムが実行イベントを書くときは、その system の redact 済みの `events.jsonl` もここにあります([実行イベント](execution-events.ja.md))。
 - `runs/<run_id>/exports` は、`nuka report` がその run のために state ディレクトリの下に書いた各ファイルを挙げます。
   TypeScript エンジンでは、retention と `nuka clean` が、これらのファイルを run といっしょに消します。
   Ruby エンジンには retention がなく、その `nuka clean` はこのファイルを読みません(下の表を参照)。
@@ -347,7 +347,7 @@ Ruby エンジンは常に `.nukadoko/` を使います。
   開いているページがなければ、ディレクトリは空です。
   `answers/<n>.json` は、`nuka step` が一時停止 n に返した答えです。
 - `do/<id>/` は、1 回の `nuka do` の呼び出しの record を、`steps/<id>/` と同じ形で持ちます。
-  加えて、その呼び出しが起動したプログラムの各サービスのログ `world/<service>/program.log` を持ちます。
+  加えて、その呼び出しが起動したプログラムの各サービスのログ `system/<service>/program.log` を持ちます。
   `nuka do` の呼び出しは run の一部ではないので、どの run のディレクトリの外にもあります。
 - `export/` は `nuka report` が書くものを持ちます。
   `export/allure-results/` は `nuka report --format allure` の既定の出力先です。
@@ -371,7 +371,7 @@ TypeScript のプロジェクトでも、同じ walk のあとには、id が違
 .nukadoko/runs/run-20261204-002030-9s07/steps/step-20261204-002030-dd9w/
 .nukadoko/runs/run-20261204-002030-9s07/steps/step-20261204-002034-gkrj/
 .nukadoko/runs/run-20261204-002030-9s07/summary.md
-.nukadoko/runs/run-20261204-002030-9s07/worlds/default/main/program.log
+.nukadoko/runs/run-20261204-002030-9s07/systems/default/main/program.log
 .nukadoko/walk.json
 .nukadoko/walk.lock/1
 .nukadoko/walks-reported/1

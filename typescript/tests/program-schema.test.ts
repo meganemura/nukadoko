@@ -86,8 +86,8 @@ describe("programSchema", () => {
     [{ environments: { staging: { policy: "readonly" } } }, "policy"],
     [{ environments: { staging: { version: "1.0.0" } } }, "must be a function returning string | Promise<string>"],
     [{ setup: "seed" }, "must be a function"],
-    [{ serve: { command: "x", ready: "//example.com/up" } }, "must be a path on the world's own server"],
-    [{ serve: { command: "x", ready: "/\\example.com/up" } }, "must be a path on the world's own server"],
+    [{ serve: { command: "x", ready: "//example.com/up" } }, "must be a path on the system's own server"],
+    [{ serve: { command: "x", ready: "/\\example.com/up" } }, "must be a path on the system's own server"],
     [{ url: "localhost:4123" }, "must be an http: or https: URL"],
     [{ url: "ftp://files.example" }, "must be an http: or https: URL"],
     [{ environments: { staging: { url: "http://user:hunter2@staging.example" } } }, "must not hold a user or a password"],
@@ -107,8 +107,8 @@ describe("programSchema", () => {
     [{ services: { a: { external: true, url: "http://a.example", build: ["make"] } } }, "is not a field of a service with external: true"],
     [{ services: { a: { external: true } } }, "is required for a service with external: true"],
     [{ services: { a: { external: true, url: "http://a.example" } }, environments: { e: { services: { a: { root: "x" } } } } }, "is not a field of a service with external: true"],
-    [{ services: { a: { serve: { command: "x", port: 3000 } }, b: { serve: { command: "y", port: 3000 } } }, primary: "a" }, "is 3000, which service a takes too in world default"],
-    [{ services: { a: { serve: { command: "x", port: 3000 } }, b: {} }, primary: "a", environments: { e: { services: { b: { serve: { command: "y", port: 3000 } } } } } }, "which service a takes too in world e"],
+    [{ services: { a: { serve: { command: "x", port: 3000 } }, b: { serve: { command: "y", port: 3000 } } }, primary: "a" }, "is 3000, which service a takes too in system default"],
+    [{ services: { a: { serve: { command: "x", port: 3000 } }, b: {} }, primary: "a", environments: { e: { services: { b: { serve: { command: "y", port: 3000 } } } } } }, "which service a takes too in system e"],
     [{ primary: "main" }, "names one of services, and this program writes none"],
     [{ environments: { e: { services: {} } } }, "changes services, and this program writes none"],
     [{ services: { a: { root: "" } } }, "must name a directory"],
@@ -239,20 +239,20 @@ describe("layerProgram", () => {
 });
 
 describe("readyPathProblem", () => {
-  const worlds = ["http://localhost:41873", "http://127.0.0.1:3000", "http://localhost:1"];
+  const systems = ["http://localhost:41873", "http://127.0.0.1:3000", "http://localhost:1"];
 
-  it("accepts a path exactly when it starts with \"/\" and stays on the world's server, whichever port the world has", () =>
+  it("accepts a path exactly when it starts with \"/\" and stays on the system's server, whichever port the system has", () =>
     hegel.test((tc) => {
       const parts = tc.draw(gs.arrays(gs.sampledFrom(["/", "\\", "up", "example.com", ".", "..", "%2F", "?", "#", ":", "@", "x"]), { maxSize: 6 }));
       const ready = parts.join("");
-      const world = new URL(tc.draw(gs.sampledFrom(worlds)));
-      let staysOnTheWorld = false;
+      const system = new URL(tc.draw(gs.sampledFrom(systems)));
+      let staysOnTheSystem = false;
       try {
-        staysOnTheWorld = new URL(ready, world).origin === world.origin;
+        staysOnTheSystem = new URL(ready, system).origin === system.origin;
       } catch {
         // Not a URL reference at all.
       }
-      expect(readyPathProblem(ready) === undefined).toBe(ready.startsWith("/") && staysOnTheWorld);
+      expect(readyPathProblem(ready) === undefined).toBe(ready.startsWith("/") && staysOnTheSystem);
     }));
 });
 

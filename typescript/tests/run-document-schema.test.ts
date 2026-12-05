@@ -38,7 +38,7 @@ const VALID = {
     base: null,
     mapping_changed: null,
     mapping_changes: null,
-    worlds: [{ world: "head", environment: "default" }],
+    systems: [{ system: "head", environment: "default" }],
     rows: [
       {
         feature: "features/a.feature",
@@ -46,7 +46,7 @@ const VALID = {
         name: "a",
         change: null,
         conditions: [],
-        cells: [{ world: "head", environment: "default", role: "required", conditions: {}, outcome: "pass", runs: 1 }],
+        cells: [{ system: "head", environment: "default", role: "required", conditions: {}, outcome: "pass", runs: 1 }],
         verdict: "held",
         reason: "passes in default",
       },
@@ -96,7 +96,7 @@ describe("parseRunDocument", () => {
   it("refuses a fail, broke, stopped, or flaky cell with no line, which the summary would print as @undefined", () =>
     hegel.test((tc) => {
       const outcome = tc.draw(gs.sampledFrom(["fail", "broke", "stopped", "flaky"]));
-      const cell = { world: "head", environment: "default", role: "required", conditions: {}, outcome, runs: 1 };
+      const cell = { system: "head", environment: "default", role: "required", conditions: {}, outcome, runs: 1 };
       const document = { ...VALID, table: { ...VALID.table, rows: [{ ...VALID.table.rows[0], cells: [cell] }] } };
       const result = parseRunDocument(JSON.stringify(document));
       expect("problem" in result && result.problem).toContain("table.rows.0.cells.0.line: a fail, broke, stopped, or flaky cell names the line it stopped at");
@@ -119,7 +119,7 @@ describe("parseRunDocument", () => {
       const claim = tc.draw(gs.booleans());
       const values = tc.draw(gs.integers({ minValue: 0, maxValue: 3 }));
       const cell = {
-        world: "head",
+        system: "head",
         environment: "default",
         role: "control",
         conditions: {},
@@ -154,7 +154,7 @@ describe("parseRunDocument", () => {
       expect("problem" in result && result.problem).toContain(`flags.0.${path}: `);
     }));
 
-  it("reads the routes and the world lists a summary reads, and refuses an entry or a list without any one field it reads", () =>
+  it("reads the routes and the system lists a summary reads, and refuses an entry or a list without any one field it reads", () =>
     hegel.test((tc) => {
       const route = {
         method: "PUT",
@@ -166,16 +166,16 @@ describe("parseRunDocument", () => {
         criteria: [{ feature: "features/a.feature", line: 3, name: "a", verdict: "held", cells: [{ environment: "default", role: "required", outcome: "pass", requests: 1, statuses: [200] }] }],
         counts: { held: 1, proven: 0, failed: 0, unproven: 0, moved: 0, controls: 0 },
       };
-      const world = {
+      const system = {
         name: "default",
         primary: "main",
         url: "http://localhost:4000",
         services: [{ name: "main", lists: { routes: { entries: 7, error: null }, flags: { entries: null, error: "it exited with code 1" } } }],
       };
-      const whole = { ...VALID, worlds: [world], routes: [route] };
+      const whole = { ...VALID, systems: [system], routes: [route] };
       expect(parseRunDocument(JSON.stringify(whole))).toEqual({ document: whole });
       const path = tc.draw(
-        gs.sampledFrom(["routes.0.method", "routes.0.route", "routes.0.handlers", "routes.0.listed_in", "routes.0.requests", "routes.0.criteria", "routes.0.criteria.0.cells.0.environment", "routes.0.criteria.0.cells.0.requests", "worlds.0.services.0.lists.routes.entries", "worlds.0.services.0.lists.flags.error"]),
+        gs.sampledFrom(["routes.0.method", "routes.0.route", "routes.0.handlers", "routes.0.listed_in", "routes.0.requests", "routes.0.criteria", "routes.0.criteria.0.cells.0.environment", "routes.0.criteria.0.cells.0.requests", "systems.0.services.0.lists.routes.entries", "systems.0.services.0.lists.flags.error"]),
       );
       const broken = structuredClone(whole) as Record<string, unknown>;
       const segments = path.split(".");
@@ -183,15 +183,15 @@ describe("parseRunDocument", () => {
       for (const segment of segments.slice(0, -1)) parent = parent[segment] as Record<string, unknown>;
       delete parent[segments[segments.length - 1]!];
       const result = parseRunDocument(JSON.stringify(broken));
-      expect("problem" in result && result.problem).toContain(path.startsWith("worlds") ? segments.slice(0, 5).join(".") : `${path}: `);
+      expect("problem" in result && result.problem).toContain(path.startsWith("systems") ? segments.slice(0, 5).join(".") : `${path}: `);
     }));
 
   it("reads the paths a summary lists, and refuses a comparison without any one field it reads", () =>
     hegel.test((tc) => {
       const comparison = {
         between: { kind: "condition", name: "quick_reorder", a: false, b: true },
-        a: { world: "head", environment: "reorder-off" },
-        b: { world: "head", environment: "reorder-on" },
+        a: { system: "head", environment: "reorder-off" },
+        b: { system: "head", environment: "reorder-on" },
         unread: null,
         counts: { changed: 1, open: 0, same_so_far: 0, marked_only: 0, same: 0, not_compared: 0 },
         criteria: [
@@ -217,7 +217,7 @@ describe("parseRunDocument", () => {
         not_compared: [],
       };
       expect(parseRunDocument(JSON.stringify({ ...VALID, paths: [comparison] }))).toEqual({ document: { ...VALID, paths: [comparison] } });
-      const againstBase = { ...comparison, between: { kind: "base" }, a: { world: "base", environment: "reorder-on" }, b: { world: "head", environment: "reorder-on" } };
+      const againstBase = { ...comparison, between: { kind: "base" }, a: { system: "base", environment: "reorder-on" }, b: { system: "head", environment: "reorder-on" } };
       expect(parseRunDocument(JSON.stringify({ ...VALID, paths: [againstBase] }))).toEqual({ document: { ...VALID, paths: [againstBase] } });
       const path = tc.draw(
         gs.sampledFrom([
@@ -245,7 +245,7 @@ describe("parseRunDocument", () => {
       expect("problem" in result && result.problem).toContain("paths.0.");
     }));
 
-  it("reads a claim step's events readings and a count judged again at the world's stop, and refuses an outcome no count judgment gives", () => {
+  it("reads a claim step's events readings and a count judged again at the system's stop, and refuses an outcome no count judgment gives", () => {
     const reading = {
       of: { step_record_id: "s1", step: "a", line: 4 },
       trace_id: "0af7651916cd43dd8448eb211c80319c",
@@ -269,7 +269,7 @@ describe("parseRunDocument", () => {
       expected_text: "nothing",
       outcome: "unjudged",
       measured: { step_record_id: "s2", channel: "events_read.writes" },
-      after_world_stop: { lines: 3, range: { at_least: 1, at_most: 1 }, outcome, reason: "2 lines arrived after the claim" },
+      after_system_stop: { lines: 3, range: { at_least: 1, at_most: 1 }, outcome, reason: "2 lines arrived after the claim" },
     });
     const withStep = (outcome: string) => ({
       ...VALID,

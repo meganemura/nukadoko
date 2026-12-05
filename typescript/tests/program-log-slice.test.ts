@@ -19,7 +19,7 @@ import { createEmptyTempDir, removeTempDir } from "./helpers/fixtures.js";
 // a service's log that belong to a step: the slice a step writes beside its
 // record from the lines that carry its trace id, the wait for a line still
 // on its way only when the step stamped a request, the step's secrets
-// redacted, the cap, and the world's stop that writes each step's lines
+// redacted, the cap, and the system's stop that writes each step's lines
 // that came after its slice to its program-log-late.<service>.txt.
 
 const PREFIX = "4bf92f35";
@@ -31,7 +31,7 @@ const SPAN = "00f067aa0ba902b7";
 const PROGRAM_LOG_SLICE_FILE_NAME = programLogSliceFileName("main");
 const PROGRAM_LOG_LATE_FILE_NAME = programLogLateFileName("main");
 
-// The boundary of a step of a world of one service, main, that stamped
+// The boundary of a step of a system of one service, main, that stamped
 // every request it sent.
 function trace(fields: Partial<BoundaryTrace> = {}): BoundaryTrace {
   const stamped = fields.stamped ?? 0;
@@ -146,7 +146,7 @@ describe("createProgramLogReader", () => {
 });
 
 describe("collectLateLines", () => {
-  it("writes each step's lines past its slice to its late file, redacted, and counts every line that carries a trace id of the world", () => {
+  it("writes each step's lines past its slice to its late file, redacted, and counts every line that carries a trace id of the system", () => {
     const previousDir = path.join(dir, "previous");
     writeFileSync(
       logPath,
@@ -189,7 +189,7 @@ describe("collectLateLines", () => {
 });
 
 // A log written in arbitrary byte pieces while steps run one after
-// another, each slicing what it has read when it ends, then the world's
+// another, each slicing what it has read when it ends, then the system's
 // stop. A step's lines can only follow the end of the step before it,
 // since its trace id is made when its boundary opens; an earlier step's
 // lines can come at any time after. Whatever the pieces and wherever each
@@ -218,7 +218,7 @@ describe("attribution", () => {
         try {
           const log = path.join(root, "program.log");
           // Each step's group: lines written while it runs or after, which
-          // carry its id, an earlier step's, another world's, or none.
+          // carry its id, an earlier step's, another system's, or none.
           const groups = STEPS.map((_, step) =>
             tc
               .draw(gs.arrays(gs.tuples(gs.integers({ minValue: -2, maxValue: step }), head, tail), { maxSize: 4 }))

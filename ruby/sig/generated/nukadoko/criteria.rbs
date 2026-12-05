@@ -10,7 +10,7 @@
 # content, so a scenario renamed or tagged `@smoke` still says what it said,
 # though a hook or a World could read them, so such a criterion keeps its
 # change and is marked `retagged` or `renamed_from`, and runs in the old
-# world as a changed mapping does.
+# system as a changed mapping does.
 #
 # Matching follows the TypeScript engine's order: the same identity and
 # content is unchanged; the same content under another identity, where it

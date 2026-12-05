@@ -2,9 +2,9 @@ Feature: how far the code that runs with the scenarios reaches into the program
 
   A program declares with stepsReach how far the code that runs with the scenarios may reach into it.
   "url" means a service URL is the only way in, so one set of steps runs against services nukadoko starts and against services that are only URLs, such as a shared staging environment.
-  What the world's setup gives back reaches every step as the setupResult fixture, and run.json keeps it beside the world.
+  What the system's setup gives back reaches every step as the setupResult fixture, and run.json keeps it beside the system.
 
-  Scenario: the same feature and the same steps pass in a world that declares url and in one that declares any
+  Scenario: the same feature and the same steps pass in a system that declares url and in one that declares any
     Given the project "steps-reach"
     When nuka runs "run features/tenant.feature --json"
     Then it exits with 0
@@ -13,14 +13,14 @@ Feature: how far the code that runs with the scenarios reaches into the program
       features/tenant.feature:3 staging passed
       features/tenant.feature:3 scratch passed
       """
-    And the run.json at "worlds[0].setup_result" is
+    And the run.json at "systems[0].setup_result" is
       """
       {
         "tenant": "t-one"
       }
       """
 
-  Scenario: a step that starts a process is refused where the world declares url, and its cell is broke
+  Scenario: a step that starts a process is refused where the system declares url, and its cell is broke
     Given the project "steps-reach"
     When nuka runs "run features/command.feature --env staging --no-check --json"
     Then it exits with 1
@@ -37,7 +37,7 @@ Feature: how far the code that runs with the scenarios reaches into the program
       "broke"
       """
 
-  Scenario: the same step starts its process where the world declares any
+  Scenario: the same step starts its process where the system declares any
     Given the project "steps-reach"
     When nuka runs "run features/command.feature --env scratch --json"
     Then it exits with 0

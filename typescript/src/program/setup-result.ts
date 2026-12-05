@@ -1,10 +1,10 @@
 import type { JsonValue } from "../record/types.js";
 
-// Responsibility: what a world's `setup` gave back, checked once at the
+// Responsibility: what a system's `setup` gave back, checked once at the
 // boundary it has to cross. The value reaches a step through the
 // `setupResult` fixture, every `--concurrency` worker as JSON, and
 // run.json, so only a JSON value can be kept. Boundary: shape only. Who
-// calls `setup` is src/program/world.ts's, and who hands the value to a
+// calls `setup` is src/program/system.ts's, and who hands the value to a
 // step is src/context/create-context.ts's.
 //
 // The check walks the value rather than comparing a JSON round trip,
@@ -49,7 +49,7 @@ function jsonPathStep(key: string): string {
   return /^[A-Za-z_$][\w$]*$/.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`;
 }
 
-/** Why `setup`'s answer cannot be kept, as the world's
+/** Why `setup`'s answer cannot be kept, as the system's
  * `program-start-failed` states it, or `undefined` when it can. Pure. */
 export function setupResultProblem(value: unknown): string | undefined {
   const path = notJsonAt(value);
@@ -59,7 +59,7 @@ export function setupResultProblem(value: unknown): string | undefined {
 
 /** `value`, which `setupResult` hands a step, as the same value a
  * `--concurrency` worker reads: `setup` may give back an object it goes on
- * holding, and a step must not reach the one the world's own process has.
+ * holding, and a step must not reach the one the system's own process has.
  * `value` is one `setupResultProblem` accepted. Pure. */
 export function frozenSetupResult(value: JsonValue): JsonValue {
   return JSON.parse(JSON.stringify(value)) as JsonValue;

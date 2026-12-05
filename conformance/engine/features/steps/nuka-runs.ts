@@ -47,7 +47,7 @@ function envelope(stdout: string): Envelope {
 }
 
 export default defineStep({
-  description: "Run this world's engine's nuka with these arguments in the project an earlier step built",
+  description: "Run this system's engine's nuka with these arguments in the project an earlier step built",
   pattern: "nuka runs {argv:string}",
   args: z.object({
     argv: z.string().describe("Arguments after `nuka`, split on spaces; a word in single quotes keeps its spaces, and the word <last-step-record> is the id of the newest record nuka do wrote, a word <path>.* outside features/steps is the program this engine's --command step runs (.mjs or .rb), and a word that starts with <project>/ starts with the project's absolute path instead"),

@@ -17,7 +17,7 @@ just until 0.1.
   single step is an `undefined-step` or `ambiguous-step` finding, which
   makes the exit code 1. An agent that changes one scenario reads only the
   steps it uses.
-- A program can start several services in one world. `services` names
+- A program can start several services in one system. `services` names
   each one, with its own `build`, `prepare`, `serve` or `url`, `env`,
   `lists`, and `root`, the directory its commands run in: a path under the
   project, or one outside it, such as another repository's checkout beside
@@ -41,38 +41,38 @@ just until 0.1.
   directory, before anything builds: a checkout of another repository
   that is not there would otherwise fail at its first command.
 - Under `nuka run --base`, a service whose code is a checkout outside the
-  repository is the same directory for head's world and the base's, so
-  its `build` runs once a run, and each world starts it in a directory and
+  repository is the same directory for head's system and the base's, so
+  its `build` runs once a run, and each system starts it in a directory and
   on a port of its own. run.json names the commit the checkout had and
   whether it held an uncommitted change, and the run summary names each
-  checkout on a line of its own, since that code is what head's world and
+  checkout on a line of its own, since that code is what head's system and
   the base's both ran. A dirty checkout fails nothing.
 - One set of scenarios and steps runs against services nukadoko starts and
   against services that are only URLs, such as a shared staging
   environment. `stepsReach`, on the program or on one environment, says how
   far the code that runs with the scenarios may reach into it: `"any"`, the
   default, leaves every helper as it is, and `"url"` says a service URL is
-  the only way in. In a world that declares `"url"`, `runCommand` starts no
+  the only way in. In a system that declares `"url"`, `runCommand` starts no
   process and throws `CommandRefusedError` wherever it is called, in a step,
-  a project fixture, a hook, or the world's own `setup`, naming the helper,
+  a project fixture, a hook, or the system's own `setup`, naming the helper,
   where it was called, the environment that declared the rule, and the
   request to send instead. The step record keeps the command it would have
   started with `refused: "steps-reach-url"` and no exit code, that
   execution's cell is `broke` whatever the step came to, and the run reports
   `command-refused` once per scenario and environment. `nuka check` reports
-  a step or project fixture whose body calls `runCommand` while a world the
+  a step or project fixture whose body calls `runCommand` while a system the
   run starts declares `"url"` as a `steps-reach-command` note, which `nuka
   check --fail-on steps-reach-command` makes fail a job.
-- A world's `setup` makes the world's own test tenant through the program's
+- A system's `setup` makes the system's own test tenant through the program's
   test API, and every step reads what it returns as the `setupResult`
-  fixture: one value per world, the same in every scenario of it, carried to
-  a `--concurrency` worker, and in run.json as `worlds[].setup_result`,
-  redacted like every other recorded value. The world `setup` receives gains
+  fixture: one value per system, the same in every scenario of it, carried to
+  a `--concurrency` worker, and in run.json as `systems[].setup_result`,
+  redacted like every other recorded value. The system `setup` receives gains
   `services` and `conditions`, so it reaches another service at its URL and
   switches the environment's declared flags for the tenant it is making. A
   project declares the value's shape once, by augmenting the `SetupResult`
   interface, so every step that reads it is checked against that shape.
-  Reading `setupResult` in a world whose program declares no `setup`, or
+  Reading `setupResult` in a system whose program declares no `setup`, or
   whose `setup` returns nothing, throws `SetupResultMissingError`, and `nuka
   check` reports `setup-result-missing` before anything runs.
 
@@ -113,27 +113,27 @@ just until 0.1.
 
 ### Changed
 
-- Breaking: what a world's `setup` returns has to be a JSON value, because
+- Breaking: what a system's `setup` returns has to be a JSON value, because
   it crosses to a `--concurrency` worker and into run.json as JSON. A value
-  that is not, such as a `Date` or a class instance, fails the world with
+  that is not, such as a `Date` or a class instance, fails the system with
   `program-start-failed`, naming the path of the part that cannot cross
   (`setup returned a value that is not JSON at .customer.created`). A
   `setup` that only prepares data returns nothing, as before.
 - Breaking: `exit_code` and `duration_ms` of a step record's
   `observed.processes[]` entry are optional. The entry of a command a
-  world's `stepsReach: "url"` refused holds `refused: "steps-reach-url"`
+  system's `stepsReach: "url"` refused holds `refused: "steps-reach-url"`
   and neither of them, because a measurement of a process that never ran
   would be a lie. A reader that required `exit_code` reads it as optional.
-- Breaking: run.json's world entry holds its services. `worlds[]` keeps
+- Breaking: run.json's system entry holds its services. `systems[]` keeps
   `name`, `tree`, `url`, and `error`, gains `primary`, and keeps the
   `setup_ms` and `stop_ms` timings; `commands`, `log`, `program_log`,
   `events`, `lists`, and the other timings move to
-  `worlds[].services[]`. The world's log moves to
-  `worlds/<environment>/main/program.log`, and its events to
-  `worlds/<environment>/main/events.jsonl`. A step's
+  `systems[].services[]`. The system's log moves to
+  `systems/<environment>/main/program.log`, and its events to
+  `systems/<environment>/main/events.jsonl`. A step's
   `observed.program_log` is `{ trace_id, stamped, services }`, one slice
   per service, in `program-log.main.txt` rather than `program-log.txt`,
-  and `program_log_late` is keyed by service. A world at a `url` records
+  and `program_log_late` is keyed by service. A system at a `url` records
   `observed.program_log` with `services: { main: null }` where it was
   `null`. A program of one service is recorded the same way as one of
   several, so a reader needs one shape. docs/typescript/upgrading.md

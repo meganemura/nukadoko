@@ -45,8 +45,8 @@ module Nukadoko
     # : (Array[Engine::Scenario], Array[Engine::Environment]) -> void
     def one_execution: (Array[Engine::Scenario], Array[Engine::Environment]) -> void
 
-    # A run checks the scenarios it selected, then runs them in each world
-    # it selected; a target or a world it cannot reach is refused first.
+    # A run checks the scenarios it selected, then runs them in each system
+    # it selected; a target or a system it cannot reach is refused first.
     # : (Array[singleton(Step)]) -> Integer
     def run: (Array[singleton(Step)]) -> Integer
 
@@ -55,13 +55,13 @@ module Nukadoko
     def count_flag: (String) -> Integer
 
     # One pass of a `--base` tree, in the tree's own directory: the plan
-    # names the world, the environment, and the rows at their place in this
+    # names the system, the environment, and the rows at their place in this
     # tree, and the result goes to the file it names.
     # : (Array[singleton(Step)]) -> Integer
     def tree: (Array[singleton(Step)]) -> Integer
 
     # `nuka do <step>`: one step alone, its args from --args and from the
-    # records --use names, in a world started for it. The step record goes
+    # records --use names, in a system started for it. The step record goes
     # to stdout and to .nukadoko/do/<id>/record.json, where a later
     # `nuka do --use` reads it. A refusal goes to stderr, since stdout is
     # the record's.
@@ -97,7 +97,7 @@ module Nukadoko
 
     # Where a finished step record's execution events are: its directory
     # with its slice and late lines, whether the late lines are all there,
-    # and the world's copy, whose kinds count as reported. A late file
+    # and the system's copy, whose kinds count as reported. A late file
     # whose count no record names may be cut short, so it counts as
     # truncated: an absence then stays unjudged.
     # : (String, Hash[String, untyped]) -> Hash[Symbol, untyped]
@@ -201,16 +201,16 @@ module Nukadoko
     # : () -> Array[Engine::Finding]
     def env_findings: () -> Array[Engine::Finding]
 
-    # A placeholder a world this invocation starts has no value for fails
-    # that world before its program starts, and the program alone says so.
-    # The worlds a run with this invocation's --env starts, each with how
+    # A placeholder a system this invocation starts has no value for fails
+    # that system before its program starts, and the program alone says so.
+    # The systems a run with this invocation's --env starts, each with how
     # it is reached, whether its program names {events}, whether it
     # declares setup, and what it declares with stepsReach; nil with no
     # program, and none when --env names no environment.
     # : () -> Array[Hash[Symbol, untyped]]?
-    def started_worlds: () -> Array[Hash[Symbol, untyped]]?
+    def started_systems: () -> Array[Hash[Symbol, untyped]]?
 
-    # A world no command of this invocation starts is not checked.
+    # A system no command of this invocation starts is not checked.
     # : () -> Array[Engine::Finding]
     def placeholder_findings: () -> Array[Engine::Finding]
 

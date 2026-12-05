@@ -30,7 +30,7 @@ describe("a scenario whose hook failed and whose steps did not", () => {
   it("names an After hook that failed after its steps passed", async () => {
     const row = await rowOf("After");
     expect(row.cells).toEqual([
-      { world: "head", environment: "default", role: "required", conditions: {}, outcome: "broke", line: 3, runs: 1, reason: "an After hook failed after its steps passed" },
+      { system: "head", environment: "default", role: "required", conditions: {}, outcome: "broke", line: 3, runs: 1, reason: "an After hook failed after its steps passed" },
     ]);
     expect([row.verdict, row.reason]).toEqual(["failed", "in default, an After hook failed after its steps passed"]);
   }, 60_000);

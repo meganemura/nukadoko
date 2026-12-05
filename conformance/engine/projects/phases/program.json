@@ -1,6 +1,6 @@
 {
   "build": [["sh", "-c", "echo built > built.txt"]],
-  "prepare": [["sh", "-c", "echo prepared {world} > prepared.txt"]],
+  "prepare": [["sh", "-c", "echo prepared {system} > prepared.txt"]],
   "environments": {
     "default": {},
     "remote": { "url": "http://localhost:9" },

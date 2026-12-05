@@ -14,10 +14,10 @@ import {
 } from "../src/program/placeholders.js";
 
 // Responsibility: src/program/placeholders.ts, the one rule that fills
-// `{port}`, `{url}`, `{dir}`, `{root}`, `{world}`, `{token}`, and
+// `{port}`, `{url}`, `{dir}`, `{root}`, `{system}`, `{token}`, and
 // `{events}` in a program's commands and env, and names each one a
-// world has no value for from its recipe alone: every world with a URL
-// has `{port}`, the one `serve` got or the URL's, and only a world
+// system has no value for from its recipe alone: every system with a URL
+// has `{port}`, the one `serve` got or the URL's, and only a system
 // nukadoko serves has `{events}`.
 
 // Literal text, braces included. Its alphabet cannot spell a placeholder
@@ -65,14 +65,14 @@ describe("fillPlaceholders", () => {
   });
 });
 
-/** A program of one service, as a world's recipe holds it. */
+/** A program of one service, as a system's recipe holds it. */
 const oneService = (service: Pick<ServiceRecipe, "build" | "prepare" | "reach" | "env">) => ({
   services: [{ name: "main", root: ".", lists: [], ...service }],
   primary: "main",
   conditions: undefined,
 });
 
-// A world of each kind, as `placeholderGaps` reads it.
+// A system of each kind, as `placeholderGaps` reads it.
 const reachKind = gs.sampledFrom(["serve", "url", "none"] as const);
 const reachOf = (kind: "serve" | "url" | "none"): ServiceRecipe["reach"] =>
   kind === "serve"
@@ -82,16 +82,16 @@ const reachOf = (kind: "serve" | "url" | "none"): ServiceRecipe["reach"] =>
       : { kind };
 // A command as a recipe holds it, with its limit.
 const timed = (command: string | readonly string[]): TimedCommand => ({ command, timeout_ms: 600_000 });
-// The values a running world of `kind` fills, and a build's.
+// The values a running system of `kind` fills, and a build's.
 function valuesFor(kind: "serve" | "url" | "none" | "build"): PlaceholderValues {
   if (kind === "build") return { root: "/r" };
-  return { root: "/r", dir: "/d", world: "w", token: "t", ...(kind === "none" ? {} : { port: "1", url: "u" }), ...(kind === "serve" ? { events: "/e" } : {}) };
+  return { root: "/r", dir: "/d", system: "w", token: "t", ...(kind === "none" ? {} : { port: "1", url: "u" }), ...(kind === "serve" ? { events: "/e" } : {}) };
 }
 const word = gs.tuples(literal, gs.arrays(placeholder, { maxSize: 2 })).map(([text, names]) => `${text}${names.map((name) => `{${name}}`).join("")}`);
 const command = gs.arrays(word, { minSize: 1, maxSize: 3 });
 
 describe("placeholderGaps", () => {
-  it("names a field exactly when filling it as a world of its kind would leaves a placeholder unfilled, first gap first", () =>
+  it("names a field exactly when filling it as a system of its kind would leaves a placeholder unfilled, first gap first", () =>
     hegel.test((tc) => {
       const kind = tc.draw(reachKind);
       const build = tc.draw(gs.arrays(command, { maxSize: 2 }));
@@ -105,7 +105,7 @@ describe("placeholderGaps", () => {
         ...build.map((words, index): [string, readonly string[], "build"] => [`build[${index}]`, words, "build"]),
         ...prepare.map((words, index): [string, readonly string[], typeof kind] => [`prepare[${index}]`, words, kind]),
         ...(kind === "serve" ? [["serve.command", ["node", "server.js"], kind] as [string, readonly string[], typeof kind]] : []),
-        // A list runs only in a world nukadoko serves.
+        // A list runs only in a system nukadoko serves.
         ...(kind === "serve" ? lists.map((list): [string, readonly string[], typeof kind] => [`lists.${list.kind}`, list.command as readonly string[], kind]) : []),
         ...Object.entries(env).map(([key, value]): [string, readonly string[], typeof kind] => [`env.${key}`, [value], kind]),
       ];
@@ -119,43 +119,43 @@ describe("placeholderGaps", () => {
       expect(gaps.every((gap) => fields.some(([where]) => where === gap.where))).toBe(true);
     }));
 
-  it("names each gap of a program with no URL, and the refusal names every world's", () => {
+  it("names each gap of a program with no URL, and the refusal names every system's", () => {
     const recipe = { build: [timed(["node", "-e", "{root} {port}"])], prepare: [timed(["node", "-e", "x"]), timed("echo {port}")], reach: reachOf("url"), env: { BASE: "{url}" } };
-    // A url world has a port: only the build lacks one.
-    expect(placeholderGaps(recipe)).toEqual([{ where: "build[0]", name: "port", why: "build runs once per tree, before any world exists" }]);
+    // A url system has a port: only the build lacks one.
+    expect(placeholderGaps(recipe)).toEqual([{ where: "build[0]", name: "port", why: "build runs once per tree, before any system exists" }]);
     expect(placeholderGaps({ ...recipe, build: [], reach: reachOf("none") })).toEqual([
-      { where: "prepare[1]", name: "port", why: "this world has neither serve nor url" },
-      { where: "env.BASE", name: "url", why: "this world has neither serve nor url" },
+      { where: "prepare[1]", name: "port", why: "this system has neither serve nor url" },
+      { where: "env.BASE", name: "url", why: "this system has neither serve nor url" },
     ]);
     expect(placeholderRefusal([{ name: "default", recipe: oneService({ ...recipe, reach: reachOf("none") }) }, { name: "local", recipe: oneService({ ...recipe, reach: reachOf("serve") }) }], "nukadoko.config.ts", {})).toEqual({
       message:
-        "world default: build[0] names {port}, which has no value here: build runs once per tree, before any world exists; " +
-        "world default: prepare[1] names {port}, which has no value here: this world has neither serve nor url; " +
-        "world default: env.BASE names {url}, which has no value here: this world has neither serve nor url; " +
-        "world local: build[0] names {port}, which has no value here: build runs once per tree, before any world exists; nothing ran",
-      fix: "Write only {root} in build[0] of nukadoko.config.ts, or move the command to prepare, which runs once per world.",
-      first: { world: "default", gap: { where: "build[0]", name: "port", why: "build runs once per tree, before any world exists" } },
+        "system default: build[0] names {port}, which has no value here: build runs once per tree, before any system exists; " +
+        "system default: prepare[1] names {port}, which has no value here: this system has neither serve nor url; " +
+        "system default: env.BASE names {url}, which has no value here: this system has neither serve nor url; " +
+        "system local: build[0] names {port}, which has no value here: build runs once per tree, before any system exists; nothing ran",
+      fix: "Write only {root} in build[0] of nukadoko.config.ts, or move the command to prepare, which runs once per system.",
+      first: { system: "default", gap: { where: "build[0]", name: "port", why: "build runs once per tree, before any system exists" } },
     });
     expect(placeholderRefusal([{ name: "local", recipe: oneService({ ...recipe, build: [], reach: reachOf("serve") }) }], "nukadoko.config.ts", {})).toBeUndefined();
   });
 
-  it("fixes a gap by naming only what the world lacks, for each kind of world", () =>
+  it("fixes a gap by naming only what the system lacks, for each kind of system", () =>
     hegel.test((tc) => {
       const kind = tc.draw(reachKind);
       const name = tc.draw(placeholder);
       const recipe = { build: [timed(`make {${name}}`)], prepare: [timed(`seed {${name}}`)], reach: reachOf(kind), env: {} };
       const fixes = placeholderGaps(recipe).map((gap) => placeholderGapFix(gap, "w", "nukadoko.config.ts", {}));
       for (const fix of fixes) {
-        if (fix.includes("build[0]")) expect(fix).toBe("Write only {root} in build[0] of nukadoko.config.ts, or move the command to prepare, which runs once per world.");
+        if (fix.includes("build[0]")) expect(fix).toBe("Write only {root} in build[0] of nukadoko.config.ts, or move the command to prepare, which runs once per system.");
         else if (name === "events") {
-          const edit = kind === "url" ? "serve world w in place of its url" : "give world w serve";
+          const edit = kind === "url" ? "serve system w in place of its url" : "give system w serve";
           expect(fix).toBe(`Remove {events} from prepare[0] of nukadoko.config.ts, or ${edit}: nukadoko makes the events file only for a program it starts.`);
         }
-        else expect(fix).toBe(`Remove {${name}} from prepare[0] of nukadoko.config.ts, or give world w serve or url.`);
+        else expect(fix).toBe(`Remove {${name}} from prepare[0] of nukadoko.config.ts, or give system w serve or url.`);
       }
-      // A world that serves or has a url is never told to add the other,
+      // A system that serves or has a url is never told to add the other,
       // which the file refuses beside it; {events} has a value only where
-      // nukadoko serves, so a url world is told to serve in place of it.
+      // nukadoko serves, so a url system is told to serve in place of it.
       expect(fixes.some((fix) => fix.includes("prepare[0]"))).toBe((kind === "none" && (name === "port" || name === "url")) || (kind !== "serve" && name === "events"));
     }));
 });
@@ -187,7 +187,7 @@ describe("{condition.<name>}", () => {
       expect(filled).toEqual(value === undefined ? { missing: `condition.${name}` } : { text: `BANNER=${String(value)}` });
     }));
 
-  it("is a gap in a world whose environment does not declare the condition, and in every build", () =>
+  it("is a gap in a system whose environment does not declare the condition, and in every build", () =>
     hegel.test((tc) => {
       const name = tc.draw(conditionName);
       const conditions = tc.draw(gs.optional(declared)) ?? undefined;
@@ -203,7 +203,7 @@ describe("{condition.<name>}", () => {
       const isDeclared = conditions !== undefined && Object.hasOwn(conditions, name);
       expect(placeholderGaps(recipe)).toEqual(
         inBuild
-          ? [{ where: "build[0]", name: `condition.${name}`, why: "build runs once per tree, before any world exists" }]
+          ? [{ where: "build[0]", name: `condition.${name}`, why: "build runs once per tree, before any system exists" }]
           : isDeclared
             ? []
             : [{ where: "env.FLAG", name: `condition.${name}`, why: `its environment declares no condition "${name}" under conditions` }],
@@ -220,7 +220,7 @@ describe("{condition.<name>}", () => {
       const outside = conditionOutsideEnvironmentsFix(gap, environments, "nukadoko.config.ts");
       expect(placeholderGapFix(gap, "default", "nukadoko.config.ts", environments)).toBe(outside?.fix);
       for (const env of Object.keys(environments)) {
-        expect(placeholderGapFix(gap, env, "nukadoko.config.ts", environments)).toBe(`Declare ${name} under conditions of world ${env} in nukadoko.config.ts, or remove {condition.${name}} from env.FLAG.`);
+        expect(placeholderGapFix(gap, env, "nukadoko.config.ts", environments)).toBe(`Declare ${name} under conditions of system ${env} in nukadoko.config.ts, or remove {condition.${name}} from env.FLAG.`);
       }
       const declaring = Object.entries(environments)
         .filter(([, environment]) => environment.conditions !== undefined && Object.hasOwn(environment.conditions, name))
@@ -253,7 +253,7 @@ describe("{service.<name>.url} and {service.<name>.port}", () => {
       const placeholder = `{service.${named}.${which}}`;
       const gaps = placeholderGaps({ build: [timed(`make ${placeholder}`)], prepare: [], reach: reachOf("serve"), env: { PEER: `x${placeholder}` }, peers });
       // A build runs before any service has an address.
-      expect(gaps.filter((gap) => gap.where === "build[0]")).toEqual([{ where: "build[0]", name: `service.${named}.${which}`, why: "build runs once per tree, before any world exists" }]);
+      expect(gaps.filter((gap) => gap.where === "build[0]")).toEqual([{ where: "build[0]", name: `service.${named}.${which}`, why: "build runs once per tree, before any system exists" }]);
       const reach = peers.get(named);
       const envGaps = gaps.filter((gap) => gap.where === "env.PEER");
       expect(envGaps.length).toBe(reach === undefined || reach === "none" ? 1 : 0);
@@ -277,9 +277,9 @@ describe("{service.<name>.url} and {service.<name>.port}", () => {
     };
     const refusal = placeholderRefusal([{ name: "default", recipe }], "nukadoko.config.ts", {});
     expect(refusal?.message).toBe(
-      "world default: services.shop.env.BILLING_URL names {service.billing.url}, which has no value here: service billing has neither serve nor url; " +
-        'world default: services.shop.env.MAIL names {service.mail.url}, which has no value here: the program has no service "mail" (its services are shop, billing); nothing ran',
+      "system default: services.shop.env.BILLING_URL names {service.billing.url}, which has no value here: service billing has neither serve nor url; " +
+        'system default: services.shop.env.MAIL names {service.mail.url}, which has no value here: the program has no service "mail" (its services are shop, billing); nothing ran',
     );
-    expect(refusal?.fix).toBe("Remove {service.billing.url} from services.shop.env.BILLING_URL of nukadoko.config.ts, or name a service of world default that has serve or url.");
+    expect(refusal?.fix).toBe("Remove {service.billing.url} from services.shop.env.BILLING_URL of nukadoko.config.ts, or name a service of system default that has serve or url.");
   });
 });

@@ -212,7 +212,7 @@ export function judgedBy(
   const thenIndexes = names.flatMap((_, index) => (inThen(index) ? [index] : []));
   const thenClaims = thenIndexes.flatMap((index) => stepRecords[index]?.claims ?? []);
   if (thenClaims.some((claim) => claim.outcome !== "unobserved" && claim.outcome !== "for-judgment")) return undefined;
-  // A Then whose only claims a reader judges compared nothing: no world
+  // A Then whose only claims a reader judges compared nothing: no system
   // can show it failing, and its judgment is what decides it.
   if (thenClaims.some((claim) => claim.outcome === "for-judgment")) return "judgment";
   const compat = thenIndexes.some((index) => {

@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 // Responsibility: what `nuka run --base <ref>` asks git: the commit a ref
 // names, whether the clone is shallow, where the project sits in its
 // repository, which files a tree holds, and a detached worktree of the ref
-// to build the base world in. Boundary: git I/O only; what the files mean
+// to build the base system in. Boundary: git I/O only; what the files mean
 // is src/run/base-run.ts's, and the refusal text and code are
 // src/cli/run.ts's.
 //

@@ -22,7 +22,7 @@ import {
   type RunTableCell,
   type RunTableRow,
   type RunService,
-  type RunWorld,
+  type RunSystem,
   type RunIntentRow,
 } from "../record/run-result.js";
 import type { MeasuredChannel, PageRequestRecord } from "../record/types.js";
@@ -54,7 +54,7 @@ import { cellText as cellWord } from "./verdict-table.js";
 //
 // Only head's executions feed the sections after the table (claims,
 // a step's or a scenario's limits, reruns): an execution of
-// the base or the old world is a cell of the table, read there, and its
+// the base or the old system is a cell of the table, read there, and its
 // claims are about code or steps the change replaced.
 //
 // The renderer reads run.json and nothing else, so the summary is a view of
@@ -89,15 +89,15 @@ interface SummaryFailure {
 /** The findings the verdict table already shows: a failed scenario is its
  * cell, and a row with no required cell is its reason line. */
 const TABLE_CODES: ReadonlySet<string> = new Set(["scenario-failed", "walk-stopped", "criterion-without-required-cell"]);
-/** Head's executions: the base and the old world's are the table's. */
+/** Head's executions: the base and the old system's are the table's. */
 function headScenarios(document: RunDocument): readonly RunScenario[] {
-  return document.scenarios.filter((scenario) => scenario.world === undefined);
+  return document.scenarios.filter((scenario) => scenario.system === undefined);
 }
 
-/** A world as a line names it: its environment, and its tree when that is
+/** A system as a line names it: its environment, and its tree when that is
  * not head's. */
-function worldName(world: Pick<RunWorld, "name" | "tree">): string {
-  return world.tree === undefined || world.tree === "head" ? world.name : `${world.name} (${world.tree})`;
+function systemName(system: Pick<RunSystem, "name" | "tree">): string {
+  return system.tree === undefined || system.tree === "head" ? system.name : `${system.name} (${system.tree})`;
 }
 
 function scenarioKey(feature: string, line: number): string {
@@ -109,12 +109,12 @@ function runFindings(document: RunDocument): readonly Finding[] {
   return document.findings.filter((finding) => !TABLE_CODES.has(finding.code));
 }
 
-/** Why a run in which no scenario that ran failed, failed. A world that did not start is
+/** Why a run in which no scenario that ran failed, failed. A system that did not start is
  * named with its log, since no scenario ran there and its log is where the
  * reason is; any other failure outside every scenario is a hook's or a
  * worker's, which the findings name. */
 function outsideScenarios(document: RunDocument): string[] {
-  const unstarted = (document.worlds ?? []).filter((world) => (world.tree ?? "head") === "head" && world.error !== null);
+  const unstarted = (document.systems ?? []).filter((system) => (system.tree ?? "head") === "head" && system.error !== null);
   if (unstarted.length === 0) {
     return [
       "No scenario that ran failed, but the run did: a BeforeAll or AfterAll hook, or a worker that wrote no scenario, " +
@@ -122,13 +122,13 @@ function outsideScenarios(document: RunDocument): string[] {
     ];
   }
   const sentences = ["No scenario that ran failed, but the run did."];
-  for (const world of unstarted) {
-    // The log of the service that kept the world from starting, or the
+  for (const system of unstarted) {
+    // The log of the service that kept the system from starting, or the
     // primary's, which holds what setup printed.
-    const shown = world.services.find((service) => typeof service.error === "string") ?? world.services.find((service) => service.name === world.primary);
+    const shown = system.services.find((service) => typeof service.error === "string") ?? system.services.find((service) => service.name === system.primary);
     const log = typeof shown?.log !== "string" ? null : document.run_dir === undefined ? shown.log : `${document.run_dir}/${shown.log}`;
     sentences.push(
-      `The program did not start for world ${world.name} (\`program-start-failed\`), so no scenario ran there` +
+      `The program did not start for system ${system.name} (\`program-start-failed\`), so no scenario ran there` +
         `${log === null ? "." : `; its log is ${cellCode(log)}.`}`,
     );
   }
@@ -160,7 +160,7 @@ function renderTitle(document: RunDocument): string[] {
   const lines = [`# nukadoko run ${document.verdict}: ${counts.join(", ")}`];
   if (document.walk !== undefined) lines.push("", walkSentence(document.walk));
   // A red row whose red cells all did not run says why in its reason, but
-  // not where to look: a world that did not start names its log here. A row
+  // not where to look: a system that did not start names its log here. A row
   // red for a cell that ran, or for having no required cell, is the table's
   // own to explain.
   const explained = rows.some((row) => {
@@ -235,20 +235,20 @@ function renderCondition(document: RunDocument): string[] {
 }
 
 // A checkout holds code the run's commit does not name: it sits outside
-// the repository. One line per checkout says which commit the worlds ran,
-// and, under `--base`, that head's worlds and the base's ran the same
+// the repository. One line per checkout says which commit the systems ran,
+// and, under `--base`, that head's systems and the base's ran the same
 // one, since a checkout is the same directory in every tree. A dirty
 // checkout fails nothing; the line says so, as the commit line does.
 function checkoutLines(document: RunDocument): string[] {
   const found = new Map<string, { name: string; root: string; commit: string | null; dirty: boolean | null; trees: string[] }>();
-  for (const world of document.worlds ?? []) {
-    for (const service of world.services) {
+  for (const system of document.systems ?? []) {
+    for (const service of system.services) {
       if (service.code !== "checkout" || service.root === undefined) continue;
       const commit = service.commit ?? null;
       const dirty = service.dirty ?? null;
       const key = JSON.stringify([service.name, service.root, commit, dirty]);
       const entry = found.get(key) ?? { name: service.name, root: service.root, commit, dirty, trees: [] };
-      const tree = world.tree ?? "head";
+      const tree = system.tree ?? "head";
       if (!entry.trees.includes(tree)) entry.trees.push(tree);
       found.set(key, entry);
     }
@@ -261,7 +261,7 @@ function checkoutLines(document: RunDocument): string[] {
 }
 
 // A walk is a run that paused after each step for an answer: its verdicts
-// were measured, but between steps the world and the browser were open to
+// were measured, but between steps the system and the browser were open to
 // anything, which no record covers. The longest pause says how long that
 // was.
 function walkSentence(walk: NonNullable<RunDocument["walk"]>): string {
@@ -269,7 +269,7 @@ function walkSentence(walk: NonNullable<RunDocument["walk"]>): string {
   const pauses = countOf(walk.pauses.length, "pause", "pauses");
   return (
     `Walked one step at a time (\`nuka run --step\`): ${pauses}, the longest ${formatSummaryDuration(longest)}. ` +
-    "Between steps the world and the browser were open to anything, so this run is not the run a reviewer approves."
+    "Between steps the system and the browser were open to anything, so this run is not the run a reviewer approves."
   );
 }
 
@@ -344,7 +344,7 @@ function tableCell(cell: RunTableCell): string {
 
 // The verdict table (docs/spec.md "Verdicts"): a row per criterion, rows by
 // feature path and line, so the same run reads the same way at any
-// concurrency, and a column per world and environment, in the run's
+// concurrency, and a column per system and environment, in the run's
 // environment order. The verdict is the first column, since it is what a
 // reader scans for. A head column's heading names the conditions its
 // environment declares, since they decide which of its cells count, and
@@ -352,11 +352,11 @@ function tableCell(cell: RunTableCell): string {
 // old column names none: a base cell takes its role from head's, and an
 // old cell names on itself the conditions the ref gives its environment.
 function renderTable(document: RunDocument): string[] {
-  const { worlds, rows, base } = document.table;
+  const { systems, rows, base } = document.table;
   if (rows.length === 0) return [];
-  const heading = (column: (typeof worlds)[number]): string => {
-    const declared = column.world === "head" ? document.environments.find((environment) => environment.name === column.environment)?.conditions : undefined;
-    return `${column.world} ${column.environment}${declared === undefined ? "" : ` (${conditionsText(declared)})`}`;
+  const heading = (column: (typeof systems)[number]): string => {
+    const declared = column.system === "head" ? document.environments.find((environment) => environment.name === column.environment)?.conditions : undefined;
+    return `${column.system} ${column.environment}${declared === undefined ? "" : ` (${conditionsText(declared)})`}`;
   };
   // The change column only under `--base`: without a base nothing is
   // known about it.
@@ -373,13 +373,13 @@ function renderTable(document: RunDocument): string[] {
   return [
     ...renderBase(document),
     "",
-    `| verdict | ${judged ? "judgment | " : ""}criterion | ${base === null ? "" : "change | "}${worlds.map((column) => cellText(heading(column))).join(" | ")}${seen === null ? "" : " | seen"} |`,
-    `| --- | ${judged ? "--- | " : ""}--- | ${base === null ? "" : "--- | "}${worlds.map(() => "---").join(" | ")}${seen === null ? "" : " | ---"} |`,
+    `| verdict | ${judged ? "judgment | " : ""}criterion | ${base === null ? "" : "change | "}${systems.map((column) => cellText(heading(column))).join(" | ")}${seen === null ? "" : " | seen"} |`,
+    `| --- | ${judged ? "--- | " : ""}--- | ${base === null ? "" : "--- | "}${systems.map(() => "---").join(" | ")}${seen === null ? "" : " | ---"} |`,
     ...rows.map((row) => {
       const written = [...row.conditions, ...(row.expects ?? [])];
       const tags = written.length === 0 ? "" : ` ${written.map((tag) => cellCode(tag)).join(" ")}`;
-      const cells = worlds.map((column) => {
-        const cell = row.cells.find((entry) => entry.world === column.world && entry.environment === column.environment);
+      const cells = systems.map((column) => {
+        const cell = row.cells.find((entry) => entry.system === column.system && entry.environment === column.environment);
         return cell === undefined ? "" : tableCell(cell);
       });
       return `| ${[row.verdict, ...judgment(row), `${cellCode(`${row.feature}:${row.line}`)} ${cellText(row.name)}${tags}`, ...change(row), ...cells, ...(seen === null ? [] : [seen(row)])].join(" | ")} |`;
@@ -431,7 +431,7 @@ function seenText(links: readonly SeenLink[]): string {
 // The line above the table under `--base`: what the run compared with, how
 // many criteria changed, and whether the mapping changed and what in it,
 // since an unchanged criterion over a changed mapping is what the old
-// world was run for.
+// system was run for.
 function renderBase(document: RunDocument): string[] {
   const { base, rows } = document.table;
   if (base === null) return [];
@@ -447,25 +447,25 @@ function renderBase(document: RunDocument): string[] {
         ...(mapping.default_environments ? ["defaultEnvironments"] : []),
       ];
   const unseen = mapping?.unseen ?? [];
-  // The old world can fail to start (a base config that does not load, a
+  // The old system can fail to start (a base config that does not load, a
   // program the base lacks), so the line says how many it ran rather than
-  // that it ran each one. A row that failed at head needs no old world,
+  // that it ran each one. A row that failed at head needs no old system,
   // and a row counts as run only when every old cell it needed ran.
   const unchanged = rows.filter((row) => row.change === "unchanged" && row.verdict !== "failed");
   const ranOld = unchanged.filter((row) => {
-    const old = row.cells.filter((cell) => cell.world === "old");
+    const old = row.cells.filter((cell) => cell.system === "old");
     return old.length > 0 && old.every((cell) => cell.outcome !== "not-run");
   }).length;
   const oldRan =
     ranOld === unchanged.length
-      ? "so the old world ran each unchanged criterion under the base's steps."
-      : `so each unchanged criterion needed the old world, but it ran ${ranOld === 0 ? "none of them" : `only ${ranOld} of the ${unchanged.length}`}; each moved row says why.`;
+      ? "so the old system ran each unchanged criterion under the base's steps."
+      : `so each unchanged criterion needed the old system, but it ran ${ranOld === 0 ? "none of them" : `only ${ranOld} of the ${unchanged.length}`}; each moved row says why.`;
   const mappingLine =
     unseen.length > 0
-      ? `The mapping could not be compared whole (${unseen.join("; ")}), so it counts as changed, and each unchanged criterion needs the old world.`
+      ? `The mapping could not be compared whole (${unseen.join("; ")}), so it counts as changed, and each unchanged criterion needs the old system.`
       : document.table.mapping_changed === true
         ? `The mapping changed (${parts.length === 0 ? "the base's could not be read" : parts.join("; ")}), ${oldRan}`
-        : "The mapping did not change, so no unchanged criterion needed the old world.";
+        : "The mapping did not change, so no unchanged criterion needed the old system.";
   // A ref that is itself an abbreviated hash would only repeat.
   const compared = base.commit.startsWith(base.ref) ? cellCode(base.ref) : `${cellCode(base.ref)} (\`${base.commit.slice(0, 7)}\`)`;
   // Judgments are not mapping, so the line names them apart: a reviewer
@@ -497,9 +497,9 @@ function renderReasons(document: RunDocument): string[] {
     lines.push(`- ${codeSpan(`${row.feature}:${row.line}`)} ${cellText(row.name)}: ${cellText(row.reason)}`);
     // The cell the reason names: a required head cell for `failed`, an old
     // cell for `moved`, a base cell for `unproven`.
-    const world = row.verdict === "moved" ? "old" : row.verdict === "unproven" ? "base" : "head";
+    const system = row.verdict === "moved" ? "old" : row.verdict === "unproven" ? "base" : "head";
     const cell = row.cells.find(
-      (entry) => entry.world === world && entry.role === "required" && entry.outcome !== "pass" && entry.outcome !== "not-run",
+      (entry) => entry.system === system && entry.role === "required" && entry.outcome !== "pass" && entry.outcome !== "not-run",
     );
     const execution =
       cell === undefined
@@ -509,13 +509,13 @@ function renderReasons(document: RunDocument): string[] {
             return (
               at.feature === row.feature &&
               at.line === row.line &&
-              (scenario.world ?? "head") === world &&
+              (scenario.system ?? "head") === system &&
               scenario.environment === cell.environment &&
               (scenario.status !== "passed" || demotingFailure(scenario) !== undefined)
             );
           });
     const failure = execution === undefined ? undefined : describeFailure(execution);
-    if (failure !== undefined) lines.push(`  - ${world === "head" ? "" : `${world}: `}${renderFailure(failure)}`);
+    if (failure !== undefined) lines.push(`  - ${system === "head" ? "" : `${system}: `}${renderFailure(failure)}`);
   }
   return lines;
 }
@@ -1055,19 +1055,19 @@ function programWord(text: string): string {
 // named, or that no criterion evaluated a side the program's flags list
 // declares. The criteria themselves are the table's rows above, so the
 // line does not repeat them. A side alone of its flag says so, and a
-// world whose flags list was not read is named, so a side missing from
+// system whose flags list was not read is named, so a side missing from
 // these lines is never read as one the program does not have.
-/** The lists the primary service of `world` read: the steps' requests
+/** The lists the primary service of `system` read: the steps' requests
  * and flags are read against them. */
-function primaryLists(world: RunWorld): RunService["lists"] {
-  return world.services.find((service) => service.name === world.primary)?.lists;
+function primaryLists(system: RunSystem): RunService["lists"] {
+  return system.services.find((service) => service.name === system.primary)?.lists;
 }
 
 function renderFlags(document: RunDocument): string[] {
   const rows = document.flags ?? [];
-  const unread = (document.worlds ?? []).filter((world) => {
-    const flags = primaryLists(world)?.flags;
-    return (world.tree === undefined || world.tree === "head") && flags !== undefined && flags.error !== null;
+  const unread = (document.systems ?? []).filter((system) => {
+    const flags = primaryLists(system)?.flags;
+    return (system.tree === undefined || system.tree === "head") && flags !== undefined && flags.error !== null;
   });
   if (rows.length === 0 && unread.length === 0) return [];
   const lines = rows.map((row) => {
@@ -1100,7 +1100,7 @@ function renderFlags(document: RunDocument): string[] {
           "",
         ]),
     ...lines,
-    ...unread.map((world) => `- World ${codeSpan(programWord(world.name))} read no flags list (\`program-list-unread\` under Findings), so a side of a flag its steps never evaluated may not stand here.`),
+    ...unread.map((system) => `- World ${codeSpan(programWord(system.name))} read no flags list (\`program-list-unread\` under Findings), so a side of a flag its steps never evaluated may not stand here.`),
   ];
 }
 
@@ -1121,19 +1121,19 @@ function namedList(names: readonly string[]): string {
 // asks where nobody looked (docs/spec.md "Lists"): the listed routes no
 // head step requested, split from those whose handler a request reached
 // through another route (PUT and PATCH of one resource), then the
-// requests the lists do not account for. A world whose list was not read
+// requests the lists do not account for. A system whose list was not read
 // is named, so its routes are never read as unrequested. The routes that
 // were requested, with their criteria, are run.json's alone: a line each
 // would repeat the table.
 function renderRoutes(document: RunDocument): string[] {
-  const heads = (document.worlds ?? []).filter((world) => world.tree === undefined || world.tree === "head");
-  const unread = heads.filter((world) => {
-    const routes = primaryLists(world)?.routes;
+  const heads = (document.systems ?? []).filter((system) => system.tree === undefined || system.tree === "head");
+  const unread = heads.filter((system) => {
+    const routes = primaryLists(system)?.routes;
     return routes !== undefined && routes.error !== null;
   });
   const routes = document.routes ?? [];
   if (unread.length === 0 && document.routes === undefined) return [];
-  const read = new Set(heads.filter((world) => primaryLists(world)?.routes?.error === null).map((world) => world.name));
+  const read = new Set(heads.filter((system) => primaryLists(system)?.routes?.error === null).map((system) => system.name));
   const listed = routes.filter((route) => route.listed_in.length > 0);
   const requested = listed.filter((route) => route.requests > 0);
   const through = new Map<string, RunRoute[]>();
@@ -1150,7 +1150,7 @@ function renderRoutes(document: RunDocument): string[] {
       aliases.push(`${routeName(route)} through ${[...new Set(others.map(routeName))].join(", ")}`);
     } else gaps.push(routeName(route));
   }
-  // A request counts as one no list names only in a world whose list was
+  // A request counts as one no list names only in a system whose list was
   // read: in another, nothing says whether its program has the route.
   const unlisted = routes.flatMap((route) => {
     if (route.route === null) return [];
@@ -1161,11 +1161,11 @@ function renderRoutes(document: RunDocument): string[] {
     return requests === 0 ? [] : [{ route, requests }];
   });
   const unmatched = routes.filter((route) => route.route === null && route.requests > 0);
-  // Worlds of one program usually list the same routes; naming each world's
+  // Systems of one program usually list the same routes; naming each system's
   // list then reads as if they differed.
   const same = listed.every((route) => [...read].every((name) => route.listed_in.includes(name)));
   const lists =
-    read.size === 1 ? "the program's routes list names" : same ? `the program's routes list names (the same in ${read.size} worlds)` : `the routes lists of ${read.size} worlds name`;
+    read.size === 1 ? "the program's routes list names" : same ? `the program's routes list names (the same in ${read.size} systems)` : `the routes lists of ${read.size} systems name`;
   const lines = [
     ...(document.routes === undefined
       ? []
@@ -1183,7 +1183,7 @@ function renderRoutes(document: RunDocument): string[] {
             unlisted.reduce((total, { requests }) => total + requests, 0),
             "request",
             "requests",
-          )} to a route its world's list does not name: ${namedList(unlisted.map(({ route, requests }) => `${routeName(route)} ${requests}`))}`,
+          )} to a route its system's list does not name: ${namedList(unlisted.map(({ route, requests }) => `${routeName(route)} ${requests}`))}`,
         ]),
     ...(unmatched.length === 0
       ? []
@@ -1194,7 +1194,7 @@ function renderRoutes(document: RunDocument): string[] {
             "requests",
           )} the program matched to no route: ${namedList(unmatched.map((route) => `${routeName(route)} ${route.requests}`))}`,
         ]),
-    ...unread.map((world) => `- World ${codeSpan(programWord(world.name))} read no routes list (\`program-list-unread\` under Findings), so none of its routes stands here.`),
+    ...unread.map((system) => `- World ${codeSpan(programWord(system.name))} read no routes list (\`program-list-unread\` under Findings), so none of its routes stands here.`),
   ];
   return ["", "## Routes", "", ...(lines.at(-1) === "" ? lines.slice(0, -1) : lines)];
 }
@@ -1223,12 +1223,12 @@ function measuredText(claim: RunClaim, ownRecordId: string | null): string {
   return declared.length === 0 ? actual : `${actual}; expected measured: ${declared.join(", ")}`;
 }
 
-// A claim on a count of execution events the world's stop judged
+// A claim on a count of execution events the system's stop judged
 // otherwise was judged on lines still on their way: its line says what
 // the whole count came to, since its outcome proves nothing.
-function afterWorldStopText(claim: RunClaim): string {
-  const after = "each" in claim ? undefined : claim.after_world_stop;
-  return after === undefined || after.outcome === claim.outcome ? "" : `; after the world stopped, ${after.reason}, and the cell is broke`;
+function afterSystemStopText(claim: RunClaim): string {
+  const after = "each" in claim ? undefined : claim.after_system_stop;
+  return after === undefined || after.outcome === claim.outcome ? "" : `; after the system stopped, ${after.reason}, and the cell is broke`;
 }
 
 // A poll that declares settled conditions and did not pass says whether
@@ -1240,7 +1240,7 @@ function settledText(step: RunStep): string {
   return step.settled.stop === undefined ? `, not settled (${conditions})` : `, settled on reading ${step.settled.stop.reading} (${conditions})`;
 }
 
-// A reading taken while a request of a page to the world was in flight
+// A reading taken while a request of a page to the system was in flight
 // may have read a page that was about to change, so a held claim on it
 // can rest on a stale page. The entry names each such request. It is an
 // order nukadoko measured, never a verdict: the claims stand as judged.
@@ -1298,8 +1298,8 @@ function renderClaims(document: RunDocument): string[] {
       const inFlight = inFlightText(step);
       if (inFlight !== "") anyInFlight = true;
       const head = `- ${cellCode(where)} ${cellText(step.text)}${environment}${attempts}${settledText(step)}${cellText(inFlight)}${observation}`;
-      if (step.claims.some((claim) => afterWorldStopText(claim) !== "")) anyLate = true;
-      const claimLines = step.claims.map((claim) => `  - ${cellText(`${claimLine(claim)}${afterWorldStopText(claim)}${measuredText(claim, step.step_record_id)}`)}`);
+      if (step.claims.some((claim) => afterSystemStopText(claim) !== "")) anyLate = true;
+      const claimLines = step.claims.map((claim) => `  - ${cellText(`${claimLine(claim)}${afterSystemStopText(claim)}${measuredText(claim, step.step_record_id)}`)}`);
       // The links name this execution's own files, so a Then that came out
       // the same under --repeat is one entry, linked to its first
       // execution.
@@ -1318,9 +1318,9 @@ function renderClaims(document: RunDocument): string[] {
     "",
     "Each line is one claim of a Then: the actual value and where it came from, how it was compared, the expected value and where it came from, whether it held, and the recorded channel that holds the actual value (`measured: none` when no channel does, or when another channel holds the same number). An expected value an earlier step returned or `observe` read gets the same, as `expected measured`." +
       (anyControl ? " An entry marked `control` is a control's: a claim it broke is evidence that the scenario tells the behaviour apart, not a failure." : "") +
-      (anyLate ? " A claim on a count of execution events that the world's stop counted again and judged otherwise says what the whole count came to, after its outcome: it was judged on lines still on their way." : "") +
+      (anyLate ? " A claim on a count of execution events that the system's stop counted again and judged otherwise says what the whole count came to, after its outcome: it was judged on lines still on their way." : "") +
       (anyInFlight
-        ? " An entry read with a request in flight names each request a page sent to the world that was in flight during the reading the claims were judged on: its response had not finished when the reading began, or the page sent it while it read. The page may have changed while it was read or just after. This is the order nukadoko received the page's events in, never what the page drew, and the claims stand as judged."
+        ? " An entry read with a request in flight names each request a page sent to the system that was in flight during the reading the claims were judged on: its response had not finished when the reading began, or the page sent it while it read. The page may have changed while it was read or just after. This is the order nukadoko received the page's events in, never what the page drew, and the claims stand as judged."
         : "") +
       (anySeen
         ? " `seen` links what the Then's pages showed right after the reading its claims were judged on, or, for a Then that read no page, the requests its step sent; a capture taken " + String(LATE_VIEW_MS) + " ms or more after the reading says so. The claims judged the values above, not these files, and the scenario's `final.png` is the page as the scenario ended, not as it was judged."
@@ -1393,14 +1393,14 @@ function closerText(limit: RunLimit): string {
 }
 
 // Where an entry is, as its line opens: the criterion or the step with its
-// text, the environment in a run of several, or the world.
+// text, the environment in a run of several, or the system.
 function limitPlace(limit: RunLimit, named: boolean): string {
   if (limit.feature !== undefined) {
     const environment = named && limit.environment !== undefined ? ` (${cellText(limit.environment)})` : "";
     return `${codeSpan(`${limit.feature}:${limit.line ?? ""}`)}${limit.text === undefined ? "" : ` ${cellText(limit.text)}`}${environment}`;
   }
   if (limit.environment !== undefined) {
-    return `world ${cellText(worldName({ name: limit.environment, tree: limit.world ?? "head" }))}${limit.service === undefined ? "" : `, service ${cellText(limit.service)}`}`;
+    return `system ${cellText(systemName({ name: limit.environment, tree: limit.system ?? "head" }))}${limit.service === undefined ? "" : `, service ${cellText(limit.service)}`}`;
   }
   return "";
 }

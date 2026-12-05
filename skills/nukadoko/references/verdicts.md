@@ -1,7 +1,7 @@
 # Reading the verdict table
 
 A run ends in one table, run.json's `table`, and the run summary opens
-with it: one row per criterion, one column per world and environment
+with it: one row per criterion, one column per system and environment
 (`head <environment>`, then the conditions it declares, and under
 `--base` also `base <environment>` and `old <environment>`), and one
 verdict per row, which the exit code follows. Under the table, each red
@@ -32,7 +32,7 @@ a scenario no named environment meets is not run, and the summary's
 `left-out` entry counts it (`<n> criteria not run`). A control never turns the run red. Tag only what the criteria say depends
 on the switch, and write the Then so it would fail on the other side: a
 When that errors there proves nothing. A time zone, a clock, or a seed no criterion
-may depend on gets environments and no tag (`references/perturbed-worlds.md`).
+may depend on gets environments and no tag (`references/perturbed-systems.md`).
 
 When the program writes `flag` lines to `{events}` (`references/program.md`),
 run.json's `flags` has one row per flag and side the head steps' lines named
@@ -61,7 +61,7 @@ criteria that sent them. A request is not a check: a Given's counts as a
 Then's, so a route with requests may still be one no claim reads. The
 summary's "Routes" names the listed routes no step requested, apart from
 a PATCH whose handler a PUT reached, and the requests no list names. A
-world whose list was not read gives no `routes` and a
+system whose list was not read gives no `routes` and a
 `program-list-unread` warning: fix the command before reading a gap.
 With a flags list, `flags` has a row for every side it declares, with
 no `criteria` for a side no criterion evaluated, and `listed_in`;
@@ -80,13 +80,13 @@ table, a docstring, an Examples row, a condition tag, or an `@expects:` tag), `n
 mapping did: a step file or helper under the features directory, the
 config's fixtures or parameter types, an environment's conditions.
 
-- A `new` or `changed` row also runs in the `base` world, the base's
+- A `new` or `changed` row also runs in the `base` system, the base's
   code under your criteria and steps. Its Then has to fail there, at one
   line in each of `--proof-runs` runs, for the row to be `proven`. Write
   the Then so it fails without the change: a When that errors there
   proves nothing.
 - An `unchanged` row, when the mapping changed, its tags did
-  (`retagged`), or its name or file did (`renamed_from`), also runs in the `old` world, your code under the base's feature file, steps, and conditions, and has to
+  (`retagged`), or its name or file did (`renamed_from`), also runs in the `old` system, your code under the base's feature file, steps, and conditions, and has to
   pass there. A rewritten step that now checks less is what this catches.
 - When both programs name `{events}`, the base also runs every row
   head ran, once, for run.json's `paths` alone (`for_paths`, `(for paths)`
@@ -94,7 +94,7 @@ config's fixtures or parameter types, an environment's conditions.
   base with its head, step by step: "Changed paths" lists under
   `base → head` what the program does differently at head, the criteria
   that did not change included, a refactor's too: head's `{events}` alone
-  builds the base world. A changed criterion there has `explained_by`:
+  builds the base system. A changed criterion there has `explained_by`:
   `intent` when rows of the change's `INTENT.md` declare every difference
   (`references/done.md`), `criterion_change` when its sentences are new
   or changed, and `null` otherwise; the summary lists the `null` ones
@@ -124,7 +124,7 @@ the reason and a `proof-run-incomplete` warning: the row reads as one
 no control proves (under `--base`, its base cell decides), so correct
 the hook. A `broke` cell whose reason says a claim was judged before every
 execution event it counts had arrived (`claim-judged-early`) was judged on
-lines still on their way (its `after_world_stop` has the whole count): have
+lines still on their way (its `after_system_stop` has the whole count): have
 the program write a request's line after the work inside it, and work that
 outlives the request as a job (docs/execution-events.md "Inside first").
 
@@ -159,7 +159,7 @@ nothing; `nuka check` reports `expects-tag-malformed` and `expects-unread`.
   nothing either: a Given or When failed where the behaviour is absent,
   before any Then was judged. Under `--base`, an `unchanged` row no
   control proves is `held` when the mapping did not change or the old
-  world passed it, and a `@held` row when the base passed it.
+  system passed it, and a `@held` row when the base passed it.
 - **`unproven`** (red): a `new` or `changed` row passed, and nothing
   shows its Then failing without the change: the base passed it, broke
   before a Then, or did not run. When the base already had the behaviour
@@ -181,7 +181,7 @@ Each `unproven` and `moved` row is also a `criterion-unproven` or
 same base by its commit hash, which holds after you commit or the base moves.
 A reason that says `--base` does not support a shape yet (a symbolic link, a
 feature file outside the features directory, a workspace package, a
-submodule) means that world was not built: make the `fix:` edit, or run the
+submodule) means that system was not built: make the `fix:` edit, or run the
 `do:` line, which leaves `--base` off, and tell the person the row was not
 judged against the base.
 

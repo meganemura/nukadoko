@@ -358,7 +358,7 @@ describe("mapGwtStep: step parameters", () => {
     expect(mapped.parameters).toContainEqual({ name: "mutates (declared)", value: "not declared" });
   });
 
-  it("reports mutates: true/false literally, plus observed world keys and used step records", () => {
+  it("reports mutates: true/false literally, plus observed system keys and used step records", () => {
     const { gherkinDocument, pickles } = parse();
     const pickle = pickles[0]!;
     const stepRecord = baseStepRecord({

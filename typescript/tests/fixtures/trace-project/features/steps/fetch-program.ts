@@ -4,7 +4,7 @@ import { defineStep } from "../../nukadoko-shim.js";
 /** A traceparent of the step's own, which nukadoko keeps. */
 export const OWN_TRACEPARENT = "00-11111111111111111111111111111111-2222222222222222-01";
 
-// Three requests through `fetch`: one to the world, one with a
+// Three requests through `fetch`: one to the system, one with a
 // traceparent of its own, and one to another origin, which refuses the
 // connection.
 export default defineStep({

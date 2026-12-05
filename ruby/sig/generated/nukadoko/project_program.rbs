@@ -2,7 +2,7 @@
 
 # A tree's program under test: the `program` lambda of its
 # nukadoko.config.rb, called once. A config with no program has none, and a
-# run starts no world for it.
+# run starts no system for it.
 #
 # The program goes with the code and the criteria with the config, so a
 # `nuka run --base` tree can hold one side's config and the other side's

@@ -6,11 +6,11 @@ import { describeLeftOut } from "../src/execution-events/counted.js";
 import { parseEventLine } from "../src/execution-events/format.js";
 import { TABLE_HOLDS } from "../src/execution-events/lists.js";
 import type { EventSelection } from "../src/execution-events/selection.js";
-import { NO_MARKED_TABLES, tablesOf, type WorldTables } from "../src/execution-events/tables.js";
+import { NO_MARKED_TABLES, tablesOf, type SystemTables } from "../src/execution-events/tables.js";
 import { createTraceTally, type SelectionCount } from "../src/execution-events/tally.js";
 import { SPANS, T, traceparent, U } from "./helpers/event-lines.js";
 
-// Responsibility: what a world's tables list does to a count of execution
+// Responsibility: what a system's tables list does to a count of execution
 // events (src/execution-events/tables.ts, tally.ts). A db selection that
 // names no table leaves out the lines on a table the program marks as
 // bookkeeping or infrastructure, and names each of them as left out; one
@@ -38,7 +38,7 @@ const traceLine = gs.composite((tc) => {
 
 /** What a program's tables list says: each named table with a holding,
  * or a list that was not read. */
-const worldTables: gs.Generator<WorldTables> = gs.composite((tc) => {
+const systemTables: gs.Generator<SystemTables> = gs.composite((tc) => {
   if (tc.draw(gs.integers({ minValue: 0, maxValue: 5 })) === 0) return { unread: true as const };
   const named = TABLES.filter((table) => table !== "unknown" && tc.draw(gs.booleans()));
   return tablesOf(named.map((table) => ({ table, holds: tc.draw(gs.sampledFrom(TABLE_HOLDS)) })));
@@ -56,7 +56,7 @@ const NAMES_A_TABLE: readonly EventSelection[] = [
   { kind: "db", table: "unknown", op: "read" },
 ];
 
-function countOf(lines: readonly { owned: boolean; text: string }[], selection: EventSelection, tables: WorldTables | undefined): SelectionCount {
+function countOf(lines: readonly { owned: boolean; text: string }[], selection: EventSelection, tables: SystemTables | undefined): SelectionCount {
   const tally = createTraceTally({ spans: [SPANS[0]!], spansNotKept: 0, processes: "none", processSpans: [], selections: [selection], ...(tables === undefined ? {} : { tables }) });
   for (const { owned, text } of lines) {
     const parsed = parseEventLine(text);
@@ -69,19 +69,19 @@ function countOf(lines: readonly { owned: boolean; text: string }[], selection: 
 
 const leftOutLines = (count: SelectionCount): number => count.left_out.reduce((total, group) => total + group.lines, 0);
 
-describe("a count under the world's tables list", () => {
+describe("a count under the system's tables list", () => {
   it("counts exactly what it counted with no list when its selection names a table", () =>
     hegel.test((tc) => {
       const lines = tc.draw(gs.arrays(traceLine, { maxSize: 12 }));
       const selection = tc.draw(gs.sampledFrom(NAMES_A_TABLE));
-      expect(countOf(lines, selection, tc.draw(worldTables))).toEqual(countOf(lines, selection, undefined));
+      expect(countOf(lines, selection, tc.draw(systemTables))).toEqual(countOf(lines, selection, undefined));
     }));
 
   it("never raises a count by leaving lines out, and puts each line it no longer counts among the left out or the lines that may match", () =>
     hegel.test((tc) => {
       const lines = tc.draw(gs.arrays(traceLine, { maxSize: 12 }));
       const selection = tc.draw(gs.sampledFrom(NAMES_NO_TABLE));
-      const tables = tc.draw(worldTables);
+      const tables = tc.draw(systemTables);
       const without = countOf(lines, selection, undefined);
       const within = countOf(lines, selection, tables);
       for (const whole of [true, false]) {
@@ -100,7 +100,7 @@ describe("a count under the world's tables list", () => {
   it("leaves a line out only when its table is marked, and names it with what the table holds", () =>
     hegel.test((tc) => {
       const lines = tc.draw(gs.arrays(traceLine, { maxSize: 12 }));
-      const tables = tc.draw(worldTables);
+      const tables = tc.draw(systemTables);
       const count = countOf(lines, tc.draw(gs.sampledFrom(NAMES_NO_TABLE)), tables);
       for (const group of count.left_out) {
         expect("marked" in tables && tables.marked[group.fields.table as string]).toBe(group.holds);

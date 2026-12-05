@@ -89,7 +89,7 @@ module Nukadoko
       # : () -> Array[Feature]
       def read_features: () -> Array[Feature]
 
-      # An execution of the base or the old world is a cell of the table,
+      # An execution of the base or the old system is a cell of the table,
       # not a test result, so the formats render head's executions alone.
       # : () -> Array[Scenario]
       def read_scenarios: () -> Array[Scenario]

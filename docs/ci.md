@@ -266,7 +266,7 @@ builds from the base's own config in a tree under the run
 directory, and an unchanged one runs under the base's steps when they
 changed. The job therefore needs what building the base needs. In
 TypeScript, the base resolves packages from this checkout's
-`node_modules`. Only the rows that need the base or the old world run
+`node_modules`. Only the rows that need the base or the old system run
 there, so the extra time is one build
 and the scenarios that changed, plus every unchanged scenario when the
 step files changed. Without the fetch, `nuka run` refuses with

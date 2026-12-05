@@ -4,13 +4,13 @@
 require "securerandom"
 require "uri"
 
-# The W3C trace context the engine puts on what a step sends to the world,
+# The W3C trace context the engine puts on what a step sends to the system,
 # and each service's log read back by it, as the TypeScript engine does it.
 # Each step gets one trace id; each request to the origin of a service of
-# the world, and each process run_command starts, gets a span id of its
+# the system, and each process run_command starts, gets a span id of its
 # own under it. A line of a service's program.log belongs to the step whose
 # trace id it carries, wherever it appears, a line a service wrote for a
-# request another service passed on included: every trace id of one world
+# request another service passed on included: every trace id of one system
 # starts with the same eight characters, so the id a line carries is the
 # first place where those begin 32 hexadecimal ones, and no list of ids is
 # needed to read it.
@@ -44,7 +44,7 @@ module Nukadoko
       #: (String, String) -> String
       def self.traceparent(trace_id, span) = "00-#{trace_id}-#{span}-01"
 
-      # The trace id of the world `prefix` names that `line` carries, or nil.
+      # The trace id of the system `prefix` names that `line` carries, or nil.
       #: (String, String) -> String?
       def self.id_in(line, prefix)
         text = line.downcase
@@ -63,23 +63,23 @@ module Nukadoko
       #: (URI::Generic) -> String
       def self.origin(uri) = "#{uri.scheme}://#{uri.host}#{":#{uri.port}" unless uri.port == uri.default_port}"
 
-      # Only the origins of the world's own services get the header: a
+      # Only the origins of the system's own services get the header: a
       # third party's server, a service with `external: true` among them,
       # may answer a header it did not expect differently. A service at
       # localhost also answers at each name below localhost on the same port.
       #: (untyped, untyped) -> bool
-      def self.stamps?(world, target)
+      def self.stamps?(system, target)
         target = URI(target.to_s)
-        world = URI(world.to_s)
-        return true if origin(target) == origin(world)
+        system = URI(system.to_s)
+        return true if origin(target) == origin(system)
 
-        world.host == "localhost" && target.host.to_s.end_with?(".localhost") && target.scheme == world.scheme && target.port == world.port
+        system.host == "localhost" && target.host.to_s.end_with?(".localhost") && target.scheme == system.scheme && target.port == system.port
       rescue URI::Error
         false
       end
 
-      # The service of the world a request to `target` reaches: the first
-      # of `origins` (World#trace_origins) whose URL `stamps?` accepts, or
+      # The service of the system a request to `target` reaches: the first
+      # of `origins` (System#trace_origins) whose URL `stamps?` accepts, or
       # nil for a request to no service's origin.
       #: (Array[Hash[Symbol, untyped]], untyped) -> Hash[Symbol, untyped]?
       def self.service_at(origins, target) = origins.find { stamps?(_1[:url], target) }
@@ -108,7 +108,7 @@ module Nukadoko
         attr_reader :mcp_spans #: Array[String]
         attr_reader :last_stamp_at #: Float?
 
-        # `origins` are the world's services with a URL, each with whether a
+        # `origins` are the system's services with a URL, each with whether a
         # request there gets the step's traceparent.
         #: (String, Array[Hash[Symbol, untyped]]) -> void
         def initialize(trace_id, origins)
@@ -273,8 +273,8 @@ module Nukadoko
           { lines: lines, file: file, stamped: boundary.stamped_by.fetch(@service, 0), **(truncated ? { truncated: true } : {}) }
         end
 
-        # Once the world stopped: how many lines carry a trace id of the
-        # world, and each step's lines that its slice did not read, written
+        # Once the system stopped: how many lines carry a trace id of the
+        # system, and each step's lines that its slice did not read, written
         # beside its record. `steps` maps a trace id to [lines read, dir].
         #: (Hash[String, Array[untyped]]) -> Hash[Symbol, untyped]
         def late(steps)

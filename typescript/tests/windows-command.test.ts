@@ -8,7 +8,7 @@ import { runCommand } from "../src/index.js";
 import { quoteForCmd, resolveWindowsCommand, windowsSpawnPlan } from "../src/context/windows-command.js";
 
 // Responsibility: how runCommand starts a program on Windows, the way a
-// world's commands start there too (tests/program-world.test.ts). The
+// system's commands start there too (tests/program-system.test.ts). The
 // lookup and the quoting are plain functions, checked on every platform;
 // the last block starts real .cmd files through cmd.exe and runs only on
 // Windows.

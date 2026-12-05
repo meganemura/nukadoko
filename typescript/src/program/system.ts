@@ -3,8 +3,8 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, realpathSync, statSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { commandWords, programUrlProblem, urlPort, type Command, type ProgramRecipe, type ProgramWorld, type ProgramService, type ServiceCode, type ServiceRecipe, type TimedCommand } from "../config/program-schema.js";
-import { collectWorldEvents, EVENTS_WORLD_FILE_NAME, type Recount, type Recounted } from "../context/events-file.js";
+import { commandWords, programUrlProblem, urlPort, type Command, type ProgramRecipe, type ProgramSystem, type ProgramService, type ServiceCode, type ServiceRecipe, type TimedCommand } from "../config/program-schema.js";
+import { collectSystemEvents, EVENTS_SYSTEM_FILE_NAME, type Recount, type Recounted } from "../context/events-file.js";
 import { tallyInputsOfSlice } from "../context/events-read.js";
 import { collectLateLines, type LateSlice } from "../context/program-log-slice.js";
 import { newTracePrefix } from "../context/trace-context.js";
@@ -12,8 +12,8 @@ import { windowsSpawnPlan } from "../context/windows-command.js";
 import { parseList, type ListedPlaces, type ListKind } from "../execution-events/lists.js";
 import type { OwnFields, StepPath } from "../execution-events/path.js";
 import type { CountedGroup } from "../execution-events/counted.js";
-import { NO_MARKED_TABLES, tablesOf, type WorldTables } from "../execution-events/tables.js";
-import type { RunService, RunWorld, RunWorldCommand, RunWorldEvents, RunWorldList, RunWorldName } from "../record/run-result.js";
+import { NO_MARKED_TABLES, tablesOf, type SystemTables } from "../execution-events/tables.js";
+import type { RunService, RunSystem, RunSystemCommand, RunSystemEvents, RunSystemList, RunSystemName } from "../record/run-result.js";
 import type { EventsSlice, JsonValue, ProgramLogSlice } from "../record/types.js";
 import { setStepsReach, withStepsReachPlace } from "../context/steps-reach.js";
 import { redact, redactString } from "../secrets/redact.js";
@@ -29,23 +29,23 @@ import { readCheckoutState, type CheckoutState } from "./checkout-state.js";
 import { openProgramLog, type ProgramLog } from "./program-log.js";
 import { serviceCode, serviceDirectory } from "./service-code.js";
 import { frozenSetupResult, setupResultProblem } from "./setup-result.js";
-import type { WorldView } from "./world-view.js";
+import type { SystemView } from "./system-view.js";
 
-// Responsibility: own the program under test for one world (docs/spec.md
-// "Program"). A world is one pass of a run against one program: nukadoko
-// builds the tree (once per tree per run, shared by every world of it),
-// prepares the world's state with the world's env, starts `serve` on a
-// port it gives the world, waits until `ready` answers 2xx, runs `setup`,
-// and stops the program after the pass. A world with `url` starts nothing:
-// its program is somewhere nukadoko does not run. Boundary: when a world
+// Responsibility: own the program under test for one system (docs/spec.md
+// "Program"). A system is one pass of a run against one program: nukadoko
+// builds the tree (once per tree per run, shared by every system of it),
+// prepares the system's state with the system's env, starts `serve` on a
+// port it gives the system, waits until `ready` answers 2xx, runs `setup`,
+// and stops the program after the pass. A system with `url` starts nothing:
+// its program is somewhere nukadoko does not run. Boundary: when a system
 // starts and stops is the command's (src/cli/run.ts, src/cli/do.ts); this
 // module never reads a feature file or a step.
 //
 // Every command runs with no shell, in the tree's root, its output into
-// the world's program.log (src/program/program-log.ts). A failure at any
+// the system's program.log (src/program/program-log.ts). A failure at any
 // phase stops what already started and is returned, not thrown, with the
 // end of the log, so the caller reports why the program did not start and
-// still records the world.
+// still records the system.
 //
 // Every command runs in a process group of its own on POSIX, and stopping
 // it signals the whole group: `npm start` or `bin/rails server` start the
@@ -67,24 +67,24 @@ import type { WorldView } from "./world-view.js";
 // Every phase has a limit: a `build` or `prepare` command its
 // `timeout_ms`, `serve` its `timeout_ms` to answer `ready`, and `setup`
 // and a `url` function theirs (src/config/program-schema.ts). A phase past
-// its limit is stopped and fails the world, naming the phase. A function
+// its limit is stopped and fails the system, naming the phase. A function
 // cannot be stopped from outside, so a `setup` or a `url` function past
-// its limit is abandoned: the world fails without waiting for it, and the
+// its limit is abandoned: the system fails without waiting for it, and the
 // `signal` it was given is aborted, which stops it only if it honours the
 // signal. Each phase prints one line as it starts, so a terminal says what
 // a long wait is waiting on.
 //
 // A start the caller aborts (a signal to nukadoko) kills the running
 // phase's group at once, abandons a running function the same way, and
-// returns a failed world marked `aborted`, which no finding reports.
+// returns a failed system marked `aborted`, which no finding reports.
 //
 // A starter builds one tree. `nuka run --base` makes one starter per tree
-// (src/run/base-run.ts): the base world runs the ref's code and the old
-// world head's, each built in its own tree. A world at a URL nukadoko does
+// (src/run/base-run.ts): the base system runs the ref's code and the old
+// system head's, each built in its own tree. A system at a URL nukadoko does
 // not start can run the base's code only where a `url` function says
-// where it is: a fixed `url` is where head's code runs, so a base world
+// where it is: a fixed `url` is where head's code runs, so a base system
 // with one is `unavailable`, as is one whose function gives nothing back
-// for the base, or gives back the URL head's world of the same environment
+// for the base, or gives back the URL head's system of the same environment
 // reached, which a function that ignores `tree` does. Its cells say why
 // instead of measuring head's code.
 //
@@ -95,57 +95,57 @@ import type { WorldView } from "./world-view.js";
 // abandoned (src/program/in-process-output.ts); what any other code prints
 // meanwhile goes where it always goes.
 //
-// When the world stops, after the program has, one pass over its log finds
+// When the system stops, after the program has, one pass over its log finds
 // the lines of each step that arrived after the step's record was written
 // (src/context/program-log-slice.ts), and counts the lines that carry any
-// trace id of the world, which is how the run tells a program that does
+// trace id of the system, which is how the run tells a program that does
 // not tag its lines from one whose lines all came late.
 //
-// A served world whose program names `{events}` gets the file the
+// A served system whose program names `{events}` gets the file the
 // program appends its execution events to (src/program/events-inlet.ts)
-// before its first command runs. When the world stops, after the program
-// has, one pass over that file writes the world's redacted copy beside
+// before its first command runs. When the system stops, after the program
+// has, one pass over that file writes the system's redacted copy beside
 // `program.log` and each step's events that arrived after its record,
 // and folds each step's coarse path (src/context/events-file.ts),
 // and the file is removed. The steps get
-// the world's env without any variable that names `{events}`, so no
+// the system's env without any variable that names `{events}`, so no
 // step's code, and no process a step starts, can write to the file.
 //
-// Such a world of head's tree, under a starter that reads lists (`nuka
+// Such a system of head's tree, under a starter that reads lists (`nuka
 // run`'s), runs each `lists` command once the program answers and
 // `setup` has run, so a command may ask the running program, with the
-// world's env, and reads what it printed (src/execution-events/lists.ts).
-// Only those worlds read the routes and the flags lists: each is read
-// against the steps' event lines, which no other world has, and only a
-// run's record reads it. The tables list is read in every such world of
-// every tree, a `nuka do` world included unless its starter says its step
+// system's env, and reads what it printed (src/execution-events/lists.ts).
+// Only those systems read the routes and the flags lists: each is read
+// against the steps' event lines, which no other system has, and only a
+// run's record reads it. The tables list is read in every such system of
+// every tree, a `nuka do` system included unless its starter says its step
 // counts nothing: what a table holds decides what a count of execution
-// events counts, so a claim judged in a base world or by `nuka do` reads
+// events counts, so a claim judged in a base system or by `nuka do` reads
 // the program's own declaration as head's does. A list command that
-// fails, passes its limit, or prints what is not a list fails no world:
+// fails, passes its limit, or prints what is not a list fails no system:
 // the record names why its list was not read, and nothing of it counts.
 //
 // A program nukadoko started must not outlive nukadoko, however nukadoko
-// ends: a signal that arrives while a world is still starting, a step that
+// ends: a signal that arrives while a system is still starting, a step that
 // calls process.exit, or a crash. Every child this module starts is listed
 // until it is done with, and one `exit` listener kills what is still
 // listed. An `exit` listener runs synchronously, so it kills at once
 // (SIGKILL to the group, or a synchronous taskkill) instead of the stop's
 // SIGTERM and grace period: nothing would be left to wait out the grace.
 
-/** A step of the world's pass, as its record states it. */
-export interface WorldStep {
+/** A step of the system's pass, as its record states it. */
+export interface SystemStep {
   readonly traceId: string;
   /** The directory of its record, where a late line of its goes. */
   readonly dir: string;
   /** Its slice of each service's log (`observed.program_log`). */
   readonly programLog: ProgramLogSlice;
   /** What its slice read of the program's events (`observed.events`),
-   * when the world has an events file. */
+   * when the system has an events file. */
   readonly events?: EventsSlice;
 }
 
-export interface WorldStop {
+export interface SystemStop {
   /** A sentence when the program had already exited during the pass,
    * which explains a pass whose requests found nothing listening; `null`
    * otherwise. */
@@ -155,68 +155,68 @@ export interface WorldStop {
    * with such a line. Empty when nukadoko read no service's log. */
   readonly late: ReadonlyMap<string, Readonly<Record<string, LateSlice>>>;
   /** Each step's execution events that arrived after its record was
-   * written, by trace id. Empty when the world has no events file. */
+   * written, by trace id. Empty when the system has no events file. */
   readonly eventsLate: ReadonlyMap<string, LateSlice>;
   /** Each step's coarse path, by trace id, from every line of its trace
-   * in the events file, a late one included. Empty when the world has no
+   * in the events file, a late one included. Empty when the system has no
    * events file. */
   readonly paths: ReadonlyMap<string, StepPath>;
   /** Each step's writes that persisted to a table that holds state, by
-   * trace id: only a step that has one. Empty when the world has no
+   * trace id: only a step that has one. Empty when the system has no
    * events file. */
   readonly stateWrites: ReadonlyMap<string, readonly CountedGroup[]>;
   /** One per recount the stop was given, in order, counted over every
-   * line of the file. Empty when the world has no events file. */
+   * line of the file. Empty when the system has no events file. */
   readonly recounted: readonly Recounted[];
 }
 
-export interface StartedWorld {
+export interface StartedSystem {
   readonly ok: true;
-  readonly view: WorldView;
+  readonly view: SystemView;
   /** The entries of each list the primary service read, by kind; a list
    * that was not read is absent (its record says why). */
   readonly lists: Partial<ListedPlaces>;
   /** Stops the program and closes the log, then finds the late lines of
-   * `steps`, the pass's steps, copies the world's events (module
+   * `steps`, the pass's steps, copies the system's events (module
    * header), and counts each of `recounts`, the claim steps' readings
    * of the pass's events, again over every line. */
-  stop(steps?: readonly WorldStep[], recounts?: readonly Recount[]): Promise<WorldStop>;
-  /** The world's run.json entry, as of now. */
-  record(): RunWorld;
+  stop(steps?: readonly SystemStep[], recounts?: readonly Recount[]): Promise<SystemStop>;
+  /** The system's run.json entry, as of now. */
+  record(): RunSystem;
 }
 
-export interface FailedWorld {
+export interface FailedSystem {
   readonly ok: false;
   /** Why the program did not start, with the end of its log. */
   readonly message: string;
   /** The caller aborted the start; nothing failed on the program's side. */
   readonly aborted: boolean;
-  /** A base world with no URL to reach the base's code at (module
+  /** A base system with no URL to reach the base's code at (module
    * header): nothing was started, and nothing failed. */
   readonly unavailable?: true;
-  record(): RunWorld;
+  record(): RunSystem;
 }
 
-export interface WorldStarterOptions {
+export interface SystemStarterOptions {
   /** The root of the tree the program is built from. */
   readonly rootDir: string;
-  /** The directory world `name` keeps its state in: one directory per
+  /** The directory system `name` keeps its state in: one directory per
    * service under it. */
-  readonly worldDir: (name: string) => string;
-  /** A path inside a world's directory as its record names it. */
+  readonly systemDir: (name: string) => string;
+  /** A path inside a system's directory as its record names it. */
   readonly recordPath: (absolutePath: string) => string;
   /** A path as the terminal and a finding name it: relative to the
    * project root, wherever the record's own paths are relative to. */
   readonly displayPath: (absolutePath: string) => string;
-  /** One line per world that ran something, as it is ready. */
+  /** One line per system that ran something, as it is ready. */
   readonly progress: WritableSink;
   /** Which tree this starter builds: `head` when absent. */
-  readonly tree?: RunWorldName;
+  readonly tree?: RunSystemName;
   /** `true` for a base tree whose ref has no program, built and
    * started from head's. */
   readonly programFromHead?: boolean;
-  /** The URL each service of head's world of each environment reached,
-   * by environment and then by service: a base world whose `url`
+  /** The URL each service of head's system of each environment reached,
+   * by environment and then by service: a base system whose `url`
    * function answers with it is `unavailable` (module header). */
   readonly headUrls?: ReadonlyMap<string, ReadonlyMap<string, string>>;
   /** Head's project root, which a service's `root` is read from in every
@@ -230,55 +230,55 @@ export interface WorldStarterOptions {
   readonly repositoryRoot?: string;
   /** The builds that already ran in this run, shared by every starter of
    * it: a checkout is the same directory in every tree, so head's build
-   * serves the base's and the old world's too. A starter keeps its own
+   * serves the base's and the old system's too. A starter keeps its own
    * when absent. */
-  readonly builds?: WorldBuilds;
-  /** `true` when head's served worlds read the program's `lists`
+  readonly builds?: SystemBuilds;
+  /** `true` when head's served systems read the program's `lists`
    * (module header). */
   readonly lists?: true;
-  /** `false` when no world reads the program's tables list: a
+  /** `false` when no system reads the program's tables list: a
    * `nuka do` step that counts no execution events reads nothing a table's
    * holding changes. */
   readonly tables?: false;
   /** The fields each writer's own kind is counted by in a step's path:
    * those the change's intent reads (src/run/intent.ts). Head's and the
-   * base's worlds get the same, so their paths compare. */
+   * base's systems get the same, so their paths compare. */
   readonly ownFields?: OwnFields;
 }
 
 /** The builds a run already started, by the directory and the commands:
- * the world that ran each one, as its lines name it, and its end. */
-export type WorldBuilds = Map<string, { readonly world: string; readonly done: Promise<void> }>;
+ * the system that ran each one, as its lines name it, and its end. */
+export type SystemBuilds = Map<string, { readonly system: string; readonly done: Promise<void> }>;
 
-export interface WorldStarter {
-  /** Starts world `name`. `abort` stops the start at once (module
+export interface SystemStarter {
+  /** Starts system `name`. `abort` stops the start at once (module
    * header). `envVars` is what the environment's env files define, which
    * `setup` reads under the program's own `env`, so `setup` and a step
-   * read one env (`ProgramWorld.env`). */
-  start(name: string, recipe: ProgramRecipe, secrets: SecretSet, abort?: AbortSignal, envVars?: Readonly<Record<string, string>>): Promise<StartedWorld | FailedWorld>;
+   * read one env (`ProgramSystem.env`). */
+  start(name: string, recipe: ProgramRecipe, secrets: SecretSet, abort?: AbortSignal, envVars?: Readonly<Record<string, string>>): Promise<StartedSystem | FailedSystem>;
 }
 
 const READY_POLL_MS = 100;
 const READY_REQUEST_MS = 2_000;
 /** How long a stop waits for what it sent SIGTERM before SIGKILL: a
- * world's process group, and a tree pass's workers (src/run/tree-pass.ts). */
+ * system's process group, and a tree pass's workers (src/run/tree-pass.ts). */
 export const STOP_GRACE_MS = 5_000;
 const STREAMS_CLOSE_MS = 1_000;
 const GROUP_POLL_MS = 50;
 /** The most a list command may print; past it the list is not read. */
 const LIST_OUTPUT_CAP_BYTES = 16 * 1024 * 1024;
 
-class WorldStartError extends Error {}
+class SystemStartError extends Error {}
 
 /** A phase reached its limit. */
-class WorldStartLimit extends WorldStartError {}
-/** A base world has no URL to reach the base's code at. */
-class WorldUnavailable extends Error {}
+class SystemStartLimit extends SystemStartError {}
+/** A base system has no URL to reach the base's code at. */
+class SystemUnavailable extends Error {}
 
 /** The caller aborted the start. */
-class WorldStartAborted extends Error {}
+class SystemStartAborted extends Error {}
 
-/** A phase failed inside one service: the world names the service when
+/** A phase failed inside one service: the system names the service when
  * it has more than one. */
 class ServiceStartError extends Error {
   readonly service: string;
@@ -290,22 +290,22 @@ class ServiceStartError extends Error {
   }
 }
 
-/** Rejects with WorldStartAborted once `abort` fires. */
+/** Rejects with SystemStartAborted once `abort` fires. */
 function abortedBy(abort: AbortSignal | undefined): Promise<never> {
   return new Promise((_, reject) => {
     if (abort === undefined) return;
-    const fire = (): void => reject(new WorldStartAborted("the start was aborted"));
+    const fire = (): void => reject(new SystemStartAborted("the start was aborted"));
     if (abort.aborted) fire();
     else abort.addEventListener("abort", fire, { once: true });
   });
 }
 
-/** `work`, or a WorldStartError that names `what` once `timeoutMs`
- * passes first, or WorldStartAborted once `abort` fires first. */
+/** `work`, or a SystemStartError that names `what` once `timeoutMs`
+ * passes first, or SystemStartAborted once `abort` fires first. */
 async function withinLimit<T>(work: Promise<T>, timeoutMs: number, what: string, abort: AbortSignal | undefined): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new WorldStartLimit(`${what} did not finish within ${timeoutMs} ms (timeout_ms)`)), timeoutMs);
+    timer = setTimeout(() => reject(new SystemStartLimit(`${what} did not finish within ${timeoutMs} ms (timeout_ms)`)), timeoutMs);
   });
   const aborted = abortedBy(abort);
   // Neither loser may surface as an unhandled rejection.
@@ -344,20 +344,20 @@ function killOnExit(child: ChildProcess, group: boolean): () => void {
   return () => killedOnExit.delete(child);
 }
 
-/** One service of a world being started: its recipe, where it runs, and
+/** One service of a system being started: its recipe, where it runs, and
  * what it did so far, which its record reads. */
 interface ServiceRun {
   readonly recipe: ServiceRecipe;
-  /** Where its code is, in this world's tree. */
+  /** Where its code is, in this system's tree. */
   readonly code: ServiceCode;
   /** The directory its commands run in, absolute. */
   readonly root: string;
   /** Its `{dir}`, absolute. */
   readonly dir: string;
   readonly log: ProgramLog;
-  readonly commands: RunWorldCommand[];
+  readonly commands: RunSystemCommand[];
   readonly timings: Partial<Record<"build_ms" | "prepare_ms" | "serve_ms" | "lists_ms", number>>;
-  readonly listed: Partial<Record<ListKind, RunWorldList>>;
+  readonly listed: Partial<Record<ListKind, RunSystemList>>;
   places: Partial<ListedPlaces>;
   url: string | undefined;
   port: number | undefined;
@@ -366,31 +366,31 @@ interface ServiceRun {
   /** Its env, placeholders filled. */
   env: Record<string, string>;
   programLog: RunService["program_log"];
-  events: RunWorldEvents | null | undefined;
-  /** A checkout's commit and whether it was dirty, as the world started. */
+  events: RunSystemEvents | null | undefined;
+  /** A checkout's commit and whether it was dirty, as the system started. */
   checkout: CheckoutState | undefined;
   error: string | null;
 }
 
-/** A service of a world whose `root` names no directory. */
+/** A service of a system whose `root` names no directory. */
 export interface MissingServiceRoot {
-  readonly world: string;
+  readonly system: string;
   readonly service: string;
   /** As the program writes it. */
   readonly root: string;
 }
 
-/** Each service of each world whose `root` names no directory under
+/** Each service of each system whose `root` names no directory under
  * `treeRoot`. A checkout a run needs and does not have is named before
  * anything builds, so a missing clone reads as one rather than as a
  * build that failed in a directory that is not there. */
-export function missingServiceRoots(worlds: readonly { readonly name: string; readonly recipe: Pick<ProgramRecipe, "services"> }[], treeRoot: string): MissingServiceRoot[] {
+export function missingServiceRoots(systems: readonly { readonly name: string; readonly recipe: Pick<ProgramRecipe, "services"> }[], treeRoot: string): MissingServiceRoot[] {
   const missing: MissingServiceRoot[] = [];
-  for (const world of worlds) {
-    for (const service of world.recipe.services) {
+  for (const system of systems) {
+    for (const service of system.recipe.services) {
       if (service.root === null || service.root === ".") continue;
       if (statSync(path.resolve(treeRoot, service.root), { throwIfNoEntry: false })?.isDirectory() !== true) {
-        missing.push({ world: world.name, service: service.name, root: service.root });
+        missing.push({ system: system.name, service: service.name, root: service.root });
       }
     }
   }
@@ -399,7 +399,7 @@ export function missingServiceRoots(worlds: readonly { readonly name: string; re
 
 /** One missing root as a sentence. */
 export function describeMissingServiceRoot(missing: MissingServiceRoot): string {
-  return `world ${missing.world}: service ${missing.service} runs in ${missing.root}, which is no directory`;
+  return `system ${missing.system}: service ${missing.service} runs in ${missing.root}, which is no directory`;
 }
 
 /** The edit that gives `missing` its directory. */
@@ -407,15 +407,15 @@ export function missingServiceRootFix(missing: MissingServiceRoot, programFile: 
   return `Check out service ${missing.service}'s code at ${missing.root}, or point its root in ${programFile} at the directory that holds it.`;
 }
 
-/** The refusal for the worlds a command is about to start, before any
+/** The refusal for the systems a command is about to start, before any
  * of them builds: every missing root in one message, and the edit for the
  * first. `undefined` when every root is there. */
 export function serviceRootRefusal(
-  worlds: readonly { readonly name: string; readonly recipe: Pick<ProgramRecipe, "services"> }[],
+  systems: readonly { readonly name: string; readonly recipe: Pick<ProgramRecipe, "services"> }[],
   treeRoot: string,
   programFile: string,
 ): { readonly message: string; readonly fix: string } | undefined {
-  const missing = missingServiceRoots(worlds, treeRoot);
+  const missing = missingServiceRoots(systems, treeRoot);
   const first = missing[0];
   if (first === undefined) return undefined;
   return { message: `${missing.map(describeMissingServiceRoot).join("; ")}; nothing ran`, fix: missingServiceRootFix(first, programFile) };
@@ -439,35 +439,35 @@ export function repositoryRootOf(treeRoot: string): string {
 }
 
 /** One starter per tree: it remembers which builds already ran, so a
- * service builds once however many worlds it serves, and a checkout once
+ * service builds once however many systems it serves, and a checkout once
  * however many trees, when the starters share `builds`. */
-export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
-  const builds: WorldBuilds = options.builds ?? new Map();
+export function createSystemStarter(options: SystemStarterOptions): SystemStarter {
+  const builds: SystemBuilds = options.builds ?? new Map();
   return {
     async start(name, recipe, secrets, abort, envVars) {
-      const worldDir = options.worldDir(name);
+      const systemDir = options.systemDir(name);
       const token = randomBytes(16).toString("hex");
       const tracePrefix = newTracePrefix();
-      // The trace id entry is no secret: it keeps the world's trace ids as
-      // they are wherever the world's secrets redact (src/secrets/types.ts),
+      // The trace id entry is no secret: it keeps the system's trace ids as
+      // they are wherever the system's secrets redact (src/secrets/types.ts),
       // so a short secret inside one never changes the id a line carries.
-      const worldSecrets: SecretSet = [
-        { name: "WORLD_TOKEN", value: token },
-        { name: "WORLD_TRACE_IDS", value: tracePrefix, keep: "trace-ids" },
+      const systemSecrets: SecretSet = [
+        { name: "SYSTEM_TOKEN", value: token },
+        { name: "SYSTEM_TRACE_IDS", value: tracePrefix, keep: "trace-ids" },
       ];
-      const allSecrets: SecretSet = [...secrets, ...worldSecrets];
+      const allSecrets: SecretSet = [...secrets, ...systemSecrets];
       const tree = options.tree ?? "head";
-      const worldLabel = tree === "head" ? name : `${name} (${tree})`;
-      // A world of one service reads as a world: its lines and its errors
+      const systemLabel = tree === "head" ? name : `${name} (${tree})`;
+      // A system of one service reads as a system: its lines and its errors
       // name no service, as before a program could name more than one.
       const named = recipe.services.length > 1;
       const headRoot = options.headRoot ?? options.rootDir;
       const repositoryRoot = options.repositoryRoot ?? repositoryRootOf(headRoot);
       const runs: ServiceRun[] = recipe.services.map((service) => {
-        const dir = path.join(worldDir, service.name);
+        const dir = path.join(systemDir, service.name);
         mkdirSync(dir, { recursive: true });
         // Read in head's terms whatever the tree, so a service is the
-        // same kind in every world, and a checkout the same directory.
+        // same kind in every system, and a checkout the same directory.
         const code = serviceCode(service.root, headRoot, repositoryRoot);
         return {
           recipe: service,
@@ -490,7 +490,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           error: null,
         };
       });
-      // Read as the world starts, before its build: the code the world
+      // Read as the system starts, before its build: the code the system
       // ran. A checkout is the same directory in every tree, and its
       // commit says which code that was.
       await Promise.all(
@@ -524,7 +524,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
               ),
             }),
       });
-      const record = (error: string | null): RunWorld => ({
+      const record = (error: string | null): RunSystem => ({
         name,
         tree,
         ...(options.programFromHead === true ? { program_from_head: true as const } : {}),
@@ -532,21 +532,21 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
         url: primary.url === undefined ? null : redactString(primary.url, allSecrets),
         error: error === null ? null : redactString(error, allSecrets),
         timings: { ...timings },
-        // Which test tenant, or whatever else `setup` made, this world
+        // Which test tenant, or whatever else `setup` made, this system
         // ran against: the one fact that says what a failed run was
         // looking at on a shared environment. Redacted like every other
         // recorded value, so a `{token}` in it reads as its name.
         ...(setupResult === null ? {} : { setup_result: redact(setupResult, allSecrets) as JsonValue }),
         services: runs.map(serviceRecord),
       });
-      const runCommand = (run: ServiceRun, phase: RunWorldCommand["phase"], argv: readonly string[], timeoutMs: number, env: NodeJS.ProcessEnv): Promise<void> => {
+      const runCommand = (run: ServiceRun, phase: RunSystemCommand["phase"], argv: readonly string[], timeoutMs: number, env: NodeJS.ProcessEnv): Promise<void> => {
         run.commands.push({ phase, argv });
         return runToEnd(phase, argv, timeoutMs, env, run.root, run.log, abort);
       };
       // One line per phase as it starts, redacted: a `{token}` can be in a
       // command's words.
       const announce = (run: ServiceRun | undefined, text: string): void => {
-        options.progress.write(`${redactString(`world ${worldLabel}: ${named && run !== undefined ? `${run.recipe.name}: ` : ""}${text}`, allSecrets)}\n`);
+        options.progress.write(`${redactString(`system ${systemLabel}: ${named && run !== undefined ? `${run.recipe.name}: ` : ""}${text}`, allSecrets)}\n`);
       };
       // Runs `setup` or a `url` function under its own capture and its
       // limit, what it prints redacted, on the terminal and in `log`. One
@@ -577,7 +577,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           capture.end();
           printed.flush();
           if (!settled) {
-            const when = ended instanceof WorldStartLimit ? `at its limit (${timeoutMs} ms)` : "when the start was stopped";
+            const when = ended instanceof SystemStartLimit ? `at its limit (${timeoutMs} ms)` : "when the start was stopped";
             log.note(`# ${what} was abandoned ${when}; it stops only if it honours its signal`);
             controller.abort(new Error(`${what} was abandoned ${when}`));
           }
@@ -593,19 +593,19 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
       };
 
       try {
-        // Refused before the build, which may be shared with a world that
-        // has no gap: nothing of this world runs. The commands refuse it
-        // earlier still, for every world they start (src/cli/run.ts).
+        // Refused before the build, which may be shared with a system that
+        // has no gap: nothing of this system runs. The commands refuse it
+        // earlier still, for every system they start (src/cli/run.ts).
         const gap = recipeGaps(recipe)[0];
-        if (gap !== undefined) throw new WorldStartError(describePlaceholderGap(gap));
-        // Before the build, which a base world with a fixed URL would run
+        if (gap !== undefined) throw new SystemStartError(describePlaceholderGap(gap));
+        // Before the build, which a base system with a fixed URL would run
         // for nothing.
         for (const run of runs) {
           const reach = run.recipe.reach;
           if (tree === "base" && run.code.kind === "tree" && reach.kind === "url" && typeof reach.url === "string") {
             throw new ServiceStartError(
               run.recipe.name,
-              new WorldUnavailable("its url is a fixed URL, where head's code runs, and only a url function can say where the base's code runs"),
+              new SystemUnavailable("its url is a fixed URL, where head's code runs, and only a url function can say where the base's code runs"),
             );
           }
         }
@@ -625,18 +625,18 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
               const done = (async () => {
                 for (const command of buildCommands) await runCommand(run, "build", command.argv, command.timeoutMs, process.env);
               })();
-              builds.set(key, { world: worldLabel, done });
+              builds.set(key, { system: systemLabel, done });
               await done;
               run.timings.build_ms = Date.now() - started;
             } else {
-              run.log.note(`# build: the same commands already ran for world ${earlier.world}`);
-              // The earlier world's build has its own limit; this world
+              run.log.note(`# build: the same commands already ran for system ${earlier.system}`);
+              // The earlier system's build has its own limit; this system
               // waits for it, or for its own abort.
               const aborted = abortedBy(abort);
               aborted.catch(() => {});
               await Promise.race([
                 earlier.done.catch(() => {
-                  throw new WorldStartError(`the build failed in world ${earlier.world}`);
+                  throw new SystemStartError(`the build failed in system ${earlier.system}`);
                 }),
                 aborted,
               ]);
@@ -662,7 +662,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           }
           run.url = `http://localhost:${run.port}`;
         }
-        // The old world runs head's code, so a `url` function answers
+        // The old system runs head's code, so a `url` function answers
         // for it as for head.
         const placeOf = (run: ServiceRun) => ({ name, service: run.recipe.name, root: run.root, dir: run.dir, tree: tree === "base" ? ("base" as const) : ("head" as const) });
         for (const run of runs) {
@@ -676,19 +676,19 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
             } else {
               const answer = await inProcess(run.log, "the url function", reach.timeout_ms, async (signal) => reachUrl({ ...placeOf(run), signal }));
               if (answer === undefined || answer === null || answer === "") {
-                if (tree === "base") throw new WorldUnavailable("its url function gave no URL for the base");
-                throw new WorldStartError("the url function gave no URL");
+                if (tree === "base") throw new SystemUnavailable("its url function gave no URL for the base");
+                throw new SystemStartError("the url function gave no URL");
               }
               url = answer;
               // A string `url` was checked at load; what a function returns
               // is checked here, by the same rule, without quoting it.
               const problem = programUrlProblem(String(url));
-              if (problem !== undefined) throw new WorldStartError(`the url function's answer ${problem}`);
+              if (problem !== undefined) throw new SystemStartError(`the url function's answer ${problem}`);
               // Only a service of the tree runs other code for the base: a
               // checkout's and an external service's are the same for both.
               const headUrl = options.headUrls?.get(name)?.get(run.recipe.name);
               if (tree === "base" && run.code.kind === "tree" && headUrl !== undefined && new URL(url).href === new URL(headUrl).href) {
-                throw new WorldUnavailable("the url function returned head's URL for the base tree; branch on `tree`");
+                throw new SystemUnavailable("the url function returned head's URL for the base tree; branch on `tree`");
               }
             }
             run.url = url;
@@ -712,7 +712,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
             services: addresses,
             root: run.root,
             dir: run.dir,
-            world: name,
+            system: name,
             token,
             ...(run.port === undefined ? {} : { port: String(run.port) }),
             ...(run.url === undefined ? {} : { url: run.url }),
@@ -769,7 +769,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           const started = Date.now();
           announce(undefined, "setup started");
           primary.log.note("# setup");
-          // The rule holds from the start of `setup`, the world's first
+          // The rule holds from the start of `setup`, the system's first
           // client, so a `setup` that reaches for the program's command
           // line is refused where a step would be. The pass that follows
           // declares it again, for every process that runs steps
@@ -780,7 +780,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
               const services: Record<string, ProgramService> = Object.fromEntries(
                 runs.map((run) => [run.recipe.name, { url: run.url, port: run.port, root: run.root, dir: run.dir, env: { ...run.env } }]),
               );
-              const world: ProgramWorld = {
+              const system: ProgramSystem = {
                 ...place,
                 signal,
                 url: primary.url,
@@ -791,13 +791,13 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
               };
               let answer: unknown;
               try {
-                answer = await withStepsReachPlace({ kind: "setup" }, () => setup.run(world));
+                answer = await withStepsReachPlace({ kind: "setup" }, () => setup.run(system));
               } catch (error) {
-                throw new WorldStartError(`setup threw: ${error instanceof Error ? error.message : String(error)}`);
+                throw new SystemStartError(`setup threw: ${error instanceof Error ? error.message : String(error)}`);
               }
               if (answer === undefined || answer === null) return;
               const problem = setupResultProblem(answer);
-              if (problem !== undefined) throw new WorldStartError(problem);
+              if (problem !== undefined) throw new SystemStartError(problem);
               setupResult = frozenSetupResult(answer as JsonValue);
             });
           } finally {
@@ -829,14 +829,14 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
           announce(
             undefined,
             named
-              ? `${runs.map((run) => `${run.recipe.name} ${run.url ?? "with no url"}`).join(", ")}  (${options.displayPath(worldDir)})`
+              ? `${runs.map((run) => `${run.recipe.name} ${run.url ?? "with no url"}`).join(", ")}  (${options.displayPath(systemDir)})`
               : readyLine({ ...primary.timings, ...timings }, primary.url, primary.log.written ? options.displayPath(primary.log.path) : null),
           );
         }
-        const view: WorldView = {
+        const view: SystemView = {
           name,
           primary: recipe.primary,
-          secrets: worldSecrets,
+          secrets: systemSecrets,
           tracePrefix,
           services: runs.map((run) => ({
             name: run.recipe.name,
@@ -850,7 +850,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
             env: stepEnvOf(run),
             log: run.server === undefined ? null : run.log.path,
             events: run.inlet?.path ?? null,
-            // A tables list the world did not read leaves every table's
+            // A tables list the system did not read leaves every table's
             // holding unknown, never state: a count cannot tell which lines
             // it leaves out.
             tables: run.places.tables !== undefined ? tablesOf(run.places.tables) : run.listed.tables !== undefined ? { unread: true } : NO_MARKED_TABLES,
@@ -886,11 +886,11 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
             for (const run of runs) {
               if (run.server === undefined || steps === undefined) continue;
               const service = run.recipe.name;
-              const own = (step: WorldStep) => step.programLog.services[service] ?? undefined;
+              const own = (step: SystemStep) => step.programLog.services[service] ?? undefined;
               const traced = steps.map((step) => ({ traceId: step.traceId, dir: step.dir, lines: own(step)?.lines ?? 0 }));
               const found = collectLateLines(service, run.log.path, tracePrefix, traced, allSecrets);
               for (const [traceId, slice] of found.late) late.set(traceId, { ...late.get(traceId), [service]: slice });
-              const sum = (count: (step: WorldStep) => number): number => steps.reduce((total, step) => total + count(step), 0);
+              const sum = (count: (step: SystemStep) => number): number => steps.reduce((total, step) => total + count(step), 0);
               run.programLog = {
                 stamped: sum((step) => own(step)?.stamped ?? 0),
                 lines: sum((step) => own(step)?.lines ?? 0),
@@ -907,11 +907,11 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
               if (inlet === undefined) continue;
               try {
                 if (run !== primary) continue;
-                const copy = path.join(run.dir, EVENTS_WORLD_FILE_NAME);
+                const copy = path.join(run.dir, EVENTS_SYSTEM_FILE_NAME);
                 const traced = (steps ?? []).flatMap(({ traceId, dir, events: slice }) =>
                   slice === undefined ? [] : [{ traceId, lines: slice.lines, dir, inputs: tallyInputsOfSlice(slice), replaced: slice.open.some((gap) => gap.gap === "file-replaced") }],
                 );
-                const found = collectWorldEvents(inlet.path, tracePrefix, traced, allSecrets, copy, recounts, tables, options.ownFields);
+                const found = collectSystemEvents(inlet.path, tracePrefix, traced, allSecrets, copy, recounts, tables, options.ownFields);
                 eventsLate = found.late;
                 paths = found.paths;
                 stateWrites = found.stateWrites;
@@ -944,20 +944,20 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
         const failed = thrown instanceof ServiceStartError ? runs.find((run) => run.recipe.name === thrown.service) : undefined;
         const error = thrown instanceof ServiceStartError ? thrown.inner : thrown;
         const prefix = named && failed !== undefined ? `service ${failed.recipe.name}: ` : "";
-        if (error instanceof WorldUnavailable) {
+        if (error instanceof SystemUnavailable) {
           if (failed !== undefined) failed.error = error.message;
           for (const run of runs) run.log.close();
           const message = `${prefix}${error.message}`;
           return { ok: false, message, aborted: false, unavailable: true, record: () => record(message) };
         }
-        const aborted = error instanceof WorldStartAborted || abort?.aborted === true;
+        const aborted = error instanceof SystemStartAborted || abort?.aborted === true;
         if (aborted) for (const run of runs) run.server?.kill();
         await Promise.all(runs.map((run) => run.server?.stop()));
-        // A world that did not start keeps no events: no step read any.
+        // A system that did not start keeps no events: no step read any.
         for (const run of runs) run.inlet?.remove();
         const cause = aborted
           ? "the start was stopped before the program was ready"
-          : error instanceof WorldStartError
+          : error instanceof SystemStartError
             ? error.message
             : `nukadoko could not start it: ${error instanceof Error ? error.message : String(error)}`;
         if (failed !== undefined && !aborted) failed.error = cause;
@@ -967,7 +967,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
         const tail = shown.log.tail();
         for (const run of runs) run.log.close();
         const message = redactString(
-          `the program did not start for world ${worldLabel}: ${prefix}${cause}${tail === "" ? "" : `. The end of ${options.displayPath(shown.log.path)}:\n${tail}`}`,
+          `the program did not start for system ${systemLabel}: ${prefix}${cause}${tail === "" ? "" : `. The end of ${options.displayPath(shown.log.path)}:\n${tail}`}`,
           allSecrets,
         );
         return { ok: false, message, aborted, record: () => record(`${prefix}${cause}`) };
@@ -991,7 +991,7 @@ function filledText(text: string, values: PlaceholderValues, where: string): str
   const filled = fillPlaceholders(text, values);
   if ("text" in filled) return filled.text;
   // Not reached: `start` refused every gap before anything ran.
-  throw new WorldStartError(`${where} names {${filled.missing}}, which has no value here`);
+  throw new SystemStartError(`${where} names {${filled.missing}}, which has no value here`);
 }
 
 function filledArgv(command: Command, values: PlaceholderValues, where: string): string[] {
@@ -1009,7 +1009,7 @@ function spawnPlan(argv: readonly string[], env: NodeJS.ProcessEnv): { file: str
 
 /** Runs one list command to its end and reads what it printed: the
  * list's entries, or why it was not read. A failure is the list's and
- * never the world's (module header), so only an abort is thrown. */
+ * never the system's (module header), so only an abort is thrown. */
 async function readList<K extends ListKind>(
   kind: K,
   argv: readonly string[],
@@ -1028,7 +1028,7 @@ async function readList<K extends ListKind>(
       if (bytes <= LIST_OUTPUT_CAP_BYTES) chunks.push(chunk);
     });
   } catch (error) {
-    if (error instanceof WorldStartAborted) throw error;
+    if (error instanceof SystemStartAborted) throw error;
     return { problem: error instanceof Error ? error.message : String(error) };
   }
   if (bytes > LIST_OUTPUT_CAP_BYTES) return { problem: `${phase} command ${display(argv)} printed more than 16 MiB` };
@@ -1039,7 +1039,7 @@ async function readList<K extends ListKind>(
 /** Runs one build, prepare, or list command to its end, in a process
  * group of its own, and kills what is left of the group once the command
  * exits (module header). A start failure, a non-zero exit, or `timeoutMs`
- * passing is a WorldStartError naming the command; `abort` kills the group
+ * passing is a SystemStartError naming the command; `abort` kills the group
  * at once. Its stdout goes to `onStdout` when given, and to the log
  * otherwise. */
 function runToEnd(
@@ -1071,11 +1071,11 @@ function runToEnd(
     child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
     const closed = new Promise<void>((done) => child.once("close", () => done()));
     let settled = false;
-    let failure: WorldStartError | WorldStartAborted | undefined;
+    let failure: SystemStartError | SystemStartAborted | undefined;
     let timer: NodeJS.Timeout | undefined;
     let stopping: Promise<void> | undefined;
     const onAbort = (): void => {
-      failure ??= new WorldStartAborted("the start was aborted");
+      failure ??= new SystemStartAborted("the start was aborted");
       group.kill();
     };
     const finish = (outcome: Error | undefined): void => {
@@ -1090,12 +1090,12 @@ function runToEnd(
       else reject(outcome);
     };
     timer = setTimeout(() => {
-      failure ??= new WorldStartError(`${phase} command ${display(argv)} did not finish within ${timeoutMs} ms (timeout_ms)`);
+      failure ??= new SystemStartError(`${phase} command ${display(argv)} did not finish within ${timeoutMs} ms (timeout_ms)`);
       stopping = group.stop();
     }, timeoutMs);
     if (abort?.aborted === true) onAbort();
     else abort?.addEventListener("abort", onAbort, { once: true });
-    child.once("error", (error) => finish(failure ?? new WorldStartError(`${phase} command ${display(argv)} could not start: ${error.message}`)));
+    child.once("error", (error) => finish(failure ?? new SystemStartError(`${phase} command ${display(argv)} could not start: ${error.message}`)));
     child.once("exit", (code, signal) => {
       // What the command left in its group goes with it, or a child that
       // holds the output pipe keeps `close` from ever coming. A group
@@ -1104,7 +1104,7 @@ function runToEnd(
       void (stopping ?? Promise.resolve()).then(() => Promise.race([closed, delay(STREAMS_CLOSE_MS)])).then(() => {
         if (failure !== undefined) finish(failure);
         else if (code === 0) finish(undefined);
-        else finish(new WorldStartError(`${phase} command ${display(argv)} exited ${signal === null ? `with code ${code}` : `on ${signal}`}`));
+        else finish(new SystemStartError(`${phase} command ${display(argv)} exited ${signal === null ? `with code ${code}` : `on ${signal}`}`));
       });
     });
   });
@@ -1229,7 +1229,7 @@ function startServe(argv: readonly string[], env: NodeJS.ProcessEnv, cwd: string
         } else {
           // The whole group gets the grace period, a child the program
           // started included, which can outlive the leader; what is left
-          // after it is killed, so nothing of this world holds the port.
+          // after it is killed, so nothing of this system holds the port.
           const pid = child.pid;
           if (pid !== undefined && groupAlive(pid)) {
             signalGroup("SIGTERM");
@@ -1254,13 +1254,13 @@ async function waitUntilReady(server: ServeProcess, readyUrl: string, timeoutMs:
   aborted.catch(() => {});
   let lastAnswer: string | undefined;
   for (;;) {
-    if (abort?.aborted === true) throw new WorldStartAborted("the start was aborted");
+    if (abort?.aborted === true) throw new SystemStartAborted("the start was aborted");
     if (server.exit !== null) {
-      throw new WorldStartError(`serve command ${display(server.argv)} ${describeExit(server)} before ${readyUrl} answered`);
+      throw new SystemStartError(`serve command ${display(server.argv)} ${describeExit(server)} before ${readyUrl} answered`);
     }
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
-      throw new WorldStartError(
+      throw new SystemStartError(
         `serve command ${display(server.argv)} did not answer ${readyUrl} with a 2xx status within ${timeoutMs} ms (timeout_ms)${lastAnswer === undefined ? "" : `; ${lastAnswer}`}`,
       );
     }
@@ -1304,7 +1304,7 @@ async function freePorts(count: number): Promise<number[]> {
 }
 
 /** `port`, once nothing answers on it: a server already there would take
- * every request this world sends, and the scenarios would pass or fail on
+ * every request this system sends, and the scenarios would pass or fail on
  * its behalf. */
 async function portNobodyAnswers(port: number): Promise<number> {
   const answers = await new Promise<boolean>((resolve) => {
@@ -1319,7 +1319,7 @@ async function portNobodyAnswers(port: number): Promise<number> {
     });
   });
   if (answers) {
-    throw new WorldStartError(
+    throw new SystemStartError(
       `something already answers on port ${port}, so every request would reach a server nukadoko did not start; stop it, or write port: "auto"`,
     );
   }
@@ -1331,7 +1331,7 @@ function delay(ms: number): Promise<void> {
 }
 
 /** `build 2.1s, prepare 0.4s, serve 1.9s, lists 0.3s, http://localhost:41873  (log <path>)`,
- * after `world <name>: `. */
+ * after `system <name>: `. */
 function readyLine(timings: Partial<Record<`${"build" | "prepare" | "serve" | "setup" | "lists"}_ms`, number>>, url: string | undefined, log: string | null): string {
   const phases = (["build", "prepare", "serve", "setup", "lists"] as const).flatMap((phase) => {
     const ms = timings[`${phase}_ms`];

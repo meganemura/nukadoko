@@ -17,7 +17,7 @@ import { emit, emitRaw, newId } from "./events.mjs";
 // than the claim that reads it. `/slow` writes its request line 300 ms
 // after it answered, and not at the stop: only a wait before the stop
 // reads it. `/spliced` splits one line across two writes with another line
-// between them. `/secret` writes the world's token inside an event.
+// between them. `/secret` writes the system's token inside an event.
 // `/missing` matches no route, so its request line names none. `/stream`
 // sends its body in three chunks 20 ms apart and writes its request line
 // when the response closes: once the body has ended, or once the client

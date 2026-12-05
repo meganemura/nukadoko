@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 // Responsibility: the W3C trace context nukadoko puts on the requests a
-// step sends to the world (docs/spec.md "Trace context and the program's
+// step sends to the system (docs/spec.md "Trace context and the program's
 // log"): one trace id per step boundary, a span id per request, the
 // `traceparent` value they make, which URLs get one, and which trace id a
 // line of the program's log carries. Pure: no I/O and no state.
@@ -12,22 +12,22 @@ import { randomBytes } from "node:crypto";
 // A line belongs to the step whose trace id it carries, wherever and
 // whenever it appears in the log: nothing about when the line was written
 // or read decides it, so a line that arrives after its step ended is still
-// that step's, and never the next step's. Every trace id of one world
-// starts with the same eight characters, made for that world, so the trace
+// that step's, and never the next step's. Every trace id of one system
+// starts with the same eight characters, made for that system, so the trace
 // id a line carries is the first place in it where those characters begin
 // 32 hexadecimal ones. That rule needs no list of the ids: a worker that
 // knows only its own steps' ids and the parent that knows them all read
 // the same id from the same line, so a line is never one step's in a
 // slice and another step's afterwards.
 //
-// Only the origins of the world's own services get the header: each
+// Only the origins of the system's own services get the header: each
 // service nukadoko serves, and each it reaches at a `url` whose code is in
 // the tree or a checkout. A request to another origin, a service with
 // `external: true` among them, is a third party's (a CDN, a payment provider), and a header it
 // did not expect can change what it does: a browser sends a CORS preflight
 // before a cross-origin request with a header outside the safelisted set,
 // and a server that answers only simple CORS requests then refuses it.
-// One widening: a world at `localhost` also answers at every name below
+// One widening: a system at `localhost` also answers at every name below
 // `localhost` with the same scheme and port. Such a name resolves to the
 // loopback address (RFC 6761), so the request reaches the port nukadoko
 // gave the program, and a project gives each person in a scenario a host
@@ -36,7 +36,7 @@ import { randomBytes } from "node:crypto";
 /** The header's name, as W3C Trace Context writes it. */
 export const TRACEPARENT = "traceparent";
 
-/** How many hexadecimal characters a world's trace id prefix holds. */
+/** How many hexadecimal characters a system's trace id prefix holds. */
 export const TRACE_PREFIX_LENGTH = 8;
 
 const TRACE_ID_LENGTH = 32;
@@ -54,12 +54,12 @@ function nonZeroHex(bytes: number, random: (size: number) => Buffer, whole: (hex
   }
 }
 
-/** A new world's trace id prefix: eight hexadecimal characters. */
+/** A new system's trace id prefix: eight hexadecimal characters. */
 export function newTracePrefix(random: (size: number) => Buffer = randomBytes): string {
   return random(TRACE_PREFIX_LENGTH / 2).toString("hex");
 }
 
-/** A new trace id, one per step boundary: the world's prefix, then random
+/** A new trace id, one per step boundary: the system's prefix, then random
  * hexadecimal characters to make 32. */
 export function newTraceId(prefix: string, random: (size: number) => Buffer = randomBytes): string {
   return prefix + nonZeroHex((TRACE_ID_LENGTH - prefix.length) / 2, random, (hex) => prefix + hex);
@@ -90,7 +90,7 @@ export function traceparentIds(value: string | null): TraceparentIds | null {
   return match === null ? null : { traceId: match[1]!.toLowerCase(), spanId: match[2]!.toLowerCase() };
 }
 
-/** The trace id `line` carries for the world whose ids start with
+/** The trace id `line` carries for the system whose ids start with
  * `prefix`, in lowercase: the first place in the line, in either case,
  * where the prefix begins 32 hexadecimal characters. `undefined` when no
  * such place exists (module header). */
@@ -118,24 +118,24 @@ export function originOf(url: string | undefined, base?: string): string | undef
 }
 
 /** Whether a request to `target`, resolved against `base` when it is
- * relative, goes to the world at `origin`: the same scheme, host, and
+ * relative, goes to the system at `origin`: the same scheme, host, and
  * port, with a scheme's default port and the host's case normalized the
- * way `URL` normalizes them, or, for a world at `localhost`, a name below
+ * way `URL` normalizes them, or, for a system at `localhost`, a name below
  * `localhost` at the same scheme and port (module header). */
 export function stampsUrl(origin: string, target: string, base?: string): boolean {
   let url: URL;
-  let world: URL;
+  let system: URL;
   try {
     url = new URL(target, base);
-    world = new URL(origin);
+    system = new URL(origin);
   } catch {
     return false;
   }
   if (url.origin === origin) return true;
-  return world.hostname === "localhost" && url.hostname.endsWith(".localhost") && url.protocol === world.protocol && url.port === world.port;
+  return system.hostname === "localhost" && url.hostname.endsWith(".localhost") && url.protocol === system.protocol && url.port === system.port;
 }
 
-/** One origin of the world's services: the service at it, and whether a
+/** One origin of the system's services: the service at it, and whether a
  * request there gets a `traceparent` (module header). */
 export interface TraceOrigin {
   readonly origin: string;
@@ -143,7 +143,7 @@ export interface TraceOrigin {
   readonly stamped: boolean;
 }
 
-/** The service of the world a request to `target` reaches, the first of
+/** The service of the system a request to `target` reaches, the first of
  * `origins` whose origin `stampsUrl` accepts, or `undefined` for a
  * request to no service's origin. */
 export function originServiceOf(origins: readonly TraceOrigin[], target: string, base?: string): TraceOrigin | undefined {

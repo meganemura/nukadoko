@@ -1,7 +1,7 @@
 import { EXPECTED_KIND_ORDER, EXPECTED_KINDS, EXPECTS_PREFIX, isExpectedKind } from "../condition/condition.js";
 import type { LoadedProgram } from "../config/load-program.js";
 import { primaryService } from "../config/program-schema.js";
-import { worldsToStart } from "../environment/resolve-environment.js";
+import { systemsToStart } from "../environment/resolve-environment.js";
 import type { ExpectsTagOccurrence } from "../feature/load-features.js";
 import { namesPlaceholder } from "../program/placeholders.js";
 import type { CheckIssue } from "./types.js";
@@ -9,7 +9,7 @@ import type { CheckIssue } from "./types.js";
 // Responsibility: the `nuka check` findings about `@expects:` tags
 // (docs/spec.md "Failures underneath") that can only end one way.
 // `expects-tag-malformed`: a tag that does not read accepts nothing.
-// `expects-unread`: an `@expects:error=` tag where no world the run would
+// `expects-unread`: an `@expects:error=` tag where no system the run would
 // start reads execution events, so it can never match. Boundary: pure;
 // reading the files and the program is src/check/analyze.ts's.
 //
@@ -19,7 +19,7 @@ import type { CheckIssue } from "./types.js";
 //
 // `expects-unread` is a warning, not an error: the tag is inert, not
 // wrong, and a later run with another `--env` may read events. It is
-// judged for the worlds a `nuka run` with the same `--env` flags would
+// judged for the systems a `nuka run` with the same `--env` flags would
 // start, as `events-unread` is (src/check/events-check.ts).
 
 export interface ExpectsCheckInput {
@@ -57,7 +57,7 @@ export function checkExpects(input: ExpectsCheckInput): { readonly errors: Check
   for (const occurrence of errorTags) {
     warnings.push({
       code: "expects-unread",
-      message: `${occurrence.tag} accepts an unhandled error the program reports in its execution events, and no world this run starts reads them (${unread}), so the tag can never match`,
+      message: `${occurrence.tag} accepts an unhandled error the program reports in its execution events, and no system this run starts reads them (${unread}), so the tag can never match`,
       file: occurrence.relativePath,
       line: occurrence.line,
     });
@@ -65,20 +65,20 @@ export function checkExpects(input: ExpectsCheckInput): { readonly errors: Check
   return { errors, warnings };
 }
 
-// Why no world the run would start reads execution events, or `undefined`
+// Why no system the run would start reads execution events, or `undefined`
 // when one does.
 function whyEventsUnread(input: ExpectsCheckInput): string | undefined {
-  if (input.program === null) return `${input.programFile} has no program, so no world starts`;
+  if (input.program === null) return `${input.programFile} has no program, so no system starts`;
   const reasons: string[] = [];
-  for (const world of worldsToStart(input.program.program, input.envs)) {
-    const primary = primaryService(world.recipe);
+  for (const system of systemsToStart(input.program.program, input.envs)) {
+    const primary = primaryService(system.recipe);
     const { reach } = primary;
     if (reach.kind === "serve" && namesPlaceholder(primary, "events")) return undefined;
     reasons.push(
-      `world ${world.name}: ${
+      `system ${system.name}: ${
         reach.kind === "serve" ? "the program names no {events}" : reach.kind === "url" ? "the program runs at a url, which nukadoko does not start" : "it has neither serve nor url"
       }`,
     );
   }
-  return reasons.length === 0 ? "the run starts no world" : reasons.join("; ");
+  return reasons.length === 0 ? "the run starts no system" : reasons.join("; ");
 }

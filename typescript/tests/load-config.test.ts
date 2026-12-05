@@ -614,7 +614,7 @@ describe("configSchema: browserContext", () => {
     expect(configSchema.safeParse({ browserContext: null }).success).toBe(false);
   });
 
-  it("rejects browserContext.baseURL, with a message naming the world's URL as the only source", () => {
+  it("rejects browserContext.baseURL, with a message naming the system's URL as the only source", () => {
     const result = configSchema.safeParse({
       browserContext: { baseURL: "http://example.invalid" },
     });
@@ -622,7 +622,7 @@ describe("configSchema: browserContext", () => {
     if (!result.success) {
       const message = JSON.stringify(result.error.issues);
       expect(message).toContain("browserContext.baseURL");
-      expect(message).toContain("the world's URL, from serve or url in the program in nukadoko.config.ts, is the only source for baseURL");
+      expect(message).toContain("the system's URL, from serve or url in the program in nukadoko.config.ts, is the only source for baseURL");
     }
   });
 
@@ -664,7 +664,7 @@ describe("configSchema: requestContext", () => {
     expect(configSchema.safeParse({ requestContext: null }).success).toBe(false);
   });
 
-  it("rejects requestContext.baseURL, with a message naming the world's URL as the only source", () => {
+  it("rejects requestContext.baseURL, with a message naming the system's URL as the only source", () => {
     const result = configSchema.safeParse({
       requestContext: { baseURL: "http://example.invalid" },
     });
@@ -672,7 +672,7 @@ describe("configSchema: requestContext", () => {
     if (!result.success) {
       const message = JSON.stringify(result.error.issues);
       expect(message).toContain("requestContext.baseURL");
-      expect(message).toContain("the world's URL, from serve or url in the program in nukadoko.config.ts, is the only source for baseURL");
+      expect(message).toContain("the system's URL, from serve or url in the program in nukadoko.config.ts, is the only source for baseURL");
     }
   });
 

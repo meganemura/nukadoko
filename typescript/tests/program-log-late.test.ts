@@ -8,7 +8,7 @@ import { copyFixtureToTempDir, createCaptureSink, latestRunDir, latestRunJson, r
 // id and arrive after the step ended, against
 // tests/fixtures/late-log-project, whose program tags its lines with the
 // trace id and a span id of its own: such a line stays the step's, never
-// the next step's, the world's stop writes it to the step's
+// the next step's, the system's stop writes it to the step's
 // program-log-late.main.txt, run.json and the summary name it once under that
 // step, and a program whose lines all come late is told apart from one
 // that tags none.
@@ -70,11 +70,11 @@ describe("lines of the program's log after their step", () => {
       "completed /fast",
     ]);
     expect(waits!.steps[1]!.observed.program_log).toEqual({ trace_id: expect.any(String), stamped: 0, services: { main: { lines: 0, file: null, stamped: 0 } } });
-    expect(run.worlds[0].services[0].program_log).toEqual({ stamped: 3, lines: 4, late: 2, tagged: 6 });
+    expect(run.systems[0].services[0].program_log).toEqual({ stamped: 3, lines: 4, late: 2, tagged: 6 });
 
     const summary = readFileSync(path.join(runDir, "summary.md"), "utf8");
     const named = summary.split("\n").filter((line) => line.includes("program-log-late.main.txt"));
-    // Each late line is named once, on its step's own entry: the world
+    // Each late line is named once, on its step's own entry: the system
     // adds no count of its own while some lines came in time.
     expect(named).toEqual([
       `  - \`features/late.feature:4\` the step calls the slow path: 1 line of the program's log after the step ended, in \`program-log-late.main.txt\`; record \`${waits!.steps[0]!.record}\``,
@@ -92,7 +92,7 @@ describe("lines of the program's log after their step", () => {
     expect(record.program_log_late).toBeUndefined();
   });
 
-  // nuka do stops the world right after its one step, so the late line
+  // nuka do stops the system right after its one step, so the late line
   // here is one the program held until it was told to stop.
   it.runIf(process.platform !== "win32")("nuka do names a late line on stderr, beside the record it writes", async () => {
     const { exitCode, stdout, stderr } = await cli(rootDir, ["do", "call-slow", "--env", "buffered", "--args", "{}"]);
@@ -102,7 +102,7 @@ describe("lines of the program's log after their step", () => {
     expect(record.observed.program_log.services.main.lines).toBe(0);
     const late = path.join(".nukadoko", "do", record.step_record_id, "program-log-late.main.txt");
     expect(stderr).toContain(
-      `note\tprogram-log-late\t-\tworld buffered: 1 line(s) of the program's log carry the step's trace id and arrived after the step ended; see ${late}`,
+      `note\tprogram-log-late\t-\tsystem buffered: 1 line(s) of the program's log carry the step's trace id and arrived after the step ended; see ${late}`,
     );
     expect(readFileSync(path.join(rootDir, late), "utf8")).toMatch(/started GET \/slow\n$/);
   });
@@ -114,10 +114,10 @@ describe("lines of the program's log after their step", () => {
 
     expect(exitCode).toBe(0);
     const run = latestRunJson(rootDir);
-    expect(run.worlds[0].services[0].program_log).toEqual({ stamped: 3, lines: 0, late: 6, tagged: 6 });
+    expect(run.systems[0].services[0].program_log).toEqual({ stamped: 3, lines: 0, late: 6, tagged: 6 });
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8");
-    expect(summary.split("\n").filter((line) => line.startsWith("  - world "))).toEqual([
-      "  - world buffered: 6 lines carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`), and none in time, " +
+    expect(summary.split("\n").filter((line) => line.startsWith("  - system "))).toEqual([
+      "  - system buffered: 6 lines carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`), and none in time, " +
         "which is what a program that buffers its output on a pipe looks like; " +
         "fix: if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python",
     ]);

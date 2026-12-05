@@ -5,11 +5,11 @@ import { Client, httpTransport, stdioTransport } from "./app/client.js";
 import { defineConfig, measureMcp } from "./nukadoko-shim.js";
 
 // MCP clients, each connected in a scenario fixture, outside every step,
-// and called from steps: to the world over HTTP, and to a stdio server
-// that calls the world. The first two are a hand-written client; the
+// and called from steps: to the system over HTTP, and to a stdio server
+// that calls the system. The first two are a hand-written client; the
 // `sdk` pair is the official SDK client with its own transports, so the
 // wrapper is proved on what a project passes it.
-// The world serves MCP over HTTP and writes execution events to the file
+// The system serves MCP over HTTP and writes execution events to the file
 // {events} names. tests/mcp-measured.test.ts reads the step records.
 
 export default defineConfig({
@@ -22,7 +22,7 @@ export default defineConfig({
     },
     notesOverStdio: async ({ baseURL }, use) => {
       const client = new Client();
-      await client.connect(measureMcp(stdioTransport("./stdio.mjs", { WORLD_URL: baseURL! })));
+      await client.connect(measureMcp(stdioTransport("./stdio.mjs", { SYSTEM_URL: baseURL! })));
       await use(client);
       await client.close();
     },
@@ -35,7 +35,7 @@ export default defineConfig({
     sdkOverStdio: async ({ baseURL }, use) => {
       const client = new SdkClient({ name: "fixture", version: "1.0.0" });
       const server = fileURLToPath(new URL("./app/stdio.mjs", import.meta.url));
-      await client.connect(measureMcp(new StdioClientTransport({ command: process.execPath, args: [server], env: { PATH: process.env.PATH ?? "", WORLD_URL: baseURL! } })));
+      await client.connect(measureMcp(new StdioClientTransport({ command: process.execPath, args: [server], env: { PATH: process.env.PATH ?? "", SYSTEM_URL: baseURL! } })));
       await use(client);
       await client.close();
     },

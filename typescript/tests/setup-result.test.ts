@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { frozenSetupResult, notJsonAt, setupResultProblem } from "../src/program/setup-result.js";
 import type { JsonValue } from "../src/record/types.js";
 
-// Responsibility: what a world's `setup` may give back
+// Responsibility: what a system's `setup` may give back
 // (src/program/setup-result.ts). The value has to cross to a
 // `--concurrency` worker as JSON and into run.json, so the check accepts
 // exactly what JSON carries, and names the path of the first part it does

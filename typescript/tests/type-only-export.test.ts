@@ -57,7 +57,7 @@ describe("typeOnlyImportSentence", () => {
 
   it("appends nothing for a name no entry point exports as a type", () =>
     hegel.test((tc) => {
-      const specifier = tc.draw(gs.sampledFrom([...Object.keys(TYPE_ONLY_EXPORTS), "@cucumber/cucumber", "./world.ts"]));
+      const specifier = tc.draw(gs.sampledFrom([...Object.keys(TYPE_ONLY_EXPORTS), "@cucumber/cucumber", "./system.ts"]));
       const name = tc.draw(gs.fromRegex("[A-Za-z][A-Za-z0-9]{0,12}"));
       tc.assume(!(TYPE_ONLY_EXPORTS[specifier] ?? []).includes(name));
       expect(typeOnlyImportSentence(nodeMessage(specifier, name))).toBe("");
@@ -72,13 +72,13 @@ describe("nuka check: a compat type imported without type", () => {
       await mkdir(path.join(dir, "features", "steps"), { recursive: true });
       await writeFile(path.join(dir, "package.json"), '{ "type": "module" }\n');
       await writeFile(
-        path.join(dir, "features", "steps", "world.ts"),
+        path.join(dir, "features", "steps", "system.ts"),
         [
           'import { Given, IWorldOptions } from "nukadoko/compat";',
           "export function options(value: IWorldOptions): IWorldOptions {",
           "  return value;",
           "}",
-          'Given("a world", function () {});',
+          'Given("a system", function () {});',
           "",
         ].join("\n"),
       );
@@ -86,7 +86,7 @@ describe("nuka check: a compat type imported without type", () => {
       const exitCode = await runCli(["check", "--json"], { rootDir: dir, stdout, stderr: createCaptureSink() });
       const report = bySeverity(stdout.text()) as { errors: Array<{ code: string; file?: string; message: string }> };
       const failures = report.errors.filter((issue) => issue.code === "step-file-import-failed");
-      expect(failures.map((issue) => issue.file)).toEqual(["features/steps/world.ts"]);
+      expect(failures.map((issue) => issue.file)).toEqual(["features/steps/system.ts"]);
       expect(failures[0]!.message).toContain(
         "The requested module 'nukadoko/compat' does not provide an export named 'IWorldOptions'",
       );

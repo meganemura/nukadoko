@@ -17,7 +17,7 @@ import {
 
 // Responsibility: src/context/trace-context.ts, the pure rules of trace
 // context: the ids and the `traceparent` value, which URLs are the
-// world's origin, which trace id a line of the program's log carries, and
+// system's origin, which trace id a line of the program's log carries, and
 // how the log's bytes become lines.
 
 const hex = (size: number) => gs.text({ alphabet: "0123456789abcdef", minSize: size, maxSize: size });
@@ -35,7 +35,7 @@ describe("ids and traceparent", () => {
       expect(calls).toBe(zeros + 1);
     }));
 
-  it("makes a trace id of 32 characters that starts with the world's prefix, never all zeros", () =>
+  it("makes a trace id of 32 characters that starts with the system's prefix, never all zeros", () =>
     hegel.test((tc) => {
       const prefix = tc.draw(gs.oneOf(hex(TRACE_PREFIX_LENGTH), gs.just("00000000")));
       const zeros = tc.draw(gs.integers({ minValue: 0, maxValue: 3 }));
@@ -128,25 +128,25 @@ describe("originServiceOf", () => {
 });
 
 describe("stampsUrl", () => {
-  it("stamps a URL exactly when its scheme, host (in any case), and port equal the world's, or it is a name below a localhost world", () =>
+  it("stamps a URL exactly when its scheme, host (in any case), and port equal the system's, or it is a name below a localhost system", () =>
     hegel.test((tc) => {
-      const world = { scheme: tc.draw(scheme), host: tc.draw(host), port: tc.draw(port), path: "" };
+      const system = { scheme: tc.draw(scheme), host: tc.draw(host), port: tc.draw(port), path: "" };
       const target = { scheme: tc.draw(scheme), host: tc.draw(host), port: tc.draw(port), path: tc.draw(pathPart) };
-      const origin = originOf(urlOf(world))!;
-      const samePlace = world.scheme === target.scheme && effectivePort(world) === effectivePort(target);
-      const worldHost = world.host.toLowerCase();
+      const origin = originOf(urlOf(system))!;
+      const samePlace = system.scheme === target.scheme && effectivePort(system) === effectivePort(target);
+      const systemHost = system.host.toLowerCase();
       const targetHost = target.host.toLowerCase();
-      const stamped = samePlace && (worldHost === targetHost || (worldHost === "localhost" && targetHost.endsWith(".localhost")));
+      const stamped = samePlace && (systemHost === targetHost || (systemHost === "localhost" && targetHost.endsWith(".localhost")));
       expect(stampsUrl(origin, urlOf(target))).toBe(stamped);
     }));
 
-  it("stamps every path-relative URL resolved against the world's own URL", () =>
+  it("stamps every path-relative URL resolved against the system's own URL", () =>
     hegel.test((tc) => {
-      const world = urlOf({ scheme: tc.draw(scheme), host: tc.draw(host), port: tc.draw(port), path: tc.draw(pathPart) });
+      const system = urlOf({ scheme: tc.draw(scheme), host: tc.draw(host), port: tc.draw(port), path: tc.draw(pathPart) });
       // A first character other than `/`: `//host/path` names a host of
       // its own, which the example below covers.
       const relative = `/${tc.draw(gs.text({ alphabet: "abc?=&#%-", minSize: 1, maxSize: 4 }))}${tc.draw(pathPart)}`;
-      expect(stampsUrl(originOf(world)!, relative, world)).toBe(true);
+      expect(stampsUrl(originOf(system)!, relative, system)).toBe(true);
     }));
 
   it("stamps nothing that does not parse or has no origin of its own", () => {
@@ -168,8 +168,8 @@ describe("stampsUrl", () => {
   });
 });
 
-// Lines from small pieces: a line may carry ids of this world in either
-// case, an id of another world, a span id, or nothing, between filler
+// Lines from small pieces: a line may carry ids of this system in either
+// case, an id of another system, a span id, or nothing, between filler
 // text that cannot spell an id.
 const PREFIX = "4bf92f35";
 const ONE = `${PREFIX}77b34da6a3ce929d0e0e4736`;
@@ -198,21 +198,21 @@ function reference(text: string, prefix: string): string | undefined {
 }
 
 describe("traceIdIn", () => {
-  it("reads the first place in a line, in either case, where the world's prefix begins 32 hexadecimal characters", () =>
+  it("reads the first place in a line, in either case, where the system's prefix begins 32 hexadecimal characters", () =>
     hegel.test((tc) => {
       const text = tc.draw(line);
       expect(traceIdIn(text, PREFIX)).toBe(reference(text, PREFIX));
     }));
 
-  it("reads no id from a line that carries no trace id of the world: a span id, a short run, or another world's id", () =>
+  it("reads no id from a line that carries no trace id of the system: a span id, a short run, or another system's id", () =>
     hegel.test((tc) => {
       const pieces = tc.draw(gs.arrays(gs.oneOf(filler, gs.sampledFrom([SPAN, PREFIX, `${PREFIX}77b3`, ELSEWHERE, traceparentOf(ELSEWHERE, SPAN)])), { maxSize: 6 }));
-      // Joined by a space: a prefix run straight into another world's id
-      // spells an id of this world, which is the rule, not a line without one.
+      // Joined by a space: a prefix run straight into another system's id
+      // spells an id of this system, which is the rule, not a line without one.
       expect(traceIdIn(pieces.join(" "), PREFIX)).toBeUndefined();
     }));
 
-  it("gives a line carrying several of a world's trace ids to the leftmost one only", () =>
+  it("gives a line carrying several of a system's trace ids to the leftmost one only", () =>
     hegel.test((tc) => {
       const ids = tc.draw(gs.arrays(gs.sampledFrom([ONE, TWO, ONE.toUpperCase()]), { minSize: 1, maxSize: 4 }));
       const text = ids.map((id) => `[${tc.draw(filler)}] ${id}`).join(" ");

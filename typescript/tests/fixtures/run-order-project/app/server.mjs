@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 
-// Accounts live in this process's memory for as long as the world runs.
+// Accounts live in this process's memory for as long as the system runs.
 // `POST /accounts/<name>` adds one, `GET /accounts` lists them, and
 // `POST /sessions/<name>` answers 200 for an account that exists and 404
 // for one that does not.

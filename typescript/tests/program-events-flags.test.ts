@@ -11,15 +11,15 @@ import { writeProgram } from "./helpers/fixtures.js";
 // tests/fixtures/events-project served in two environments that declare
 // the two sides of the flag `quick_reorder`. The program's flag lines,
 // not the environments' conditions, decide which side each criterion
-// stands on: one scenario turns the flag on for one person in the world
+// stands on: one scenario turns the flag on for one person in the system
 // declared off, and the receipt's flag line comes from a job after its
 // step's record. Each row counts its criteria by their table rows'
 // verdicts, and a criterion seen on a side only in controls apart from
-// them. Under --concurrency the world-stop pass reads every worker's lines.
+// them. Under --concurrency the system-stop pass reads every worker's lines.
 // With the program's flags list read, every side it declares has a row,
 // one no criterion evaluated included, and the only side of a flag the
 // lines named says so; a list that was not read leaves the rows as the
-// lines named them, and the summary names the world.
+// lines named them, and the summary names the system.
 
 const FEATURE = [
   "Feature: Reordering an order in one press",
@@ -113,7 +113,7 @@ describe("run.json's flags", () => {
         side: "on",
         criteria: [
           { ...reorder, cells: [pass("reorder-on", ["boolean"])] },
-          // Turned on for aki alone in the world declared off: the same
+          // Turned on for aki alone in the system declared off: the same
           // execution stands on both sides.
           { ...switched, cells: [pass("reorder-off", ["actor"]), pass("reorder-on", ["boolean"])] },
           { ...reorders, cells: [pass("reorder-on", ["boolean"])] },
@@ -207,7 +207,7 @@ describe("run.json's flags", () => {
       expect("document" in parseRunDocument(latestRunJsonText(rootDir))).toBe(true);
     });
 
-    it("leaves the rows as the lines named them when the list was not read, and names the world", async () => {
+    it("leaves the rows as the lines named them when the list was not read, and names the system", async () => {
       writeProgram(rootDir, withLists(' LIST_MODE: "fail",'));
       expect(await runCli(["run", "--env", "reorder-off", ONE_SIDE_FILE], { rootDir, stdout: createCaptureSink(), stderr: createCaptureSink() })).toBe(0);
 

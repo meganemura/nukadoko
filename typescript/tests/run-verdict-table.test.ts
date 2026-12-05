@@ -31,7 +31,7 @@ async function run(argv: readonly string[]) {
   }
 }
 
-const head = (environment: string) => ({ world: "head", environment });
+const head = (environment: string) => ({ system: "head", environment });
 // A cell names the conditions its row's tags name, with the value its
 // environment declares: banner is off in flag-off and on in flag-on.
 const banner = (environment: string) => ({ banner: environment === "flag-on" });
@@ -59,7 +59,7 @@ function table(proofRuns: number) {
     base: null,
     mapping_changed: null,
     mapping_changes: null,
-    worlds: [head("flag-off"), head("flag-on")],
+    systems: [head("flag-off"), head("flag-on")],
     rows: [
       {
         feature: "features/banner.feature",
@@ -189,7 +189,7 @@ describe("nuka run: the verdict table", () => {
 
   it("runs an environment that declares no conditions only when --env names it", async () => {
     const { document } = await run(["features/value.feature:3", "--env", "staging"]);
-    expect(document.table.worlds).toEqual([head("staging")]);
+    expect(document.table.systems).toEqual([head("staging")]);
     expect(document.table.rows.map((row: { verdict: string }) => row.verdict)).toEqual(["held"]);
   });
 

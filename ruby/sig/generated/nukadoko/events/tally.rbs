@@ -42,7 +42,7 @@ module Nukadoko
 
       TABLE_HOLDS: untyped
 
-      # The tables of a world whose program names no tables list.
+      # The tables of a system whose program names no tables list.
       NO_MARKED_TABLES: Hash[Symbol, untyped]
 
       # What `table` holds by `tables`, when it is marked; nil for a table
@@ -57,11 +57,11 @@ module Nukadoko
       def self.table_rule: (Hash[String, untyped], Line, Hash[Symbol, untyped]) -> String
 
       # The gaps of a reading of a selection of `kind`: the trace's, and
-      # `kind-unreported` when the world's program reported no line of it.
+      # `kind-unreported` when the system's program reported no line of it.
       # : (Array[Hash[Symbol, untyped]], String, KindsSeen) -> Array[Hash[Symbol, untyped]]
       def self.reading_gaps: (Array[Hash[Symbol, untyped]], String, KindsSeen) -> Array[Hash[Symbol, untyped]]
 
-      # The kinds a world's program has reported so far.
+      # The kinds a system's program has reported so far.
       class KindsSeen
         # : () -> void
         def initialize: () -> void

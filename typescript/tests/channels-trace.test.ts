@@ -9,10 +9,10 @@ import { withProcessRecording } from "../src/context/run-command.js";
 import { createEmptyTempDir, removeTempDir } from "./helpers/fixtures.js";
 
 // Responsibility: the `traceparent` the channel patches add to a request a
-// step sends to the world (src/context/channels.ts, observed.ts): through
-// `fetch` and `node:http`, only to the world's origin, never over the
+// step sends to the system (src/context/channels.ts, observed.ts): through
+// `fetch` and `node:http`, only to the system's origin, never over the
 // caller's own header, never by changing what the caller passed, one
-// trace id per boundary under the world's prefix and one span id per
+// trace id per boundary under the system's prefix and one span id per
 // request, counted only when nukadoko's value went out. A line names the
 // value the request went out with, whoever set it, and the origins that
 // received it.
@@ -80,7 +80,7 @@ function get(url: string, headers?: http.OutgoingHttpHeaders | string[]): Promis
 }
 
 describe("fetch", () => {
-  it("adds the boundary's traceparent to a request to the world, and names it on the line", async () => {
+  it("adds the boundary's traceparent to a request to the system, and names it on the line", async () => {
     await inStep(async () => {
       await (await fetch(`${base}/a`)).text();
       await (await fetch(`${base}/b`, { method: "POST", body: "x", headers: { "x-from": "step" } })).text();
@@ -113,7 +113,7 @@ describe("fetch", () => {
     expect(observed.boundaryTrace()!.stamped).toBe(0);
   });
 
-  it("gives each boundary a trace id of its own under the world's prefix, and a step that outlives its boundary keeps its trace id", async () => {
+  it("gives each boundary a trace id of its own under the system's prefix, and a step that outlives its boundary keeps its trace id", async () => {
     const firstRun = observed.openRun([]);
     await withProcessRecording(firstRun, async () => (await fetch(`${base}/first`)).text());
     const first = observed.boundaryTrace()!;
@@ -131,7 +131,7 @@ describe("fetch", () => {
     expect(second.stamped).toBe(1);
   });
 
-  it("stamps nothing for a collector with no world", async () => {
+  it("stamps nothing for a collector with no system", async () => {
     observed = createObservedCollector({ outputDir: () => path.join(dir, "record") });
     await inStep(async () => (await fetch(`${base}/none`)).text());
     expect(received.get("/none")).toBeUndefined();
@@ -140,7 +140,7 @@ describe("fetch", () => {
 });
 
 describe("node:http", () => {
-  it("adds the header to a request to the world, keeps the caller's own, and counts only what it added", async () => {
+  it("adds the header to a request to the system, keeps the caller's own, and counts only what it added", async () => {
     await inStep(async () => {
       await get(`${base}/plain`);
       await get(`${base}/own`, { traceparent: OWN });
@@ -205,7 +205,7 @@ describe("node:http", () => {
   });
 });
 
-describe("a world of several services", () => {
+describe("a system of several services", () => {
   it("stamps a request to each stamped service with the step's one trace id, counts it under that service, and sends none to an external one", async () => {
     const external = http.createServer((req, res) => {
       const traceparent = req.headers.traceparent;

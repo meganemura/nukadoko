@@ -41,7 +41,7 @@ module Nukadoko
 
   # A step read `services[name]` for a name the program does not write:
   # nil there would fail later, at a request to a URL with no host, far
-  # from the mistake. The message names the services the world has.
+  # from the mistake. The message names the services the system has.
   class UnknownServiceError < KeyError #[untyped, untyped]
     attr_reader :service #: String
 
@@ -54,11 +54,11 @@ module Nukadoko
     end
   end
 
-  # The `services` fixture: every service of the world by name, the
+  # The `services` fixture: every service of the system by name, the
   # primary among them, as Engine::Program::Address holds it. A step sends
   # to another service at its absolute `url`, and runs that service's
   # command line with run_command in its `root` with its `env`. The same
-  # values in every scenario of the world.
+  # values in every scenario of the system.
   class Services
     include Enumerable #[[String, untyped]]
 

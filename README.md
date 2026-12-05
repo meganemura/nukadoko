@@ -754,7 +754,7 @@ approval record of its own (see [Review](docs/spec.md#review)).
 
 A person who wants to see each step for themselves can walk one scenario
 with an agent beside them. `nuka run <file>:<line> --step` pauses after
-each step with the world, the browser, and the fixtures still open; the
+each step with the system, the browser, and the fixtures still open; the
 agent reads the step record and the views of the open pages to the
 person, and the run goes on only when the person's answer comes back as
 `nuka step next <n> --walk <w>` or `nuka step stop <n> --walk <w>`. A walked run says so in its

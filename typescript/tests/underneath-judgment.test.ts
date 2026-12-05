@@ -175,7 +175,7 @@ describe("a failure underneath judges a pass", () => {
         {
           ...stepOf(0, { statuses: [{ status: 500, count: 1, first: { method: "GET", url: "http://a.test/", via: "fetch", http_line: 0 } }], pageErrors: [], errors: [], missed: undefined }),
           // Only what stepJudgedTooEarly reads of a claim.
-          claims: [{ outcome: "held", after_world_stop: { lines: 2, outcome: "broken", reason: "late" } } as unknown as RunClaim],
+          claims: [{ outcome: "held", after_system_stop: { lines: 2, outcome: "broken", reason: "late" } } as unknown as RunClaim],
         },
       ],
       [],
@@ -220,7 +220,7 @@ describe("unexpected-failure", () => {
   });
 
   it("gates nothing for a control, a base or old execution, or one its tags accept", () => {
-    expect(unexpectedFailureFindings([failing({ role: "control" }), failing({ world: "base" }), failing({ world: "old" })], conditions)).toEqual([]);
+    expect(unexpectedFailureFindings([failing({ role: "control" }), failing({ system: "base" }), failing({ system: "old" })], conditions)).toEqual([]);
     const accepted = failing({ expects: ["@expects:status=500", "@expects:error=Boom::Exploded"] });
     expect(unexpectedFailureFindings([accepted], conditions).map((finding) => finding.message)).toEqual([expect.stringContaining('1 uncaught error with no name from the page, first "thrown"; record')]);
   });

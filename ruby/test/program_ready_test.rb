@@ -3,9 +3,9 @@
 require "nukadoko"
 require "tmpdir"
 
-# A world is ready once its ready path answers 2xx, as in the TypeScript
+# A system is ready once its ready path answers 2xx, as in the TypeScript
 # engine: a server that answers 503 while it warms up is not ready, and
-# one that never answers 2xx stops the world with the last answer it gave.
+# one that never answers 2xx stops the system with the last answer it gave.
 # The program's shape is checked before anything starts.
 class ProgramReadyTest < Minitest::Test
   # Answers STATUS (200 by default) to every request, after WARMUP
@@ -36,22 +36,22 @@ class ProgramReadyTest < Minitest::Test
 
   def test_a_program_with_no_ready_path_is_ready_once_the_root_answers
     Dir.mktmpdir do |project|
-      world = started(project, program({ command: "#{RbConfig.ruby} server.rb" }))
+      system = started(project, program({ command: "#{RbConfig.ruby} server.rb" }))
       begin
-        assert_equal "ok", Net::HTTP.get(URI(world.primary_service.base_url))
+        assert_equal "ok", Net::HTTP.get(URI(system.primary_service.base_url))
       ensure
-        world.stop
+        system.stop
       end
     end
   end
 
   def test_a_program_that_answers_503_first_is_ready_at_its_first_2xx
     Dir.mktmpdir do |project|
-      world = started(project, program({ command: "#{RbConfig.ruby} server.rb" }, { WARMUP: "3" }))
+      system = started(project, program({ command: "#{RbConfig.ruby} server.rb" }, { WARMUP: "3" }))
       begin
-        assert_equal "200", Net::HTTP.get_response(URI(world.primary_service.base_url)).code
+        assert_equal "200", Net::HTTP.get_response(URI(system.primary_service.base_url)).code
       ensure
-        world.stop
+        system.stop
       end
     end
   end
@@ -62,7 +62,7 @@ class ProgramReadyTest < Minitest::Test
         started(project, program({ command: "#{RbConfig.ruby} server.rb", ready: "/up", timeout_ms: 1500 }, { STATUS: "404 Not Found" }))
       end
       assert_match %r{did not answer http://localhost:\d+/up with a 2xx status within 1500 ms \(timeout_ms\); the last answer was 404}, error.cause_text
-      assert_match(/\Athe program did not start for world default: /, error.message)
+      assert_match(/\Athe program did not start for system default: /, error.message)
     end
   end
 
@@ -88,6 +88,6 @@ class ProgramReadyTest < Minitest::Test
     error = assert_raises(Nukadoko::Engine::Refusal) do
       Nukadoko::Engine::ProgramShape.read({ serve: { command: "x", ready: "//example.com/up" } }, "nukadoko.config.rb")
     end
-    assert_match(/program\.serve\.ready: must be a path on the world's own server/, error.message)
+    assert_match(/program\.serve\.ready: must be a path on the system's own server/, error.message)
   end
 end

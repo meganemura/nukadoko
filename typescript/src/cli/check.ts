@@ -65,7 +65,7 @@ export interface RunCheckOptions {
    * default, so a note stays a note. */
   failOn?: readonly string[];
   /** `--env`: the environments a `nuka run` with the same names selects.
-   * Their worlds are the ones whose placeholders are checked, and the
+   * Their systems are the ones whose placeholders are checked, and the
    * condition tags are read against them. Empty means the ones a run with
    * no `--env` selects. */
   envs?: readonly string[];

@@ -113,7 +113,7 @@ module Nukadoko
       def unjudgeable(row, target, run, values)
         return "#{run[:run_id]} ran no criterion at #{target}" unless row
 
-        required = row[:cells].select { _1[:world] == "head" && _1[:role] == "required" }
+        required = row[:cells].select { _1[:system] == "head" && _1[:role] == "required" }
         if required.empty? || required.any? { _1[:outcome] != "pass" }
           return "#{target} did not pass in #{run[:run_id]} (#{row[:reason]}), and only a criterion whose required cells passed has a value to judge"
         end
@@ -138,7 +138,7 @@ module Nukadoko
 
       #: (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> Array[String]
       def seen_of(run, read)
-        scenario = run[:scenarios].find { |entry| !entry[:world] && entry[:environment] == read[:environment] && entry[:steps].any? { _1[:line] == read[:line] && _1[:text] == read[:step] } }
+        scenario = run[:scenarios].find { |entry| !entry[:system] && entry[:environment] == read[:environment] && entry[:steps].any? { _1[:line] == read[:line] && _1[:text] == read[:step] } }
         step = scenario && scenario[:steps].find { _1[:line] == read[:line] && _1[:text] == read[:step] }
         (step&.dig(:judged_view, :pages) || []).flat_map { [_1.dig(:screenshot, :file), _1.dig(:aria, :file)].grep(String) }
       end

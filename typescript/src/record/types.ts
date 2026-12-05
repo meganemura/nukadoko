@@ -241,9 +241,9 @@ import type { CountedGroup, LeftOutGroup } from "../execution-events/counted.js"
 import type { EventSelection } from "../execution-events/selection.js";
 import type { EventsGap, MaybeCounts, TraceGap } from "../execution-events/tally.js";
 
-/** A value JSON carries as it is. What a world's `setup` gives back is
+/** A value JSON carries as it is. What a system's `setup` gives back is
  * one (src/program/setup-result.ts): it crosses to each `--concurrency`
- * worker as JSON and lands in run.json's `worlds[].setup_result`, so this
+ * worker as JSON and lands in run.json's `systems[].setup_result`, so this
  * is the whole of what it may be. It lives here, with the records, so the
  * record shape and the program's schema read one definition. */
 export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
@@ -284,13 +284,13 @@ export interface ObservedCounts {
   unmeasured: UnmeasuredEntry[];
   /** The lines of each service's `program.log` that carry this step's
    * trace context (docs/spec.md "Program"). Absent when the run has no
-   * world, or no service of it gets a `traceparent`. */
+   * system, or no service of it gets a `traceparent`. */
   program_log?: ProgramLogSlice;
-  /** The lines of the world's execution events that carry this step's
-   * trace id (docs/spec.md "Execution events"). `null` for a world at a
+  /** The lines of the system's execution events that carry this step's
+   * trace id (docs/spec.md "Execution events"). `null` for a system at a
    * `url`, which nukadoko does not start, so it reads nothing the program
-   * writes. Absent when the world has no events file: the program
-   * names no `{events}`, or the run has no world URL. */
+   * writes. Absent when the system has no events file: the program
+   * names no `{events}`, or the run has no system URL. */
   events?: EventsSlice | null;
   /** How many MCP calls the step sent through a transport `measureMcp`
    * wrapped, each one a line of the step's mcp.jsonl. Absent when it sent
@@ -361,7 +361,7 @@ export interface McpCallLine {
   /** The origins that received `traceparent` as the `traceparent` header
    * of an HTTP request the transport sent for the call. Absent when none
    * did: a stdio transport, or a server at another origin than the
-   * world's. */
+   * system's. */
   readonly header_sent_to?: readonly string[];
   /** From the send to the answer. Absent on a notification and on a call
    * with no answer. */
@@ -395,7 +395,7 @@ export interface EventsSlice {
   readonly file: string | null;
   /** `lines` by the `kind` each line names. */
   readonly kinds: Readonly<Record<string, number>>;
-  /** How many requests the step sent to the world with a `traceparent`. */
+  /** How many requests the step sent to the system with a `traceparent`. */
   readonly stamped: number;
   /** The span ids of those requests, at most 1000, in the order sent: a
    * reading of this record (`nuka do --use`) matches each to its
@@ -403,18 +403,18 @@ export interface EventsSlice {
   readonly stamped_spans?: readonly string[];
   /** Lines whose text carries the step's trace id and that are not one
    * readable line of the format. They are in no other count, and only in
-   * the world's copy of the file. */
+   * the system's copy of the file. */
   readonly unreadable: number;
-  /** Readable lines whose trace is none of the world's, read while the
+  /** Readable lines whose trace is none of the system's, read while the
    * step ran: a request nukadoko did not stamp, or work the program traced
-   * on its own. They may be the step's, and are only in the world's copy
+   * on its own. They may be the step's, and are only in the system's copy
    * of the file. */
   readonly unowned: number;
   /** The span ids of the `TRACEPARENT` values the step's `runCommand`
    * processes got, at most 1000 (`observed.processes[].traceparent`). */
   readonly process_spans: readonly string[];
   /** Request lines that carry one of `process_spans`: requests a
-   * process sent to the world with the TRACEPARENT it got. */
+   * process sent to the system with the TRACEPARENT it got. */
   readonly process_requests: number;
   /** The span ids of the `traceparent` values nukadoko put in the
    * `params._meta` of the step's MCP calls (`mcp.jsonl`), at most 1000.
@@ -431,14 +431,14 @@ export interface EventsSlice {
 /** A step's slice of the program's log (docs/spec.md "Trace context and
  * the program's log"): one trace, read from each service's log. */
 export interface ProgramLogSlice {
-  /** The step's trace id: every request it sent to a service of the world
+  /** The step's trace id: every request it sent to a service of the system
    * carries it in its `traceparent`, and so does every line of a
    * service's log that belongs to the step, a line a service wrote for a
    * request another service passed on included. */
   readonly trace_id: string;
-  /** How many requests the step sent to the world with a `traceparent`. */
+  /** How many requests the step sent to the system with a `traceparent`. */
   readonly stamped: number;
-  /** Each service of the world with a URL, by name: its slice, or `null`
+  /** Each service of the system with a URL, by name: its slice, or `null`
    * for a service at a `url`, whose log nukadoko does not read. A
    * service with neither `serve` nor `url` has no key. */
   readonly services: Readonly<Record<string, ServiceLogSlice | null>>;
@@ -514,7 +514,7 @@ export interface UnmeasuredEntry {
    * carried after its recorded handshake. `files`: a scratch directory
    * that could not be compared, a path the step wrote whose identity
    * could not be read, or a step past the path limit. `page_request`: a
-   * request a Chromium page sent to the world without a `traceparent`,
+   * request a Chromium page sent to the system without a `traceparent`,
    * because the page's DevTools session refused its resource type or
    * failed. */
   readonly kind: "child_process" | "worker_thread" | "socket" | "files" | "page_request";
@@ -570,7 +570,7 @@ export interface ProcessEntry {
   readonly command: readonly string[];
   /** The absolute working directory the process ran in. */
   readonly cwd: string;
-  /** Why nothing ran: the world declares `stepsReach: "url"`, so
+  /** Why nothing ran: the system declares `stepsReach: "url"`, so
    * `runCommand` was refused before the spawn (docs/spec.md "Steps
    * reach"). Present only then, and then `exit_code` and `duration_ms`
    * are absent: no process ran to have either. */
@@ -584,7 +584,7 @@ export interface ProcessEntry {
    * only then. */
   readonly timed_out?: true;
   /** Whether a process of its process group still ran when it closed:
-   * `"ended"` when none did, so nothing it started can send the world
+   * `"ended"` when none did, so nothing it started can send the system
    * another request, `"running"` when one did. Present only for a process
    * run inside a step on POSIX, where it gets a group of its own. */
   readonly group?: "ended" | "running";
@@ -607,7 +607,7 @@ export interface ProcessEntry {
   readonly env?: ProcessEnv;
   /** The `TRACEPARENT` nukadoko put in the process's environment:
    * `00-<the step's trace id>-<a span id of the process's own>-01`.
-   * Absent when the run has no world, and when the step set a
+   * Absent when the run has no system, and when the step set a
    * TRACEPARENT of its own. */
   readonly traceparent?: string;
 }
@@ -819,7 +819,7 @@ export interface FixtureUsageEntry {
  * invocation is one process, so the two happen to coincide; at
  * `--concurrency <n>` the same invocation is `n` processes, and this scope
  * builds the fixture `n` times, once per worker, never once for the whole
- * invocation. Something that has to happen exactly once in the world, no
+ * invocation. Something that has to happen exactly once in the system, no
  * matter how many processes ever run against it — seeding a database,
  * running a migration, starting a mock server that owns a port — does not
  * belong in a `"process"`-scope fixture: run more than one process and it
@@ -1050,11 +1050,11 @@ export interface ClaimReading {
   readonly settled?: boolean;
   readonly error?: string;
   /** A reading of a step whose browser contexts had a page open, in a run
-   * with a world: what each page had received (`PageReadingRecord`). */
+   * with a system: what each page had received (`PageReadingRecord`). */
   readonly pages?: readonly PageReadingRecord[];
 }
 
-/** A request a page sent to the world, as a claim step's record keeps it
+/** A request a page sent to the system, as a claim step's record keeps it
  * in `page_requests` (docs/spec.md "What the pages had received"): when
  * it was sent and ended, as nukadoko received Playwright's events, and the
  * step boundary current when the page sent it. The page sends a request
@@ -1300,15 +1300,15 @@ export interface StepRecordBase {
   environment: string;
   /** `nuka do` only: the step's lines of the program's execution events
    * that arrived after the step ended, in `events-late.jsonl` beside the
-   * record, found when the world stopped, before this record was written.
+   * record, found when the system stopped, before this record was written.
    * A `nuka run` step's are in run.json's step entry, since its record is
-   * written before its world stops. Absent when there were none. */
+   * written before its system stops. Absent when there were none. */
   events_late?: { readonly lines: number; readonly file: string | null; readonly truncated?: true };
-  /** The world this step ran against (run.json's `worlds[].name`), or
-   * `null` when the tree has no program and no world ran. Not the
+  /** The system this step ran against (run.json's `systems[].name`), or
+   * `null` when the tree has no program and no system ran. Not the
    * compat World a step reads and writes, which is `world`. Absent on a
    * record an earlier build wrote. */
-  world_name?: string | null;
+  system_name?: string | null;
   /** The owning scenario record's id for a `run`-originated step record
    * (`kind: "run"`); always `null` for a `do`- or `external`-originated
    * one. */
@@ -1473,7 +1473,7 @@ export interface StepRecordBase {
    * conditions, and the reading the poll stopped on when it settled. */
   settled?: SettledRecord;
   /** A claim step whose `observe` read with a page open, in a run with a
-   * world: what each page had received on the reading its claims were
+   * system: what each page had received on the reading its claims were
    * judged on (the last, under `poll`). */
   pages?: PageReadingRecord[];
   /** The requests `pages` and each reading's `pages` name by index. */
@@ -1520,22 +1520,22 @@ export interface EventsReadRecord {
    * line holds alone. */
   readonly counted: readonly CountedGroup[];
   /** The lines the selection's fields match and the count left out,
-   * since the world's tables list marks their table as bookkeeping or
+   * since the system's tables list marks their table as bookkeeping or
    * infrastructure and the selection names no table, grouped as
    * `counted` is, each group with what its table holds; present when the
    * count left one out. */
   readonly left_out?: readonly LeftOutGroup[];
   /** Every request the producer stamped has its line, every job enqueued
    * in its trace performed, the selected kind was reported somewhere in
-   * the world, and nothing was lost: `open` is empty. */
+   * the system, and nothing was lost: `open` is empty. */
   readonly whole: boolean;
   /** Why it is not, one gap word each. */
   readonly open: readonly EventsGap[];
   /** The lines that may match, by cause. */
   readonly maybe: MaybeCounts;
-  /** Readable lines of the trace the reading counted. The world's stop
+  /** Readable lines of the trace the reading counted. The system's stop
    * counts again over every line, and a claim on more lines than these is
-   * judged again (`after_world_stop` in run.json). */
+   * judged again (`after_system_stop` in run.json). */
   readonly lines: number;
   /** Lines whose text carries the trace id and that did not read. */
   readonly unreadable: number;

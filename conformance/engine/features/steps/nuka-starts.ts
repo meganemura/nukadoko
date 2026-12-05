@@ -7,7 +7,7 @@ import theProject from "./the-project.ts";
 // `nuka run --step` that waits at its pauses for `nuka step`. The process
 // is the project's: the step that reads how it ended waits for it.
 export default defineStep({
-  description: "Start this world's engine's nuka with these arguments in the project an earlier step built, without waiting for it to end",
+  description: "Start this system's engine's nuka with these arguments in the project an earlier step built, without waiting for it to end",
   pattern: "nuka starts {argv:string}",
   args: z.object({
     argv: z.string().describe("Arguments after `nuka`, split on spaces"),

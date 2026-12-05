@@ -24,13 +24,13 @@ import { JOBS, PREFIX, REQUEST_ID, render, SPANS, T, traceparent, TX_IDS, U, typ
 // events (src/context/events-read.ts). It reads from where the producer's
 // slice began, waits while more lines can make the producer's events
 // whole and no longer, widens a count by each line no step owns that may
-// be the producer's, keeps a kind the world never reported from making an
+// be the producer's, keeps a kind the system never reported from making an
 // absence hold, writes exactly the lines it counted, and reads a finished
 // record the same way. Its counts do not depend on where another step's
 // lines fall between the producer's, nor on where the file was cut while
 // the program wrote it.
 
-/** A trace no step of the world owns: a request nukadoko did not stamp. */
+/** A trace no step of the system owns: a request nukadoko did not stamp. */
 const STRANGER = "9f8e7d6c5b4a39281706f5e4d3c2b1a0";
 
 const OF = { step_record_id: "step-1", step: "place-score", line: 3 };
@@ -59,12 +59,12 @@ function trace(spans: readonly string[], over: Partial<StampedBoundaryTrace> = {
 
 /** An events file with `before` written, and a reader whose producer, the
  * step of trace T, began its slice after it. */
-async function world(before: readonly string[] = [], producer: StampedBoundaryTrace = trace([SPANS[0]!])): Promise<{ file: string; reader: EventsReader; live: EventsProducer }> {
+async function system(before: readonly string[] = [], producer: StampedBoundaryTrace = trace([SPANS[0]!])): Promise<{ file: string; reader: EventsReader; live: EventsProducer }> {
   const file = path.join(dir, "events.jsonl");
   writeFileSync(file, before.map((text) => `${text}\n`).join(""));
   const reader = createEventsReader(file, PREFIX, []);
   await reader.slice(path.join(dir, "producer"), producer);
-  return { file, reader, live: { source: "live", of: OF, start: reader.producer(producer.traceId)!, file: reader.world } };
+  return { file, reader, live: { source: "live", of: OF, start: reader.producer(producer.traceId)!, file: reader.system } };
 }
 
 const append = (file: string, texts: readonly string[]): void => appendFileSync(file, texts.map((text) => `${text}\n`).join(""));
@@ -74,9 +74,9 @@ const requests = (producer: EventsProducer, selections: Readonly<Record<string, 
 
 const read = (into: string, list: readonly EventsRequest[], waitMs = 1500, secrets: SecretSet = []) => readEvents(list, { until: Date.now() + waitMs, dir: into, secrets, tables: NO_MARKED_TABLES });
 
-describe("readEvents from the world's file", () => {
+describe("readEvents from the system's file", () => {
   it("waits for the job the producer enqueued, then counts exactly", async () => {
-    const { file, live } = await world();
+    const { file, live } = await system();
     append(file, [insertLine(), jobLine("enqueue"), requestLine()]);
     setTimeout(() => append(file, [jobLine("perform")]), 60);
     const readings = await read(path.join(dir, "then"), requests(live, { writes: WRITES, performs: PERFORMS }));
@@ -87,7 +87,7 @@ describe("readEvents from the world's file", () => {
   });
 
   it("stops at the deadline while a job has not performed, and gives the count no upper bound", async () => {
-    const { file, live } = await world();
+    const { file, live } = await system();
     append(file, [jobLine("enqueue"), requestLine()]);
     const started = Date.now();
     const readings = await read(path.join(dir, "then"), requests(live, { writes: WRITES }), 200);
@@ -100,7 +100,7 @@ describe("readEvents from the world's file", () => {
   });
 
   it("does not wait for what no more lines can close", async () => {
-    const { file, live } = await world([], trace([SPANS[0]!], { processes: "unbounded", processSpans: [SPANS[2]!] }));
+    const { file, live } = await system([], trace([SPANS[0]!], { processes: "unbounded", processSpans: [SPANS[2]!] }));
     append(file, [jobLine("enqueue"), requestLine()]);
     const started = Date.now();
     const readings = await read(path.join(dir, "then"), requests(live, { performs: PERFORMS }), 5000);
@@ -108,15 +108,15 @@ describe("readEvents from the world's file", () => {
     expect(readings.performs!.open.map((gap) => gap.gap)).toEqual(["processes-unbounded", "jobs-pending"]);
   });
 
-  it("keeps an absence of a kind the world never reported from holding, and lets one it reported anywhere hold", async () => {
-    const quiet = await world();
+  it("keeps an absence of a kind the system never reported from holding, and lets one it reported anywhere hold", async () => {
+    const quiet = await system();
     append(quiet.file, [requestLine()]);
     expect((await read(path.join(dir, "quiet"), requests(quiet.live, { writes: WRITES })))).toMatchObject({
       writes: { range: { at_least: 0, at_most: null }, whole: false, open: [{ gap: "kind-unreported", kind: "db" }] },
     });
     rmSync(path.join(dir, "events.jsonl"));
     // A read in an earlier scenario, of another trace, says the program reports db lines.
-    const reporting = await world([line(U, { kind: "db", table: "rooms", op: "read" })]);
+    const reporting = await system([line(U, { kind: "db", table: "rooms", op: "read" })]);
     append(reporting.file, [requestLine()]);
     expect((await read(path.join(dir, "reporting"), requests(reporting.live, { writes: WRITES })))).toMatchObject({
       writes: { range: { at_least: 0, at_most: 0 }, whole: true, open: [] },
@@ -124,7 +124,7 @@ describe("readEvents from the world's file", () => {
   });
 
   it("widens a count by a line no step owns that may be the producer's, and leaves another step's lines out", async () => {
-    const { file, live } = await world([insertLine(STRANGER)]);
+    const { file, live } = await system([insertLine(STRANGER)]);
     append(file, [requestLine(), insertLine(STRANGER, { x_note: "s3cr3t-value" }), line(STRANGER, { kind: "db", table: "rooms", op: "read" }), insertLine(U)]);
     const readings = await read(path.join(dir, "then"), requests(live, { inserts: INSERTS }), 1500, [{ name: "APP_TOKEN", value: "s3cr3t-value" }]);
     expect(readings.inserts).toMatchObject({ range: { at_least: 0, at_most: 1 }, whole: true, unowned: 2, maybe: { unowned: 1 } });
@@ -134,7 +134,7 @@ describe("readEvents from the world's file", () => {
   });
 
   it("says the file was replaced, and stops reading it", async () => {
-    const { file, live } = await world();
+    const { file, live } = await system();
     append(file, [requestLine()]);
     renameSync(file, path.join(dir, "moved.jsonl"));
     writeFileSync(file, `${insertLine()}\n`);
@@ -193,7 +193,7 @@ const SELECTIONS: Readonly<Record<string, EventSelection>> = {
   requests: { kind: "request" },
 };
 
-/** The readings of a world whose file gets `first`, then, a moment after
+/** The readings of a system whose file gets `first`, then, a moment after
  * the reading began, `second`. A line no step owns that would widen the
  * count of inserts comes before the producer's slice began, outside its
  * window. */
@@ -204,7 +204,7 @@ async function readingOf(first: Buffer, second: Buffer): Promise<{ readonly read
     writeFileSync(file, `${insertLine(STRANGER)}\n`);
     const reader = createEventsReader(file, PREFIX, []);
     await reader.slice(path.join(at, "producer"), trace([SPANS[0]!]));
-    const live: EventsProducer = { source: "live", of: OF, start: reader.producer(T)!, file: reader.world };
+    const live: EventsProducer = { source: "live", of: OF, start: reader.producer(T)!, file: reader.system };
     appendFileSync(file, first);
     const later = new Promise<void>((resolve) =>
       setTimeout(() => {
@@ -248,7 +248,7 @@ describe("readEvents' counts", () => {
           if ((pick && mine < own.length) || theirs === others.length) merged.push(own[mine++]!);
           else merged.push(others[theirs++]!);
         }
-        // The other step's lines are in both files, so the world reports the
+        // The other step's lines are in both files, so the system reports the
         // same kinds; only where they fall differs.
         const alone = await readingOf(Buffer.from([...others, ...own].map((text) => `${text}\n`).join("")), Buffer.alloc(0));
         const among = await readingOf(Buffer.from(merged.map((text) => `${text}\n`).join("")), Buffer.alloc(0));
@@ -366,13 +366,13 @@ describe("a step context's events reading", () => {
     }
   });
 
-  it("names a world whose program names no {events}, and one nukadoko did not start", async () => {
+  it("names a system whose program names no {events}, and one nukadoko did not start", async () => {
     const config = { stepTitle: "x", stepTimeout: 1_200_000, browserType: "chromium", worldParameters: {} } as unknown as NukadokoConfig;
     const served = createStepContext({ config, baseURL: origin, evidenceDir: dir, env: {}, stepTitle: "a", programLog: path.join(dir, "program.log") });
     const atUrl = createStepContext({ config, baseURL: origin, evidenceDir: dir, env: {}, stepTitle: "b", programLog: null, events: null });
     try {
       expect(served.eventsProducer(OF, T)).toEqual({ source: "unread", of: OF, gap: "inlet-unnamed" });
-      expect(atUrl.eventsProducer(OF, T)).toEqual({ source: "unread", of: OF, gap: "world-unread" });
+      expect(atUrl.eventsProducer(OF, T)).toEqual({ source: "unread", of: OF, gap: "system-unread" });
     } finally {
       await served.dispose();
       await atUrl.dispose();

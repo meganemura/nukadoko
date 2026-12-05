@@ -19,7 +19,7 @@ class NotesTransport
 end
 
 # A transport that answers in the process, as a stdio server's would:
-# nothing goes to the world.
+# nothing goes to the system.
 class LocalTransport
   def send_request(request:)
     { "jsonrpc" => "2.0", "id" => request[:id], "result" => { "content" => [{ "type" => "text", "text" => "local" }] } }

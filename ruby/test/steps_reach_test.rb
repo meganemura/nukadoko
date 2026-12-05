@@ -3,10 +3,10 @@
 require "minitest/autorun"
 require "nukadoko"
 
-# What a world declares with stepsReach, as the Ruby engine reads and holds
+# What a system declares with stepsReach, as the Ruby engine reads and holds
 # it: the shape it refuses, how an environment layers it, and
 # Nukadoko.run_command refused where a service URL is the only way in. The
-# cross-engine proof that one set of steps runs in either kind of world is
+# cross-engine proof that one set of steps runs in either kind of system is
 # the conformance scenario (conformance/engine/features/steps-reach.feature).
 class StepsReachTest < Minitest::Test
   E = Nukadoko::Engine
@@ -20,7 +20,7 @@ class StepsReachTest < Minitest::Test
 
   SERVED = { serve: { command: "ruby app.rb" } }.freeze
 
-  def test_a_world_reaches_as_far_as_the_program_says_and_any_by_default
+  def test_a_system_reaches_as_far_as_the_program_says_and_any_by_default
     assert_equal "any", recipe(SERVED).steps_reach
     assert_equal "url", recipe({ **SERVED, stepsReach: "url" }).steps_reach
   end
@@ -48,7 +48,7 @@ class StepsReachTest < Minitest::Test
     assert_equal({ "TOKEN" => "t" }, E::Program.step_env(service))
   end
 
-  def test_run_command_is_refused_in_a_world_that_declares_url_and_records_the_command_it_did_not_start
+  def test_run_command_is_refused_in_a_system_that_declares_url_and_records_the_command_it_did_not_start
     recorded = []
     release = E::Reach.declare("url", "staging")
     error = assert_raises(Nukadoko::CommandRefused) do
@@ -73,7 +73,7 @@ class StepsReachTest < Minitest::Test
     release&.call
   end
 
-  def test_a_world_that_declares_any_starts_the_command
+  def test_a_system_that_declares_any_starts_the_command
     release = E::Reach.declare("any", "scratch")
     result = Nukadoko.run_command("echo", "hello")
     assert_equal 0, result[:exitCode]

@@ -4,7 +4,7 @@ require "minitest/autorun"
 require "tmpdir"
 require "nukadoko"
 
-# A step's trace in a world of more than one service, as the Ruby engine
+# A step's trace in a system of more than one service, as the Ruby engine
 # keeps it: which service a request reaches and whether it gets the
 # step's traceparent, the count of stamped requests per service, each
 # service's slice of its own log and its late lines, each in a file named

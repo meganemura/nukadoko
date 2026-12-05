@@ -68,7 +68,7 @@ export default defineStep({
   `nuka check` は本体を呼ばずにそれを読みます。
 - `from: { body: [createItem, "body"] }` は、前のステップが返した値で args のキーを埋めます。
   ステップは import するので、名前を変えると型エラーになります。
-- Then ステップは `claims` と、世界を読む `observe` を宣言します。
+- Then ステップは `claims` と、systemを読む `observe` を宣言します。
   クレームは nukadoko が判定します。
 - `nukadoko.config.ts` の `defineFixtures` はプロジェクトのフィクスチャを足し、`use()` は後片付けの始まりを示します。
 

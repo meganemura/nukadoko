@@ -4,7 +4,7 @@ require "json"
 # starts shop and billing; in remote, both already run, at the URLs an
 # earlier step of the scenario wrote to remote.json, and nukadoko only
 # reaches them, as a staging environment would.
-remote = ->(name) { ->(_world) { JSON.parse(File.read("remote.json"))[name] } }
+remote = ->(name) { ->(_system) { JSON.parse(File.read("remote.json"))[name] } }
 
 Nukadoko.config(program: lambda {
   {

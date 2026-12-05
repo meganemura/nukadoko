@@ -84,7 +84,7 @@ Feature: nuka run plays its selection in an order, again, and more than once
           "outcome": "fail",
           "role": "required",
           "runs": 2,
-          "world": "head"
+          "system": "head"
         }
       ]
       """
@@ -106,7 +106,7 @@ Feature: nuka run plays its selection in an order, again, and more than once
               "outcome": "pass",
               "role": "required",
               "runs": 1,
-              "world": "head"
+              "system": "head"
             },
             {
               "actuals": [
@@ -129,7 +129,7 @@ Feature: nuka run plays its selection in an order, again, and more than once
               "outcome": "fail",
               "role": "control",
               "runs": 3,
-              "world": "head"
+              "system": "head"
             }
           ],
           "change": null,

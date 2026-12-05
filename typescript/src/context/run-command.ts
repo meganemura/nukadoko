@@ -19,7 +19,7 @@ import { MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_REASON } from "../timer/max-delay.j
 // It does not decide a verdict: a nonzero exit is a result the step reads,
 // never a failure this module raises.
 //
-// A world whose program declares `stepsReach: "url"` refuses it
+// A system whose program declares `stepsReach: "url"` refuses it
 // (src/context/steps-reach.ts): there, a service URL is the only way the
 // code that runs with the scenarios reaches the program, so the same steps
 // run against services nukadoko starts and against services that are only
@@ -83,11 +83,11 @@ import { MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_REASON } from "../timer/max-delay.j
 // The spawn runs outside the channel patches' recording (channels.ts): the
 // process is measured here, so it is not also an unmeasured one.
 //
-// When the run has a world, the child gets `TRACEPARENT` in its
+// When the run has a system, the child gets `TRACEPARENT` in its
 // environment, the OpenTelemetry convention for trace context carried
 // through the environment: the step's trace id and a span id made for the
 // process. A command-line tool that copies it into the `traceparent` of
-// its requests to the world makes the program's log lines and execution
+// its requests to the system makes the program's log lines and execution
 // events for those requests the step's. The step's own TRACEPARENT is
 // kept, and so is none: a value the env holds that is the runner's own
 // `process.env.TRACEPARENT` (a CI runner that is itself traced, or a
@@ -99,7 +99,7 @@ import { MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_REASON } from "../timer/max-delay.j
 // (`detached`), so its close can tell whether anything it started still
 // runs: once the process has closed and no process of its group is left
 // (src/process-group/process-group.ts), nothing it started can send the
-// world another request, and the entry says so (`group`). A process that
+// system another request, and the entry says so (`group`). A process that
 // leaves the group (`setsid`, as a daemon does) is out of that sight. The
 // group of its own also takes the child out of the terminal's foreground
 // group, so a terminal's Ctrl-C no longer reaches it. The signal handler of
@@ -118,7 +118,7 @@ export interface ProcessRecorder {
   startProcess(): (entry: ProcessEntry, output?: ProcessOutput) => void;
   /** The `TRACEPARENT` for a process started now, kept by the boundary
    * as one of its processes' spans, or `undefined` when the run has no
-   * world. Optional, so an older copy's recorder still fits. */
+   * system. Optional, so an older copy's recorder still fits. */
   processTraceparent?(): string | undefined;
   /** Absolute directories the executor writes to while a step runs, left
    * out of the file snapshot. Optional, so an older copy's recorder still
@@ -226,7 +226,7 @@ export async function runCommand(
     throw new RangeError(`runCommand: timeout is ${options.timeout} ms; it must be ${MAX_TIMER_DELAY_REASON}`);
   }
   const cwd = resolve(options.cwd ?? process.cwd());
-  // Refused before the spawn, in a world that declares stepsReach: "url"
+  // Refused before the spawn, in a system that declares stepsReach: "url"
   // (src/context/steps-reach.ts). The entry is added even so, and with no
   // exit code: a step that swallows the error still leaves the reason in
   // its record, so no refusal passes silently.

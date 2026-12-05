@@ -9,8 +9,8 @@ import { scenarioLabel, type RunConditions } from "./progress-log.js";
 // committed to a table that holds state. The declaration says the step
 // changes nothing a later step reads; the program's execution events say
 // it did. Pure. Boundary: which writes persisted, and which tables hold
-// state, are the world's stop's (src/context/events-file.ts, under the
-// world's tables list); the declaration is the step record's `mutates`.
+// state, are the system's stop's (src/context/events-file.ts, under the
+// system's tables list); the declaration is the step record's `mutates`.
 //
 // Declaration and measurement answer different questions, so neither
 // overrules the other: the note names the step, the table, and the op,
@@ -21,7 +21,7 @@ import { scenarioLabel, type RunConditions } from "./progress-log.js";
 // place (a tables list that was not read, a table the writer could not
 // name) are not named, and an HTTP method is never read as a write.
 //
-// Only head's executions are noted: a base or old world runs another
+// Only head's executions are noted: a base or old system runs another
 // tree's steps, whose declarations are not the change under review.
 
 /** One `undeclared-write` note per step line of each scenario and
@@ -36,7 +36,7 @@ export function undeclaredWriteFindings(
   const info = runCodeInfo("undeclared-write");
   const findings = new Map<string, Finding>();
   for (const scenario of scenarios) {
-    if (scenario.world !== undefined) continue;
+    if (scenario.system !== undefined) continue;
     scenario.steps.forEach((step, index) => {
       if (step.mutates !== false) return;
       const traceId = step.observed?.events?.trace_id;

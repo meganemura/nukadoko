@@ -71,7 +71,7 @@ describe("parseEventLine", () => {
     }
   });
 
-  it("gives a line the step whose trace id its trace field holds, in the world of the prefix only", () => {
+  it("gives a line the step whose trace id its trace field holds, in the system of the prefix only", () => {
     const own = parseEventLine(JSON.stringify({ trace: traceparent(U, SPANS[0]!), kind: "db", table: "a", op: "read", x_note: traceparent(T, SPANS[1]!) }));
     expect(ownerOf(own, PREFIX)).toBe(U);
     expect(ownerOf(parseEventLine(JSON.stringify({ trace: "a1b2c3d477b34da6a3ce929d0e0e4736", kind: "x_probe" })), PREFIX)).toBeNull();

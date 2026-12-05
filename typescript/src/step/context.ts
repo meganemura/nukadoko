@@ -141,15 +141,15 @@ export interface ProgramService {
   readonly port: number | undefined;
   /** The directory its commands run in. */
   readonly root: string;
-  /** Its own directory under the world's. */
+  /** Its own directory under the system's. */
   readonly dir: string;
   /** Its env, placeholders filled. */
   readonly env: Readonly<Record<string, string>>;
 }
 
-/** What a world's `setup` gives back, and what the `setupResult` fixture
+/** What a system's `setup` gives back, and what the `setupResult` fixture
  * hands a step. Empty here: a project declares its own shape, so one
- * place says what the world's `setup` makes and every step that reads it
+ * place says what the system's `setup` makes and every step that reads it
  * is checked against that.
  *
  * ```ts
@@ -184,7 +184,7 @@ export interface PollOptions {
 export interface StepFixtures {
   /** Playwright Page; the browser launches when this name is destructured
    * (docs/spec.md "Context API"), in a fresh context built from
-   * `config.browserContext`, with the world's base URL wired into the browser
+   * `config.browserContext`, with the system's base URL wired into the browser
    * context so `page.goto("/path")` resolves against it. A step that never
    * destructures `page` (or `context`) never causes a browser to launch at
    * all. */
@@ -206,10 +206,10 @@ export interface StepFixtures {
    * (src/context/context-name.ts). Closed when the scenario ends, after its
    * final screenshot (`final.<name>.png`). The context is `page.context()`. */
   readonly pageAs: (name: string, options?: BrowserContextOptions) => Promise<Page>;
-  /** Playwright APIRequestContext with the world's base URL, built from
+  /** Playwright APIRequestContext with the system's base URL, built from
    * `config.requestContext` when this name is destructured. */
   readonly request: APIRequestContext;
-  /** Environment variables from the configured envFiles, then the world's
+  /** Environment variables from the configured envFiles, then the system's
    * `env` from the program in nukadoko.config.ts. A frozen copy of
    * the merged map: assigning a property throws in a step module, so a
    * write in one step is not visible to a later step or a later scenario.
@@ -226,12 +226,12 @@ export interface StepFixtures {
    * `string`, never `undefined`: the whole point is not needing an
    * `if (!value) throw` at every call site. */
   readonly requireEnv: (name: string) => string;
-  /** The world's base URL: the port nukadoko gave `serve`, or the program
-   * file's `url`. `undefined` with no program, or a world with
+  /** The system's base URL: the port nukadoko gave `serve`, or the program
+   * file's `url`. `undefined` with no program, or a system with
    * neither; `request`'s own construction is what raises the error for a
    * relative URL then, not this type. */
   readonly baseURL: string | undefined;
-  /** Every service of the world by name, the primary among them: where
+  /** Every service of the system by name, the primary among them: where
    * it answers (`url`, `undefined` for one with neither `serve` nor
    * `url`), its `port`, the directory its commands run in (`root`), its
    * own directory (`dir`), and its `env`, placeholders filled. A step
@@ -239,18 +239,18 @@ export interface StepFixtures {
    * `page`, and runs that service's command line with `runCommand` in its
    * `root` with its `env`. A name the program does not write throws
    * `UnknownServiceError`, which names the ones it does. The same values in
-   * every scenario of the world, so a fixture of `scope: "process"` may
+   * every scenario of the system, so a fixture of `scope: "process"` may
    * read it. */
   readonly services: Readonly<Record<string, ProgramService>>;
-  /** What the world's `setup` gave back (docs/spec.md "Program"): one
-   * value per world, so a test tenant `setup` made, and the flags it
-   * switched for that tenant, reach every scenario of the world and every
+  /** What the system's `setup` gave back (docs/spec.md "Program"): one
+   * value per system, so a test tenant `setup` made, and the flags it
+   * switched for that tenant, reach every scenario of the system and every
    * `--concurrency` worker. A project declares its shape by augmenting
    * `SetupResult` (`declare module "nukadoko"`). Destructuring it in a
-   * world whose program declares no `setup`, or whose `setup` gave
+   * system whose program declares no `setup`, or whose `setup` gave
    * nothing back, throws `SetupResultMissingError`
    * (src/context/errors.ts): `undefined` would break later, at the first
-   * field read. It is the same value in every scenario of the world, so a
+   * field read. It is the same value in every scenario of the system, so a
    * fixture of `scope: "process"` may read it. */
   readonly setupResult: SetupResult;
   /** The validated `result` of `step`'s most recent successful execution in
@@ -310,7 +310,7 @@ export interface StepFixtures {
    * `"."`/`".."`/`""`, and `ReservedEvidenceNameError` for a harness file
    * name (`record.json`, `final.png`, `trace.zip`, `http.jsonl`, `mcp.jsonl`,
    * `program-log.<service>.txt`, `program-log-late.<service>.txt`, and under `nuka do` the
-   * world directory `world`, any case):
+   * system directory `system`, any case):
    * refused, never silently rewritten. Capped at 100
    * attachments per execution, the true total reported on
    * `truncated.evidence` once that cap is hit, the same sibling-field
@@ -392,14 +392,14 @@ export const BROWSER_FIXTURE_NAMES: ReadonlySet<string> = new Set<keyof FixtureB
 
 export interface StepContext {
   /** Playwright Page; browser launches on first call, in a fresh context
-   * built from `config.browserContext`, with the world's base URL wired into the
+   * built from `config.browserContext`, with the system's base URL wired into the
    * browser context so `page.goto("/path")` resolves against it. */
   page(): Promise<Page>;
   /** The same function as `StepFixtures.pageAs`; see its doc comment. */
   pageAs(name: string, options?: BrowserContextOptions): Promise<Page>;
-  /** Playwright APIRequestContext with the world's base URL, built from `config.requestContext`. */
+  /** Playwright APIRequestContext with the system's base URL, built from `config.requestContext`. */
   request(): Promise<APIRequestContext>;
-  /** Environment variables from the configured envFiles, then the world's
+  /** Environment variables from the configured envFiles, then the system's
    * `env` from the program in nukadoko.config.ts. A frozen copy of
    * the merged map: assigning a property throws in a step module, so a
    * write in one step is not visible to a later step or a later scenario.
@@ -416,11 +416,11 @@ export interface StepContext {
    * `string`, never `undefined`: the whole point is not needing an
    * `if (!value) throw` at every call site. */
   requireEnv(name: string): string;
-  /** The world's base URL; see `StepFixtures.baseURL`. */
+  /** The system's base URL; see `StepFixtures.baseURL`. */
   readonly baseURL: string | undefined;
-  /** Every service of the world by name; see `StepFixtures.services`. */
+  /** Every service of the system by name; see `StepFixtures.services`. */
   readonly services: Readonly<Record<string, ProgramService>>;
-  /** What the world's `setup` gave back; see `StepFixtures.setupResult`.
+  /** What the system's `setup` gave back; see `StepFixtures.setupResult`.
    * Reading it throws when nothing made one. */
   readonly setupResult: SetupResult;
   /** The validated `result` of `step`'s most recent successful execution in

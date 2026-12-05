@@ -69,7 +69,7 @@ const GREETING = `Feature: Greeting
 const WELCOME = "Welcome! Make yourself at home.\n";
 
 interface Document {
-  table: { rows: { line: number; verdict: string; cells: { world: string }[]; judgment?: { state: string; reason: string; reads: { judgment?: { in_base?: boolean } }[] } }[]; judgments_changed?: string[] };
+  table: { rows: { line: number; verdict: string; cells: { system: string }[]; judgment?: { state: string; reason: string; reads: { judgment?: { in_base?: boolean } }[] } }[]; judgments_changed?: string[] };
   findings: { code: string; message: string; severity?: string; file?: string; line?: number; fix?: string; do?: string }[];
   limits?: { kind: string; line?: number; detail: string }[];
 }
@@ -213,7 +213,7 @@ describe("judgments through nuka run and nuka judge", () => {
     project.commit("a criterion a reader judges");
     const pending = await run("--base", base);
     const row = pending.document.table.rows.find((entry) => entry.line === 7)!;
-    expect([row.verdict, row.judgment?.state, row.cells.map((cell) => cell.world)]).toEqual(["held", "pending", ["head"]]);
+    expect([row.verdict, row.judgment?.state, row.cells.map((cell) => cell.system)]).toEqual(["held", "pending", ["head"]]);
     expect(pending.exitCode).toBe(1);
 
     expect((await project.cli(["judge", "features/greeting.feature:7", "--meets", "--by", "reviewer", "--because", "Five words a visitor takes in at once."])).exitCode).toBe(0);

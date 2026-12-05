@@ -90,10 +90,10 @@ export type JudgedValue = Omit<RunJudgedRead, "state" | "judgment"> & { readonly
  * judgment, once per Then, claim, and value: two environments or two
  * repeats that read the same value need one judgment. Pure. */
 export function judgedValues(row: Pick<RunTableRow, "feature" | "line" | "cells">, scenarios: readonly RunScenario[]): JudgedValue[] {
-  const required = new Set(row.cells.filter((cell) => cell.world === "head" && cell.role === "required").map((cell) => cell.environment));
+  const required = new Set(row.cells.filter((cell) => cell.system === "head" && cell.role === "required").map((cell) => cell.environment));
   const values: JudgedValue[] = [];
   for (const scenario of scenarios) {
-    if (scenario.world !== undefined || scenario.feature !== row.feature || scenario.line !== row.line) continue;
+    if (scenario.system !== undefined || scenario.feature !== row.feature || scenario.line !== row.line) continue;
     if (scenario.role === "control" || scenario.status !== "passed" || !required.has(scenario.environment)) continue;
     for (const step of scenario.steps) {
       (step.claims ?? []).forEach((claim, index) => {
@@ -208,7 +208,7 @@ export function rowJudgment(row: Pick<RunTableRow, "feature" | "line" | "name" |
  * is red already. The verdict is never touched. Pure. */
 export function withJudgments(table: RunTable, scenarios: readonly RunScenario[], entriesOf: (feature: string) => readonly JudgmentEntry[]): RunTable {
   const rows = table.rows.map((row): RunTableRow => {
-    const required = row.cells.filter((cell) => cell.world === "head" && cell.role === "required");
+    const required = row.cells.filter((cell) => cell.system === "head" && cell.role === "required");
     if (required.length === 0 || required.some((cell) => cell.outcome !== "pass")) return row;
     const judgment = rowJudgment(row, scenarios, entriesOf(row.feature));
     return judgment === undefined ? row : { ...row, judgment };
@@ -235,7 +235,7 @@ function heldBy(entries: readonly JudgmentEntry[], criterion: string, read: RunJ
  * cites: `true` when the base already held it, `false` when the change
  * brought it, so a row that stands on a judgment the change made of its
  * own output says so. A change cannot be trusted to judge itself any more
- * than to rewrite its own Thens, and the `old` world covers only the
+ * than to rewrite its own Thens, and the `old` system covers only the
  * Thens. `baseEntriesOf` answers `undefined` for a feature whose base
  * file could not be read, and its reads stay unmarked. Pure. */
 export function withBaseJudgments(table: RunTable, baseEntriesOf: (feature: string) => readonly JudgmentEntry[] | undefined): RunTable {

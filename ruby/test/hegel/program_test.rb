@@ -3,7 +3,7 @@
 require "hegel"
 require "nukadoko"
 
-# Properties of how a world fills a program's placeholders, and of which
+# Properties of how a system fills a program's placeholders, and of which
 # ones it refuses before anything runs: text with no placeholder is left
 # as written, a placeholder with a value never survives filling, build
 # may name {root} and nothing else, and a URL check answers for any text.
@@ -11,7 +11,7 @@ class ProgramPropertiesTest < Minitest::Test
   include Hegel::Syntax::Methods
 
   P = Nukadoko::Engine::Program
-  NAMES = %w[port url dir root world token].freeze
+  NAMES = %w[port url dir root system token].freeze
   WORDS = ["a", "b c", "-", "/", "{", "}", "{x}", "{ port}", "{Port}", "%", "$HOME", "é"].freeze
 
   def check(&) = Hegel.test(test_cases: 300, verbosity: :quiet, &)
@@ -48,7 +48,7 @@ class ProgramPropertiesTest < Minitest::Test
     end
   end
 
-  def test_a_served_world_has_every_value_but_events
+  def test_a_served_system_has_every_value_but_events
     check do |tc|
       names = Array.new(tc.draw(integers(min_value: 0, max_value: 5))) { tc.draw(sampled_from(NAMES)) }
       serve = { kind: "serve", serve: { command: "ruby app.rb" } }
@@ -67,7 +67,7 @@ class ProgramPropertiesTest < Minitest::Test
       service = recipe(build: [["make", placeholder]], reach: { kind: "serve", serve: { command: "ruby app.rb" } }, env: { "PEER" => "x#{placeholder}" }).services.first
       gaps = P.service_gaps(service, {}, peers)
       # A build runs before any service has an address.
-      assert_equal [{ where: "build[0]", name: "service.#{named}.#{which}", why: "build runs once per tree, before any world exists" }], gaps.select { _1[:where] == "build[0]" }
+      assert_equal [{ where: "build[0]", name: "service.#{named}.#{which}", why: "build runs once per tree, before any system exists" }], gaps.select { _1[:where] == "build[0]" }
       env_gaps = gaps.select { _1[:where] == "env.PEER" }
       reach = peers[named]
       assert_equal reach.nil? || reach == "none" ? 1 : 0, env_gaps.size, peers.inspect

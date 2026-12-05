@@ -56,7 +56,7 @@ export default defineStep({
 - `args` and `returns` are zod objects; `z` is re-exported from `nukadoko`, so a project needs no zod of its own.
 - The first argument of `run` (or `observe`, in a Then step) is destructured, and the names it takes are the fixtures the step needs. `nuka check` reads them without calling the body.
 - `from: { body: [createItem, "body"] }` fills an args key from what an earlier step returned; the step is imported, so a rename is a type error.
-- A Then step declares `claims` and an `observe` that reads the world. nukadoko judges the claims.
+- A Then step declares `claims` and an `observe` that reads the system. nukadoko judges the claims.
 - `defineFixtures` in `nukadoko.config.ts` adds a project fixture, and `use()` marks where its teardown starts.
 
 ## Commands

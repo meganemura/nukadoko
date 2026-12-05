@@ -6,9 +6,9 @@ import { matchLine, type EventSelection } from "../execution-events/selection.js
 import { createKindsSeen, createTraceTally, readingGaps, type EventsGap, type KindsSeen, type MaybeCounts, type TallyInputs, type TraceTally } from "../execution-events/tally.js";
 import type { EventsProducerRecord, EventsReadRecord, EventsSlice } from "../record/types.js";
 import type { SecretSet } from "../secrets/types.js";
-import type { WorldTables } from "../execution-events/tables.js";
+import type { SystemTables } from "../execution-events/tables.js";
 import { withoutChannelRecording } from "./channels.js";
-import { EVENTS_LATE_FILE_NAME, keptLine, type ProducerStart, type WorldEventsFile } from "./events-file.js";
+import { EVENTS_LATE_FILE_NAME, keptLine, type ProducerStart, type SystemEventsFile } from "./events-file.js";
 import { forEachLogLine, StepLines } from "./trace-slice.js";
 import { traceIdIn } from "./trace-context.js";
 
@@ -40,13 +40,13 @@ import { traceIdIn } from "./trace-context.js";
 // group has ended: the producer's slice already waited for them, and the
 // reading, in a later step, reads every line since.
 //
-// A kind the world's program never reported, in this world, so far, keeps
+// A kind the system's program never reported, in this system, so far, keeps
 // the reading of it from being whole (`kind-unreported`): a program that
 // reports its requests and not its database would otherwise make "nothing
 // was written" hold.
 //
 // The same reading works in every process that runs scenarios, since each
-// only reads the world's file, and from a finished step record
+// only reads the system's file, and from a finished step record
 // (`nuka do --use`): the producer's `events.jsonl` and `events-late.jsonl`
 // hold every line of its trace the run saw, read again with the same
 // tally. A recorded reading has no window: the lines no step owns were
@@ -65,11 +65,11 @@ const CLOSABLE: ReadonlySet<EventsGap["gap"]> = new Set(["no-lines", "request-un
 
 /** The step whose events a reading counts, and where they are. */
 export type EventsProducer =
-  /** This process's handle sliced the step: the world's file, read from
+  /** This process's handle sliced the step: the system's file, read from
    * where the step's slice began. */
-  | { readonly source: "live"; readonly of: EventsProducerRecord; readonly start: ProducerStart; readonly file: WorldEventsFile }
-  /** A finished step record's directory, whose world has stopped.
-   * `world`, when given, is a copy of the world's file whose kinds count
+  | { readonly source: "live"; readonly of: EventsProducerRecord; readonly start: ProducerStart; readonly file: SystemEventsFile }
+  /** A finished step record's directory, whose system has stopped.
+   * `system`, when given, is a copy of the system's file whose kinds count
    * as reported. */
   | {
       readonly source: "recorded";
@@ -77,10 +77,10 @@ export type EventsProducer =
       readonly dir: string;
       readonly slice: EventsSlice;
       readonly lateTruncated?: boolean;
-      readonly world?: string;
+      readonly system?: string;
     }
   /** Why nothing can be read. */
-  | { readonly source: "unread"; readonly of: EventsProducerRecord | null; readonly gap: "inlet-unnamed" | "world-unread" | "producer-not-run" };
+  | { readonly source: "unread"; readonly of: EventsProducerRecord | null; readonly gap: "inlet-unnamed" | "system-unread" | "producer-not-run" };
 
 /** One events key of a claim step. Keys that name one producer object
  * share one reading of its trace. */
@@ -96,9 +96,9 @@ export interface EventsReadOptions {
   /** The reading step's record directory. */
   readonly dir: string;
   readonly secrets: SecretSet;
-  /** What the claim step's world's tables list says, which decides the
+  /** What the claim step's system's tables list says, which decides the
    * lines a count leaves out (src/execution-events/tables.ts). */
-  readonly tables: WorldTables;
+  readonly tables: SystemTables;
 }
 
 /** The tally inputs of a recorded slice: a record written before
@@ -144,9 +144,9 @@ function settled(group: Group): boolean {
   return reading.whole || reading.open.some((gap) => !CLOSABLE.has(gap.gap));
 }
 
-/** Reads the live groups' world file forward, feeding each group's tally,
+/** Reads the live groups' system file forward, feeding each group's tally,
  * until every group is settled or `until` is near. */
-async function readLive(groups: readonly Group[], file: WorldEventsFile, until: number, keep: (at: number, text: string, parsed: ParsedLine) => void): Promise<void> {
+async function readLive(groups: readonly Group[], file: SystemEventsFile, until: number, keep: (at: number, text: string, parsed: ParsedLine) => void): Promise<void> {
   const starts = groups.map((group) => (group.producer.source === "live" ? group.producer.start.from : 0));
   let offset = Math.min(...starts);
   let replaced = false;
@@ -204,10 +204,10 @@ async function readLive(groups: readonly Group[], file: WorldEventsFile, until: 
 
 /** Waits until `producer`'s events are whole, can no longer become
  * whole, or `until` is near, and keeps nothing: `nuka do` waits so
- * before it stops its world, since no later step's timing can change
+ * before it stops its system, since no later step's timing can change
  * there, and the lines that arrive meanwhile reach the step's
- * `events-late.jsonl` when the world stops, where a later `--use` reads
- * them. A world whose program has written no line yet is not waited for:
+ * `events-late.jsonl` when the system stops, where a later `--use` reads
+ * them. A system whose program has written no line yet is not waited for:
  * a program that writes none would cost every call the whole wait. */
 export async function settleEvents(producer: Extract<EventsProducer, { readonly source: "live" }>, until: number): Promise<void> {
   const tally = createTraceTally({ ...producer.start.inputs, selections: [] });
@@ -246,11 +246,11 @@ function readRecorded(group: Group, kinds: KindsSeen, keep: (text: string, parse
         // A file that cannot be read gives no lines.
       }
     }
-    if (producer.world !== undefined) {
+    if (producer.system !== undefined) {
       try {
-        forEachLogLine(producer.world, 0, (text) => kinds.note(parseEventLine(text)));
+        forEachLogLine(producer.system, 0, (text) => kinds.note(parseEventLine(text)));
       } catch {
-        // No copy of the world's file: only the step's own lines report kinds.
+        // No copy of the system's file: only the step's own lines report kinds.
       }
     }
   });
@@ -284,7 +284,7 @@ export async function readEvents(requests: readonly EventsRequest[], options: Ev
   const liveKept = new Map<number, string>();
   const recordedKept: string[] = [];
   const recordedKinds = createKindsSeen();
-  const byFile = new Map<WorldEventsFile, Group[]>();
+  const byFile = new Map<SystemEventsFile, Group[]>();
   for (const group of groups.values()) {
     if (group.producer.source === "live") byFile.set(group.producer.file, [...(byFile.get(group.producer.file) ?? []), group]);
     else readRecorded(group, recordedKinds, (text, parsed) => recordedKept.push(keptLine(text, parsed, options.secrets)));
@@ -300,7 +300,7 @@ export async function readEvents(requests: readonly EventsRequest[], options: Ev
   for (const at of [...liveKept.keys()].sort((left, right) => left - right)) kept.keep(liveKept.get(at)!);
   for (const text of recordedKept) kept.keep(text);
   const file = kept.write(options.dir, EVENTS_READ_FILE_NAME);
-  const kindsOf = new Map<WorldEventsFile, KindsSeen>([...byFile.keys()].map((world) => [world, world.kindsSeen()]));
+  const kindsOf = new Map<SystemEventsFile, KindsSeen>([...byFile.keys()].map((system) => [system, system.kindsSeen()]));
   const records: Record<string, EventsReadRecord> = {};
   for (const request of requests) {
     const { producer, selection } = request;

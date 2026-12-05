@@ -6,9 +6,9 @@ import { locateConfig } from "../config/config-presence.js";
 import { CONFIG_FILE_NAME, resolveConfigFileName } from "../config/load-config.js";
 import type { LoadedProgram } from "../config/load-program.js";
 import type { NukadokoConfig } from "../config/schema.js";
-import { worldsToStart } from "../environment/resolve-environment.js";
+import { systemsToStart } from "../environment/resolve-environment.js";
 import { describePlaceholderGap, placeholderGapFix, recipeGaps } from "../program/placeholders.js";
-import { describeMissingServiceRoot, missingServiceRootFix, missingServiceRoots } from "../program/world.js";
+import { describeMissingServiceRoot, missingServiceRootFix, missingServiceRoots } from "../program/system.js";
 import { classifyEnvFiles } from "../secrets/classify-env-files.js";
 import { MIN_REDACTABLE_LENGTH } from "../secrets/types.js";
 import type { CheckIssue } from "./types.js";
@@ -99,7 +99,7 @@ export async function checkConfig(
   rootDir: string,
   config: NukadokoConfig,
   program: LoadedProgram | null,
-  /** The `--env` names the invocation gave, empty for none: the worlds
+  /** The `--env` names the invocation gave, empty for none: the systems
    * whose placeholders are checked are the ones a `nuka run` with these
    * names starts. */
   envs: readonly string[] = [],
@@ -173,31 +173,31 @@ export async function checkConfig(
     }
   }
 
-  // The worlds a `nuka run` with the same `--env` names starts: a
-  // placeholder with no value fails such a world before its server
-  // starts, and the recipe alone says so. A world nothing in this
+  // The systems a `nuka run` with the same `--env` names starts: a
+  // placeholder with no value fails such a system before its server
+  // starts, and the recipe alone says so. A system nothing in this
   // invocation resolves is not checked, so an environment written for
-  // another use (a url world, or one that only runs `build`) never refuses
-  // a run of the others. The implicit default world has no conditions, so
+  // another use (a url system, or one that only runs `build`) never refuses
+  // a run of the others. The implicit default system has no conditions, so
   // a top-level `{condition.<name>}` has no value there, and a run of the
   // environments that declare it never starts default.
   if (program !== null) {
-    const worlds = worldsToStart(program.program, envs);
-    for (const world of worlds) {
-      for (const gap of recipeGaps(world.recipe)) {
+    const systems = systemsToStart(program.program, envs);
+    for (const system of systems) {
+      for (const gap of recipeGaps(system.recipe)) {
         errors.push({
           code: "program-placeholder-unfilled",
-          message: `world ${world.name}: ${describePlaceholderGap(gap)}`,
+          message: `system ${system.name}: ${describePlaceholderGap(gap)}`,
           file: programFile,
-          fix: placeholderGapFix(gap, world.name, programFile, program.program.environments ?? {}),
+          fix: placeholderGapFix(gap, system.name, programFile, program.program.environments ?? {}),
         });
       }
     }
-    // A checkout this invocation's worlds run in and the machine does not
+    // A checkout this invocation's systems run in and the machine does not
     // have: an environment that reaches the service at a url names no
     // root of the top level's, so a run against deployed services never
     // needs the clone.
-    for (const missing of missingServiceRoots(worlds, rootDir)) {
+    for (const missing of missingServiceRoots(systems, rootDir)) {
       errors.push({ code: "program-service-root-missing", message: describeMissingServiceRoot(missing), file: programFile, fix: missingServiceRootFix(missing, programFile) });
     }
   }

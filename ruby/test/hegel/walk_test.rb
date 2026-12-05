@@ -15,7 +15,7 @@ class WalkTest < Minitest::Test
 
   def started = W.start({ number: 1, pid: 10, target: "features/a.feature:3", started_at: "2026-11-15T00:00:00.000Z" })
 
-  def run_facts = { run_id: "run-1", run_dir: ".nukadoko/runs/run-1", scenario: { feature: "features/a.feature", line: 3, name: "a", environment: "default" }, world: nil }
+  def run_facts = { run_id: "run-1", run_dir: ".nukadoko/runs/run-1", scenario: { feature: "features/a.feature", line: 3, name: "a", environment: "default" }, system: nil }
 
   def pause(number, remaining) = { pause: number, of: number + remaining, line: number + 3, text: "step #{number}", step: "s", status: "passed",
                                    record: "steps/s#{number}", remaining: remaining, paused_at: "t", views: [] }

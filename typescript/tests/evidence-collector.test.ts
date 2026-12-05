@@ -161,13 +161,13 @@ describe("EvidenceCollector", () => {
   );
 
   it("refuses a name the caller reserved, in any case and after a reset, and leaves it free for a collector that did not", async () => {
-    const collector = createEvidenceCollector(() => dir, ["world"]);
-    for (const name of ["world", "WORLD"]) {
+    const collector = createEvidenceCollector(() => dir, ["system"]);
+    for (const name of ["system", "SYSTEM"]) {
       await expect(collector.attach(name, "nope")).rejects.toMatchObject({ name: "ReservedEvidenceNameError" });
     }
     collector.reset();
-    expect(() => collector.path("World")).toThrowError(expect.objectContaining({ name: "ReservedEvidenceNameError" }));
-    expect(createEvidenceCollector(() => dir).path("world")).toBe(path.join(dir, "world"));
+    expect(() => collector.path("System")).toThrowError(expect.objectContaining({ name: "ReservedEvidenceNameError" }));
+    expect(createEvidenceCollector(() => dir).path("system")).toBe(path.join(dir, "system"));
   });
 
   it("refuses the names a runCommand process's files and a late process's entry are written to, and leaves near names free", () => {

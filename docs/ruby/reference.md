@@ -123,7 +123,7 @@ args { table :todos, "The data table's rows, one todo per row, the title in the 
 
 ## Claims
 
-A Then step declares `claims` and an `observe` that reads the world, in
+A Then step declares `claims` and an `observe` that reads the system, in
 place of `run`. nukadoko judges each claim ("Claims" in
 [the spec](../spec.md#claims)). `observe` does not receive an args key
 that a claim compares with.
@@ -235,41 +235,41 @@ Nukadoko.config(
 Its fields are under "Program" in [the spec](../spec.md#program).
 `serve` takes `command`, `port` (`"auto"`, the default, or a number
 nothing answers on yet), `ready` (default `/`), and `timeout_ms`
-(default 60000): the world is ready once `ready` answers 2xx within
+(default 60000): the system is ready once `ready` answers 2xx within
 `timeout_ms`. A command is an Array of words, or a String split on
 whitespace; neither goes through a shell, so a program that needs one
 writes `["sh", "-c", "..."]`. A key the program does not know is
 refused, and so is a key the TypeScript engine reads and this one does
-not yet (below). A world whose program does not start runs none of its
+not yet (below). A system whose program does not start runs none of its
 scenarios, and the run fails with `program-start-failed` and the end
-of the world's `program.log`.
+of the system's `program.log`.
 
-A world goes through the phases in the TypeScript engine's order:
-`build` (commands run once per tree per run, before any world), `prepare`
-(commands run once per world, with its env and placeholders), then
+A system goes through the phases in the TypeScript engine's order:
+`build` (commands run once per tree per run, before any system), `prepare`
+(commands run once per system, with its env and placeholders), then
 `serve` or `url` (a URL, or a lambda that returns one, for a program
-nukadoko does not start), then `setup` (a lambda that receives the world:
+nukadoko does not start), then `setup` (a lambda that receives the system:
 `name`, `root`, `dir`, `tree`, `url`, `port`, `env`, `services`, and
 `conditions`). What `setup` returns has to be a JSON value, and every
 step reads it as the `setup_result` fixture; a hash with symbol keys is
-read back with string keys. A step in a world whose program declares
+read back with string keys. A step in a system whose program declares
 `stepsReach: "url"` reaches the program only at a service URL, so
 `Nukadoko.run_command` raises `Nukadoko::CommandRefused` there
 ("Steps reach" in [the spec](../spec.md#steps-reach)). A command may
 be `{ command:, timeout_ms: }`, and `setup` and a `url` lambda may be
 `{ run: }` or `{ resolve: }` with a `timeout_ms`. A phase that fails, or
-runs past its limit, stops the world and names itself. An environment
+runs past its limit, stops the system and names itself. An environment
 takes `policy: "read-only"`, which fails every step that declares it
 mutates, and `version:`, a lambda whose String goes into run.json and
-every record as `target_version`. A placeholder a world has no value for
-(`{port}` in a world with neither `serve` nor `url`, anything but
+every record as `target_version`. A placeholder a system has no value for
+(`{port}` in a system with neither `serve` nor `url`, anything but
 `{root}` in `build`) is `program-placeholder-unfilled` in `nuka check`.
 
-A served world whose program names `{events}` gets an empty file outside
+A served system whose program names `{events}` gets an empty file outside
 the run directory, which the program appends its execution events to.
 Each step's lines are kept beside its record and summed up in its
-`observed.events`, and the world's redacted copy goes beside
-`program.log` once the world stops ([spec](../spec.md), "Execution
+`observed.events`, and the system's redacted copy goes beside
+`program.log` once the system stops ([spec](../spec.md), "Execution
 events").
 
 ## Compat steps (the migration door)
@@ -312,7 +312,7 @@ end
   `diff!`, `map_headers!`, and `map_column!` are refused, never half done.
   The step record keeps the table as its raw rows.
 - Each scenario gets one World, which its hooks and compat steps share.
-  `World(Module)` mixes a module in, and `World { MyWorld.new }` builds the
+  `World(Module)` mixes a module in, and `World { MySystem.new }` builds the
   object. A namespaced `World` is refused. The engine does not measure the
   World's reads and writes: an instance variable has no accessor to wrap,
   so a compat step record has no `world`.

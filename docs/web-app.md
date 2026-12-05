@@ -47,10 +47,10 @@ export default defineConfig({
 });
 ```
 
-A world is one copy of the program that a run starts, with its own port
-and its own directory. A run starts one world, or one for each
+A system is one copy of the program that a run starts, with its own port
+and its own directory. A run starts one system, or one for each
 environment that the config's `environments` names
-([Worlds](spec.md#worlds)). For each world, nukadoko does these steps:
+([Systems](spec.md#systems)). For each system, nukadoko does these steps:
 
 1. It finds a free port and puts it where the command says `{port}`.
 2. It starts the command. The command is split on whitespace and runs
@@ -68,8 +68,8 @@ variable that the program does not ask for. `nuka run` names the URL
 and the program's log on stderr:
 
 ```text
-world default: serve started: node app/server.ts --port 37139, waiting for http://localhost:37139/todos
-world default: serve 0.1s, http://localhost:37139  (log .nukadoko/runs/run-20261203-235017-2z3j/worlds/default/main/program.log)
+system default: serve started: node app/server.ts --port 37139, waiting for http://localhost:37139/todos
+system default: serve 0.1s, http://localhost:37139  (log .nukadoko/runs/run-20261203-235017-2z3j/systems/default/main/program.log)
 ```
 
 `program.log` holds what the program printed. A program that exits
@@ -362,14 +362,14 @@ and each form of redaction.
 
 ## Fresh data for each run
 
-Each run starts the program again, in a new world with a directory of
+Each run starts the program again, in a new system with a directory of
 its own, `{dir}`. The data is fresh for each run, not for each scenario.
 Three more fields of `program` prepare the data:
 
-- `build`: commands that run once for each run, before any world starts.
-- `prepare`: commands that run once for each world, with its env, such
+- `build`: commands that run once for each run, before any system starts.
+- `prepare`: commands that run once for each system, with its env, such
   as a database migration into `{dir}`.
-- `setup`: a function that gets the world (`url`, `port`, `dir`, `env`,
+- `setup`: a function that gets the system (`url`, `port`, `dir`, `env`,
   and more) after `ready` answers and before the first scenario.
 
 This `setup` adds a todo, so the first scenario finds one:
@@ -379,7 +379,7 @@ Nukadoko.config(
   program: -> {
     {
       serve: { command: "node app/server.ts --port {port}", ready: "/todos" },
-      setup: ->(world) { Net::HTTP.post(URI("#{world.url}/todos"), JSON.generate(title: "Water the plants")) },
+      setup: ->(system) { Net::HTTP.post(URI("#{system.url}/todos"), JSON.generate(title: "Water the plants")) },
     }
   },
 )
@@ -391,14 +391,14 @@ import { defineConfig } from "nukadoko";
 export default defineConfig({
   program: () => ({
     serve: { command: "node app/server.ts --port {port}", ready: "/todos" },
-    setup: async (world) => {
-      await fetch(`${world.url}/todos`, { method: "POST", body: JSON.stringify({ title: "Water the plants" }) });
+    setup: async (system) => {
+      await fetch(`${system.url}/todos`, { method: "POST", body: JSON.stringify({ title: "Water the plants" }) });
     },
   }),
 });
 ```
 
-All scenarios of a world reach the same program, so the state that one
+All scenarios of a system reach the same program, so the state that one
 scenario writes stays for the next. A scenario that reads state makes it
 first, and claims only on what it made. "Program" in
 [the spec](spec.md#program) has each phase and its limit.
@@ -420,7 +420,7 @@ bundle install
 bundle exec nuka init
 ```
 
-The program starts the Rails server in the test environment. Each world
+The program starts the Rails server in the test environment. Each system
 gets a new SQLite database in its own directory, and `prepare` makes the
 schema before the server starts. `/up` is the health check of a new
 Rails app:
@@ -445,9 +445,9 @@ A step sends what the controller expects, for example
 
 ```text
 bundle exec nuka run
-world default: prepare started: bin/rails db:prepare
-world default: serve started: bin/rails server -p 38195, waiting for http://localhost:38195/up
-world default: prepare 1.3s, serve 1.6s, http://localhost:38195  (log .nukadoko/runs/run-20261204-001418-pufs/worlds/default/main/program.log)
+system default: prepare started: bin/rails db:prepare
+system default: serve started: bin/rails server -p 38195, waiting for http://localhost:38195/up
+system default: prepare 1.3s, serve 1.6s, http://localhost:38195  (log .nukadoko/runs/run-20261204-001418-pufs/systems/default/main/program.log)
 scenario 1/1  features/todos.feature:3  an added todo is in the list
   step 1/2  passed  0.1s  a todo titled "Buy milk" is added
   step 2/2  passed  0.1s  the todo list includes "Buy milk"
@@ -455,7 +455,7 @@ scenario 1/1  features/todos.feature:3  an added todo is in the list
 
 In the test environment, Rails writes its request log to
 `log/test.log`, not to `program.log`. Do not give `bin/rails server` the
-`-d` flag. The command then exits before `ready` answers, the world
+`-d` flag. The command then exits before `ready` answers, the system
 fails with `program-start-failed`, and the server stays in the
 background after the run.
 
@@ -540,17 +540,17 @@ async run({ request, services }) {
 So `nuka run` starts both services and `nuka run --env staging` runs the
 same scenarios and steps against the deployed ones, starting nothing.
 Each service has its own `program.log`, under
-`worlds/<environment>/<service>/`, and each step record keeps the lines
+`systems/<environment>/<service>/`, and each step record keeps the lines
 of each one that carry its trace id, in `program-log.<service>.txt`: a
 request shop passes on to billing with its `traceparent` is the step's in
 billing's log too. A `root` outside the repository, such as `../billing`
 for a clone beside it, is a checkout: `nuka run --base` builds it once
-for head's world and the base's, and the run summary names the commit it
+for head's system and the base's, and the run summary names the commit it
 had. "Services" in [the spec](spec.md#services) has every rule.
 
 ## A test API
 
-A world nukadoko starts has the program's command line at hand, so a
+A system nukadoko starts has the program's command line at hand, so a
 step can seed data with `bin/rails runner`. A deployed environment does
 not: nothing of the program is on the machine the scenarios run on. One
 suite has to work in both, so declare `stepsReach: "url"` and let the
@@ -563,9 +563,9 @@ Nukadoko.config(program: lambda {
     stepsReach: "url",
     serve: { command: "bin/rails server -p {port}", ready: "/up" },
     env: { RAILS_ENV: "test" },
-    setup: ->(world) {
-      answer = Net::HTTP.post(URI("#{world.url}/test/tenants"),
-                              JSON.generate({ flags: world.conditions }),
+    setup: ->(system) {
+      answer = Net::HTTP.post(URI("#{system.url}/test/tenants"),
+                              JSON.generate({ flags: system.conditions }),
                               "content-type" => "application/json")
       { tenant: JSON.parse(answer.body)["tenant"] }
     },
@@ -604,9 +604,9 @@ export default defineConfig({
 });
 ```
 
-`setup` runs once for each world, after `ready` answers and before the
+`setup` runs once for each system, after `ready` answers and before the
 first scenario, and what it returns reaches every step as the
-`setupResult` fixture. One world is then one test tenant, so two runs
+`setupResult` fixture. One system is then one test tenant, so two runs
 against the same staging environment do not read each other's data.
 
 The program provides what the command line used to: a small API that
@@ -636,13 +636,13 @@ async run({ request, setupResult }) {
 }
 ```
 
-In a world that declares `"url"`, `runCommand`
+In a system that declares `"url"`, `runCommand`
 (`Nukadoko.run_command` in the gem) starts nothing and throws instead,
 wherever it is called, and `nuka check` reports a step whose body calls
 it as a `steps-reach-command` note before anything runs:
 `nuka check --fail-on steps-reach-command` makes that note fail a job.
 An environment of its own may open the door again with
-`stepsReach: "any"`, for the world a team starts on its own machine.
+`stepsReach: "any"`, for the system a team starts on its own machine.
 "Steps reach" in [the spec](spec.md#steps-reach) has every rule.
 
 ## Where to go next

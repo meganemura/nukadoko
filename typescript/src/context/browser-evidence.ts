@@ -251,12 +251,12 @@ export interface TracedContextOptions {
   /** Tallies every page-issued http.jsonl line whose append failed
    * (http-log-failed.ts). */
   httpLogFailed: HttpLogFailedCollector;
-  /** Puts a `traceparent` on the page requests to the world
-   * (browser-trace.ts). Absent without a world URL. */
+  /** Puts a `traceparent` on the page requests to the system
+   * (browser-trace.ts). Absent without a system URL. */
   stamp?: PageStamp;
   /** The step boundary current now, for the order each page received its
-   * responses to the world in (page-order.ts). Read only with `stamp`,
-   * whose origin is the world's. */
+   * responses to the system in (page-order.ts). Read only with `stamp`,
+   * whose origin is the system's. */
   pageBoundary?: () => PageBoundary;
 }
 
@@ -278,7 +278,7 @@ export interface TracedContextHandle {
   flushPageHttpLog(): Promise<void>;
   /** Opens a reading on every page this context has open, and returns
    * what closes it with what each page had received (page-order.ts);
-   * `undefined` without a world. */
+   * `undefined` without a system. */
   beginPageReading(): { end(): ContextPageAtReading[] } | undefined;
   /** Writes a screenshot and an ARIA snapshot of each page this context
    * has open into `dir` (`page.png` and `page.aria.yml` for the first page,

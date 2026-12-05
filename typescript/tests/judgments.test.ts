@@ -185,11 +185,11 @@ function scenario(environment: string, steps: readonly RunStep[], extra: Partial
 }
 
 function cell(environment: string, outcome: RunTableCell["outcome"], role: RunTableCell["role"] = "required"): RunTableCell {
-  return { world: "head", environment, role, conditions: {}, outcome, runs: 1, ...(outcome === "pass" || outcome === "not-run" ? {} : { line: 6 }) };
+  return { system: "head", environment, role, conditions: {}, outcome, runs: 1, ...(outcome === "pass" || outcome === "not-run" ? {} : { line: 6 }) };
 }
 
 function table(rows: readonly RunTableRow[]): RunTable {
-  return { base: null, mapping_changed: null, mapping_changes: null, worlds: [{ world: "head", environment: "default" }], rows, left_out: 0, proof_runs: 2 };
+  return { base: null, mapping_changed: null, mapping_changes: null, systems: [{ system: "head", environment: "default" }], rows, left_out: 0, proof_runs: 2 };
 }
 
 function row(verdict: RunTableRow["verdict"], cells: readonly RunTableCell[]): RunTableRow {

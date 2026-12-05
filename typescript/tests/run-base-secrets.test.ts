@@ -41,7 +41,7 @@ export default defineStep({
 });
 `;
 
-describe("the old world of a ref whose config marks head's secret public", () => {
+describe("the old system of a ref whose config marks head's secret public", () => {
   it("writes the secret nowhere, though the ref's step returns it and its claim breaks on it", async () => {
     project = await makeBaseProject();
     writeFileSync(path.join(project.top, ".gitignore"), ".nukadoko/\nnode_modules/\n.env\n");
@@ -68,8 +68,8 @@ export default defineStep({
     project.commit("head");
     const result = await project.cli(["run", "--json", "--base", "HEAD~1"]);
     const rows = (JSON.parse(result.stdout) as { table: { rows: TableRow[] } }).table.rows;
-    // The old world ran the ref's step, which returned the secret.
-    expect(rows.map((row) => [row.verdict, row.cells.map((cell) => `${cell.world}:${cell.outcome}`)])).toEqual([["moved", ["head:pass", "old:fail"]]]);
+    // The old system ran the ref's step, which returned the secret.
+    expect(rows.map((row) => [row.verdict, row.cells.map((cell) => `${cell.system}:${cell.outcome}`)])).toEqual([["moved", ["head:pass", "old:fail"]]]);
     expect(result.stdout + result.stderr).not.toContain(SECRET);
     const written = filesUnder(path.join(project.root, ".nukadoko")).filter((file) => readFileSync(file, "utf8").includes(SECRET));
     expect(written).toEqual([]);

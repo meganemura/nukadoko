@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 type Table = { commands: Record<string, Record<"ruby" | "typescript", string[] | null>> };
 
 export default defineStep({
-  description: "docs/engines.json gives this world's engine the commands and flags its help named",
+  description: "docs/engines.json gives this system's engine the commands and flags its help named",
   pattern: "docs\\/engines.json lists the same commands and flags for this engine",
   args: z.object({ listed: theHelpIsRead.returns.shape.listed }),
   from: { listed: [theHelpIsRead, "listed"] },

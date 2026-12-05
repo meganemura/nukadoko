@@ -7,7 +7,7 @@ require "json"
 # as data: every kind and every field it defines, and the one function
 # that turns a line of text into what the line is. Pure: no I/O, no
 # secrets, no clock. Which step a line belongs to is decided from the trace
-# id this module reads and the world's prefix the caller passes
+# id this module reads and the system's prefix the caller passes
 # (`owner_of`); what the lines of one trace add up to is Tally's.
 #
 # A line is an event only when its kind's required fields hold values the
@@ -115,7 +115,7 @@ module Nukadoko
         TraceRef.new(trace_id: trace_id.to_s, span: span)
       end
 
-      # The trace id of the step a line belongs to, in a world whose trace
+      # The trace id of the step a line belongs to, in a system whose trace
       # ids start with `prefix`, or nil: an unreadable line, or a trace the
       # program made for a request nukadoko did not stamp.
       #: (Line, String) -> String?
@@ -203,7 +203,7 @@ module Nukadoko
       #: (String) -> Line
       def unreadable(why) = Line.of(state: "unreadable", why: why)
 
-      # Reads one line of a world's events file, without its line feed.
+      # Reads one line of a system's events file, without its line feed.
       #: (String) -> Line
       def parse_line(text)
         value = begin

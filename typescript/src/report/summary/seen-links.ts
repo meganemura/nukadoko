@@ -26,7 +26,7 @@ export interface SeenStep {
   readonly record: string | null;
   readonly observed?: { readonly http?: number | null } | null;
   readonly judged_view?: JudgedView;
-  /** Present when the Then read a page in a run with a world. */
+  /** Present when the Then read a page in a run with a system. */
   readonly pages?: readonly unknown[];
 }
 

@@ -53,8 +53,8 @@ module Nukadoko
       # what the feature loader found that runs nothing.
       # `config` holds what was found in the config and its program before
       # any step loaded, such as an env file that is missing.
-      # : (Array[singleton(Step)], Array[Scenario], ?features: bool, ?full: bool, ?conditions: Array[String]?, ?environments: Array[Environment]?, ?problems: Array[FeatureProblem], ?config: Array[Finding], ?worlds: (Array[Hash[Symbol, untyped]] | false | nil)) -> void
-      def initialize: (Array[singleton(Step)], Array[Scenario], ?features: bool, ?full: bool, ?conditions: Array[String]?, ?environments: Array[Environment]?, ?problems: Array[FeatureProblem], ?config: Array[Finding], ?worlds: Array[Hash[Symbol, untyped]] | false | nil) -> void
+      # : (Array[singleton(Step)], Array[Scenario], ?features: bool, ?full: bool, ?conditions: Array[String]?, ?environments: Array[Environment]?, ?problems: Array[FeatureProblem], ?config: Array[Finding], ?systems: (Array[Hash[Symbol, untyped]] | false | nil)) -> void
+      def initialize: (Array[singleton(Step)], Array[Scenario], ?features: bool, ?full: bool, ?conditions: Array[String]?, ?environments: Array[Environment]?, ?problems: Array[FeatureProblem], ?config: Array[Finding], ?systems: Array[Hash[Symbol, untyped]] | false | nil) -> void
 
       PROBLEM_ORDER: untyped
 
@@ -160,25 +160,25 @@ module Nukadoko
       def check_files_order: (Scenario) -> void
 
       # `events-inlet-missing` (errors) and `events-unread` (warnings) for
-      # the worlds a run starts, when a bound step declares events: a world
-      # nukadoko serves whose program names no `{events}`, and a world it
+      # the systems a run starts, when a bound step declares events: a system
+      # nukadoko serves whose program names no `{events}`, and a system it
       # does not serve, or a project with no program to start one. The fix
-      # is the program's, so one finding per world says it once.
+      # is the program's, so one finding per system says it once.
       # : (Array[singleton(Step)]) -> void
-      def check_events_worlds: (Array[singleton(Step)]) -> void
+      def check_events_systems: (Array[singleton(Step)]) -> void
 
       # `setup-result-missing` (errors) and `steps-reach-command` (notes)
-      # for the worlds a run starts, judged only for steps a selected line
+      # for the systems a run starts, judged only for steps a selected line
       # binds: a step nothing runs stops no run.
       #
       # setup-result-missing is an error because a bag is a declaration
       # rather than a branch: a step whose bag names setup_result builds it
-      # every time it runs, so in a world whose program declares no setup it
+      # every time it runs, so in a system whose program declares no setup it
       # can only raise. The bag is closed over the project's fixtures, so a
       # fixture that reads setup_result for its step is judged with it.
       #
       # steps-reach-command is a note because the text says only that the
-      # call is written, never that it is reached: a branch, or a world the
+      # call is written, never that it is reached: a branch, or a system the
       # project does not select, may leave it alone. The run refuses the
       # call itself (command-refused), which is what catches a call made
       # through a helper. A job that must not ship such a call runs
@@ -200,12 +200,12 @@ module Nukadoko
       # : (String, Array[String]) -> String
       def self.command_message: (String, Array[String]) -> String
 
-      # The worlds a finding names: world staging-on, or every one of them.
+      # The systems a finding names: system staging-on, or every one of them.
       # : (Array[String]) -> String
-      def self.named_worlds: (Array[String]) -> String
+      def self.named_systems: (Array[String]) -> String
 
       # A project fixture a bound step needs, whose own lines call the
-      # helper: the fixture's text says nothing about which worlds would
+      # helper: the fixture's text says nothing about which systems would
       # build it, so a step that needs it is what brings it into the check.
       # : (Array[singleton(Step)], Array[String]) -> void
       def check_fixtures_reach: (Array[singleton(Step)], Array[String]) -> void

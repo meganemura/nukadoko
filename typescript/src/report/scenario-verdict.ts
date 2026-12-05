@@ -25,7 +25,7 @@ export interface ScenarioVerdict {
  * when the table holds no such cell. Pure. */
 export function scenarioVerdictOf(table: RunTable, feature: string, line: number, environment: string): ScenarioVerdict | undefined {
   const row = table.rows.find((entry) => entry.feature === feature && entry.line === line);
-  const cell = row?.cells.find((entry) => entry.world === "head" && entry.environment === environment);
+  const cell = row?.cells.find((entry) => entry.system === "head" && entry.environment === environment);
   if (row === undefined || cell === undefined) return undefined;
   return { verdict: row.verdict, reason: row.reason, role: cell.role };
 }

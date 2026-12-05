@@ -40,18 +40,18 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
 
 ## 0.29.0 から 0.30.0 へ
 
-- **world のプログラムはサービスの並びになり、その記録も一緒に動きます。**
+- **system のプログラムはサービスの並びになり、その記録も一緒に動きます。**
   `services` を書かないプログラムは `main` という名前のサービス 1 つなので、config を変える必要はありません。
   動くのは、そのサービスがしたことを記録が置く場所です:
 
-  - `run.json` の `worlds[]` は `name`、`tree`、`url`、`error` を保ち、`primary` を加え、`timings` には `setup_ms` と `stop_ms` だけを残します。
-    `commands`、`log`、`program_log`、`events`、`lists`、そして `build_ms`、`prepare_ms`、`serve_ms`、`lists_ms` の時間は `worlds[].services[]` に移り、そこでは `main` が唯一のエントリです。
-    `worlds[0].log` を読んでいたスクリプトは `worlds[0].services[0].log` を読みます。
-  - world のログは `worlds/<environment>/program.log` から `worlds/<environment>/main/program.log` に、実行イベントの写しは `worlds/<environment>/events.jsonl` から `worlds/<environment>/main/events.jsonl` に移り、`{dir}` は `worlds/<environment>/main/` を名指します。
-    `nuka do` は、ログを record の隣の `world/main/program.log` に置きます。
+  - `run.json` の `systems[]` は `name`、`tree`、`url`、`error` を保ち、`primary` を加え、`timings` には `setup_ms` と `stop_ms` だけを残します。
+    `commands`、`log`、`program_log`、`events`、`lists`、そして `build_ms`、`prepare_ms`、`serve_ms`、`lists_ms` の時間は `systems[].services[]` に移り、そこでは `main` が唯一のエントリです。
+    `systems[0].log` を読んでいたスクリプトは `systems[0].services[0].log` を読みます。
+  - system のログは `systems/<environment>/program.log` から `systems/<environment>/main/program.log` に、実行イベントの写しは `systems/<environment>/events.jsonl` から `systems/<environment>/main/events.jsonl` に移り、`{dir}` は `systems/<environment>/main/` を名指します。
+    `nuka do` は、ログを record の隣の `system/main/program.log` に置きます。
   - step の `observed.program_log` は `{ trace_id, stamped, services: { main: { lines, file, stamped } } }` になり、record の隣の切り出しは `program-log.txt` ではなく `program-log.main.txt` になります。
     遅れて届いた行は `program-log-late.main.txt` に入り、`run.json` の step は `program_log_late: { main: { lines, file } }` を持ちます。
-  - `url` の world は、`observed.program_log` を `null` ではなく `{ trace_id, stamped, services: { main: null } }` として記録します。
+  - `url` の system は、`observed.program_log` を `null` ではなく `{ trace_id, stamped, services: { main: null } }` として記録します。
     そのため、step が付けたリクエストの数もそこにあります。
   - step は `program-log.txt` という名前の evidence を書けるようになります。
     代わりに、どのサービス名についても、`program-log.<service>.txt` と `program-log-late.<service>.txt` という形の名前が `ReservedEvidenceNameError` で拒否されます。
@@ -63,25 +63,25 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   書いたままでも読めます。
   トップレベルの `prepare` に頼っていた `url` の environment(たとえば配備されたサーバにデータを入れるもの)は、自分の `prepare` を書きます。
   environment が自分の `services` の下で `url` に移したサービスも同じです。
-- **world の `setup` は、JSON の値か、何も返さないかのどちらかです。**
+- **system の `setup` は、JSON の値か、何も返さないかのどちらかです。**
   返したものはすべての step に `setupResult` fixture として届くようになったので、`--concurrency` の worker へ、そして `run.json` へ、JSON として渡ります。
   それ以外のもの(`Date` やクラスのインスタンスなど)を返す `setup` は、これまでは何も失敗させませんでした。
   その値をどこも読んでいなかったからです。
-  いまは渡せない部分のパスを名指して(`setup returned a value that is not JSON at .customer.created`)、world を `program-start-failed` で失敗させます。
+  いまは渡せない部分のパスを名指して(`setup returned a value that is not JSON at .customer.created`)、system を `program-start-failed` で失敗させます。
   データを用意するだけで最後の式がたまたま返っている `setup` は、何も返さないようにするか、step が読むべき JSON の値を返すようにします。
 - **step record の `observed.processes[]` の要素の `exit_code` と `duration_ms` は optional になります。**
-  world の `stepsReach: "url"` が拒否したコマンドの要素は、`refused: "steps-reach-url"` を持ち、そのどちらも持ちません。
+  system の `stepsReach: "url"` が拒否したコマンドの要素は、`refused: "steps-reach-url"` を持ち、そのどちらも持ちません。
   走らなかったプロセスの計測は嘘になるからです。
   すべての要素から `exit_code` を読んでいたスクリプトは、それを optional として読み、`refused` を持つ要素は走らなかったコマンドとして扱います。
 - 新しく加わったもので、することはありません。
   `stepsReach` は、scenario と一緒に走るコードがプログラムのどこまでに届いてよいかを言い、既定は `"any"` で、どのヘルパーもそのままにします。
   `"url"` を宣言した environment やプログラムは、`runCommand` を `CommandRefusedError` で拒否し、起動しなかったコマンドを記録し、その実行のセルを `broke` にし、run で `command-refused` を報告し、`nuka check` で `steps-reach-command` を報告します。
-  step は world のテストのテナントを `setupResult` fixture から読み、その形はプロジェクトが `SetupResult` インタフェースを宣言して 1 か所で決め、`setup` はそれを作るために `services` と `conditions` を受け取ります。
+  step は system のテストのテナントを `setupResult` fixture から読み、その形はプロジェクトが `SetupResult` インタフェースを宣言して 1 か所で決め、`setup` はそれを作るために `services` と `conditions` を受け取ります。
   docs/spec.ja.md の「Steps reach(step が届く範囲)」を参照してください。
 - 新しく加わったもので、することはありません。
   プログラムは複数のサービス(`services`、`primary`、`root`、`external`)を名指し、`{service.<name>.url}` と `{service.<name>.port}` で互いに届き、step は `services` fixture でそれらを読みます。
   `nuka check` は、`root` がディレクトリでないサービスについて `program-service-root-missing` を報告します。
-  コードがリポジトリの外のチェックアウトにあるサービスは、`nuka run --base` で head の world と base の world のために 1 回だけ build され、run はそれがチェックアウトしていたコミットを記録します。
+  コードがリポジトリの外のチェックアウトにあるサービスは、`nuka run --base` で head の system と base の system のために 1 回だけ build され、run はそれがチェックアウトしていたコミットを記録します。
   docs/spec.ja.md の「サービス」を参照してください。
 
 ## 0.26.0 から 0.27.0 へ
@@ -114,7 +114,7 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   プログラムのファイルに書いていたヘルパーや定数は、`defineConfig` の上に移します。
   まだ `defineProgram` を import している config は `config-invalid` で止まります。
   移す前の ref を `--base` に使うときは、何もしなくてかまいません。
-  基点の world には、その ref のプログラムのファイルを読みます。
+  基点の system には、その ref のプログラムのファイルを読みます。
   `nuka check` が緑になれば、アップグレードは終わりです。
 
 ## 0.25.0 から 0.26.0 へ
@@ -156,7 +156,7 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   Claims の各項目と、赤い行の失敗の行の終わりにも `seen` のリンクが付きます。
   `summary.md` を列で読むジョブは、最後の列を `seen` として読むか、代わりに `run.json` の `table` を読みます。
 - **run サマリは、示さないことを述べる節を 1 つにまとめました。**
-  「Scenarios with no claim」、「Unmeasured actions」、`--env` が外した受け入れ基準を数える表の下の行、条件の行の `check: skipped`、`program log of world ...`、`events of world ...` は無くなりました。
+  「Scenarios with no claim」、「Unmeasured actions」、`--env` が外した受け入れ基準を数える表の下の行、条件の行の `check: skipped`、`program log of system ...`、`events of system ...` は無くなりました。
   それぞれは、表の理由の直後にある「What this run does not show」の要素になります。
   `summary.md` でそれらの見出しや行を探していたジョブは、代わりに run.json の `limits` を `kind`(`no-claim`、`unmeasured`、`after-record`、`left-out`、`check-skipped`、`unrecorded-log`、`unrecorded-events`)で読みます。
   stderr が件数の行で終わると確かめていたテストは、run に示さないことがあるとき、所見の後ろに `limits: ...` の行を見ます。
@@ -211,7 +211,7 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   いまのつなぎ方のクライアントには、何も変わりません。
   transport を作る fixture の中で、それを `nukadoko` の `measureMcp` に通します: `await client.connect(measureMcp(new StdioClientTransport({ command, args })))`。
   すると step が送るそれぞれの呼び出しは、その step の `mcp.jsonl` の 1 行になり、step の trace context を `params._meta.traceparent` に入れて運びます。
-  world への streamable HTTP では、呼び出しについてのプログラムの行は step のものになり、その数についての claim はちょうどの数になりえます。
+  system への streamable HTTP では、呼び出しについてのプログラムの行は step のものになり、その数についての claim はちょうどの数になりえます。
   stdio では、サーバの仕事のちょうどの数についての claim は `unjudged` です(`mcp-unbounded`)。
   `at-least` を claim するか、HTTP でサーバに届けます。
   `connect` の呼び出しの中に書いた transport は包めず、`nuka check` はそれを注記 `mcp-transport-unmeasured` として名指します。
@@ -261,7 +261,7 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   step ファイルの変更は要りません。
   名指しされたチャネルに頼っていた読み手は、値を step record そのものから読んでください。
 - **`--base` のサマリの行と、`moved` と `unproven` の理由の文面が変わります。**
-  old world を必要とした変わっていない受け入れ基準のうち、old world が実行したものが少ないとき、その行は実行した数を述べます。
+  old system を必要とした変わっていない受け入れ基準のうち、old system が実行したものが少ないとき、その行は実行した数を述べます。
   理由は、同じ結果になったセルの環境をすべて名指しします。
   判定と終了コードは変わりません。
   古い文面に一致させていたスクリプトは、新しい文面に一致させてください。
@@ -412,7 +412,7 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
 - **古い Then が確かめていた、文が述べない事実は、When の前提条件に置きます。**
   claim は自分の行が述べるものとだけ比べるので、どちらも述べない文のもとの終了コード 0 やステータス 200 を運ぶ claim はありません。
   コマンドを実行した、あるいはリクエストを送った When でそれを確かめ、成り立たなければ throw してください。
-  step は自分の行で失敗し、scenario が意図した状態に一度もならなかった world でどの Then も判定されません。
+  step は自分の行で失敗し、scenario が意図した状態に一度もならなかった system でどの Then も判定されません。
 
 - **transformer を持つ parameter type は、claim の期待値を埋められません。**
   `nuka check` はそのような pattern を `claim-expected-transformed` として報告し、それが報告されている間は `nuka run` が始まりません。
@@ -531,7 +531,7 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   `baseURL` か `environments` を持つ config は `config-key-removed` で拒否されます:
 
   ```text
-  refused	config-key-removed	-	Invalid config at nukadoko.config.ts: baseURL was removed: the program under test is described in nukadoko.program.ts. Write url there for a program nukadoko does not start (export default defineProgram({ url: "http://localhost:3000" })), or serve for one it starts; the world's URL is the baseURL every page and request resolves against. environments was removed: write each environment in nukadoko.program.ts, with its policy, envFiles, and version; its baseURL is url there, and --env starts that environment's world.
+  refused	config-key-removed	-	Invalid config at nukadoko.config.ts: baseURL was removed: the program under test is described in nukadoko.program.ts. Write url there for a program nukadoko does not start (export default defineProgram({ url: "http://localhost:3000" })), or serve for one it starts; the system's URL is the baseURL every page and request resolves against. environments was removed: write each environment in nukadoko.program.ts, with its policy, envFiles, and version; its baseURL is url there, and --env starts that environment's system.
     fix: Remove baseURL and environments from nukadoko.config.ts: write baseURL as url in nukadoko.program.ts (or serve, for a program nukadoko starts), and write each environment under environments in nukadoko.program.ts.
   ```
 
@@ -580,7 +580,7 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   `port: 3000` と書けば決まったポートのままになり、そこですでに何かが答えていれば nukadoko は拒否します。
   プログラムの準備ができたとみなすのは、ポートが接続を受け付けたときではなく、`ready` が 2xx で答えたときです。
   プログラムは scenario ごとではなく run ごとに 1 回起動します。
-  そのため、空のサーバを前提にしていた scenario は Given で状態を作るか、プログラムの状態を `{dir}` に置いて `prepare` で world ごとに作り直します。
+  そのため、空のサーバを前提にしていた scenario は Given で状態を作るか、プログラムの状態を `{dir}` に置いて `prepare` で system ごとに作り直します。
   `server.url` を読んでいた step は `baseURL` を読みます。
 
   `baseURL` と environment があり、サーバは誰かほかの人が起動する場合です:
@@ -615,7 +615,7 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
 
   `nuka init --server` と `--server-url` は `removed-flag` で拒否します。
   `nuka init` を実行し、プログラムのファイルは手で書いてください。
-  run.json を読む側には新しい配列 `worlds` があり、各 step record には新しい `world_name` があります。
+  run.json を読む側には新しい配列 `systems` があり、各 step record には新しい `system_name` があります。
   どちらも追加なので、既存の読み方は変わりません。
   `nuka run` の前にアプリを起動していた CI の step は、`serve` が起動するようになれば取り除けます。
 
@@ -624,14 +624,14 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   step ファイルがその出力を import するときは、`nuka run` の前に head でも build してください。
   `nukadoko.config.ts` を名指しするツールの設定(`tsconfig.json` の `include`、lint やモジュール境界の検査ツールの除外の一覧など)は、その隣に `nukadoko.program.ts` も名指しします。
 
-- **world へのリクエストは `traceparent` を運び、run に world の URL があるとき `observed` は `program_log` を持ちます。**
-  step が world のオリジンへ送るリクエストは、W3C の `traceparent` ヘッダを運ぶようになりました。
+- **system へのリクエストは `traceparent` を運び、run に system の URL があるとき `observed` は `program_log` を持ちます。**
+  step が system のオリジンへ送るリクエストは、W3C の `traceparent` ヘッダを運ぶようになりました。
   自分で設定したリクエストは、それを保ちます。
-  `observed` を丸ごと比べていた読み手は、`program_log`(`{ "trace_id", "lines", "file", "stamped" }`、`url` の world では `null`)を加えます。
+  `observed` を丸ごと比べていた読み手は、`program_log`(`{ "trace_id", "lines", "file", "stamped" }`、`url` の system では `null`)を加えます。
   http.jsonl の行を丸ごと比べていた読み手は、nukadoko がヘッダを付けたリクエストの行に `traceparent` を加えます。
   step ごとにプログラムのログの行を得るには、プログラムがリクエストの trace id をログの行に書き、バッファせずに書くようにします。
   Rails と Node の書き方は docs/spec.ja.md の「trace context とプログラムのログ」にあります。
-  それまでは、run サマリが world ごとに一度、ログが trace id を持たないこと、またはその行が step が終わったあとに届いたことを言います。
+  それまでは、run サマリが system ごとに一度、ログが trace id を持たないこと、またはその行が step が終わったあとに届いたことを言います。
 
 - **`--env` の無い run は、`conditions` を宣言するすべての environment を走らせます。**
   `nukadoko.program.ts` のどの environment も `conditions` を宣言していないあいだは、何も変わりません。
@@ -687,8 +687,8 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   `featuresDir` がプロジェクトのルートであるプロジェクトは、`--base` を使う前に feature と step を専用のディレクトリへ移します。
 
   0.21.0 から上げる 1 つの commit は、上げる前の ref を渡した `--base` を通れません。
-  その commit では Then が claim の step になるので、対応づけが変わり、変わっていない受け入れ基準はすべて old の world で走ります。
-  old の world は、ref の step ファイルのもとでの新しいリリースで、その Then はまだコードを走らせます。
+  その commit では Then が claim の step になるので、対応づけが変わり、変わっていない受け入れ基準はすべて old の system で走ります。
+  old の system は、ref の step ファイルのもとでの新しいリリースで、その Then はまだコードを走らせます。
   その tree は `nuka check` を通らない(あるいは config が読み込めない)ので、そのような行はすべて `moved` になります。
   その `do:` の行も同じ結果を出し、head をどう直しても通りません。
   その commit は `--base` を付けない `nuka run` でゲートします。
@@ -707,8 +707,8 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   `since.removed` を読んでいた読み手は `removed` の行を読み、その `lines` が基点での文を持ちます。
   `since.step_files` に後継はありません。
   対応づけは 1 つの単位として比べ、`table.mapping_changes` が変わったファイルを名指します。
-  `--base` のもとでは、`scenarios` は base と old の world の実行も持ち、それぞれ `world` と `row` を持ちます。
-  head の実行を数える読み手は、`counts` と同じように `world` を持つエントリを飛ばします。
+  `--base` のもとでは、`scenarios` は base と old の system の実行も持ち、それぞれ `system` と `row` を持ちます。
+  head の実行を数える読み手は、`counts` と同じように `system` を持つエントリを飛ばします。
 
 - **run サマリに「Criteria since」の節はありません。**
   `--base` のもとでは、表の上の 1 行が何が変わったかを数え、対応づけが変わったかどうかを述べます。
@@ -718,8 +718,8 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   `since-ref-unknown`、`since-outside-git`、`since-git-failed` は `base-ref-unknown`、`base-outside-git`、`base-git-failed` になり、`base-shallow` と `base-features-at-root` が新しく加わりました。
   `since-*` のコードに一致させていたスクリプトは、`base-*` のものに一致させます。
 
-- **step ファイルのリファクタリングは、変わっていないすべての受け入れ基準を old の world で走らせます。**
-  old の world は、基点の feature ファイルと基点の step のもとでの head のコードです。
+- **step ファイルのリファクタリングは、変わっていないすべての受け入れ基準を old の system で走らせます。**
+  old の system は、基点の feature ファイルと基点の step のもとでの head のコードです。
   そのため、対応づけを変えるリファクタリング(step ファイル、features ディレクトリの下の補助、config の `fixtures`、environment の `conditions`)では、変わっていない各行が、今も同じ意味であることを示します。
   基点の step が head のコードに対して走り、通れば行は `held` です。
   features ディレクトリの下の基点の補助は基点の step と一緒に動くので、そこで補助を移したり名前を変えたりしても step は壊れません。
@@ -731,12 +731,12 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   それでも取り込むチームは nukadoko の外でそう決め、次の変更は新しい step を持つ基点と比べます。
 
 - **`url` の関数は `tree` を受け取り、基点には何も返さなくてかまいません。**
-  `tree` は `--base` の base の world では `"base"`、それ以外では `"head"` です。
-  基点の URL を持たない関数は `undefined`、`null`、`""` を返し、base の world はどのセルも走らせません。
-  head に何も返さない関数は、これまでどおり world を `program-start-failed` で失敗させます。
-  environment に固定の `url` を書いた base の world も、その URL は head のものなので、どのセルも走らせません。
+  `tree` は `--base` の base の system では `"base"`、それ以外では `"head"` です。
+  基点の URL を持たない関数は `undefined`、`null`、`""` を返し、base の system はどのセルも走らせません。
+  head に何も返さない関数は、これまでどおり system を `program-start-failed` で失敗させます。
+  environment に固定の `url` を書いた base の system も、その URL は head のものなので、どのセルも走らせません。
   既存の `url` の関数は、`--base` で使う前に `tree` で分岐させます。
-  base にも head の URL を返す関数では base の world のセルは走らず、その理由は `` the url function returned head's URL for the base tree; branch on `tree` `` です。
+  base にも head の URL を返す関数では base の system のセルは走らず、その理由は `` the url function returned head's URL for the base tree; branch on `tree` `` です。
 
 - **scenario を 1 つも選ばない run は exit 1 で終わります。**
   まだ scenario の無い対象や、選んだどの scenario の condition も満たさない `--env` で `nuka run` を走らせる CI のジョブは、これまで緑でした。
@@ -753,9 +753,9 @@ cucumber-js のスイートから来た場合は、代わりに [docs/typescript
   step、hook、fixture が出力した読み込み済みの secret は、record と同じく stderr でも `{{secret.NAME}}` になります。
   その値を nukadoko の stderr から読み戻していたスクリプトは、env ファイルから読みます。
 
-- **world の進行の行は、パスをプロジェクトのルートから名指します。**
-  コマンドの `{dir}` や `{root}` は、stderr では `.nukadoko/runs/<run_id>/worlds/<environment>` や `.` になります。
-  run.json の `worlds[].commands` は、プログラムが受け取った語のままです。
+- **system の進行の行は、パスをプロジェクトのルートから名指します。**
+  コマンドの `{dir}` や `{root}` は、stderr では `.nukadoko/runs/<run_id>/systems/<environment>` や `.` になります。
+  run.json の `systems[].commands` は、プログラムが受け取った語のままです。
 
 - **`process.exit` を呼ぶ step は失敗します。**
   `nuka run` と `nuka do` は、step が渡したコードで終わっていました。

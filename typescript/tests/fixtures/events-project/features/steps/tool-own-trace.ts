@@ -2,7 +2,7 @@ import { z } from "zod";
 import { runTool } from "../../app/run-tool.js";
 import { defineStep } from "../../nukadoko-shim.js";
 
-// A trace id that is none of a world's.
+// A trace id that is none of a system's.
 const OWN = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
 
 export default defineStep({

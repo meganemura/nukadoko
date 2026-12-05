@@ -8,8 +8,8 @@ import { countsOf, criteriaByPlace } from "./place-criteria.js";
 // `request` lines name, each with the requests head steps sent it, the
 // statuses they got, and the criteria that sent them, so a route no step
 // requested stands in the same list as the ones that were. Pure.
-// Boundary: what each world's list holds is read when the world starts
-// (src/program/world.ts), the requests each step sent when it stops
+// Boundary: what each system's list holds is read when the system starts
+// (src/program/system.ts), the requests each step sent when it stops
 // (src/context/events-file.ts), and how a criterion stands at a route is
 // src/run/place-criteria.ts's; this module adds no verdict.
 //
@@ -17,7 +17,7 @@ import { countsOf, criteriaByPlace } from "./place-criteria.js";
 // claimed on the answer, so a Given's request counts as a Then's does,
 // and an entry says requested, never checked.
 //
-// Lists are read per world, and an entry's `listed_in` names each
+// Lists are read per system, and an entry's `listed_in` names each
 // environment whose list holds it, so a route one environment's program
 // lacks is told from one its steps never requested. Every request line of
 // a head step lands in exactly one entry: the one with its method and
@@ -26,7 +26,7 @@ import { countsOf, criteriaByPlace } from "./place-criteria.js";
 
 export interface RouteRowsInput {
   /** Every execution of the run. */
-  readonly scenarios: readonly Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "world">[];
+  readonly scenarios: readonly Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "system">[];
   readonly table: Pick<RunTable, "rows">;
   /** The requests an execution's steps sent that a `request` line
    * reports, one per line, by its scenario record id. */
@@ -59,7 +59,7 @@ function byRoute(a: RunRoute, b: RunRoute): number {
 
 const ascending = (statuses: Iterable<number>): number[] => [...new Set(statuses)].sort((a, b) => a - b);
 
-/** One entry per method and route a head world's list or a head step's
+/** One entry per method and route a head system's list or a head step's
  * request line names. Pure. */
 export function routeRows(input: RouteRowsInput): RunRoute[] {
   const entries = new Map<string, Entry>();
@@ -77,7 +77,7 @@ export function routeRows(input: RouteRowsInput): RunRoute[] {
     }
   }
   for (const scenario of input.scenarios) {
-    if (scenario.world !== undefined) continue;
+    if (scenario.system !== undefined) continue;
     for (const request of input.served(scenario.scenario_record_id)) {
       const entry = entryOf(request.method, request.route);
       entry.requests += 1;

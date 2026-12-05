@@ -153,7 +153,7 @@ describe("findPlaywrightMissing", () => {
     expect(calls).toBe(1);
   });
 
-  it("reports nothing for a compat step, whose world is not read statically", () => {
+  it("reports nothing for a compat step, whose system is not read statically", () => {
     const vocabulary: Vocabulary = new Map([
       [
         "compat: a page",

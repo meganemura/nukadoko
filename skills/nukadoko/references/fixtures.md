@@ -32,7 +32,7 @@ itself whether to keep what it built (for inspection) or tear it down;
 `{ scope: "process" }` in a second, options element of the tuple form
 builds it once for the whole `nuka run` invocation instead of once per
 scenario, for something genuinely shared across scenarios rather than owned
-by one (not for something that must happen exactly once in the world
+by one (not for something that must happen exactly once in the system
 regardless of process count, like seeding a database: `process` is one
 address space, not one invocation). A fixture that never calls `use()`
 fails its step by name rather than hanging the run. A second `use()` call
@@ -46,7 +46,7 @@ fixture's own destructuring cannot be read, or names a fixture nukadoko
 does not know. The finding names the fixture.
 
 The program under test is not a fixture: the program in `nukadoko.config.ts` builds it,
-starts it once per world on a port of its own, and stops it after the
+starts it once per system on a port of its own, and stops it after the
 scenarios (`program.md`). A fixture that starts a server in-process
 gives a run no record of which program answered. A fixture that connects
 an MCP client to the program passes the transport through `measureMcp`

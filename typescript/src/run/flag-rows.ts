@@ -9,16 +9,16 @@ import { countsOf, criteriaByPlace } from "./place-criteria.js";
 // lines name, so a reader deciding whether to turn a flag on finds which
 // criteria ran on each side, what their cells came to there, and what
 // their rows proved. Pure. Boundary: which flags a step's trace evaluated
-// is read when the world stops (src/context/events-file.ts), and how a
+// is read when the system stops (src/context/events-file.ts), and how a
 // criterion stands at a place, which executions count, and how it is
 // counted, is src/run/place-criteria.ts's; this module adds no verdict.
 //
 // The side is the one the line names. An environment's `conditions` are
 // a declaration, and a scenario can switch a flag for one actor inside a
-// world declared off, so one execution can evaluate both sides, and then
+// system declared off, so one execution can evaluate both sides, and then
 // its criterion stands in both rows.
 //
-// When a head world read the program's flags list (docs/spec.md "Lists"),
+// When a head system read the program's flags list (docs/spec.md "Lists"),
 // every side it declares has a row, so a side no criterion evaluated
 // stands beside the ones that were, with no criterion; and every row
 // names the environments whose list declares its side, so a side the
@@ -30,12 +30,12 @@ import { countsOf, criteriaByPlace } from "./place-criteria.js";
 
 export interface FlagRowsInput {
   /** Every execution of the run. */
-  readonly scenarios: readonly Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "world">[];
+  readonly scenarios: readonly Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "system">[];
   readonly table: Pick<RunTable, "rows">;
   /** The flags an execution's steps evaluated, by its scenario record id. */
   readonly evaluated: (scenarioRecordId: string) => readonly FlagEvaluation[];
   /** Each environment whose flags list was read, with the list, in the
-   * run's order; none when no world read one. */
+   * run's order; none when no system read one. */
   readonly listed?: readonly { readonly environment: string; readonly flags: readonly ListedFlag[] }[];
 }
 

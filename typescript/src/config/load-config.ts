@@ -121,10 +121,10 @@ const REMOVED_CONFIG_KEYS: Readonly<Record<string, string>> = {
     "nuka run writes no cucumber-messages stream. Run nuka report --format messages --out <path> after a run.",
   baseURL:
     "the program under test is the program function of nukadoko.config.ts. Write url there for a program nukadoko does not start " +
-    "(program: () => ({ url: \"http://localhost:3000\" })), or serve for one it starts; the world's URL is the baseURL every page and request resolves against.",
+    "(program: () => ({ url: \"http://localhost:3000\" })), or serve for one it starts; the system's URL is the baseURL every page and request resolves against.",
   environments:
     "write each environment in the program in nukadoko.config.ts, with its policy, envFiles, and version; its baseURL is url there, " +
-    "and --env starts that environment's world.",
+    "and --env starts that environment's system.",
 };
 
 // Where a removed key's value goes now, for the refusal's `fix`: a key

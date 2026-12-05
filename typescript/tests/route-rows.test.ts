@@ -10,11 +10,11 @@ import { buildTable, type ExecutionOutcome } from "../src/run/verdict-table.js";
 // Responsibility: the properties of run.json's `routes` over runs the
 // verdict table judges as `nuka run` does: two environments, each of
 // which read a routes list or did not, executions with their own
-// outcomes and request lines, and executions of the base world mixed in.
+// outcomes and request lines, and executions of the base system mixed in.
 // Every request line of a head execution lands in exactly one entry,
 // the one with its method and route, whether a list names it, no list
 // does, or the program matched no route, and in one cell of that entry's
-// criterion; a line of the base world lands in none. Every route a read
+// criterion; a line of the base system lands in none. Every route a read
 // list names has an entry that names each environment whose list holds
 // it, and no entry stands without a list or a request to put it there.
 // The exact entries of a real run are tests/program-routes.test.ts's.
@@ -31,7 +31,7 @@ interface Execution {
   readonly id: string;
   readonly criterion: number;
   readonly environment: string;
-  readonly world?: "base";
+  readonly system?: "base";
   readonly outcome: ExecutionOutcome;
   readonly requests: readonly ServedRequest[];
 }
@@ -67,7 +67,7 @@ const runGen = gs.composite((tc) => {
           id: `scn-${executions.length}`,
           criterion,
           environment: environment.name,
-          ...(tc.draw(gs.integers({ minValue: 0, maxValue: 4 })) === 0 ? { world: "base" as const } : {}),
+          ...(tc.draw(gs.integers({ minValue: 0, maxValue: 4 })) === 0 ? { system: "base" as const } : {}),
           outcome: tc.draw(outcome),
           requests: tc.draw(gs.arrays(request, { maxSize: 4 })),
         });
@@ -89,20 +89,20 @@ function build(tagged: readonly boolean[], executions: readonly Execution[], lis
   const table = buildTable({
     criteria: tagged.map((withX, index) => ({ feature: "features/f.feature", line: index + 1, name: `c${index}`, tags: withX ? ["@with:x"] : [] })),
     environments: ENVIRONMENTS,
-    outcomes: (_feature, line, environment, world = "head") =>
+    outcomes: (_feature, line, environment, system = "head") =>
       executions
-        .filter((entry) => entry.criterion === line - 1 && entry.environment === environment && (entry.world ?? "head") === world)
+        .filter((entry) => entry.criterion === line - 1 && entry.environment === environment && (entry.system ?? "head") === system)
         .map((entry) => entry.outcome),
     notRunReason: () => undefined,
     proofRuns: 2,
     leftOut: 0,
   });
-  const scenarios: Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "world">[] = executions.map((entry) => ({
+  const scenarios: Pick<RunScenario, "scenario_record_id" | "feature" | "line" | "environment" | "system">[] = executions.map((entry) => ({
     scenario_record_id: entry.id,
     feature: "features/f.feature",
     line: entry.criterion + 1,
     environment: entry.environment,
-    ...(entry.world === undefined ? {} : { world: entry.world }),
+    ...(entry.system === undefined ? {} : { system: entry.system }),
   }));
   const served = new Map(executions.map((entry) => [entry.id, entry.requests]));
   return { table, routes: routeRows({ scenarios, table, served: (id) => served.get(id) ?? [], listed }) };
@@ -115,7 +115,7 @@ describe("run.json's routes", () => {
     hegel.test((tc) => {
       const { tagged, executions, listed } = tc.draw(runGen);
       const { routes } = build(tagged, executions, listed);
-      const head = executions.filter((entry) => entry.world === undefined);
+      const head = executions.filter((entry) => entry.system === undefined);
       expect(routes.reduce((total, route) => total + route.requests, 0)).toBe(head.reduce((total, entry) => total + entry.requests.length, 0));
       for (const route of routes) {
         const lines = head.flatMap((entry) => entry.requests.filter((line) => keyOf(line) === keyOf(route)));

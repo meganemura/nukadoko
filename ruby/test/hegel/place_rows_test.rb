@@ -16,7 +16,7 @@ class PlaceRowsPropertiesTest < Minitest::Test
   def draw_run(tc)
     rows = Array.new(tc.draw(integers(min_value: 1, max_value: 4))) do |index|
       { feature: "features/a.feature", line: index + 1, name: "s#{index}", verdict: tc.draw(sampled_from(%w[held proven failed unproven])),
-        cells: %w[on off].map { { world: "head", environment: _1, role: tc.draw(sampled_from(%w[required control])), outcome: "pass" } } }
+        cells: %w[on off].map { { system: "head", environment: _1, role: tc.draw(sampled_from(%w[required control])), outcome: "pass" } } }
     end
     scenarios = Array.new(tc.draw(integers(min_value: 0, max_value: 6))) do |index|
       flags = Array.new(tc.draw(integers(min_value: 0, max_value: 2))) do

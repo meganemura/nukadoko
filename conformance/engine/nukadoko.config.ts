@@ -4,7 +4,7 @@ import { createServer } from "node:net";
 import path from "node:path";
 import { defineConfig, defineFixtures } from "nukadoko";
 
-// One world per engine. Every scenario runs once against each, so a
+// One system per engine. Every scenario runs once against each, so a
 // behavior holds only when both engines show it.
 
 /** Starts what a scenario needs running outside the nuka it runs, and

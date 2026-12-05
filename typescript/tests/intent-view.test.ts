@@ -52,8 +52,8 @@ function criterion(line: number, name: string, change: "unchanged" | "new", a: S
 function basePair(criteria: readonly RunPathCriterion[]): RunPathComparison {
   return {
     between: { kind: "base" },
-    a: { world: "base", environment: "default" },
-    b: { world: "head", environment: "default" },
+    a: { system: "base", environment: "default" },
+    b: { system: "head", environment: "default" },
     unread: null,
     counts: { changed: 0, open: 0, same_so_far: 0, marked_only: 0, same: 0, not_compared: 0 },
     criteria,

@@ -3,7 +3,7 @@
 module Nukadoko
   module Engine
     module Events
-      # Every kind, in the order a world reads them.
+      # Every kind, in the order a system reads them.
       LIST_KINDS: untyped
 
       module Lists

@@ -10,9 +10,9 @@ import { copyFixtureToTempDir, createCaptureSink, latestRunJson, removeTempDir }
 // Responsibility: a claim on a count of execution events under `nuka do`,
 // against tests/fixtures/events-project. `--use <step record id>` names
 // the producer, and the claim reads the lines its record kept: its
-// `events.jsonl`, its `events-late.jsonl`, and the world's copy for the
+// `events.jsonl`, its `events-late.jsonl`, and the system's copy for the
 // kinds the program reported. A `nuka do` of the producer waits, before it
-// stops its world, until the step's events are whole or 10 seconds have
+// stops its system, until the step's events are whole or 10 seconds have
 // passed, so a later line lands beside its record. The recorded reading
 // counts what a live one counts: the property runs one producer under
 // `nuka run`, where a Then reads it live, and reads the same record again
@@ -113,7 +113,7 @@ describe("nuka do --use: a claim on a count of a recorded step's execution event
     ]);
   });
 
-  it("waits before it stops the world, so a line the program wrote late is beside the record, and a later --use counts it", async () => {
+  it("waits before it stops the system, so a line the program wrote late is beside the record, and a later --use counts it", async () => {
     // /slow writes its line 300 ms after it answered, and never at the
     // stop: without the wait, the line would be lost with the program.
     const late = await doStep(rootDir, "get", { path: "/slow" });
@@ -123,7 +123,7 @@ describe("nuka do --use: a claim on a count of a recorded step's execution event
     const lines = readFileSync(path.join(rootDir, ".nukadoko", "do", late.record.step_record_id, "events-late.jsonl"), "utf8").trimEnd().split("\n");
     expect(lines.map((line) => (JSON.parse(line) as { route: string }).route)).toEqual(["/slow"]);
 
-    // The late line closes no-lines; this world never reported a db
+    // The late line closes no-lines; this system never reported a db
     // line, so the absence still is not known.
     const nothing = await doStep(rootDir, "nothing-was-written", {}, [late.record.step_record_id]);
     expect(nothing.record.events_read!.writes).toMatchObject({ lines: 1, whole: false, open: [{ gap: "kind-unreported", kind: "db" }] });
@@ -153,7 +153,7 @@ describe("nuka do --use: a claim on a count of a recorded step's execution event
   });
 });
 
-// Each producer is one a world writes a db line for, so the program has
+// Each producer is one a system writes a db line for, so the program has
 // reported the kind both readings count in, whichever runs first.
 const PRODUCERS = [
   ['When the client gets "/rooms/7"', "get"],

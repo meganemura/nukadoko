@@ -478,7 +478,7 @@ export default defineStep({
   touches. Read-only steps declare `mutates: false`.
 - A step either runs or claims. The example above runs: `run` acts and
   returns a result. A Then declares `claims` instead of `run`, with an
-  optional `observe` that reads the world and an optional `poll`, and
+  optional `observe` that reads the system and an optional `poll`, and
   nukadoko judges each claim (see "Claims"). A claim step has no
   `returns`, `mutates`, or `parts`, and only a Then line binds it.
 - `parts` (default `[]`) lists the steps this step's own `run` may call
@@ -536,7 +536,7 @@ becomes a construction instruction as a consequence.
 The fixture names:
 
 - `page: Page`: a Playwright Page in a fresh browser context, built from
-  `config.browserContext`. The world's base URL (see "Program") is wired into the browser context, so
+  `config.browserContext`. The system's base URL (see "Program") is wired into the browser context, so
   `page.goto("/path")` resolves against it. The standard URL rule applies: a
   leading slash replaces baseURL's own path instead of appending to it.
   This behavior was measured with Playwright 1.61.1 and `baseURL:
@@ -572,14 +572,14 @@ The fixture names:
   is `page.context()` of the page it returns. Destructuring `pageAs` launches
   nothing; the first call does. See "Several people in one scenario" below.
 - `request: APIRequestContext`: a Playwright APIRequestContext built from
-  `config.requestContext`, with the world's base URL. As with `page` above, a base URL is optional. A suite that
+  `config.requestContext`, with the system's base URL. As with `page` above, a base URL is optional. A suite that
   calls only absolute URLs across multiple hosts has no single base URL to
   state. Nukadoko does not force a program on it only to satisfy this fixture.
   If there is no base URL and a step passes a relative path, Playwright produces
   the failure. Nukadoko does not re-implement Playwright's URL resolution to
   prevent that failure first.
 - `env`: read-only environment variables from the configured envFiles,
-  then the world's `env` from the config's `program` over them (see
+  then the system's `env` from the config's `program` over them (see
   "Program"). The file format is under "Environments and secrets". This fixture
   enforces determinism: the process environment is never merged. It
   also enforces secrets redaction: only values that nukadoko loaded are
@@ -602,24 +602,24 @@ The fixture names:
   whether the call finds a value or throws. The names use read order and are
   deduplicated. Reading the same value directly from `env` leaves no trace.
   That path is a plain object, so the library never sees the read.
-- `baseURL`: the world's base URL for the occasional URL assembled by hand,
+- `baseURL`: the system's base URL for the occasional URL assembled by hand,
   such as a `fetch` call. The common paths receive it as described above.
-  It is `undefined` when the tree has no program, or when its world
+  It is `undefined` when the tree has no program, or when its system
   has neither `serve` nor `url`. This is valid for a suite that uses only
   absolute URLs. It is not an error state.
-- `services`: each service of the world's program by name (see "Services"
+- `services`: each service of the system's program by name (see "Services"
   under "Program"), with its `url`, `port`, `root`, `dir`, and `env`, for
   a step that reaches a service other than the primary one:
   `services.billing.url`. A service with no URL has `url` and `port`
   undefined. A name the program does not write throws
   `UnknownServiceError`, which names the services it does write, instead
   of reading as `undefined` and failing later at a request with no host.
-  Its values are the same in every scenario of a world.
-- `setupResult`: what the world's `setup` gave back (see "Steps reach"
+  Its values are the same in every scenario of a system.
+- `setupResult`: what the system's `setup` gave back (see "Steps reach"
   under "Program"), for a step that reads the test tenant, the account, or
-  whatever else the world was set up with: `setupResult.tenant`. It is one
-  value per world, the same in every scenario of it, and a JSON value, so
-  a `--concurrency` worker reads what the world made. In a world whose
+  whatever else the system was set up with: `setupResult.tenant`. It is one
+  value per system, the same in every scenario of it, and a JSON value, so
+  a `--concurrency` worker reads what the system made. In a system whose
   program declares no `setup`, or whose `setup` gave nothing back, reading
   it throws `SetupResultMissingError`, and `nuka check` reports
   `setup-result-missing` before anything runs.
@@ -706,7 +706,7 @@ The fixture names:
   `final.png`, `trace.zip`, `http.jsonl`, `program-log.<service>.txt`,
   `program-log-late.<service>.txt`, `events.jsonl`, `events-late.jsonl`,
   `events-read.jsonl`, `mcp.jsonl`, or `judged` (the directory a claim step's
-  `judged_view` goes in), under `nuka do` a `name` of `world` (the world's
+  `judged_view` goes in), under `nuka do` a `name` of `system` (the system's
   directory beside the record), or a `name` of the shape
   `process-<n>.stdout.txt`, `process-<n>.stderr.txt`, `process-<n>.stdin.txt`, or `process-<n>.json`, is refused too,
   including a spelling that differs only by case (`ReservedEvidenceNameError`). Those
@@ -1065,7 +1065,7 @@ A `request` override that destructures the builtin `request` and a
 project fixture builds that fixture before every step that sends a
 request, and hands back the builtin unchanged.
 The program under test is not such a fixture: the config's `program` starts
-it once per world, so a run can name which program answered (see
+it once per system, so a run can name which program answered (see
 "Program").
 
 A project that already declares its own `scratch` fixture keeps it.
@@ -1110,7 +1110,7 @@ Thus, this scope always means "once per process."
 A `nuka run --concurrency <n>` invocation uses `n` processes, so it builds the
 fixture `n` times.
 The two lifetimes coincide only at the default concurrency of 1.
-Do not use a `process` fixture for an action that must occur exactly once in the world.
+Do not use a `process` fixture for an action that must occur exactly once in the system.
 Examples include a database seed, a migration, or a mock server that owns a port.
 Each additional process performs the action again.
 
@@ -1975,7 +1975,7 @@ ones nothing validated.
 - **A second reading**: `{ observe: "<path>" }`, a value `observe`
   returned beside the actual one ("A sits left of B"). The record says
   `observe:<path>`. It is allowed and labelled, because a claim that
-  compares two readings of the world states no value of its own.
+  compares two readings of the system states no value of its own.
 
 A claim step with no `observe` judges every value its line states. A
 pattern capture that no claim reads (as an expected value, or in a
@@ -2133,7 +2133,7 @@ measured.
   count of events"): exactly one of them runs earlier in the scenario,
   and the latest line that ran it is the one read. When none ran, or
   two did, the claim is `unjudged`, and `nuka check` reports both before
-  a world starts, as the errors `files-producer-missing` and
+  a system starts, as the errors `files-producer-missing` and
   `files-producer-ambiguous`. Under `nuka do`, `--use` names the record
   to read.
 - `change` selects `added`, `changed`, or `removed`, or a list of them,
@@ -2755,7 +2755,7 @@ and why.
 
 #### Observe
 
-`observe(fixtures, args)` is optional. It reads the world when no earlier
+`observe(fixtures, args)` is optional. It reads the system when no earlier
 step returned the value, and returns an object whose keys the claims read.
 Its fixture bag is a step's bag (see "Context API"), so it may use
 `request`, `page`, or a project fixture, and it receives a copy of every
@@ -2773,7 +2773,7 @@ returning a constant or a value it worked out itself; the record shows
 that one as `measured: none` (see "The record").
 
 `resultOf` throws inside a claim step, and so does a project fixture that
-calls it while the claim step runs. `observe` reads the world. A value
+calls it while the claim step runs. `observe` reads the system. A value
 from an earlier step reaches a claim step only through `from`, where the
 record names the line it came from; read through `resultOf`, the same
 value would carry the label `observe:`. A project fixture that kept an
@@ -2802,7 +2802,7 @@ guard inside `observe` that throws is visible as not having measured,
 never as a claim that held or broke. `unobserved` means exactly that
 `observe` threw. A step deadline that passes while `observe` runs, or
 while a poll reads, is `timeout`, and each claim is `unjudged` with the
-reason: the deadline is nukadoko's limit, not a reading of the world, so
+reason: the deadline is nukadoko's limit, not a reading of the system, so
 nothing is known about the criterion. A poll's record keeps the readings
 read before the deadline, and `observation` is `observed` when one of
 them read a value. A fixture that cannot be set up is the step's own
@@ -2942,12 +2942,12 @@ settles is a choice the step file has to make visibly.
 #### What the pages had received
 
 A Then that reads a page sends no request of its own, so nothing in its
-own requests says which state of the world the page showed. A page draws
-what the world answered it, and it often fetches again on its own: a
+own requests says which state of the system the page showed. A page draws
+what the system answered it, and it often fetches again on its own: a
 notice says the state changed, and the page swaps in the answer to a
 `GET`. So the record of a claim step whose `observe` reaches `page`,
-`context`, or `pageAs`, in a run with a world, names what each open
-page had received from the world when the step read it:
+`context`, or `pageAs`, in a run with a system, names what each open
+page had received from the system when the step read it:
 
 ```json
 "pages": [{ "as": null, "page": 1, "url": "http://localhost:43223/room", "last_response": 0, "in_flight": [1] }],
@@ -3021,7 +3021,7 @@ request:
 ```
 
 The requests are a page's documents, `fetch` calls, and XMLHttpRequests
-to the world's origin (or, for a world at `localhost`, a name below it at
+to the system's origin (or, for a system at `localhost`, a name below it at
 the same port): the kinds nukadoko stamps. An EventSource is left out,
 because its response is a stream that stays open, so it would be in
 flight on every reading. A WebSocket sends no request to count, and a
@@ -3036,7 +3036,7 @@ session made a page that loads 200 images and makes 50 fetches take 457
 ms against 414 ms (the median of six runs each). The ids are read from
 the request once it ended: Playwright did not answer within a second
 for 4 of 10 requests still waiting for their responses. A run without a
-world has no `pages`.
+system has no `pages`.
 
 `nuka check` reports nothing about it. Whether a request is in flight
 when a step reads depends on the program's timing in the run, so no fact
@@ -3217,8 +3217,8 @@ A claim step's record has these fields of its own (see "Records"):
   `conditions`, and `stop` when the poll stopped because the reading
   settled (see "Poll").
 - `pages` and `page_requests`, for a step whose `observe` reaches
-  `page`, `context`, or `pageAs`, in a run with a world: what each
-  open page had received from the world on the reading the claims were
+  `page`, `context`, or `pageAs`, in a run with a system: what each
+  open page had received from the system on the reading the claims were
   judged on (see "What the pages had received").
 - `judged_view`, for a step whose `observe` reaches `page`, `context`, or
   `pageAs`: what each open page showed right after that reading, a
@@ -3474,14 +3474,14 @@ was started in, and under `--base` the base tree too, which builds the
 base's code from the base's config.
 
 A config with no `program` has no program to start.
-The run starts no world, `run.json` holds `worlds: []`, and each step
-record's `world_name` is `null`.
+The run starts no system, `run.json` holds `systems: []`, and each step
+record's `system_name` is `null`.
 That is the right shape for a command-line tool whose steps run commands
 with `runCommand`: such a project needs nothing new, as long as its
 steps run only files git tracks. Under `--base`, the base and old trees
 hold nothing git ignores, so a step that runs build output such as
 `dist/cli.js`, or a path it builds to `<root>/node_modules`, finds
-nothing there and breaks in that world, a cell that reads like a product
+nothing there and breaks in that system, a cell that reads like a product
 result. Such a project needs a program whose `build` makes that
 output in each tree (`build: ["npm run build"]`, no `serve`). When a
 step file imports that output, build it at head before `nuka run` too,
@@ -3493,13 +3493,13 @@ both trees sit inside.
 
 | Field | What it holds |
 | --- | --- |
-| `build` | commands run once per tree per run, in the tree's root, before any world (`npm run build`, `bundle install`, `go build ./...`) |
-| `prepare` | commands run once per world, in the tree's root, with the world's env (`bin/rails db:prepare`) |
+| `build` | commands run once per tree per run, in the tree's root, before any system (`npm run build`, `bundle install`, `go build ./...`) |
+| `prepare` | commands run once per system, in the tree's root, with the system's env (`bin/rails db:prepare`) |
 | `serve` | `{ command, port, ready, timeout_ms }`: the server nukadoko starts, waits for, and stops (below) |
-| `url` | an `http:` or `https:` URL, or a function of the world that returns one, for a program nukadoko does not start (below) |
-| `env` | the variables the world's processes and the steps' process get, with placeholders (below) |
-| `lists` | `{ routes, flags }`: one command per kind of place the program has, each printing one JSON object per place, read in a world nukadoko serves with an events file (see "Lists") |
-| `setup` | `(world) => unknown`, run once per world after `serve` answers and before the first scenario, to create the world's test tenant, seed data, or switch a flag; `world` is `{ name, root, dir, signal, url, port, env, services, conditions }`, and what it returns reaches every step as the `setupResult` fixture (see "Steps reach"); `{ run, timeout_ms }` gives it a limit of its own (below) |
+| `url` | an `http:` or `https:` URL, or a function of the system that returns one, for a program nukadoko does not start (below) |
+| `env` | the variables the system's processes and the steps' process get, with placeholders (below) |
+| `lists` | `{ routes, flags }`: one command per kind of place the program has, each printing one JSON object per place, read in a system nukadoko serves with an events file (see "Lists") |
+| `setup` | `(system) => unknown`, run once per system after `serve` answers and before the first scenario, to create the system's test tenant, seed data, or switch a flag; `system` is `{ name, root, dir, signal, url, port, env, services, conditions }`, and what it returns reaches every step as the `setupResult` fixture (see "Steps reach"); `{ run, timeout_ms }` gives it a limit of its own (below) |
 | `environments` | named overrides of any field above, plus `policy`, `envFiles`, `version`, and `conditions` (below) |
 | `defaultEnvironments` | the environments a run without `--env` starts, in this order: names of `environments`, or `default` (below) |
 | `services` | the program's services by name, each with its own `build`, `prepare`, `serve` or `url`, `env`, and `lists`, and `root` and `external` (see "Services") |
@@ -3508,7 +3508,7 @@ both trees sit inside.
 
 `serve` and `url` are two ways to reach the program, so writing both is
 refused.
-A program with neither is valid: its world runs `build` and `prepare`
+A program with neither is valid: its system runs `build` and `prepare`
 and has no URL, for a tool whose steps run what `build` made.
 
 A command is an argv array, or a string split on whitespace.
@@ -3522,7 +3522,7 @@ On Windows a bare program name such as `npm` is looked up through `PATH`
 and `PATHEXT`, and a `.cmd` or `.bat` file runs through `cmd.exe`, the
 same way `runCommand` starts one.
 A `build` or `prepare` command that exits with a code other than 0 stops
-the world before anything after it runs.
+the system before anything after it runs.
 An entry of `build` or `prepare` is a command, or `{ command, timeout_ms }`
 for a command that needs a limit other than the default (see "Limits").
 
@@ -3640,14 +3640,14 @@ against the two deployed services and starts nothing.
 - The services' `build` and `prepare` commands run one service after
   another, in the order `services` lists them.
   Then every `serve` starts at once, and each waits for its own `ready`.
-  The first one to fail stops the world, and the rest with it.
+  The first one to fail stops the system, and the rest with it.
 - Each service keeps its state and its log in a directory of its own,
-  `worlds/<environment>/<service>/`, which is its `{dir}`, with its own
+  `systems/<environment>/<service>/`, which is its `{dir}`, with its own
   `program.log` there.
-- A world that does not start says which service kept it from starting:
+- A system that does not start says which service kept it from starting:
   the message of `program-start-failed` starts with `service <name>:`,
   and ends with the last lines of that service's log.
-  The world's entry in `run.json` and that service's carry the same
+  The system's entry in `run.json` and that service's carry the same
   reason as `error`.
 - An environment writes a service's fields under its own `services`,
   by name, over the top level's (see "Environments").
@@ -3659,11 +3659,11 @@ Where a service's code is decides how `nuka run --base` builds it, and
 | `code` | When | Under `--base` |
 | --- | --- | --- |
 | `tree` | `root` is inside the repository, or not written (the project root) | built again from the base's tree, at the same place in it |
-| `checkout` | `root` is outside the repository, such as another service's clone next to it | the same directory for head's world and the base's, built once a run |
+| `checkout` | `root` is outside the repository, such as another service's clone next to it | the same directory for head's system and the base's, built once a run |
 | `external` | `external: true` | reached at the same `url`, since nukadoko knows no code of it |
 
 A service's `root` is read from head's project in every tree, so
-`../shop` names the same clone for head's world and the base's.
+`../shop` names the same clone for head's system and the base's.
 A service with `external: true` writes `url` and nothing nukadoko would
 run: `root`, `build`, `prepare`, `serve`, `env`, and `lists` are refused
 with `config-invalid`.
@@ -3681,20 +3681,20 @@ An environment that reaches the service at a `url` needs no clone.
 ### serve
 
 nukadoko starts `serve.command`, waits until `ready` answers, sends the
-world's requests there, and stops the program after the world's pass.
+system's requests there, and stops the program after the system's pass.
 
 - `port` is `"auto"` (the default) or a number.
-  `"auto"` takes a free port for each world: nukadoko listens on port 0,
-  reads the port the system gave, and closes it before the program starts.
+  `"auto"` takes a free port for each system: nukadoko listens on port 0,
+  reads the port the operating system gave, and closes it before the program starts.
   A number is checked first: when something already answers on it, the
-  world fails, since every request would reach a server nukadoko did not
+  system fails, since every request would reach a server nukadoko did not
   start and the scenarios would pass or fail on its behalf.
 - The program learns its port only from a placeholder: `{port}` in the
   command (`bin/rails server -p {port}`) or in `env` (`PORT: "{port}"`).
   nukadoko sets no variable a program did not ask for, because `PORT` is a
   convention and not every program reads it.
-- The world's URL is `http://localhost:<port>`.
-- `ready` is a path on the world's server, `/` by default.
+- The system's URL is `http://localhost:<port>`.
+- `ready` is a path on the system's server, `/` by default.
   It starts with one `/`: `//example.com/up` would name another host,
   and so would a `\` after the first `/`, which a URL parser reads as a
   second one, so both are refused when the file is read.
@@ -3714,7 +3714,7 @@ world's requests there, and stops the program after the world's pass.
   default.
 
 The program runs in a process group of its own on POSIX, as every
-command of a world does.
+command of a system does.
 Stopping it sends SIGTERM to the group and gives the whole group up to
 5 seconds, until no process of it is left, and then sends SIGKILL to what
 is left, so a child the program started (`npm start` starts the server
@@ -3742,42 +3742,42 @@ launcher that keeps running while the server does, as `npm start` does,
 and never a launcher that starts the server and exits: nukadoko can
 neither find nor stop the server such a launcher leaves behind.
 The launcher's exit is the program's exit: before `ready` answers it
-fails the world, and after that the stop reports `program-exited`.
+fails the system, and after that the stop reports `program-exited`.
 A child that a `build` or `prepare` command leaves running on Windows
 is out of reach the same way.
 On every platform `serve.command` stays in the foreground. A command
 that daemonizes, as `rails server -d` does, exits before `ready`
-answers, which fails the world, and the daemon it started runs in a
+answers, which fails the system, and the daemon it started runs in a
 session of its own, out of reach of the stop, so it keeps running and
 holds its port after nukadoko exits. Run the server without its daemon
 flag.
 A program nukadoko started does not outlive nukadoko: when the process
 exits by any path it can handle, a signal or a crash included, every
-world's process group still running is killed.
-SIGKILL is the exception: no process can handle it, and each world's
+system's process group still running is killed.
+SIGKILL is the exception: no process can handle it, and each system's
 process group is a group of its own, so it outlives a SIGKILL to
 nukadoko; `kill -- -<pgid>` stops it.
 A process that a step, a hook, a fixture, `setup`, or a `url` function
-spawns is in no world's group, and nukadoko does not stop it when it
+spawns is in no system's group, and nukadoko does not stop it when it
 exits.
 
-The world fails when a `build` or `prepare` command fails, when the
+The system fails when a `build` or `prepare` command fails, when the
 program exits before `ready` answers, when `ready` does not answer in
 time, when `setup` throws, or when a phase passes its limit.
 nukadoko stops what it started, and the message names the command, how
-it ended, and the last 20 lines of the world's `program.log`.
-The message, the `program-exited` warning, and the line a ready world
+it ended, and the last 20 lines of the system's `program.log`.
+The message, the `program-exited` warning, and the line a ready system
 prints name the log by its path from the project root, as every path in
 the project nukadoko prints does, a refusal of the config or the program
 file included; `run.json` names it from the run directory.
-When the program exits during the pass, the world's stop reports
+When the program exits during the pass, the system's stop reports
 `program-exited`, a warning: the requests after that found nothing
 listening, and the failed steps alone would not say why.
 
 ### Limits
 
-Every phase of a world has a limit, so a phase that never ends fails the
-world and names itself, where a run would otherwise wait with nothing on
+Every phase of a system has a limit, so a phase that never ends fails the
+system and names itself, where a run would otherwise wait with nothing on
 the terminal to say on what.
 
 | Phase | Limit by default | To give it another |
@@ -3795,7 +3795,7 @@ Nukadoko.config(
       build: [{ command: "bundle install", timeout_ms: 1_200_000 }],
       prepare: ["bin/rails db:prepare"],
       serve: { command: "bin/rails server -p {port}", ready: "/up" },
-      setup: { run: ->(world) { seed_admin(world.url) }, timeout_ms: 120_000 },
+      setup: { run: ->(system) { seed_admin(system.url) }, timeout_ms: 120_000 },
     }
   },
 )
@@ -3809,7 +3809,7 @@ export default defineConfig({
     build: [{ command: "bundle install", timeout_ms: 1_200_000 }],
     prepare: ["bin/rails db:prepare"],
     serve: { command: "bin/rails server -p {port}", ready: "/up" },
-    setup: { run: (world) => seedAdmin(world.url), timeout_ms: 120_000 },
+    setup: { run: (system) => seedAdmin(system.url), timeout_ms: 120_000 },
   }),
 });
 ```
@@ -3820,15 +3820,15 @@ A longer one would fire after 1 ms and fail its phase at once, so loading
 the config refuses it with `config-invalid`, naming the field
 and the limit.
 
-A phase past its limit fails the world with `program-start-failed`, and
+A phase past its limit fails the system with `program-start-failed`, and
 the message names the phase, its command, the limit, and the end of the
-world's `program.log`, as any other failure to start does.
+system's `program.log`, as any other failure to start does.
 A command past its limit is stopped as `serve` is: SIGTERM to its process
 group, up to 5 seconds for the whole group to end, and SIGKILL to what is
 left.
 `setup` and a `url` function run in nukadoko's own process, where
 nothing can stop a function from outside.
-One past its limit is abandoned: the world fails without waiting for it,
+One past its limit is abandoned: the system fails without waiting for it,
 and `program.log` ends with a line that says the function was abandoned
 at its limit.
 The `signal` in the function's argument, an `AbortSignal`, is aborted
@@ -3847,51 +3847,51 @@ may name a placeholder:
 | --- | --- |
 | `{port}` | the service's port: the one nukadoko gave `serve`, or the port of `url`, as written or the scheme's (443 for `https:`, 80 for `http:`) |
 | `{url}` | the service's URL: `http://localhost:{port}`, or the `url` the file names |
-| `{service.<name>.url}`, `{service.<name>.port}` | the URL and the port of the service `<name>` of the same world (see "Services") |
-| `{dir}` | the service's directory, `.nukadoko/runs/<run_id>/worlds/<environment>/<service>/`, as an absolute path |
+| `{service.<name>.url}`, `{service.<name>.port}` | the URL and the port of the service `<name>` of the same system (see "Services") |
+| `{dir}` | the service's directory, `.nukadoko/runs/<run_id>/systems/<environment>/<service>/`, as an absolute path |
 | `{root}` | the directory the service's commands run in, as an absolute path: its `root` in the tree the program is built from, the tree's root when it writes none |
-| `{world}` | the world's name: the environment it runs |
-| `{token}` | 32 random hexadecimal characters made for this world |
-| `{events}` | the absolute path of the empty file a world nukadoko serves gets for its program's execution events, outside the run directory (see "Execution events") |
-| `{condition.<name>}` | the value the world's environment declares for that condition under `conditions`, as text: `true`, `false`, or the string |
+| `{system}` | the system's name: the environment it runs |
+| `{token}` | 32 random hexadecimal characters made for this system |
+| `{events}` | the absolute path of the empty file a system nukadoko serves gets for its program's execution events, outside the run directory (see "Execution events") |
+| `{condition.<name>}` | the value the system's environment declares for that condition under `conditions`, as text: `true`, `false`, or the string |
 
 Each service fills its own fields with its own values, so `{port}` in
 billing's `env` is billing's port, and `{service.shop.url}` is how
 billing names shop's.
-`build` runs once per tree, before any world exists, so a `build` command
+`build` runs once per tree, before any system exists, so a `build` command
 may name `{root}` alone.
-A `lists` command runs only in a world nukadoko serves, which has every
+A `lists` command runs only in a system nukadoko serves, which has every
 value but a `{condition.<name>}` its environment does not declare.
-Every world with a URL has a port, so an environment that swaps `serve`
+Every system with a URL has a port, so an environment that swaps `serve`
 for a `url` keeps a top-level `PORT: "{port}"`.
 `{service.<name>.url}` and `.port` that name a service the program does
 not write, or one with no URL, are refused the same way, as is a
 placeholder a service has no value for; an external service fills
 nothing, so it is not checked.
-A placeholder the world has no value for is refused by name before
-anything runs: `{port}` or `{url}` in a world with neither `serve` nor
-`url`, `{events}` in a world nukadoko does not serve, or
+A placeholder the system has no value for is refused by name before
+anything runs: `{port}` or `{url}` in a system with neither `serve` nor
+`url`, `{events}` in a system nukadoko does not serve, or
 `{condition.<name>}` in one whose environment does not declare that
-condition, the default world included, which declares none.
-The fix names only what the world lacks: `{root}` alone, or a move to
-`prepare`, for a `build` command, `serve` or `url` for a world with
-neither, `serve` for `{events}`, in place of the `url` of a world that
+condition, the default system included, which declares none.
+The fix names only what the system lacks: `{root}` alone, or a move to
+`prepare`, for a `build` command, `serve` or `url` for a system with
+neither, `serve` for `{events}`, in place of the `url` of a system that
 has one, and the condition under the environment's `conditions` for
 `{condition.<name>}`.
-A world that is no environment of the file, the default world when `environments` has no `default` entry, has no `conditions` to declare one in, so its fix names the environments that declare the condition instead.
+A system that is no environment of the file, the default system when `environments` has no `default` entry, has no `conditions` to declare one in, so its fix names the environments that declare the condition instead.
 `nuka do` there also prints a `do:` line, the same call with `--env` and the first of them.
-The recipe alone says which placeholders a world has, so the refusal does
-not wait for the world.
+The recipe alone says which placeholders a system has, so the refusal does
+not wait for the system.
 `nuka check` reports `program-placeholder-unfilled`, an error, for each
-gap of each world a `nuka run` with the same `--env` flags would start:
+gap of each system a `nuka run` with the same `--env` flags would start:
 each environment `--env` names, or without `--env` the ones a run
 without it selects (every environment that declares `conditions`, or
-the default world when none does).
-A world nothing in the invocation starts is not checked, so an
+the default system when none does).
+A system nothing in the invocation starts is not checked, so an
 environment written for another use does not refuse a run of the others.
-`nuka run` and `nuka do` refuse with the same code for the worlds they
+`nuka run` and `nuka do` refuse with the same code for the systems they
 start, before any `build`, `prepare`, or version probe runs, so a
-`build` shared by a later world does not run either.
+`build` shared by a later system does not run either.
 Any other text in braces stays as written, so a JSON value or a shell
 brace in a command needs no escape.
 
@@ -3899,24 +3899,24 @@ brace in a command needs no escape.
 declares, so the switch the program runs with and the side a cell counts
 for are one value: `env: { BANNER: "{condition.banner}" }` hands the
 program `false` in an environment that declares `banner: false`.
-`build` runs before any world, so it has no condition.
+`build` runs before any system, so it has no condition.
 
 `{token}` is for a value the program and the steps must share and nobody
 else may read, such as a seeded admin's password or a signing key.
 It is redacted wherever a record could show it, as
-`{{secret.WORLD_TOKEN}}`: in `program.log`, in every step record, and in
+`{{secret.SYSTEM_TOKEN}}`: in `program.log`, in every step record, and in
 `run.json`.
 
-`{dir}` is where a world keeps its state: a SQLite file, a pid file, an
+`{dir}` is where a system keeps its state: a SQLite file, a pid file, an
 upload directory.
-Two worlds never share it, so two runs at once, or two environments of
+Two systems never share it, so two runs at once, or two environments of
 one run, never write the same database.
 Retention removes it with its run.
 
 ### env
 
 `env` is a map of variable names to values, placeholders filled.
-The world's processes (`build` aside, which runs before the world) get
+The system's processes (`build` aside, which runs before the system) get
 the environment `nuka` itself runs in, with `env` over it.
 They do not get the config's env files, which hold the steps' secrets
 and not the program's.
@@ -3925,73 +3925,73 @@ The steps get `env` too, so a step, a `runCommand` child, and the server
 read `DATABASE_PATH` the same way.
 A variable whose value names `{events}` is the one exception: only the
 program gets it (see "Execution events").
-During the world's pass, `process.env` holds `env`, and the previous
+During the system's pass, `process.env` holds `env`, and the previous
 values come back after the pass.
 The `env` fixture is the env files, then `env` over them.
 Under `--concurrency` each worker applies the same values.
-A step file is imported before any world's `env` is set, in a run at
+A step file is imported before any system's `env` is set, in a run at
 `--concurrency 1` and in every worker alike, so a module that reads
 `process.env` while it loads sees the same values in both.
-A step reads the world's `env` when it runs, from `process.env` or the
+A step reads the system's `env` when it runs, from `process.env` or the
 `env` fixture, not when its file loads.
 
-### Worlds
+### Systems
 
-A world is one pass of a run against one program.
-A run starts one world for each environment it selects, of the tree it
+A system is one pass of a run against one program.
+A run starts one system for each environment it selects, of the tree it
 was started in, and under `--base` one more for each environment where
-the base tree or the old tree has a cell to run, or the base world a row
+the base tree or the old tree has a cell to run, or the base system a row
 to run for `paths` (see "Verdicts").
 Every scenario of the pass reaches the same program, so the state one
 scenario writes is there for the scenarios after it; a scenario that
 reads state creates it first and claims only on what it created.
 
-- `nuka run` starts the world before the environment's BeforeAll hooks,
+- `nuka run` starts the system before the environment's BeforeAll hooks,
   since a hook may already talk to the program.
-  It stops the world after the AfterAll hooks and after the `"process"`
+  It stops the system after the AfterAll hooks and after the `"process"`
   scope fixtures are torn down, since a fixture's teardown may too.
-- Under `--concurrency`, the parent process starts the world, and every
+- Under `--concurrency`, the parent process starts the system, and every
   worker sends its requests there.
-- `nuka do` starts the world for its one execution and stops it after.
-  The world's directory is `world/` inside the step record's directory.
-- When a world does not start, the run reports `program-start-failed`
+- `nuka do` starts the system for its one execution and stops it after.
+  The system's directory is `system/` inside the step record's directory.
+- When a system does not start, the run reports `program-start-failed`
   with the message above, runs no scenario and no BeforeAll or AfterAll
   hook in that environment, and exits 1.
   `nuka do` reports the same finding, exits 1, and writes no
   `record.json`; the record's directory keeps each service's
-  `program.log`, under `world/<service>/`.
-- A signal (SIGINT, SIGTERM, or SIGHUP) while a world starts stops the
+  `program.log`, under `system/<service>/`.
+- A signal (SIGINT, SIGTERM, or SIGHUP) while a system starts stops the
   start at once.
   `nuka run` and `nuka do` exit through their signal handling, which
   kills every program still running, so a server that has not answered
   yet is not left behind.
-  Under `--concurrency` the parent, which starts the world, kills what
+  Under `--concurrency` the parent, which starts the system, kills what
   the start is running, starts no worker, and reports `run-incomplete`
   instead of `program-start-failed`: the program did not fail.
-- A world prints one line on stderr as each `build`, `prepare`,
+- A system prints one line on stderr as each `build`, `prepare`,
   `serve`, `setup`, and `lists` phase starts, so a long wait says what it waits
   on.
-  A world that ran a command or `setup` prints one more once it is
+  A system that ran a command or `setup` prints one more once it is
   ready, with what each phase took, the URL, and the log.
   A path under the project, such as a command's `{dir}` or `{root}`,
   is printed relative to the project root, as every path nukadoko
   prints is:
 
 ```text
-world default: build started: npm run build
-world default: prepare started: node dist/migrate.js
-world default: serve started: node dist/server.js, waiting for http://localhost:41873/
-world default: build 2.1s, prepare 0.4s, serve 1.9s, http://localhost:41873  (log .nukadoko/runs/run-20261024-101500-a1b2/worlds/default/main/program.log)
+system default: build started: npm run build
+system default: prepare started: node dist/migrate.js
+system default: serve started: node dist/server.js, waiting for http://localhost:41873/
+system default: build 2.1s, prepare 0.4s, serve 1.9s, http://localhost:41873  (log .nukadoko/runs/run-20261024-101500-a1b2/systems/default/main/program.log)
 ```
 
-In a world of several services, each phase's line names its service,
-and the last line names each service's URL and the world's directory:
+In a system of several services, each phase's line names its service,
+and the last line names each service's URL and the system's directory:
 
 ```text
-world default: shop: build started: npm ci
-world default: shop: serve started: npm start, waiting for http://localhost:41874/health
-world default: billing: serve started: bin/rails server -p 41875, waiting for http://localhost:41875/up
-world default: shop http://localhost:41874, billing http://localhost:41875  (.nukadoko/runs/run-20261024-101500-a1b2/worlds/default)
+system default: shop: build started: npm ci
+system default: shop: serve started: npm start, waiting for http://localhost:41874/health
+system default: billing: serve started: bin/rails server -p 41875, waiting for http://localhost:41875/up
+system default: shop http://localhost:41874, billing http://localhost:41875  (.nukadoko/runs/run-20261024-101500-a1b2/systems/default)
 ```
 
 What `setup` and a `url` function print, through `console` or straight
@@ -4002,27 +4002,27 @@ Every one of these lines is redacted first, `{token}` included, since
 these functions run in nukadoko's own process and would otherwise write
 to the terminal as they are.
 Only what the function's own work prints is taken, the timers it set and
-the requests it sent included: a step, another world starting at the same
+the requests it sent included: a step, another system starting at the same
 time, and nukadoko itself print where they always do.
 Once the function settles or is abandoned, what its work still prints
 goes where it was written, redacted the same way, and never to
 `program.log`.
 
-The world's URL, its primary service's, is the base URL of `page`,
+The system's URL, its primary service's, is the base URL of `page`,
 `context`, `pageAs`, and `request`, and it is the `baseURL` fixture.
 `run.json`'s `environments[].base_url` names it.
 
 Each service's `program.log` holds what every command of that service
 printed, stdout and stderr, each line redacted as it is written, with a
 `$ <command>` line before each command.
-A `build` that ran for an earlier world of the run in the same
-directory writes one line that names that world.
+A `build` that ran for an earlier system of the run in the same
+directory writes one line that names that system.
 
-`run.json` names every world in `worlds`, in the order the run started
+`run.json` names every system in `systems`, in the order the run started
 them:
 
 ```json
-"worlds": [
+"systems": [
   {
     "name": "default",
     "tree": "head",
@@ -4042,10 +4042,10 @@ them:
           { "phase": "serve", "argv": ["node", "dist/server.js"] }
         ],
         "timings": { "build_ms": 2104, "prepare_ms": 412, "serve_ms": 1893 },
-        "log": "worlds/default/main/program.log",
+        "log": "systems/default/main/program.log",
         "error": null,
         "program_log": { "stamped": 12, "lines": 31, "late": 2, "tagged": 33 },
-        "events": { "file": "worlds/default/main/events.jsonl", "lines": 140, "owned": 131, "late": 1, "unowned": 9, "unreadable": 0, "undefined_kinds": {} }
+        "events": { "file": "systems/default/main/events.jsonl", "lines": 140, "owned": 131, "late": 1, "unowned": 9, "unreadable": 0, "undefined_kinds": {} }
       }
     ]
   }
@@ -4054,12 +4054,12 @@ them:
 
 - `tree` is the tree the program was built from: `head`, the tree the run
   was started in, or under `--base`, `base` or `old` (see "Verdicts").
-  A base world whose ref has no program, and was built and started
+  A base system whose ref has no program, and was built and started
   from head's, has `program_from_head: true`.
 - `primary` names the service the steps reached, and `url` is its URL.
 - `error` is why the program did not start, `null` when it did; for a
-  world of several services it starts with `service <name>:`.
-- `timings` holds a key for each phase of the world as a whole that ran:
+  system of several services it starts with `service <name>:`.
+- `timings` holds a key for each phase of the system as a whole that ran:
   `setup_ms` and `stop_ms`.
 - `services` lists each service in the order the program writes them,
   `main` alone for a program of one (see "Services"):
@@ -4068,7 +4068,7 @@ them:
     root for `tree` (`.` for the root), as the program names it for
     `checkout`, and absent for `external`.
   - A `checkout` also has `commit`, the commit its directory had checked
-    out when the world started, and `dirty`, whether its repository had
+    out when the system started, and `dirty`, whether its repository had
     an uncommitted change then, an untracked file included; both are
     `null` when the directory is in no git repository or has no commit
     yet.
@@ -4078,28 +4078,28 @@ them:
   - `url` is where it answered, `null` for a service with no URL.
   - `commands` lists what the service ran, placeholders filled and
     redacted.
-    A `build` appears in the first world that ran it.
+    A `build` appears in the first system that ran it.
   - `timings` holds a key for each of its phases that ran: `build_ms`,
     `prepare_ms`, `serve_ms`, and `lists_ms`.
   - `log` is relative to the run directory, `null` when the service ran
     no command.
-  - `error` is why this service kept the world from starting, `null`
+  - `error` is why this service kept the system from starting, `null`
     otherwise.
-  - `program_log` is counted when the world stops (see "Trace context
+  - `program_log` is counted when the system stops (see "Trace context
     and the program's log"): `stamped`, the requests the steps sent to
     the service with a `traceparent`; `lines`, the lines that went into
     a step's slice; `late`, the lines that carry a step's trace id and
     arrived after its record was written; and `tagged`, every line of
-    the log that carries a trace id of the world, a hook's included.
+    the log that carries a trace id of the system, a hook's included.
     It is `null` for a service at a `url`, and absent for a service with
-    no URL or a world that did not start.
-  - `events` counts the file `{events}` names when the world stops (see
+    no URL or a system that did not start.
+  - `events` counts the file `{events}` names when the system stops (see
     "Execution events"): every line, the lines that carry a step's
     trace id, those that arrived after their step's record, those that
     carry none, those that did not read, and the lines of each kind the
     format does not define.
     It is `null` for a service at a `url`, and absent for a service that
-    does not name `{events}` or a world that did not start.
+    does not name `{events}` or a system that did not start.
     Only the primary service's file is read: a step's `observed.events`,
     its claims on execution events, and its `path` read the primary
     service's lines, and another service that names `{events}` gets a
@@ -4107,8 +4107,8 @@ them:
   - `lists` holds each list the service read, by kind, with how many
     entries it holds or why it was not read (see "Lists").
 
-Each step record names its world in `world_name`, the `name` of a
-`worlds` entry, or `null` when no world ran.
+Each step record names its system in `system_name`, the `name` of a
+`systems` entry, or `null` when no system ran.
 The compat World a compat step reads and writes is `world`, a different
 field.
 
@@ -4162,7 +4162,7 @@ runs every environment that declares `conditions`, in the order the
 program lists them, and the top level under the name `default` when
 none does. `defaultEnvironments` is how a deployment target declares the
 switches it runs with and still stays out of every local run.
-`--env` may repeat; each environment is a world of its own (see
+`--env` may repeat; each environment is a system of its own (see
 "Running").
 
 ```ruby
@@ -4207,13 +4207,13 @@ with and is not in `defaultEnvironments`.
 
 `url` names a program that runs somewhere nukadoko does not: a deployed
 server, a preview per pull request.
-A function receives the world's `{ name, root, dir, signal, tree }`
+A function receives the system's `{ name, root, dir, signal, tree }`
 before anything is reached, so one entry covers every preview (`signal`
 is aborted when the function is abandoned, see "Limits"):
 
 ```ruby
 environments: {
-  "pr-1234": { url: ->(world) { "https://#{world.name}.preview.acme.example" } },
+  "pr-1234": { url: ->(system) { "https://#{system.name}.preview.acme.example" } },
 },
 ```
 
@@ -4226,39 +4226,39 @@ environments: {
 The gem passes the same fields with no `signal`, and stops a function past
 its limit where it is.
 
-`tree` is `"base"` for the base world of `nuka run --base`, which runs the
-base's code, and `"head"` for every other world.
+`tree` is `"base"` for the base system of `nuka run --base`, which runs the
+base's code, and `"head"` for every other system.
 A function that knows where the base is deployed returns that URL for it,
 and one that does not returns nothing (`undefined`, `null`, or `""`): the
-base world then starts nothing, and its cells say it has no URL to reach.
-A fixed `url` is where head's code runs, so a base world never reaches
+base system then starts nothing, and its cells say it has no URL to reach.
+A fixed `url` is where head's code runs, so a base system never reaches
 it: its cells say the same, and nothing is built.
-A function that answers the base with the URL head's world of the same
-environment reached does not branch on `tree`, so the base world starts
+A function that answers the base with the URL head's system of the same
+environment reached does not branch on `tree`, so the base system starts
 nothing there either, and its cells say `` the url function returned head's
 URL for the base tree; branch on `tree` ``.
 These hold for a service whose code is in the tree.
 A checkout's code and an external service's are the same for head and
 the base, so their fixed `url`, or the URL head reached, serves the
-base world too (see "Services").
-For head, a function that returns nothing fails the world with
+base system too (see "Services").
+For head, a function that returns nothing fails the system with
 `program-start-failed`.
 
 `url` is an `http:` or `https:` URL with no user and no password.
 Anything else written as a string is refused when the file is read, with
-`config-invalid`: a request to another scheme never reaches the world,
+`config-invalid`: a request to another scheme never reaches the system,
 so no request would carry a `traceparent` and no step would say why,
 and `fetch` refuses a URL that holds a password, which every record that
-names the world's URL would show.
-What a function returns is held to the same rule when the world starts,
-and fails the world with `program-start-failed`.
+names the system's URL would show.
+What a function returns is held to the same rule when the system starts,
+and fails the system with `program-start-failed`.
 Neither refusal quotes the URL.
 
-Such a world starts nothing, so its `program.log` holds only what its
+Such a system starts nothing, so its `program.log` holds only what its
 `url` function, `setup`, and `prepare` commands printed, never the
 program's own log: nukadoko cannot read the log of a program it does not
 run.
-The world's `log` is `null` when none of them printed anything.
+The system's `log` is `null` when none of them printed anything.
 Its requests still carry a `traceparent`, and its entry in each step's
 `observed.program_log.services` is `null` (see "Trace context and the
 program's log").
@@ -4271,15 +4271,15 @@ holds data someone else needs.
 
 ### Steps reach
 
-A world that nukadoko starts has the program's own command line at hand,
+A system that nukadoko starts has the program's own command line at hand,
 so a step can seed data with `bin/rails runner` or `bundle exec rake`.
-A world that is only a URL does not: nothing of the program is on the
+A system that is only a URL does not: nothing of the program is on the
 machine the scenarios run on.
 A suite written against the first kind does not run against the second,
 and the mistake appears one step at a time, in a scenario that passed
 yesterday.
 
-`stepsReach` says which kind of world this is.
+`stepsReach` says which kind of system this is.
 `"any"`, the default, leaves every helper as it is.
 `"url"` says a service URL is the only way in, so the code that runs with
 the scenarios reaches the program through `baseURL`, through
@@ -4301,14 +4301,14 @@ environments: {
 },
 ```
 
-The top level's value holds for every world, and an environment's own
+The top level's value holds for every system, and an environment's own
 value replaces it, so a project can declare `"url"` once and let the
-world a team starts itself keep the command line.
+system a team starts itself keep the command line.
 
-In a world that declares `"url"`, `runCommand` (`Nukadoko.run_command` in
+In a system that declares `"url"`, `runCommand` (`Nukadoko.run_command` in
 the gem) throws `CommandRefusedError` instead of starting a process,
 wherever it is called: in a step, in a project fixture, in a hook, and in
-the world's own `setup`.
+the system's own `setup`.
 The refusal names the helper, where it was called, the environment that
 declared the rule, and the request to send instead.
 Nothing is started, and the step record keeps the command it would have
@@ -4321,9 +4321,9 @@ every refused place of it.
 
 `nuka check` reaches the same mistake before anything runs.
 A step whose body, or whose project fixture's body, calls `runCommand`
-while a world the run starts declares `"url"` is a
+while a system the run starts declares `"url"` is a
 `steps-reach-command` note: the text says the call is written, never that
-a scenario reaches it, so a body that branches on the world is not
+a scenario reaches it, so a body that branches on the system is not
 reported as broken.
 A job that must not ship such a call runs `nuka check --fail-on
 steps-reach-command`.
@@ -4341,16 +4341,16 @@ for them through an interface of its own, reached at its URL: a test API
 that creates a tenant, seeds its data, and switches its flags, mounted in
 the test and staging builds and nowhere else (see "A test API" in
 [web-app.md](web-app.md#a-test-api)).
-A world's `setup` is where a run uses it: it runs once, before the first
+A system's `setup` is where a run uses it: it runs once, before the first
 scenario, and what it returns reaches every step as the `setupResult`
 fixture (see "Context API").
-One world is then one tenant, so two runs against one shared environment
+One system is then one tenant, so two runs against one shared environment
 do not read each other's data:
 
 ```ruby
-setup: ->(world) {
-  answer = Net::HTTP.post(URI("#{world.url}/test/tenants"),
-                          JSON.generate({ flags: world.conditions }),
+setup: ->(system) {
+  answer = Net::HTTP.post(URI("#{system.url}/test/tenants"),
+                          JSON.generate({ flags: system.conditions }),
                           "content-type" => "application/json")
   { tenant: JSON.parse(answer.body)["tenant"] }
 },
@@ -4367,15 +4367,15 @@ setup: async ({ url, conditions }) => {
 },
 ```
 
-`world.conditions` is what the environment declares under `conditions`
+`system.conditions` is what the environment declares under `conditions`
 (see "Environments"), so the flags a scenario's `@with:` and `@without:`
-tags read are the flags `setup` switched for this world's own tenant.
+tags read are the flags `setup` switched for this system's own tenant.
 
 `setup` may return nothing, as before, and a value it returns must be a
 JSON value: it crosses to a `--concurrency` worker and into `run.json` as
 JSON.
 A value that is not, such as a `Date` or a class instance, fails the
-world with `program-start-failed`, naming the path of the part that
+system with `program-start-failed`, naming the path of the part that
 cannot cross (`setup returned a value that is not JSON at
 .customer.created`).
 In the gem a hash with symbol keys is accepted, and `setup_result` reads
@@ -4392,12 +4392,12 @@ declare module "nukadoko" {
 }
 ```
 
-What a world ran against is in `run.json` beside the world, as
-`worlds[].setup_result`, redacted like every other recorded value: the
+What a system ran against is in `run.json` beside the system, as
+`systems[].setup_result`, redacted like every other recorded value: the
 one fact that says what a failed run was looking at on a shared
 environment.
 
-A step that reaches a second service of such a world does it at that
+A step that reaches a second service of such a system does it at that
 service's URL too.
 `services.<name>.url` is a request's base; for a page, `pageAs`'s own
 `options` carry it, since Playwright fixes a context's `baseURL` when it
@@ -4421,12 +4421,12 @@ async run({ pageAs, services }) {
 
 ### Trace context and the program's log
 
-Every HTTP request a step sends to the world carries a W3C `traceparent`
+Every HTTP request a step sends to the system carries a W3C `traceparent`
 header, so the program's own log can say which step sent it.
 The value is `00-<trace id>-<span id>-01`: one trace id for each step,
 and a span id for each request.
-Every trace id of one world starts with the same eight hexadecimal
-characters, made for that world.
+Every trace id of one system starts with the same eight hexadecimal
+characters, made for that system.
 A hook gets a trace id of its own, so its lines belong to no step.
 A Before, AfterStep, or After hook's requests carry it through every
 client below, as a step's do.
@@ -4442,9 +4442,9 @@ hook's boundary, so their requests go without a `traceparent`.
   carrying it through the environment: `00-<the step's trace id>-<a span
   id made for the process>-01`.
   A command-line tool that copies it into the `traceparent` header of
-  its requests to the world makes the program's lines for those requests
+  its requests to the system makes the program's lines for those requests
   the step's (see "Execution events").
-  It is set when the run has a world, and only when the env the step
+  It is set when the run has a system, and only when the env the step
   passes holds no `TRACEPARENT`, or the one nukadoko's own process
   holds: a step that spreads `process.env` into `env` passes that one
   on without choosing it, and a CI runner that is itself traced sets one.
@@ -4453,18 +4453,18 @@ hook's boundary, so their requests go without a `traceparent`.
   set, as `traceparent`.
 - An MCP call a step sends through a transport `measureMcp` wrapped
   carries the step's trace context in `params._meta.traceparent`, with a
-  span id made for the call, and over HTTP to the world the same value as
+  span id made for the call, and over HTTP to the system the same value as
   its header (see "MCP calls").
-- Only a request to the origin of one of the world's services, the
+- Only a request to the origin of one of the system's services, the
   scheme, host, and port of its URL, gets one, and every service of the
-  world but an external one counts: one trace runs through every
+  system but an external one counts: one trace runs through every
   service a step reaches, so a request shop passes on to billing with
   the header is the step's in billing's log too.
   A request to another origin is a third party's, a CDN or a payment
   provider, and a header it did not expect can change what it does,
   which is why an external service gets none either (see "Services").
-  For a world at `localhost`, a name below `localhost` at the same port
-  is the world's too: such a name resolves to the loopback address
+  For a system at `localhost`, a name below `localhost` at the same port
+  is the system's too: such a name resolves to the loopback address
   (RFC 6761), so it reaches the port nukadoko gave the program, and a
   project gives each person in a scenario a host name of their own there
   to keep their cookies apart.
@@ -4483,13 +4483,13 @@ hook's boundary, so their requests go without a `traceparent`.
   exception.
   `fetch` follows a redirect itself, so nukadoko adds the header to each
   hop as undici sends it, through undici's `undici:request:create`
-  diagnostics channel, and only to a hop to the world.
+  diagnostics channel, and only to a hop to the system.
   The step's own arguments go to `fetch` untouched, so a `fetch` given
   a Request, or an `init` that is not a plain object, is stamped the same
   way (see "Records").
   `node:http` and `node:https` do not follow a redirect.
   A Chromium page's redirect to another origin goes without the header,
-  since the DevTools session matches only the world's origin.
+  since the DevTools session matches only the system's origin.
   The exception is a Playwright request context (the `request` fixture,
   `page.request`, `context.request`): Playwright follows the redirect
   inside its own process and sends the call's headers on, and nothing
@@ -4499,7 +4499,7 @@ hook's boundary, so their requests go without a `traceparent`.
   "https://sso.example"]`, so the record shows where the id went; an
   origin between the first hop and the last is not known.
 - A line of http.jsonl names the value the request went out with, as
-  `traceparent`, whoever set it: nukadoko's starts with the world's eight
+  `traceparent`, whoever set it: nukadoko's starts with the system's eight
   characters, and a step's own is written as it was sent.
   Every line that has `traceparent` also has `traceparent_sent_to`, the
   origins that received it: for `fetch` each hop that carried it, for
@@ -4527,7 +4527,7 @@ hook's boundary, so their requests go without a `traceparent`.
   141 refuses a filter that names one, and the refusal would leave every
   request of the page without the header.
   When a page's session cannot be opened or its filter is refused, each
-  step whose page then sends one of those requests to the world gets
+  step whose page then sends one of those requests to the system gets
   one `page_request` entry in `observed.unmeasured` that names the
   reason (see "Records").
 
@@ -4535,7 +4535,7 @@ Playwright has two ways to add a header to a page's requests, and both
 were measured and refused.
 The measurement used Chromium 149.0.7827.55 and Playwright 1.61.1: a page
 that loads an image with `cache-control: max-age=3600`, navigated to
-twice, then a page on a second origin that fetches from the world, which
+twice, then a page on a second origin that fetches from the system, which
 answers simple CORS requests only.
 `context.setExtraHTTPHeaders` sent the header to the second origin too,
 and turned the cross-origin fetch into a preflight `OPTIONS` request,
@@ -4554,13 +4554,13 @@ each service's `program.log` that carry the step's trace id.
 A line belongs to the step whose trace id it carries, wherever and
 whenever it appears in the log.
 The trace id a line carries is the first place in it, in either case,
-where the world's eight characters begin 32 hexadecimal ones, so a line
+where the system's eight characters begin 32 hexadecimal ones, so a line
 belongs to one step at most.
 When the line was written or read decides nothing, so a server that logs
 the trace id with a span id of its own, as an OpenTelemetry log bridge
 does, is read the same as one that logs the whole `traceparent`, and a
 line from an earlier step's request never goes to a later step.
-Redaction leaves every trace id of the world, and every `traceparent`
+Redaction leaves every trace id of the system, and every `traceparent`
 value that holds one, as it is, in `program.log`, the slices, http.jsonl,
 and the records: nukadoko made those ids at random, so they hold no
 secret, and a short secret that happens to occur in one would otherwise
@@ -4584,8 +4584,8 @@ step record, redacted, `program-log.main.txt` for a program of one, and
 ```
 
 - `trace_id` is the step's trace id: every request the step sent to the
-  world carries it.
-- `stamped` is how many requests the step sent to the world with a
+  system carries it.
+- `stamped` is how many requests the step sent to the system with a
   `traceparent`, to every service together.
 - `services` holds every service with a URL, by name: `null` for a
   service nukadoko does not start, whose log it cannot read, and
@@ -4608,8 +4608,8 @@ So a step that stamped a request reads the log as it waits, until no
 line carrying its own trace id has arrived for 30 ms after the later of
 the step's end and the last such line, and no longer than 300 ms in all,
 then writes its slice from the lines that carry its trace id so far.
-Each service's log is read at once this way, so a world of several
-services holds the step no longer than a world of one.
+Each service's log is read at once this way, so a system of several
+services holds the step no longer than a system of one.
 The quiet counts from the step's end, so a request that took longer than
 30 ms to answer still leaves time for the line the program wrote as it
 answered; each step that stamped a request takes at least those 30 ms.
@@ -4629,7 +4629,7 @@ was written is still that step's: a server that logs a request's last
 line after it streamed the body, or work the request left running.
 The step's record is final and is not rewritten, the same rule as a
 request that starts after its step ended (see "Records").
-When the world stops, after the program has, one pass over each
+When the system stops, after the program has, one pass over each
 service's whole `program.log` finds those lines and writes them to
 `program-log-late.<service>.txt` beside the step record, redacted.
 The step in `run.json` carries `program_log_late`, by service:
@@ -4640,36 +4640,36 @@ show" (see "Records").
 `nuka do` writes the same file and names it in a `program-log-late`
 note on stderr.
 
-The world's stop also decides the world's `unrecorded-log` entry in
+The system's stop also decides the system's `unrecorded-log` entry in
 `run.json`'s `limits` and under the run summary's "What this run does
 not show", from the whole log.
-A log in which no line carries a trace id of the world does not tag its
+A log in which no line carries a trace id of the system does not tag its
 lines, and the entry says so once, so a reader knows why each slice is
 empty:
 
 ```text
 - **The program's log** (`unrecorded-log`, 1): what of it no step's record holds
-  - world default: carries no trace ids, so each step's slice of it is empty
+  - system default: carries no trace ids, so each step's slice of it is empty
 ```
 
 A line that arrived after its step ended is named on that step's own
-entry, so the world adds no count of its own while some lines came in
+entry, so the system adds no count of its own while some lines came in
 time.
 nukadoko does not know why a line came late, so it names no cause for
 it.
-When none of the steps' lines arrived in time, the world gets an entry
+When none of the steps' lines arrived in time, the system gets an entry
 that counts them and names one possible cause, since output buffered on
 a pipe looks like that: Ruby and Python buffer standard output when it
 is not a terminal, and write it in blocks, or when the program stops.
 
 ```text
-  - world default: 6 lines carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`), and none in time, which is what a program that buffers its output on a pipe looks like; fix: if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python
+  - system default: 6 lines carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`), and none in time, which is what a program that buffers its output on a pipe looks like; fix: if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python
 ```
 
-A world of the base or the old tree counts its late lines on its own
+A system of the base or the old tree counts its late lines on its own
 entry too, since only head's steps get entries of their own.
-In a world of several services, each entry names the service too, as
-`world default, service billing:`, since each service's log is read on
+In a system of several services, each entry names the service too, as
+`system default, service billing:`, since each service's log is read on
 its own.
 
 A service at a `url` has no log nukadoko can read.
@@ -4677,12 +4677,12 @@ Its entry in each step's `observed.program_log.services` is `null`, its
 `program_log` in `run.json` is `null`, and the entry says:
 
 ```text
-  - world staging: not read, since the program runs at https://staging.acme.example, which nukadoko did not start
+  - system staging: not read, since the program runs at https://staging.acme.example, which nukadoko did not start
 ```
 
 Its requests still carry a `traceparent`, so the server's own log or
 tracing finds a step's requests by the ids on its http.jsonl lines.
-A run with no world URL stamps nothing, and `observed.program_log` is
+A run with no system URL stamps nothing, and `observed.program_log` is
 absent.
 
 A program tags its lines by reading the header of the request each line
@@ -4785,20 +4785,20 @@ export default defineConfig({
 ```
 
 - `{events}` is the absolute path of an empty file, `events.jsonl`, that
-  nukadoko makes when the world starts, before its first `prepare`
+  nukadoko makes when the system starts, before its first `prepare`
   command runs.
-  The file is in a directory of its own in the system's temporary
+  The file is in a directory of its own in the machine's temporary
   directory, made with mode 0700, and the file with mode 0600, never in
   the run directory: the program writes it directly, secrets included,
   and a run directory is what CI uploads.
   Only redacted copies of its lines reach the run directory.
-  The directory is removed when the world stops, and when nukadoko exits
+  The directory is removed when the system stops, and when nukadoko exits
   before that.
 - nukadoko sets no variable the program does not name.
-  A world whose program does not name `{events}` gets no file, and
+  A system whose program does not name `{events}` gets no file, and
   its step records have no `observed.events`.
-- A world nukadoko does not serve has no such file: `{events}` in a world
-  at a `url`, in a world with neither `serve` nor `url`, or in a `build`
+- A system nukadoko does not serve has no such file: `{events}` in a system
+  at a `url`, in a system with neither `serve` nor `url`, or in a `build`
   command is refused by name before anything runs (see "Placeholders").
 - The steps get the rest of `env` (see "env"), without any variable
   whose value names `{events}`, and so does every process a step
@@ -4811,7 +4811,7 @@ export default defineConfig({
 
 A line belongs to the step whose trace id its `trace` field holds, read
 as the format defines it: a `traceparent` or a bare trace id that starts
-with the world's eight characters.
+with the system's eight characters.
 The program log's rule, the first such id anywhere in the line's text,
 is not used here, since a value inside an event can hold an id too.
 A line that does not read as one line of the format belongs to no step,
@@ -4866,7 +4866,7 @@ value is still JSON and the file shows exactly what was read.
   step's `runCommand` processes got (see "Trace context and the
   program's log"), at most 1000, and `process_requests` counts the
   `request` lines that carry one of them: the requests a process sent to
-  the world with the value it got.
+  the system with the value it got.
   They are the step's lines.
   `whole` matches none of them to a request, since a process may send
   any number of requests or none: what bounds them is the end of the
@@ -4874,7 +4874,7 @@ value is still JSON and the file shows exactly what was read.
 - `mcp_spans` are the span ids of the MCP calls the step sent with
   nukadoko's `traceparent` in `params._meta` (see "MCP calls"), at most
   1000, absent when there are none.
-  A call over HTTP to the world went out in a stamped request with the
+  A call over HTTP to the system went out in a stamped request with the
   same span id, so its span is in `stamped_spans` too, and its
   `request` line closes it.
   A call that went another way has no line that closes it
@@ -4890,22 +4890,22 @@ value is still JSON and the file shows exactly what was read.
   fit its file, and the file was not replaced.
 - `open` names each reason `whole` is `false`, one gap word each, in
   this order:
-  - `no-requests`: the step sent the world no request with a
+  - `no-requests`: the step sent the system no request with a
     `traceparent`, ran no `runCommand` process, and sent no MCP call,
     so it caused no work a line could report the end of, and no line can say that it
     caused none (a Then that only reads the page is the usual one);
   - `processes-unbounded`: a `runCommand` process the step ran may
-    still send the world requests: it still ran when the step's record
+    still send the system requests: it still ran when the step's record
     was built, it left a process of its group running
     (`"group": "running"`), or it ran on Windows, where nukadoko sees
     no process group.
-    A program may send the world any number of requests or none, so no
+    A program may send the system any number of requests or none, so no
     count says that all of them reported, whether or not the step also
     stamped requests of its own;
   - `mcp-unbounded`, with `calls`: that many of the step's MCP calls
     reached their server by a way no line reports the end of: over
-    stdio, or over HTTP to another origin than the world's.
-    The server may still work for such a call, and may send the world
+    stdio, or over HTTP to another origin than the system's.
+    The server may still work for such a call, and may send the system
     any number of requests for it;
   - `no-lines`: the step stamped requests, and no line carries its trace
     id: no writer, a wrong variable, or lines that came late;
@@ -4917,11 +4917,11 @@ value is still JSON and the file shows exactly what was read.
   - `truncated`: the step's lines came to more than 16 MiB, and the file
     holds the first of them;
   - `file-replaced`: the file was replaced or made shorter while the
-    world ran, and nothing after that was read.
+    system ran, and nothing after that was read.
 
 `whole: false` never says that nothing more happened: the program's work
 may still be going on, or a line may be lost, and `open` says which.
-A step that sent nothing to the world, ran no `runCommand` process,
+A step that sent nothing to the system, ran no `runCommand` process,
 and sent no MCP call is never whole, since no line can say that it caused no work.
 A step that ran one is whole once each process it ran has closed and no
 process of its group is left: nothing it started can send another
@@ -4932,58 +4932,58 @@ A process that leaves its group, as a daemon does with `setsid`, is not
 seen.
 A line its later work writes in the step's trace reaches the step's
 `events-late.jsonl`, and a claim that counted the step's lines before
-it arrived is found when the world stops (`after_world_stop`, below).
+it arrived is found when the system stops (`after_system_stop`, below).
 
 A line of a step that arrives after its record was written is still
 that step's: a request line the program writes after a streamed body,
 or a job that performs later.
 The record is not rewritten.
-When the world stops, after the program has, one pass over the whole
+When the system stops, after the program has, one pass over the whole
 file writes those lines to `events-late.jsonl` beside the step record,
 redacted the same way.
 The step in `run.json` carries `"events_late": { "lines", "file" }`,
 with `"truncated": true` past 16 MiB, the run summary names the lines on
 the step's `after-record` entry under "What this run does not show", and `nuka do` names the file
 in an `events-late` note on stderr and in its record's `events_late`,
-which it writes after the world stops.
+which it writes after the system stops.
 
-The same pass writes the world's copy of the file,
-`worlds/<environment>/events.jsonl`, every line redacted the same way, a
+The same pass writes the system's copy of the file,
+`systems/<environment>/events.jsonl`, every line redacted the same way, a
 line that did not read kept as its redacted text, and counts the file
 into `run.json`:
 
 ```json
-"events": { "file": "worlds/default/events.jsonl", "lines": 18, "owned": 15, "late": 1, "unowned": 1, "unreadable": 2, "undefined_kinds": {} }
+"events": { "file": "systems/default/events.jsonl", "lines": 18, "owned": 15, "late": 1, "unowned": 1, "unreadable": 2, "undefined_kinds": {} }
 ```
 
 - `lines` is every line of the file; `owned`, the readable lines that
-  carry a trace id of the world; `late`, those that arrived after their
+  carry a trace id of the system; `late`, those that arrived after their
   step's record; `unowned`, the readable lines that carry none;
   `unreadable`, the lines that did not read; and `undefined_kinds`, the
   lines of each kind the format does not define, by kind.
 - `file` is `null` when the copy could not be written.
 
-The world gets an `unrecorded-events` entry in `run.json`'s `limits` and
+The system gets an `unrecorded-events` entry in `run.json`'s `limits` and
 under the run summary's "What this run does not show" when the program
 wrote no line at all, or when the file holds lines no step record holds.
-A late line is named on its step's own entry, and on the world's only
-for a world of the base or the old tree:
+A late line is named on its step's own entry, and on the system's only
+for a system of the base or the old tree:
 
 ```text
 - **The program's execution events** (`unrecorded-events`, 1): what of them no step's record holds
-  - world default: 2 lines are not one readable line of the format; the whole file is in `worlds/default/events.jsonl`
+  - system default: 2 lines are not one readable line of the format; the whole file is in `systems/default/events.jsonl`
 ```
 
 ```text
-  - world default: the program wrote no line to the file `{events}` names, so no step's record has an event
+  - system default: the program wrote no line to the file `{events}` names, so no step's record has an event
 ```
 
-A world at a `url` has no file nukadoko can read.
-Each step's `observed.events` is `null`, the world's `events` in
+A system at a `url` has no file nukadoko can read.
+Each step's `observed.events` is `null`, the system's `events` in
 `run.json` is `null`, and the entry says:
 
 ```text
-  - world staging: not read, since the program runs at https://staging.acme.example, which nukadoko did not start
+  - system staging: not read, since the program runs at https://staging.acme.example, which nukadoko did not start
 ```
 
 The same pass folds each step's path: what the lines of its trace say
@@ -5027,7 +5027,7 @@ The path of the request in the format's example
   did.
   A path does not read commit state either, so a write that rolled back
   counts as written.
-- A path keeps a write to a table the world's tables list marks as
+- A path keeps a write to a table the system's tables list marks as
   holding bookkeeping or infrastructure, and its `db` entry says so in
   `holds`: `{ "kind": "db", "table": "events", "op": "insert", "count": 1, "holds": "bookkeeping" }`.
   No sentence is about such a write, but another reader of that table
@@ -5037,9 +5037,9 @@ The path of the request in the format's example
   format does not define, and one of a later version.
   A writer's own `x_` kind is not counted.
 - `open` names the trace's gaps by the rules of `observed.events.open`,
-  over every line the file held when the world stopped, so a job that
+  over every line the file held when the system stopped, so a job that
   performed after the step's record leaves it open no longer.
-- A step has no `path` when its world has no events file, and when it
+- A step has no `path` when its system has no events file, and when it
   did not run.
 
 The flag entries of the head steps' paths make `run.json`'s `flags`,
@@ -5071,14 +5071,14 @@ rows came to:
 
 - The side is the one each line names, never an environment's
   `conditions`: a condition is a declaration, and a scenario can turn a
-  flag on for one actor in a world declared off.
+  flag on for one actor in a system declared off.
   An execution whose steps evaluated both sides puts its criterion in
   both rows, as the one above does.
 - There is one row per `name` and `side` that a head step's lines name,
   by name and then side.
   `flags` is absent when they name none, so a run of a program that
   reports no flag reads as it did before.
-- When a head world reads the program's flags list (see "Lists"), every
+- When a head system reads the program's flags list (see "Lists"), every
   side it declares has a row too, and a side no criterion evaluated has
   one with no `criteria`, so a reader finds the sides no step reached
   beside the ones that were.
@@ -5113,10 +5113,10 @@ rows came to:
   `name` and `side` are the line's own words, so a reader joins a row with
   what the program records about the same flag where it runs by those two
   values.
-- A world at a `url` gives no row, since nukadoko reads none of its
+- A system at a `url` gives no row, since nukadoko reads none of its
   lines.
   Nor does a line a hook's request caused, which carries no step's trace
-  id, nor an execution of the base or the old world under `--base`, whose
+  id, nor an execution of the base or the old system under `--base`, whose
   cells the table already reads, nor a removed criterion, which has no
   execution.
 
@@ -5129,8 +5129,8 @@ The run summary gives each row one line under "Flags":
 The run compares the steps' paths of two sides of each criterion, so a
 person about to turn a change on for everyone reads what the program did
 differently on the other side.
-Under `nuka run --base`, each environment's base world and its head
-world are a pair, for the rows the base world ran there: where both
+Under `nuka run --base`, each environment's base system and its head
+system are a pair, for the rows the base system ran there: where both
 programs name `{events}`, every row whose head cell there is
 required and ran (see "Verdicts").
 And when two environments of a run declare `conditions` that differ in
@@ -5141,8 +5141,8 @@ exactly one condition, the two are a pair.
 "paths": [
   {
     "between": { "kind": "base" },
-    "a": { "world": "base", "environment": "reorder-on" },
-    "b": { "world": "head", "environment": "reorder-on" },
+    "a": { "system": "base", "environment": "reorder-on" },
+    "b": { "system": "head", "environment": "reorder-on" },
     "unread": null,
     "counts": { "changed": 2, "open": 0, "same_so_far": 0, "marked_only": 0, "same": 0, "not_compared": 0 },
     "criteria": [
@@ -5169,8 +5169,8 @@ exactly one condition, the two are a pair.
   },
   {
     "between": { "kind": "condition", "name": "quick_reorder", "a": false, "b": true },
-    "a": { "world": "head", "environment": "reorder-off" },
-    "b": { "world": "head", "environment": "reorder-on" },
+    "a": { "system": "head", "environment": "reorder-off" },
+    "b": { "system": "head", "environment": "reorder-on" },
     "unread": null,
     "counts": { "changed": 1, "open": 0, "same_so_far": 1, "marked_only": 1, "same": 4, "not_compared": 0 },
     "criteria": [
@@ -5194,19 +5194,19 @@ exactly one condition, the two are a pair.
 ```
 
 - `between` names what the two sides differ in.
-  `{ "kind": "base" }`: side `a` is an environment's base world, and
-  side `b` its head world.
+  `{ "kind": "base" }`: side `a` is an environment's base system, and
+  side `b` its head system.
   A base pair compares each row whose head cell in its environment is
-  required and ran, since the base world runs no other.
+  required and ran, since the base system runs no other.
   `{ "kind": "condition" }` names the one condition, with its value on
   each side.
   Side `a` is the environment where it is `false` or not declared
   (`null`) while the other's is `true`, and otherwise the earlier one in
   `environments`.
 - Both sides run head's pickle from one feature file, since the base
-  world's tree holds head's features directory, so steps align by their
+  system's tree holds head's features directory, so steps align by their
   line.
-  The old world runs the ref's feature file, so it is never a side.
+  The old system runs the ref's feature file, so it is never a side.
   A side is read from its cell's first execution, since `--repeat` and
   proof runs add more: a criterion's `a` and `b` name that execution,
   with its cell's `outcome` and `line`, or, for a row the base ran for
@@ -5216,7 +5216,7 @@ exactly one condition, the two are a pair.
   Two facts of the format narrow that.
   Under `jobs-pending` alone every request line is in, since a request's
   line is written after its own work, so a request count stays bounded.
-  A step that sent the world nothing and has no line has an exact empty
+  A step that sent the system nothing and has no line has an exact empty
   path.
   A flag counts as seen or not.
 - Two counts are the same when both are exact and equal, `changed` when
@@ -5267,15 +5267,15 @@ exactly one condition, the two are a pair.
   whose side changed is a difference like any other.
 - `not_compared` names each criterion that was not, with why, such as
   `did not run in reorder-off`, or `did not run at the base` for a row
-  the base world did not run.
+  the base system did not run.
 - `unread` says why no criterion of the pair was compared, such as a
-  side's world at a `url`, whose events nukadoko does not read, or, for
+  side's system at a `url`, whose events nukadoko does not read, or, for
   a base pair, `the base's program names no {events}, so the base
-  world wrote no execution events`, the usual reason when the change
+  system wrote no execution events`, the usual reason when the change
   under review is the one that adds `{events}`.
-  A base world that did not start in an environment, since no row ran
+  A base system that did not start in an environment, since no row ran
   there, makes each criterion of the pair `did not run at the base`.
-  A pair whose two worlds read no events gives no entry, and `paths` is
+  A pair whose two systems read no events gives no entry, and `paths` is
   absent when no pair was compared.
 - The comparison is evidence, not a verdict: no finding gates on it,
   until the change declares its intent (below).
@@ -5352,14 +5352,14 @@ Bookkeeping and infrastructure writes that differ, which no sentence is about, t
 What this does not reach, in one list:
 
 - A line a step's own code writes to the file reads as the program's.
-  Nothing a step is handed names the file, but it is in the system's
+  Nothing a step is handed names the file, but it is in the machine's
   temporary directory, and a step that finds it there is not told
   apart.
 - A request a page sends after the step that loaded it returned carries
   the next step's trace id, so its lines are the next step's.
-- A world at a `url`, and a program that writes its lines somewhere
+- A system at a `url`, and a program that writes its lines somewhere
   other than the file `{events}` names.
-- A line a process of the program writes after the world stopped, such
+- A line a process of the program writes after the system stopped, such
   as a worker that outlives the stop, is in no file: the stop's pass has
   read the file, and the file is removed.
 - A path counts what each line did and no finer: not a read, a row's
@@ -5504,7 +5504,7 @@ export default defineStep({
   key's producers, and the latest line that ran it is the one counted.
   When none ran, the claim is `unjudged` (`producer-not-run`); when
   two of them ran, the claim is `unjudged` and names both.
-  `nuka check` reports both before a world starts, as the errors
+  `nuka check` reports both before a system starts, as the errors
   `events-producer-missing` and `events-producer-ambiguous`.
   A missing producer behind an earlier line that matches no step is
   held back, since that line may be the producer mistyped, and its own
@@ -5569,23 +5569,23 @@ reason:
 the events of place-score@4 are not whole (jobs-pending): job 3f2a9c4100000000 was enqueued and has not performed, so the count is at least 1, with no upper bound, and equal 1 is not known
 ```
 
-A reading is not whole while the world has reported no line of the
+A reading is not whole while the system has reported no line of the
 selected kind (`kind-unreported`): a program that does not report the
 kind would make an absence of it hold.
-A world at a `url` gives `world-unread`, and a program that names
+A system at a `url` gives `system-unread`, and a program that names
 no `{events}` gives `inlet-unnamed`, and the claim is `unjudged` in
 both, with `were not read` in its reason.
-`nuka check` names both for the worlds a run with the same `--env`
+`nuka check` names both for the systems a run with the same `--env`
 flags starts.
-A world nukadoko serves whose program names no `{events}` is the
+A system nukadoko serves whose program names no `{events}` is the
 error `events-inlet-missing`, since the fix is in the project's own file.
 The base and old trees of `nuka run --base` do not stop on it: a
 tree's program goes with the ref's code, so a ref from before the
 change that names `{events}` is the usual case, and there each claim on
 a count of execution events is `unjudged` with `inlet-unnamed` while
 the tree's other claims run.
-A world at a `url`, or a project with no program, is the warning
-`events-unread`: such a world is often one the project does not run,
+A system at a `url`, or a project with no program, is the warning
+`events-unread`: such a system is often one the project does not run,
 such as a shared staging server, and its other scenarios still run there.
 
 The claim step's record holds each reading in `events_read`, by key,
@@ -5629,7 +5629,7 @@ beside it:
   A line is left out only where `at_least` would have counted it, so
   a write that rolled back is in neither.
 - `whole` and `open` are as for `observed.events`, with the gaps of a
-  reading added: `producer-not-run`, `world-unread`, `inlet-unnamed`,
+  reading added: `producer-not-run`, `system-unread`, `inlet-unnamed`,
   and `kind-unreported`.
 - `lines` counts the readable lines of the trace the reading counted,
   `unreadable` the lines whose text carries the trace id and did not
@@ -5702,13 +5702,13 @@ at least 1, with no upper bound (events:place-score@8 count db where table score
 A line of the trace can still arrive after the claim was judged: a
 writer that writes a request's line before the work inside it, or a
 wait that ended first.
-When the world stops, nukadoko counts each reading again, over every
+When the system stops, nukadoko counts each reading again, over every
 line of the trace.
 A claim on a count that the whole count judges otherwise than the claim
-was judged gets `after_world_stop` in `run.json`:
+was judged gets `after_system_stop` in `run.json`:
 
 ```json
-"after_world_stop": { "lines": 2, "range": { "at_least": 1, "at_most": 1 }, "outcome": "broken", "reason": "1 line of the trace of step \"open-room\" arrived after this claim was judged on 1 line, and the stop counted 1 more line: db insert into events; over all 2 lines, the count is exactly 1, so the claim breaks" }
+"after_system_stop": { "lines": 2, "range": { "at_least": 1, "at_most": 1 }, "outcome": "broken", "reason": "1 line of the trace of step \"open-room\" arrived after this claim was judged on 1 line, and the stop counted 1 more line: db insert into events; over all 2 lines, the count is exactly 1, so the claim breaks" }
 ```
 
 The reason names the lines the whole count counted that the claim's
@@ -5721,11 +5721,11 @@ judged before every execution event it counts had arrived` (see
 cell proves nothing either way.
 Its scenario may have passed, so `nuka run` reports the execution as
 the finding `claim-judged-early`, and the run summary's line for the
-claim adds `after the world stopped, <reason>, and the cell is broke`.
+claim adds `after the system stopped, <reason>, and the cell is broke`.
 
 What this does not reach, in one list:
 
-- A step that sent the world no request, ran no `runCommand` process,
+- A step that sent the system no request, ran no `runCommand` process,
   and sent no MCP call never has whole events (`no-requests`), and
   neither has one whose process still ran when its record was built, left
   a process of its group running, or ran on Windows
@@ -5736,11 +5736,11 @@ What this does not reach, in one list:
 - A process that leaves its process group, as a daemon does with
   `setsid`, is not seen: the step reads as whole once the rest of the
   group has ended, and a line the daemon causes after a claim was judged
-  is found only by the world's stop.
+  is found only by the system's stop.
 - A line no step owns may be the counted step's, so it widens the
   range: a program that writes lines without the request's trace leaves
   an absence unproven.
-- A line written after the world stopped is in no count.
+- A line written after the system stopped is in no count.
 - A selection that names no table leaves out a write to a marked table
   even where a criterion is about it: a step that means such a table
   names it.
@@ -5814,7 +5814,7 @@ export default defineConfig({
   not an object goes as it was.
   A server that copies the value into the trace of its own work makes its
   log lines and execution events for the call the step's.
-- Over HTTP to the world's origin, every request the transport sends for
+- Over HTTP to the system's origin, every request the transport sends for
   a call carries the same value as its `traceparent` header.
   That request is a stamped request of the step (`stamped`,
   `stamped_spans`), and the program's `request` line for it closes the
@@ -5822,7 +5822,7 @@ export default defineConfig({
 - Over stdio, or to another origin, the value goes only in `_meta`.
   No line reports the end of such a call: the step's events stay open with
   `mcp-unbounded` (see "Execution events").
-  A stdio server's work is the step's only when it sends the world a
+  A stdio server's work is the step's only when it sends the system a
   request with that value as its `traceparent` header.
   It cannot write events of its own: nukadoko's process never holds the
   path `{events}` names, so no process a transport starts is given it.
@@ -5839,7 +5839,7 @@ export default defineConfig({
 
 Each call is one line of `mcp.jsonl` beside the step record
 (`evidence.mcp`), and `observed.mcp` counts the lines (see "Records").
-A line of a call over HTTP to the world:
+A line of a call over HTTP to the system:
 
 ```json
 {
@@ -5981,41 +5981,41 @@ lists: {
 A route that answers more than one method has one line per method, and
 a mounted application, which has no controller, has no `handler`.
 
-Each command runs once per world, in a world nukadoko serves whose
+Each command runs once per system, in a system nukadoko serves whose
 program names `{events}`.
-The `routes` and `flags` commands run in the worlds of the tree the run
-was started in, and the `tables` command in such a world of every tree
+The `routes` and `flags` commands run in the systems of the tree the run
+was started in, and the `tables` command in such a system of every tree
 (see "What a table holds"):
 
 - It runs after `serve` answers `ready` and `setup` has run, so a
   command may ask the running program, as a client of its API does.
-- It runs in the tree's root with the world's env, its words fill the
+- It runs in the tree's root with the system's env, its words fill the
   placeholders a `prepare` command's do, what it prints on stderr goes
   to `program.log`, and what it prints on stdout is the list.
 - It has 60,000 ms to finish (see "Limits").
-- A world at a `url`, a world with neither `serve` nor `url`, and a
-  world with no events file read no list.
-  The base and old worlds of `nuka run --base`, and `nuka do`, read no
+- A system at a `url`, a system with neither `serve` nor `url`, and a
+  system with no events file read no list.
+  The base and old systems of `nuka run --base`, and `nuka do`, read no
   routes or flags list: each is read against the lines of a run's steps,
-  which no other world has.
+  which no other system has.
 - An environment's `lists` replaces the top level's whole, so
   `lists: {}` reads none in that environment.
 
 A list is read whole or not at all.
 When its command cannot start, exits with a code other than 0, passes
 its limit, prints more than 16 MiB, or prints one line that is not one
-entry of its kind, the world still runs its scenarios, and no row of the
+entry of its kind, the system still runs its scenarios, and no row of the
 table turns red.
-The world's record says why the list was not read, the run raises
+The system's record says why the list was not read, the run raises
 `program-list-unread`, a warning that names the command and, for a line,
 its number and what is wrong with it, and nothing of the list counts.
-A base or old world's warning names its tree, `world default (base)`,
-and `nuka do` raises the same warning for the tables list of its world.
+A base or old system's warning names its tree, `system default (base)`,
+and `nuka do` raises the same warning for the tables list of its system.
 Read in part, a list would leave out what the line it could not read
 named, and a request to that route would read as one the list does not
 name.
 
-`run.json`'s world records each list it read, by kind:
+`run.json`'s system records each list it read, by kind:
 
 ```json
 "lists": {
@@ -6027,11 +6027,11 @@ name.
 
 - `entries` is how many places the list holds, each counted once.
 - `error` is why the list was not read, and `entries` is then `null`.
-- `lists` is absent from a world that read none.
+- `lists` is absent from a system that read none.
 
 #### The routes no step requested
 
-When a head world reads a routes list, `run.json` gets `routes`: one
+When a head system reads a routes list, `run.json` gets `routes`: one
 entry per method and route that a list names or that a head step's
 `request` line names, so the routes no step requested stand among the
 ones that were:
@@ -6092,9 +6092,9 @@ ones that were:
   `requests` and `statuses` of its executions' steps.
 - The entries are in the order of their route, the `null` one last, and
   then of their method.
-- `routes` is absent when no head world read a routes list, so a list
+- `routes` is absent when no head system read a routes list, so a list
   that was not read never reads as one whose every route went
-  unrequested; the world's `lists` and the `program-list-unread` warning
+  unrequested; the system's `lists` and the `program-list-unread` warning
   say why.
 
 #### What a table holds
@@ -6156,13 +6156,13 @@ end
 ```
 
 The tables list is read wherever a count of execution events is judged:
-in every world nukadoko serves whose program names `{events}`, of
-every tree, the base and old worlds of `nuka run --base` included, and
-in `nuka do`'s world when its step counts execution events.
+in every system nukadoko serves whose program names `{events}`, of
+every tree, the base and old systems of `nuka run --base` included, and
+in `nuka do`'s system when its step counts execution events.
 A claim judged at the base reads the base tree's own list, as head's
-reads head's, and a `--concurrency` worker reads its world's.
+reads head's, and a `--concurrency` worker reads its system's.
 
-- A tables list the program names and the world did not read
+- A tables list the program names and the system did not read
   leaves what each table holds unknown, never state.
   A `db` line a selection that names no table would count may then be
   on a table the count leaves out, so it may match (`holds_unknown`),
@@ -6170,7 +6170,7 @@ reads head's, and a `--concurrency` worker reads its world's.
 - A line whose writer could not name its table (`table: "unknown"`)
   may be on a table the list marks, so it may match too, when the list
   marks any table.
-- `run.json`'s world records the list in `lists`, as any list, and the
+- `run.json`'s system records the list in `lists`, as any list, and the
   `entries` of `tables` count the tables it names.
 
 ### A Ruby program
@@ -6214,9 +6214,9 @@ export default defineConfig({
 });
 ```
 
-`-P {dir}/server.pid` keeps the pid file in the world's directory, so two
-worlds never refuse each other's start, and `DATABASE_URL` gives each
-world a database of its own.
+`-P {dir}/server.pid` keeps the pid file in the system's directory, so two
+systems never refuse each other's start, and `DATABASE_URL` gives each
+system a database of its own.
 `/up` is the health check Rails generates.
 `RAILS_LOG_TO_STDOUT` sends the log to standard output, with the two lines
 of `config/environments/test.rb` above, so each step record gets the
@@ -6409,7 +6409,7 @@ which nothing here measured. When every shared step comes from a
 Background, the note says the steps already sit in one, and offers no
 Background. It never changes a scenario's status or the exit code.
 
-A run whose worlds write execution events sets one declaration beside
+A run whose systems write execution events sets one declaration beside
 them too: a step that declares `mutates: false` and whose trace holds a
 write the program committed to a table that holds state is the note
 `undeclared-write`. The declaration is what a read-only environment and
@@ -6421,7 +6421,7 @@ step, and each table and op the program wrote:
 note	undeclared-write	features/rooms.feature:4	a room page reads the room: the step at line 4, get-room, declares mutates: false, and its trace holds writes the program committed to tables that hold state, 1 line: db insert into scores
 ```
 
-It reads only the program's own lines, under the world's tables list
+It reads only the program's own lines, under the system's tables list
 (see "What a table holds"): a `db` line whose change persisted, by its
 own `committed` or its transaction's `commit`, on a table the list
 does not mark as holding bookkeeping or infrastructure. A write that
@@ -6431,7 +6431,7 @@ every write when the tables list was not read are not named, and a request's met
 write. A line that arrived after the step's record counts, as it does
 in the step's path. Only head's executions are noted, once per step line
 of a scenario and environment however many times `--repeat` ran it: a
-base or old world runs another tree's steps, whose declarations are not
+base or old system runs another tree's steps, whose declarations are not
 the change under review. It does not say which of the two is wrong, and
 it never changes a scenario's status or the exit code.
 
@@ -6439,7 +6439,7 @@ it never changes a scenario's status or the exit code.
 as the base of a pull request: a new or changed criterion also runs
 against the base's code, where a Then has to fail for the criterion to
 be proven, and when the mapping changed, an unchanged one also runs
-under the base's criteria and mapping, where it has to pass. The worlds,
+under the base's criteria and mapping, where it has to pass. The systems,
 the trees they run in, and the verdicts they lead to are under
 "Verdicts".
 
@@ -6456,9 +6456,9 @@ the one `nuka do` without `--env` uses (the top-level settings, or
 another in the order given, the whole selection in `a` and then the whole
 selection in `b`, so two environments never share a target at once, and
 each pass is the run it would have been alone: its own env files, secrets,
-version probe, world, and policy, its own BeforeAll and AfterAll, and
+version probe, system, and policy, its own BeforeAll and AfterAll, and
 its own `"process"`-scope fixtures, torn down before the next environment
-starts, and its world stopped (see "Program"). An environment stays generic
+starts, and its system stopped (see "Program"). An environment stays generic
 configuration: what differs between two environments is whatever their
 fields say, and the one thing nukadoko reads in it beyond running it is
 `conditions`, which gives each cell a role and sets nothing (see
@@ -6487,7 +6487,7 @@ A proof round (see "Verdicts") starts a worker too, so it may run
 `BeforeAll` and `AfterAll` again.
 The "Fixtures" section already defines `process` scope as once per address
 space, and this flag is where that definition becomes visible. Something
-that must happen exactly once in the world, a database seed or a mock
+that must happen exactly once in the system, a database seed or a mock
 server that owns a port, belongs in neither of those places at any
 concurrency.
 
@@ -6512,7 +6512,7 @@ and it carries only what one asked for: under `--records`, NDJSON with one
 scenario per line, each line the scenario's entry in `run.json`, written as
 the scenario finishes, and under `--json`, the `run.json` document described
 below. A `--records` line holds no step's `program_log_late` or
-`events_late`: late lines are found when the world stops, after the
+`events_late`: late lines are found when the system stops, after the
 scenario's line went out, so both appear only in `run.json`. Without either flag, stdout stays empty, on a terminal or not.
 `run.json` is on disk either way, and the `run` line names it.
 A person and an agent both read stderr, and an agent's shell is
@@ -6616,7 +6616,7 @@ to act on the run without opening another file:
   "finished_at": "...",
   "commit": { "sha": "<40 hex characters>", "dirty": false, "working_tree": "<40 hex characters>" },
   "environments": [{ "name": "default", "target_version": null, "base_url": "http://localhost:3000" }],
-  "worlds": [],
+  "systems": [],
   "selection": "full",
   "counts": { "scenarios": 1, "passed": 0, "failed": 1, "stopped": 0, "not_run": 0, "controls": 0, "controls_not_run": 0 },
   "scenarios": [
@@ -6689,7 +6689,7 @@ to act on the run without opening another file:
     "base": null,
     "mapping_changed": null,
     "mapping_changes": null,
-    "worlds": [{ "world": "head", "environment": "default" }],
+    "systems": [{ "system": "head", "environment": "default" }],
     "rows": [
       {
         "feature": "features/greet.feature",
@@ -6697,7 +6697,7 @@ to act on the run without opening another file:
         "name": "greets by name",
         "change": null,
         "conditions": [],
-        "cells": [{ "world": "head", "environment": "default", "role": "required", "conditions": {}, "outcome": "fail", "line": 6, "runs": 1 }],
+        "cells": [{ "system": "head", "environment": "default", "role": "required", "conditions": {}, "outcome": "fail", "line": 6, "runs": 1 }],
         "verdict": "failed",
         "reason": "a claim broke at line 6 in default"
       }
@@ -6717,10 +6717,10 @@ to act on the run without opening another file:
   order a run without `--env` selected them), with `conditions` when the
   environment declares them, `target_version`, what that environment's version
   probe answered, `null` without one, and `base_url`, the URL of its
-  world, `null` without one, so the run names the instance it
+  system, `null` without one, so the run names the instance it
   judged and not only the commit. `base_url` is redacted like
   `target_version`; the summary's environment line names it too.
-- `worlds` lists each world the run started, in the order it started
+- `systems` lists each system the run started, in the order it started
   them, with what it ran, how long each phase took, and its log; it is
   empty when the tree has no program. The fields are under "Program".
 - `run_dir` is the run directory, relative to the project root with `/`
@@ -6739,7 +6739,7 @@ to act on the run without opening another file:
 - `scenarios` has one entry per scenario execution, in the order each
   finished, with the `environment` it ran in and the `role` of its cell,
   `required` or `control` (see "Verdicts"). Under `--base`, an execution
-  of the base or the old world has `world` (`base` or `old`) and `row`,
+  of the base or the old system has `system` (`base` or `old`) and `row`,
   the `feature` and `line` of the head row it is a cell of, and one the
   base ran for `paths` alone, which is no cell, has `for_paths` too
   (see "Verdicts"); an old
@@ -6760,8 +6760,8 @@ to act on the run without opening another file:
   `claims`, `observation`, and `attempts`, and a polled step's
   `settled`, the same values its step
   record holds (see "Claims"), so a broken claim is read without opening
-  the step record, and its `events_read`, and `after_world_stop` on a
-  claim the world's stop judged otherwise (see "A claim on a count of
+  the step record, and its `events_read`, and `after_system_stop` on a
+  claim the system's stop judged otherwise (see "A claim on a count of
   events"). A step that saw the program fail, or could not see all of
   it, has `underneath` (see "Failures underneath"): `statuses`, one entry
   per status from 500 to 599 its http.jsonl lines hold, ascending, each
@@ -6823,7 +6823,7 @@ to act on the run without opening another file:
   whose `conditions` changed, and whether `default_environments` did.
   Its `unseen` says why the comparison could not see all of the mapping,
   and is empty when it could (see "Verdicts").
-  `worlds` lists its columns, `{ world, environment }`: `head` in each of
+  `systems` lists its columns, `{ system, environment }`: `head` in each of
   the run's environments, in the run's order, then `base` and `old` in
   each environment where some row has a cell. `rows` has one row per
   selected criterion, features by path and scenarios by line, then one
@@ -6834,10 +6834,10 @@ to act on the run without opening another file:
   (`true`) for an unchanged row whose tags differ from the ref's, the
   condition tags and `@held` it carries as `conditions`, its `@expects:`
   tags as `expects` when it has any, one cell per
-  world and environment it ran in, its `verdict` (`held`, `proven`,
+  system and environment it ran in, its `verdict` (`held`, `proven`,
   `removed`, `failed`, `unproven`, or `moved`), and the `reason`, one
   sentence. A removed row has no cells, its `line` is the ref's, and
-  `lines` holds its sentences at the ref. A cell has its `world`,
+  `lines` holds its sentences at the ref. A cell has its `system`,
   `environment`, `role`, the `conditions` its role came from (each
   condition its row's tags name, with the value head's environment
   declares, `null` where it declares none), `outcome` (`pass`, `fail`,
@@ -6854,11 +6854,11 @@ to act on the run without opening another file:
   `proof_runs` is `--proof-runs`, what the `runs` of a control and of a
   base cell are measured against. It is the table the run summary draws.
 - `flags`, present only when a head step's lines of the program's
-  execution events name a flag or a head world's flags list declares
+  execution events name a flag or a head system's flags list declares
   one, has one row per flag and side: the criteria that evaluated it
   there, with their verdicts and cells, and their counts, and, with a
   list, where its side is declared (see "Execution events").
-- `routes`, present only when a head world read a routes list, has one
+- `routes`, present only when a head system read a routes list, has one
   entry per method and route a list or a head step's `request` line
   names: its handlers, the environments whose list holds it, the
   requests head steps sent it and their statuses, and the criteria that
@@ -6869,8 +6869,8 @@ to act on the run without opening another file:
   `detail` (one sentence of Markdown, with the program's and the step's
   own words in code spans), and, as the kind needs, `feature` and
   `line` (the criterion, or the step's line), `text` (the criterion's
-  name or the step's text), `environment`, `world` (the tree of a
-  world's entry), and `record` (the step record to open). `do` is a
+  name or the step's text), `environment`, `system` (the tree of a
+  system's entry), and `record` (the step record to open). `do` is a
   command that closes the gap, given only when one is known to; `fix` is
   an edit that would, when no command does. The kinds, in the order the
   summary lists them:
@@ -6897,9 +6897,9 @@ to act on the run without opening another file:
   - `after-record`: a head step with `after_step_end`,
     `program_log_late`, or `events_late`: what reached its files after
     its record was written.
-  - `unrecorded-log`: a world whose log was not read, carries no trace
+  - `unrecorded-log`: a system whose log was not read, carries no trace
     ids, or tagged none of the steps' lines in time (see "Program").
-  - `unrecorded-events`: a world whose execution events were not read, got no
+  - `unrecorded-events`: a system whose execution events were not read, got no
     line, or hold lines no step record holds (see "Execution events").
   - `judgment`: a row held on a judgment (see "Judgments"), once per
     row, naming its judges: nukadoko checked that the value is the one judged, never the
@@ -6907,7 +6907,7 @@ to act on the run without opening another file:
 
   A step's entry is one per step, environment, and gap, citing its first
   record under `--repeat`. A late line of a head step is on that step's
-  entry only; a world of the base or the old tree counts its own.
+  entry only; a system of the base or the old tree counts its own.
   `limits` holds no red row (its reason and the exit code say why it is
   red), no entry for a `held` row that no control or base could have
   proven (that is what `held` means, so an entry on every row would only
@@ -7032,7 +7032,7 @@ nuka run [<feature[:line]|dir>...] --order shuffled
 nuka run [<feature[:line]|dir>...] --order shuffled:<seed>
 ```
 
-The scenarios of one environment run against one world, one after
+The scenarios of one environment run against one system, one after
 another, so a scenario meets whatever the scenarios before it left in the
 program: a row, an account, a switched flag, a file. A scenario that
 passes only because an earlier one made what it needs, or only because
@@ -7054,7 +7054,7 @@ of several files would give each worker count an order of its own. A
 file tagged `@nukadoko:serial` still runs while no other file runs. Every
 pass of the run, in each environment and in each `--repeat` round, runs
 the same order, and the environments keep the order `--env` gives, since
-each has a world of its own. Under `--base`, the base and the old world
+each has a system of its own. Under `--base`, the base and the old system
 run their cells in the order head ran the rows: a base or an old cell is
 a row's comparison with its head cell, and a cell that ran after other
 scenarios than head's could differ for that reason and not for the
@@ -7108,10 +7108,10 @@ reads `flaky`.
 ### Verdicts
 
 A run ends in one table. A row is one criterion: one scenario, or one
-Examples row of an outline. A column is one world and environment. The
-world `head` is the tree the run was started in, and every run has a
+Examples row of an outline. A column is one system and environment. The
+system `head` is the tree the run was started in, and every run has a
 column for each of its environments there; `nuka run --base <ref>` adds
-the worlds `base` and `old` (below). Where a row meets a column is a
+the systems `base` and `old` (below). Where a row meets a column is a
 cell, and each row has one verdict, which the exit code follows.
 
 A scenario that passes in every environment shows the code does what it
@@ -7210,10 +7210,10 @@ not content, so a scenario renamed, moved to another file, or tagged
 hook selected by a tag, a World that reads the tags), so an `unchanged`
 criterion whose tags differ from the ref's is `retagged`: it keeps its
 identity and its change, the row says `retagged: true`, and it runs in
-the old world as a row under a changed mapping does. A name and a file
+the old system as a row under a changed mapping does. A name and a file
 can change what runs too (a hook or a World that reads the scenario's
 name or its document), so an `unchanged` criterion with `renamed_from`
-runs in the old world the same way. Against the ref, a
+runs in the old system the same way. Against the ref, a
 criterion is:
 
 - `unchanged`: the same identity and content, or the same content under
@@ -7261,17 +7261,17 @@ otherwise the whole file is compared, which can only read as changed
 more often, never less. A module the config file imports is not
 followed, as a step file's import out of the features directory is not.
 So an edit to `stateDir` or `retention` alone reads as a mapping change
-too: the old world runs the unchanged rows, which costs a pass, and at
-worst a row the old world cannot run reads `moved`, never a false
+too: the old system runs the unchanged rows, which costs a pass, and at
+worst a row the old system cannot run reads `moved`, never a false
 `held`. The mapping is compared as one
 unit: the run knows only that the mapping changed or that it did not,
 never which criterion a changed helper reaches. A config or program
 that does not load at the ref counts as changed. Code outside the features
-directory is the program's, which the base world measures. A project whose
+directory is the program's, which the base system measures. A project whose
 `featuresDir` is the project root has no mapping apart from its code, and
 `--base` refuses it with `base-features-at-root`.
 
-**Worlds.** `--base` adds two worlds, each in a tree of its own under the
+**Systems.** `--base` adds two systems, each in a tree of its own under the
 run directory, `trees/base` and `trees/old`, which the run removes when it
 ends:
 
@@ -7280,8 +7280,8 @@ ends:
   copied over the ref's. The program goes with the code: the base
   tree keeps the ref's, read from the ref's config (or from the ref's
   program file, for a ref of an earlier release), and takes head's only
-  when the ref has none (`program_from_head: true` on its world). The
-  base world reads its environments, their conditions included, from
+  when the ref has none (`program_from_head: true` on its system). The
+  base system reads its environments, their conditions included, from
   that program.
 - `old` runs head's code under the ref's criteria and mapping. Its tree is
   a copy of head's working tree (its tracked files and the untracked files
@@ -7297,30 +7297,30 @@ imports, nukadoko included, resolves to head's. A change that also changed
 the dependencies builds the base against head's versions. A workspace
 package, linked into `node_modules` from inside the repository, would
 run head's copy as the base's code, so `--base` does not build the base
-world then (below). A dependency
+system then (below). A dependency
 outside the project (a Ruby gem, a system tool) is the machine's. A
 service whose code is a checkout outside the repository is the same
-directory in every tree: its `build` runs once a run, in the first world
-that needs it, and each world starts it in a directory and on a port of
-its own. Its `commit` and `dirty` in each world's entry, and a line of
-the run summary, say which code head's world and the base's both ran
-(see "Services"). A world
-of a tree has its directory at `worlds/<environment>@base` or
-`worlds/<environment>@old`, and a `url` function learns which tree it
+directory in every tree: its `build` runs once a run, in the first system
+that needs it, and each system starts it in a directory and on a port of
+its own. Its `commit` and `dirty` in each system's entry, and a line of
+the run summary, say which code head's system and the base's both ran
+(see "Services"). A system
+of a tree has its directory at `systems/<environment>@base` or
+`systems/<environment>@old`, and a `url` function learns which tree it
 answers for (see "Program"). A tree's scenarios run in worker processes
 started in the tree, at any `--concurrency`; each worker runs `nuka check`
 on the tree's files first, unless `--no-check`, and a tree whose files do
 not load or check leaves its cells not run, with the reason. A worker
 reads the environment's env files from head's root and redacts what it
 writes with head's secret set as well as with the tree's, so the ref's
-config, which the old world loads, never decides that one of head's
+config, which the old system loads, never decides that one of head's
 values may print. The files a worker is handed are written in the run
 directory, and name the files and keys head's secret set is built from,
 never a value. A signal first stops a
-tree's workers: SIGTERM, the same 5 seconds a world gets, then SIGKILL,
+tree's workers: SIGTERM, the same 5 seconds a system gets, then SIGKILL,
 since a worker busy in a step cannot run its own handler. Then it stops
-the tree's world as it stops head's: it stops a start at once, and gives a
-running world SIGTERM and its 5 seconds (see "Program"), and the trees
+the tree's system as it stops head's: it stops a start at once, and gives a
+running system SIGTERM and its 5 seconds (see "Program"), and the trees
 are removed before nukadoko exits. It exits with 128 plus the signal's
 number and writes no `run.json`, as a signal during head's pass does,
 however soon a worker obeys: the cells a stopped worker left are the
@@ -7338,14 +7338,14 @@ and exits with 128 plus the signal's number. A run killed with SIGKILL cannot, s
 and `nuka clean` remove each registration whose directory is under the
 state directory's `runs/` and no longer exists, and touch no other.
 
-A row needs a world only where it can change the verdict, and only once
+A row needs a system only where it can change the verdict, and only once
 head passed:
 
-- A `new` or `changed` row runs in the base world in each environment
+- A `new` or `changed` row runs in the base system in each environment
   where its head cell is required and passed, unless a head control
   already proves it. A row tagged `@held` always runs there, since only
   the base can show the base has the behaviour.
-- An `unchanged` row runs in the old world when the mapping changed or
+- An `unchanged` row runs in the old system when the mapping changed or
   the row is retagged or renamed, at the line the ref's feature file gives it. Which
   environments is the ref's mapping too: the ones the ref's program
   selects (its `defaultEnvironments`, or every environment that declares
@@ -7354,7 +7354,7 @@ head passed:
   required at the ref, with head's recipe of the environment of that
   name. An environment the ref requires that head's program no
   longer has is an old cell `·` with the reason, and the row is `moved`.
-  When the ref has no program, the old world's environments are
+  When the ref has no program, the old system's environments are
   head's.
 - A row whose required head cell did not pass runs in neither.
 
@@ -7362,7 +7362,7 @@ Paths are the one exception, since a code change under criteria that did
 not change is what a person most needs to see before it is turned on for
 everyone, and no cell shows it.
 Where head's program and the base's both name `{events}` for an
-environment, the base world also runs, once, each row whose head cell
+environment, the base system also runs, once, each row whose head cell
 there is required and ran, a failed one included, that no base cell runs,
 so that `run.json`'s `paths` compares it (see "Execution events").
 Such an execution is no cell: it gets no proof runs, the table and the
@@ -7372,14 +7372,14 @@ It is a `scenarios` entry with `for_paths`, which says what it came to
 in a cell's words: `outcome`, and the `line` of one that did not pass.
 Its scenario line on stderr ends with `(for paths)`.
 It costs about one more pass of head's rows at the base, and a base whose
-program names no `{events}` runs none of them, since its world has
+program names no `{events}` runs none of them, since its system has
 no path to compare.
 The base tree is made for this alone too: when no selected row is `new`
 or `changed` and head's program names `{events}` in an
 environment of the run, the run still checks out the base and starts its
-world in each such environment, so a refactor, whose criteria all stay
+system in each such environment, so a refactor, whose criteria all stay
 `unchanged`, gets its paths compared.
-That is the cost of one more world per environment, its build and its
+That is the cost of one more system per environment, its build and its
 start included, on a run that without `{events}` would run head alone.
 Head's program decides, since the base's is read only from the
 tree: a base whose program names no `{events}` then makes the tree
@@ -7391,10 +7391,10 @@ and runs nothing in it.
 | --- | --- |
 | `pass` | every one passed |
 | `fail@<line>` | every one stopped at the same claim, broken at that line in Then position |
-| `broke@<line>` | every one stopped at that line before a claim there was judged: a Given or When that threw, a compat step or a step with `run` in Then position whose assertion failed, a line no step matches, or a claim nukadoko could not judge; or, at the scenario's line, the same hook failed in every one, and `reason` names it and when it ran, since an After hook fails after the claims were judged; or every one, whatever it came to, has a claim on a count of execution events at that line that the world's stop judged otherwise, with the `reason` `a claim at line <n> was judged before every execution event it counts had arrived` (see "A claim on a count of events"); or every one passed, and the program failed underneath the step at that line in a way no `@expects:` tag of the scenario names, and `reason` names the failure (see "Failures underneath") |
+| `broke@<line>` | every one stopped at that line before a claim there was judged: a Given or When that threw, a compat step or a step with `run` in Then position whose assertion failed, a line no step matches, or a claim nukadoko could not judge; or, at the scenario's line, the same hook failed in every one, and `reason` names it and when it ran, since an After hook fails after the claims were judged; or every one, whatever it came to, has a claim on a count of execution events at that line that the system's stop judged otherwise, with the `reason` `a claim at line <n> was judged before every execution event it counts had arrived` (see "A claim on a count of events"); or every one passed, and the program failed underneath the step at that line in a way no `@expects:` tag of the scenario names, and `reason` names the failure (see "Failures underneath") |
 | `stopped@<line>` | a person stopped the walk (`nuka run --step`) at that line, so the steps after it did not run; the row is `failed`, since nothing shows the criterion holds |
 | `flaky@<line>` | they disagree (two that broke two claims of one line disagree too, as do two that two hooks failed); the line is the first one's that did not pass |
-| `·` | none ran, and `reason` says why: the program did not start for its world, a BeforeAll failed, a tree's files did not load, or `--base` did not build the world (below) |
+| `·` | none ran, and `reason` says why: the program did not start for its system, a BeforeAll failed, a tree's files did not load, or `--base` did not build the system (below) |
 
 Only a Then proves. A When that errors where the behaviour is absent says
 nothing about whether the Then can tell the difference, so it is
@@ -7406,12 +7406,12 @@ assertion is `broke`, and a compat suite's criteria are `held` or
 for the same reason, unless it is tagged `@held` and passes at the base,
 and its reason says that its Then judges no claim, whatever the base
 did. An old cell's line is in the ref's feature file, which the old
-world runs.
+system runs.
 
 A required head cell runs once, or `--repeat` times, and a base or an
 old cell once. A cell where the behaviour is absent (a head control, or a
 base cell) that failed at a Then line runs again, in the same pass and
-the same world, until it has broken the same claim at that line
+the same system, until it has broken the same claim at that line
 `--proof-runs` times (2 by default), or until a run disagrees, which
 makes it `flaky`. One failure could be the program being slow once, and
 proof is the one verdict that reads a failure as good news, so it is the
@@ -7427,7 +7427,7 @@ apart from the numbered scenario lines, and a control's own scenario line
 ends with `(control)`; a tree's scenario lines start with
 `base <environment>` or `old <environment>`, and a tree whose cells do
 not run says why on a line of its own,
-`<world> <environment>  not run: <reason>`.
+`<system> <environment>  not run: <reason>`.
 
 Under `--concurrency`, each proof round runs in a worker of its own,
 which runs `BeforeAll` and `AfterAll` again. What goes wrong in a round
@@ -7437,14 +7437,14 @@ the round is `broke` at the scenario's line, with the reason, the rounds
 in that environment stop, and a `proof-run-incomplete` warning says what
 happened. A proof that could not finish proves nothing, so the row reads
 as one no control proves: `held` without `--base`, and under `--base`
-a `new` or `changed` row runs in the base world, as any row no
+a `new` or `changed` row runs in the base system, as any row no
 control proves does. The warning itself never turns the run red.
 
 **Verdicts.** A row is one of six words. Three are green:
 
 - `held`: every required head cell is `pass`, no control proves it, and
   nothing more is asked of it: under `--base`, it is `unchanged` and
-  the mapping did not change, or it passed in the old world too, or it is
+  the mapping did not change, or it passed in the old system too, or it is
   a `new` or `changed` row tagged `@held` that passed at the base.
 - `proven`: every required head cell is `pass`, and a cell where its
   behaviour is absent is `fail` in `--proof-runs` runs or more: a control,
@@ -7482,7 +7482,7 @@ Three are red:
   not `pass` is `unproven` too, unless a cell where its behaviour is
   absent proves it.
 - `moved`: an `unchanged` row passes at head, the mapping changed or the
-  row is retagged or renamed, and the old world did not pass it: the approved sentence, read through the
+  row is retagged or renamed, and the old system did not pass it: the approved sentence, read through the
   approved steps, no longer holds against head's code, so its meaning
   moved under it. An old cell that did not run, because the ref's mapping
   does not load or check against head, makes the row `moved` with that
@@ -7498,36 +7498,36 @@ can move before the line runs, and the line would then compare the row
 with another commit, or with itself.
 
 **What `--base` does not support yet.** Some shapes keep a tree from
-holding the mix its world names. They are read from both sides before
-either tree is made, and a world one of them reaches is not built: each
+holding the mix its system names. They are read from both sides before
+either tree is made, and a system one of them reaches is not built: each
 of its cells is `·` with the reason, and the finding of a row that turns
 red has a `do:` line that runs the row without `--base`, and a `fix:`
-line when an edit lets `--base` build the world. Where a shape hides
+line when an edit lets `--base` build the system. Where a shape hides
 part of the mapping from the comparison, the mapping counts as changed
 and `mapping_changes.unseen` says why, so an `unchanged` row needs the
-old world, which is not built, and is `moved`: it is never `held` on a
+old system, which is not built, and is `moved`: it is never `held` on a
 comparison that could not see the mapping. One line per shape:
 
 - A symbolic link at the features directory, in a directory above it,
-  under it, or at the config file, on either side: both worlds, and it
+  under it, or at the config file, on either side: both systems, and it
   hides the mapping. The fix replaces the link with the files it points to.
 - A selected feature file outside the features directory, which only a
-  target on the command line selects: both worlds, and it hides the
+  target on the command line selects: both systems, and it hides the
   mapping, since step files beside it are not compared. The fix moves it
   under the features directory.
 - A workspace package: a package under the project's or the repository
   top's `node_modules` that is a symbolic link to a directory inside the
-  repository with no `node_modules` in its path. The base world alone,
+  repository with no `node_modules` in its path. The base system alone,
   which would run head's copy as the base's code.
 - A submodule on either side, or a directory in head's working tree that
-  holds a repository of its own: both worlds, and it hides the mapping
+  holds a repository of its own: both systems, and it hides the mapping
   when it is under the features directory. The state directory, where
   the run makes its own trees, is not read as head's working tree, so it
   needs no entry in `.gitignore`.
 
 Without `--base` no change is known, so a row is `held`, `proven`, or
 `failed`. The exit code is 1 when a row is red, or when the run failed
-outside every scenario (a hook, a world, a worker): a `BeforeAll` or
+outside every scenario (a hook, a system, a worker): a `BeforeAll` or
 `AfterAll` that fails in an environment's pass fails the run at any
 `--concurrency`, and one that fails in a proof round's worker does not.
 A `held` row whose control passed is the one to read: the switch does
@@ -7548,12 +7548,12 @@ at the base too, often enough, so no Then fails there in every run. A
 first criterion for behaviour the base never had and no switch turns off
 proves only through a base cell, which needs the base to run. A refactor
 of step files changes the mapping, so every unchanged row then depends on
-the old world: when the ref's steps no longer load against head's code,
+the old system: when the ref's steps no longer load against head's code,
 every such row is `moved`, and the reason says why.
 
 The table is `run.json`'s `table`, and the run summary opens with it:
 under `--base` a line that names what was compared, then a row per
-criterion, a column per world and environment, a head column headed with
+criterion, a column per system and environment, a head column headed with
 the conditions its environment declares, and under it one line for each
 red row that says why, with where its execution stopped. `nuka run`'s
 exit code is the gate, and a control never turns it red. The Allure
@@ -7633,7 +7633,7 @@ Only a pass moves. A `fail` is already the first failure that counts,
 and where the behaviour is absent it is the proof: a control or a base
 cell that failed at a Then still proves, whatever was underneath it. A
 `broke` or `stopped` execution stays what it was. The rule is the same
-in every world: a head control that passed over an unnamed failure is
+in every system: a head control that passed over an unnamed failure is
 `broke`, which proves nothing, as its pass did not; a base cell of a
 `@held` row no longer passes, so the row is `unproven`; an old
 execution runs under the ref's tags, so an old cell that is `broke`
@@ -7676,7 +7676,7 @@ line and no trace left open, such as by a job that never performed), gets an `ex
 failure stopped happening accepts that failure in every later run.
 `nuka check` reports a tag that does not read as
 `expects-tag-malformed`, an error, and an `@expects:error=` tag where no
-world the run would start reads execution events as `expects-unread`, a
+system the run would start reads execution events as `expects-unread`, a
 warning, since the tag can never match there.
 
 Not judged, in this version: a page error between one step's end and the
@@ -7804,7 +7804,7 @@ verdict is red already.
 has `judged_by: "judgment"`. Its row is never `unproven`: no base or
 control could break a claim that compares nothing, so a new or changed
 one is `held`, its reason says its judgment decides it, and the base
-world does not run it (unless it is `@held`). It is no `no-claim` limit
+system does not run it (unless it is `@held`). It is no `no-claim` limit
 and no `control-not-proving` one. A row held on a judgment is a
 `judgment` limit instead: what stands on the judge's word. Under
 `--base`, `table.judgments_changed` lists the judgment files that differ
@@ -7813,7 +7813,7 @@ and the summary says so in one line.
 
 A change that adds the judgment of its own output is a change judging
 itself, the same as a change that rewrites the Then that judges it. The
-old world keeps an unchanged criterion under the ref's Thens, and it
+old system keeps an unchanged criterion under the ref's Thens, and it
 cannot do the same for a judgment: a new criterion has no judgment at
 the base to keep. So under `--base` each judgment a read cites carries
 `in_base`: `true` when the base's judgment file of the feature already
@@ -7865,7 +7865,7 @@ A claim step's `events` keys (see "A claim on a count of events") take a
 step record the same way.
 A step record whose step a key's `of` names supplies that key's
 execution events, and the claim counts the lines the record kept: its
-`events.jsonl` and `events-late.jsonl`, with the world's copy of the
+`events.jsonl` and `events-late.jsonl`, with the system's copy of the
 file for the kinds the program reported.
 The reading's `of` names the record, and the claim's `actual_from`
 names the producer as `<step>@<step record id>`.
@@ -7875,7 +7875,7 @@ events of one execution, and a key no `--use` supplies leaves its claims
 A reading of a record has no window: the lines no step owns that the
 producer's slice saw widen each count, and the ones that came after it
 are not read.
-Before `nuka do` stops its world, it waits up to 10 seconds while the
+Before `nuka do` stops its system, it waits up to 10 seconds while the
 step's own execution events may still become whole (a request with no
 line yet, a job not yet performed), since no later step's timing can
 change there.
@@ -7883,7 +7883,7 @@ The record keeps what the step's slice read; what arrives meanwhile is
 in `events-late.jsonl`, and `events_late` in the record says whether
 every such line is there, so a later `--use` knows whether its reading
 can be whole.
-A world whose program has written no line is not waited for.
+A system whose program has written no line is not waited for.
 
 A claim step's `files` keys (see "Files an earlier step changed") take a
 step record the same way: the record whose step a key's `of` names
@@ -7922,7 +7922,7 @@ thing you want to try has nineteen things in front of it. For reads that
 is only slow. For work that cannot be repeated, an account that opens
 once or an invoice that would be issued twice, it is not possible at all.
 
-nukadoko does not hold a world open for that. An agent's host can already
+nukadoko does not hold a system open for that. An agent's host can already
 run a Playwright MCP server, which keeps one browser open across calls and
 lets the agent act on whatever page the last call left. The nukadoko
 skill sends an agent there for a browser app whose state cannot be
@@ -7935,7 +7935,7 @@ Nothing that server does is evidence. It writes no step record and no
 `run.json`, and the run summary a reviewer reads is built from `run.json`
 (see "Review"), so the path from an exploration to that
 summary runs through a feature someone wrote and a real `nuka run`, or it
-does not exist. A world thirty calls deep is not reproducible, by anyone,
+does not exist. A system thirty calls deep is not reproducible, by anyone,
 which is why what comes out of an exploration is a scenario written from
 it, checked with `nuka check`, and run again from nothing.
 
@@ -7949,15 +7949,15 @@ nuka step stop 2 --walk 1
 ```
 
 A person who reviews a scenario with an agent beside them wants to see
-each step while its world is still there: the page it left, the program
+each step while its system is still there: the page it left, the program
 it talked to, the fixtures it set up. `nuka run --step` runs one scenario
 and pauses after each step, once its AfterStep hooks ran and its step
-record was written, with the world, the browser, and the fixtures still
+record was written, with the system, the browser, and the fixtures still
 open, until the pause is answered. Another command answers it: `nuka step
 next <n> --walk <w>` runs the next step, and `nuka step stop <n> --walk
 <w>` ends the walk there. That answer is the only input a walk takes, and only between two
 steps the feature names, so the previous section still holds: nothing
-outside the scenario drives the world through nukadoko, and a walk has no
+outside the scenario drives the system through nukadoko, and a walk has no
 socket and no idle timeout.
 
 A walk is one execution of one scenario: one `<file>:<line>`, or a file
@@ -8077,7 +8077,7 @@ starts it again.
 step record, when it paused and when it was answered, the answer, its
 views, and `http` when a page sent something during it. The run summary
 says that the run was walked, how many pauses it had and the longest,
-and that it is not the run a reviewer approves: between steps the world
+and that it is not the run a reviewer approves: between steps the system
 and the browser were open to anything. A walk that ran every step keeps
 the verdicts it measured, and `walk` is how a reader or a CI job tells
 it apart.
@@ -8275,8 +8275,8 @@ its scenario record's id, so either record leads to the other.
 - `observed` holds what the tool saw the execution reach, one key per
   channel: `processes`, `http`, `files`, and `unmeasured`, `mcp` when
   the step sent an MCP call through `measureMcp`, and, when the
-  run has a world URL, `program_log`, and `events` when the world's
-  program names `{events}` or the world is at a `url`. Every channel
+  run has a system URL, `program_log`, and `events` when the system's
+  program names `{events}` or the system is at a `url`. Every channel
   follows one rule: measure what can be measured exactly, mark what
   cannot, and never infer a write from a method. A channel the execution
   never reached is `null`, never `0`: "nothing was measured" and
@@ -8353,7 +8353,7 @@ its scenario record's id, so either record leads to the other.
   `"signal"` when a signal ended the process and `"timed_out": true` when
   the `timeout` option stopped it. Inside a step on POSIX, each entry
   also has `"group"`: `"ended"` when no process of the process's group
-  still ran as it closed, so nothing it started can send the world
+  still ran as it closed, so nothing it started can send the system
   another request, or `"running"` when one did (see "Execution events").
   `command` is an array, the program
   followed by its arguments, and the record redacts it like every other
@@ -8399,7 +8399,7 @@ its scenario record's id, so either record leads to the other.
   names no file. A path the program was told to create and did not is
   hidden as a result. `"traceparent"` is the `TRACEPARENT` nukadoko
   put in the process's environment (see "Trace context and the
-  program's log"), absent when the run has no world or the step set its
+  program's log"), absent when the run has no system or the step set its
   own; `env` is what the step chose, so it does not show that value.
   `n` counts the processes of the
   execution from 1, and moves to the next free number when hooks of one
@@ -8451,15 +8451,15 @@ its scenario record's id, so either record leads to the other.
   is still written to that step's http.jsonl, with `"after_step_end":
   true`.
 - `observed.program_log` is the step's slice of the program's log, `{
-  "trace_id", "lines", "file", "stamped" }`, or `null` for a world at a `url`, whose
-  log nukadoko does not read; it is absent when the run has no world URL
+  "trace_id", "lines", "file", "stamped" }`, or `null` for a system at a `url`, whose
+  log nukadoko does not read; it is absent when the run has no system URL
   (see "Program", "Trace context and the program's log").
 - `observed.events` is the step's slice of the program's execution
   events, `{ "trace_id", "lines", "file", "kinds", "stamped",
   "stamped_spans", "unreadable", "unowned", "process_spans",
   "process_requests", "whole", "open" }`, with `"mcp_spans"` when the
-  step sent an MCP call, or `null` for a world at a
-  `url`; it is absent when the world's program does not name
+  step sent an MCP call, or `null` for a system at a
+  `url`; it is absent when the system's program does not name
   `{events}` (see "Execution events").
 - `observed.mcp` counts the MCP calls and notifications the step sent
   through a transport `measureMcp` wrapped, each one line of the step's
@@ -8491,7 +8491,7 @@ its scenario record's id, so either record leads to the other.
   call of the step's own process (`writeFile`, `appendFile`, `mkdir`,
   `rm`, `rename`, `copyFile`, `open` with a write flag, a write stream,
   and their sync and promise forms) names a path anywhere outside the
-  state directory, or inside the world's directory (see "Program"), and
+  state directory, or inside the system's directory (see "Program"), and
   the path counts when its identity (size,
   modification time, change time, inode) differs between the first call
   and the end of the step. A failed call, a `mkdir` of a directory that
@@ -8504,7 +8504,7 @@ its scenario record's id, so either record leads to the other.
   on. Where both sources name a path, the scratch comparison
   wins. The project root is not walked: it would cost more than most
   steps take, and would read a dev server's writes as the step's. For
-  the same reason the world's directory is not walked: the files the
+  the same reason the system's directory is not walked: the files the
   program under test writes there are not in `observed.files`, and the
   program's log is where its work shows. A write the step's own process
   makes there is listed like any other. `path`
@@ -8564,11 +8564,11 @@ its scenario record's id, so either record leads to the other.
   channel `--concurrency` workers use are never one. `files` is a scratch
   directory that could not be compared, a path the step wrote whose
   identity could not be read, or a step past the path limit.
-  `page_request` is a Chromium page's request to the world that went
+  `page_request` is a Chromium page's request to the system that went
   without a `traceparent` because the page's DevTools session could not
   be opened or refused its Fetch filter, once per step and reason, and
   `detail` is that reason with the browser's own message, such as
-  `requests a page sends to the world go without a traceparent:
+  `requests a page sends to the system go without a traceparent:
   cdpSession.send: Protocol error (Fetch.enable): Internal error`. The run summary gives each step with an
   entry here one line (see the run summary, below), and adds nothing for
   a step without one.
@@ -8670,7 +8670,7 @@ its scenario record's id, so either record leads to the other.
   gets exactly the arguments the step passed, never a copy: its `init`
   can be a Request, or an object whose members are getters on its
   prototype, and a copy would drop them. The `traceparent` of a request
-  to the world is added to each hop as undici sends it, never to the
+  to the system is added to each hop as undici sends it, never to the
   step's arguments (see "Program"). An upgrade through `node:http` (a
   WebSocket from the `ws` package; the global `WebSocket` is
   `evidence.websocket`'s) or a CONNECT is a line with the handshake's real status,
@@ -8728,7 +8728,7 @@ its scenario record's id, so either record leads to the other.
   empty string, is refused before anything is written, never silently
   rewritten into something safe. A `name` of `record.json`, `final.png`,
   `trace.zip`, `http.jsonl`, `program-log.<service>.txt` and `program-log-late.<service>.txt` for any service name,
-  `events.jsonl`, `events-late.jsonl`, `events-read.jsonl`, `mcp.jsonl`, or `judged` (the directory a claim step's `judged_view` goes in), under `nuka do` a `name` of `world`, of the shape `trace.<name>.zip` or
+  `events.jsonl`, `events-late.jsonl`, `events-read.jsonl`, `mcp.jsonl`, or `judged` (the directory a claim step's `judged_view` goes in), under `nuka do` a `name` of `system`, of the shape `trace.<name>.zip` or
   `final.<name>.png` for a valid `pageAs` name, or of the shape
   `process-<n>.stdout.txt`, `process-<n>.stderr.txt`, `process-<n>.stdin.txt`, or `process-<n>.json`, is refused the same way
   (`ReservedEvidenceNameError`), including a spelling that differs only by
@@ -9044,7 +9044,7 @@ holds:
   pull request comment it posted earlier;
 - a title with the run's verdict (the exit code's, so an AfterAll failure
   with every scenario green still reads `failed`, with a sentence saying the
-  failure was outside every scenario that ran, which names each world whose
+  failure was outside every scenario that ran, which names each system whose
   program did not start, with its log), how many criteria, and how many
   rows have each word that some row has;
 - under `--step`, one sentence that the run was walked, with its pauses
@@ -9058,7 +9058,7 @@ holds:
 - the verdict table (see "Verdicts"): a row per criterion, by feature path
   and line, then the removed ones, with its verdict, its location, name,
   and condition tags, under `--base` a `change` column (with `renamed
-  from` and the ref's place for a renamed row), and a column per world and
+  from` and the ref's place for a renamed row), and a column per system and
   environment, named `head <environment>`, `base <environment>`, or `old
   <environment>`, whose cell reads `pass`, `fail@<line>`,
   `broke@<line>`, `stopped@<line>`, `flaky@<line>`, or `·`, with `(control)` for a
@@ -9076,13 +9076,13 @@ holds:
   first line of its stderr, or of its stdout when stderr is empty (as on
   stderr), the last command the step ran through `runCommand` that did
   not exit 0, the record's path, and for a Then `seen` with each place it
-  can be seen, after `base:` or `old:` for a cell of that world;
+  can be seen, after `base:` or `old:` for a cell of that system;
 - "What this run does not show", when `run.json` has `limits`: one item
   per kind, in the order "Records" lists them, with its name, its kind
   in a code span, and its count, then the sentence its entries share and,
   when every entry of a group of several has the same one, its `do:` or
   `fix:`; then one line per entry with its location and text (its
-  environment in a run of several), or its world, its `detail`, its
+  environment in a run of several), or its system, its `detail`, its
   record, and its own `do:` or `fix:`. A kind with one entry about the
   whole run (`left-out`, `check-skipped`) is one line. The list is
   computed again from the other fields of `run.json`, never read from
@@ -9117,16 +9117,16 @@ holds:
   gate its lines named (a line that named none adds nothing), then
   `only this side was evaluated` for a flag's only side, and `no flags
   list that was read declares this side` for a side no list declares; a
-  declared side no criterion evaluated says so instead; and each world
+  declared side no criterion evaluated says so instead; and each system
   whose flags list was not read (see "Execution events"); a control
   character in the program's text is written as its `\u` escape, so a
   name cannot end the line;
-- "Routes", when run.json has `routes` or a head world's routes list
+- "Routes", when run.json has `routes` or a head system's routes list
   was not read: how many of the listed routes head steps requested; the
   ones they never requested, apart from those whose handler a request
-  reached through another route; the requests to a route the world's
+  reached through another route; the requests to a route the system's
   list does not name, and the ones the program matched to no route, each
-  with its count; and each world that read no routes list (see "Lists").
+  with its count; and each system that read no routes list (see "Lists").
   A line names 20 routes at most and counts the rest;
 - "Claims", one entry per Then that declared claims: its location and
   sentence, its environment in a run of several, `control` for a
@@ -9173,7 +9173,7 @@ way, with `run-sources-not-written`: without it `nuka report` cannot
 render the run. It is written first, so its finding is in the summary,
 in `run.json`, and in the `--json` document. The `run` location line is
 printed only for a `run.json` that was written. The `steps` location
-line counts the step records its directory holds, a tree world's under
+line counts the step records its directory holds, a tree system's under
 `--base` among them. A setup failure, which writes no record, writes no summary.
 
 ## Environments and secrets
@@ -9239,7 +9239,7 @@ Nukadoko provides execution infrastructure that Cucumber did not provide:
   they happened to equal a loaded value, and it would change that field's
   type. The decimal digits are still removed wherever they appear as text.
   Values shorter than four characters are never redacted, in any form,
-  including values named in `redact`. A trace id of a world, and a
+  including values named in `redact`. A trace id of a system, and a
   `traceparent` value that holds one, is never redacted either, even where a secret occurs inside it (see "Trace context and
   the program's log"). Nukadoko
   can redact only values that it loaded. It cannot detect a new token in a
@@ -9363,7 +9363,7 @@ keys follow the `browser` policy and use Playwright's type directly. This makes
 options such as `ignoreHTTPSErrors` available for local targets with a
 self-signed certificate. Previously, neither fixture could set that option.
 Both keys reject `baseURL` with an error that gives the reason:
-the world's URL, from `serve` or `url` in the config's `program`, is the
+the system's URL, from `serve` or `url` in the config's `program`, is the
 single source for the base URL, and a second one could disagree with it. `storageState` passes
 through to Playwright unchanged, so a project that keeps a login state file
 names it here.
@@ -9640,7 +9640,7 @@ An agent follows this process for a ticket's acceptance criteria:
 7. A person reads the feature and the summary. The run is the evidence;
    where the person records their approval is the team's process. The
    table the summary opens with says, for each criterion, what changed
-   since the base and whether a world where its behaviour is absent
+   since the base and whether a system where its behaviour is absent
    showed it fail (`proven`), only that it passed (`held`), or neither
    (`unproven`), and whether an unchanged one still means what it meant
    (`moved` when it does not) (see "Verdicts").
@@ -9922,7 +9922,7 @@ manifest, so retention and `nuka clean` remove it with the run.
   summary, and the Allure results keep them.
 - The stream shows scenario outcomes, not the verdict table. An
   `unproven` or `moved` row is red for what ran, or did not run, in the
-  base or the old world, which the stream leaves out, and each of its
+  base or the old system, which the stream leaves out, and each of its
   test cases, an execution at head, passed;
   a row with no required cell has no test case at all. Only
   `testRunFinished.success` is false then, and
@@ -10149,9 +10149,9 @@ nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expres
                               of --proof-runs runs, default 2), or failed,
                               and the exit code is 1 when a row is failed.
                               With a program, each environment's
-                              world (build, prepare, serve, setup) starts
+                              system (build, prepare, serve, setup) starts
                               before its scenarios and stops after them;
-                              run.json names it in worlds.
+                              run.json names it in systems.
                               :line runs one scenario, for iteration only;
                               its summary covers only that scenario. Each target
                               can be a file, file:line, or directory. Targets
@@ -10195,7 +10195,7 @@ nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expres
                               entry as the scenario finishes, on a terminal
                               or not (a step's program_log_late and
                               events_late are only in run.json, written
-                              when the world stops). --json prints
+                              when the system stops). --json prints
                               run.json (commit, environments, selection,
                               counts, table, each scenario's steps with line,
                               status, record, and error, each failed
@@ -10229,11 +10229,11 @@ nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expres
                               --base <git ref> compares each criterion with
                               the commit the ref names: a new or changed one
                               also runs against the base's code (the base
-                              world), and, when the mapping (step files,
+                              system), and, when the mapping (step files,
                               support code, the config's mapping part, the
                               program's conditions) changed, an unchanged one
                               runs under the base's criteria and steps (the
-                              old world). Each row gets held, proven,
+                              old system). Each row gets held, proven,
                               removed, failed, unproven, or moved, and the
                               run exits 1 on failed, unproven, or moved. A
                               project outside git (base-outside-git), an
@@ -10243,7 +10243,7 @@ nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expres
                               featuresDir at the project root
                               (base-features-at-root) are refused.
                               --step pauses after each step of the one
-                              scenario it runs, with the world, the
+                              scenario it runs, with the system, the
                               browser, and the fixtures still open, until
                               the pause is answered with nuka step (one
                               file:line, one environment, no --repeat
@@ -10332,7 +10332,7 @@ nuka do <step> [--args '<json>'] [--use <step-record-id>] [--env <name>]
                               claim, and records them as in a run.
                               --env as on nuka run; each call starts clean,
                               and with a program it starts that
-                              environment's world for this one execution
+                              environment's system for this one execution
                               and stops it after.
                               Text the step or its fixtures write through
                               console.log or process.stdout.write is
@@ -10341,14 +10341,14 @@ nuka do <step> [--args '<json>'] [--use <step-record-id>] [--env <name>]
                               every key; --use fills its `from` keys
                               from an earlier execution's result, and its
                               `events` keys from that execution's
-                              execution events; before it stops the world,
+                              execution events; before it stops the system,
                               it waits up to 10 s while the step's own
                               execution events may still become whole
 nuka step wait [--walk <n>] [--timeout <s>] [--json]
                               wait until the walk a nuka run --step
                               started pauses or ends, then print where it
                               stands: the step, its record, the views of
-                              the open pages, the world, and the answers.
+                              the open pages, the system, and the answers.
                               At a pause it answers nothing. A wait that
                               names no walk reports the newest walk until
                               a nuka step call has printed how it ended,
@@ -10559,7 +10559,7 @@ nuka scaffold <name> [--pattern <text>] [--then | --command [<entry point>] [--c
                               step that sends one request through
                               Playwright's request fixture, unwrapped:
                               request.fetch(path, { method }), resolved
-                              against the world's URL, returning status
+                              against the system's URL, returning status
                               (response.status()) and body (the response
                               text). Each {key} in the path is that args
                               key's value, inserted as it is; a {key} no
@@ -10648,7 +10648,7 @@ nuka check [feature..] [--json] [--fail-on <code>] [--env <name>]...
                               rewrites, a claim step that observes a page and
                               does not state poll, a claim step whose events
                               counts a step no earlier line runs or two that
-                              did, or a world that reads no execution events
+                              did, or a system that reads no execution events
                               (an error when nukadoko serves it, a warning
                               otherwise), a scenario no claim
                               judges, undefined steps per
@@ -10718,9 +10718,9 @@ nuka check [feature..] [--json] [--fail-on <code>] [--env <name>]...
                               that code is reported, and the finding keeps its
                               severity; a code a check report never contains
                               is refused; --env <name> (repeatable) checks
-                              the placeholders of the worlds a nuka run with
+                              the placeholders of the systems a nuka run with
                               the same --env flags would start, and no
-                              other world;
+                              other system;
                               targets select files the way nuka run's do
                               (several files, a directory walked for .feature
                               files), so the errors
@@ -10939,14 +10939,14 @@ would be running against glue it never actually read.
   be green now. A defect that depends on where or when the run happened
   (a date computed in one time zone and read in another, a boundary the
   clock crosses) is missing from the summary exactly as it was missing
-  from the run's worlds. A project brings it into reach by declaring the
-  worlds that would show it: environments whose `conditions` name a time
+  from the run's systems. A project brings it into reach by declaring the
+  systems that would show it: environments whose `conditions` name a time
   zone or a pinned clock, handed to the program through
   `{condition.<name>}`, with the criterion untagged so that every cell is
-  required (the bundled skill's `references/perturbed-worlds.md`). A row
+  required (the bundled skill's `references/perturbed-systems.md`). A row
   whose cells then disagree is `failed`, and its reason names where it
   passed too (see "Verdicts"). Under `--base`, a fix for such a defect
-  reaches `proven` through the base cell of a world that shows it, where
+  reaches `proven` through the base cell of a system that shows it, where
   a run in one zone leaves it `unproven`. What stays out of reach is
   every value no environment declares: a moment no clock pins (a
   daylight-saving change, a leap day), a zone none names, and any reading
@@ -10954,7 +10954,7 @@ would be running against glue it never actually read.
   cannot move a program's clock. nukadoko
   does not pick those values, and does not re-run a scenario at another
   time to find one. The honesty is that a summary only ever speaks about
-  the worlds it ran. The limit is that a defect none of them shows is
+  the systems it ran. The limit is that a defect none of them shows is
   invisible to all of them.
 - **This package ships ESM and only ESM, on purpose.** `package.json`'s
   `exports` carries an `import` condition and no `require` one. There is no
@@ -11070,7 +11070,7 @@ would be running against glue it never actually read.
   scenario exists to state. A path found by exploring still becomes a path
   fixed in a sentence, written by whoever explored it.
 - **M11 (live sessions)**: `start` and `stop` under the `session` command, one `ctx` held
-  open in a process so `nuka do` could land on a world already partway
+  open in a process so `nuka do` could land on a system already partway
   through. It was removed later: a Playwright MCP server the agent's host
   already runs keeps a browser open across calls the same way, with no
   process, socket, or idle timeout of nukadoko's own (see "State that

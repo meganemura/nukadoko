@@ -7,10 +7,10 @@ import { createEmptyTempDir, latestRunJson, removeTempDir } from "./helpers/fixt
 
 // Responsibility: that each tree of `nuka run --base` runs the mix
 // docs/spec.md "Verdicts" names, end to end, for the repository shapes
-// that once ran the other side's files: the base world is the ref's code
-// under head's criteria and mapping, and the old world is head's code
+// that once ran the other side's files: the base system is the ref's code
+// under head's criteria and mapping, and the old system is head's code
 // under the ref's criteria and mapping. A shape a tree cannot hold that
-// mix for leaves the world unbuilt, and its cells say why.
+// mix for leaves the system unbuilt, and its cells say why.
 
 let project: (BaseProject & { readonly top: string }) | undefined;
 
@@ -24,7 +24,7 @@ function rows(root: string): TableRow[] {
 }
 
 describe("a retag", () => {
-  it("runs an unchanged row in the old world, under the ref's tags and head's code", async () => {
+  it("runs an unchanged row in the old system, under the ref's tags and head's code", async () => {
     project = await makeBaseProject();
     // A hook selected by a tag holds an empty cart to costing nothing.
     project.write({
@@ -47,14 +47,14 @@ After({ tags: "@strict" }, function () {
     const [row] = rows(project.root);
     expect(rowSummary([row!])).toEqual([["three items", "unchanged", "moved", ["head:default:pass", "old:default:broke"]]]);
     expect(row!.retagged).toBe(true);
-    expect(row!.reason).toBe("passes in default, but its tags changed since the base, and in the old world in default, an After hook failed after its steps passed");
+    expect(row!.reason).toBe("passes in default, but its tags changed since the base, and in the old system in default, an After hook failed after its steps passed");
     const document = latestRunJson(project.root) as { run_dir: string };
     expect(readFileSync(path.join(project.root, document.run_dir, "summary.md"), "utf8")).toContain("| unchanged, retagged |");
   }, 60_000);
 });
 
 describe("a rename", () => {
-  it("runs an unchanged row in the old world, under the ref's name and head's code", async () => {
+  it("runs an unchanged row in the old system, under the ref's name and head's code", async () => {
     project = await makeBaseProject();
     // A hook reads the scenario's name, as one may read its tags.
     project.write({
@@ -81,7 +81,7 @@ Before(function ({ pickle }) {
     const [row] = rows(project.root);
     expect(rowSummary([row!])).toEqual([["three items [triple]", "unchanged", "moved", ["head:default:pass", "old:default:fail"]]]);
     expect(row!.reason).toBe(
-      "passes in default, but its name or its file changed since the base, and a claim broke at line 5 of the base's feature file in the old world in default",
+      "passes in default, but its name or its file changed since the base, and a claim broke at line 5 of the base's feature file in the old system in default",
     );
   }, 60_000);
 });
@@ -90,7 +90,7 @@ describe("the config file", () => {
   const configWith = (factor: number): string =>
     `import { defineConfig } from "nukadoko";\nconst FACTOR = ${factor};\nexport default defineConfig({\n  fixtures: {\n    factor: async ({}, use) => { await use(FACTOR); },\n  },\n});\n`;
 
-  it("is mapping as the file reads, so a constant a fixture closes over sends an unchanged row to the old world", async () => {
+  it("is mapping as the file reads, so a constant a fixture closes over sends an unchanged row to the old system", async () => {
     project = await makeBaseProject();
     project.write({
       "nukadoko.config.ts": configWith(2),
@@ -128,17 +128,17 @@ describe("a url function", () => {
     return made;
   }
 
-  it("that answers the base with head's URL leaves the base world unavailable, so nothing proves the new row", async () => {
+  it("that answers the base with head's URL leaves the base system unavailable, so nothing proves the new row", async () => {
     project = await urlProject(`() => "http://127.0.0.1:9/"`);
     const result = await project.cli(["run", "--base", "base-branch"]);
     expect(result.exitCode).toBe(1);
     const [, five] = rows(project.root);
     expect(rowSummary([five!])).toEqual([["five items", "new", "unproven", ["head:default:pass", "base:default:not-run"]]]);
-    expect(five!.cells[1]!.reason).toBe("the base world has no URL to reach: the url function returned head's URL for the base tree; branch on `tree`");
-    expect(result.stderr).toContain("base default  not run: the base world has no URL to reach: the url function returned head's URL for the base tree; branch on `tree`");
+    expect(five!.cells[1]!.reason).toBe("the base system has no URL to reach: the url function returned head's URL for the base tree; branch on `tree`");
+    expect(result.stderr).toContain("base default  not run: the base system has no URL to reach: the url function returned head's URL for the base tree; branch on `tree`");
   }, 60_000);
 
-  it("that branches on tree runs the base world, where the new row's Then fails", async () => {
+  it("that branches on tree runs the base system, where the new row's Then fails", async () => {
     project = await urlProject(`({ tree }) => (tree === "base" ? "http://127.0.0.1:8/" : "http://127.0.0.1:9/")`);
     const result = await project.cli(["run", "--base", "base-branch"]);
     expect(result.exitCode).toBe(0);
@@ -148,7 +148,7 @@ describe("a url function", () => {
 });
 
 describe("the steps line", () => {
-  it("counts the step records of every world in the directory it names", async () => {
+  it("counts the step records of every system in the directory it names", async () => {
     project = await makeBaseProject();
     project.write({ "lib/cart.mjs": cartModule("return count;"), "features/cart.feature": "Feature: Cart\n" });
     project.commit("base");
@@ -166,7 +166,7 @@ describe("the steps line", () => {
 });
 
 describe("a state directory git does not ignore", () => {
-  it("is not head's working tree, so the run's own base tree in it blocks no world", async () => {
+  it("is not head's working tree, so the run's own base tree in it blocks no system", async () => {
     project = await makeBaseProject();
     writeFileSync(path.join(project.top, ".gitignore"), "node_modules/\n");
     project.write({ "lib/cart.mjs": cartModule("return count;"), "features/cart.feature": "Feature: Cart\n" });
@@ -206,13 +206,13 @@ Then("the total is {int}", function (expected: number) {
     const [row] = rows(project.root);
     expect(rowSummary([row!])).toEqual([["three items", "new", "unproven", ["head:default:pass", "base:default:broke"]]]);
     expect(row!.reason).toBe(
-      "passes in default, but its Then is a compat step, which judges no claim, so no world can show a Then failing where its behaviour is absent (base default: broke@5)",
+      "passes in default, but its Then is a compat step, which judges no claim, so no system can show a Then failing where its behaviour is absent (base default: broke@5)",
     );
   }, 60_000);
 });
 
 describe("a proof round that did not finish", () => {
-  it("leaves the base world to prove a new row, since the control it ran proves nothing", async () => {
+  it("leaves the base system to prove a new row, since the control it ran proves nothing", async () => {
     project = await makeBaseProject();
     project.write({
       program: `{
@@ -255,7 +255,7 @@ AfterAll(function () {
     const result = await project.cli(["run", "--base", "HEAD~1", "--concurrency", "2"]);
     expect(result.stderr).toContain("proof-run-incomplete");
     const row = rows(project.root).find((entry) => entry.name === "three items")!;
-    expect(row.cells.map((cell) => `${cell.world}:${cell.environment}:${cell.role}:${cell.outcome}:${cell.runs}`)).toEqual([
+    expect(row.cells.map((cell) => `${cell.system}:${cell.environment}:${cell.role}:${cell.outcome}:${cell.runs}`)).toEqual([
       "head:on:required:pass:1",
       "head:off:control:broke:2",
       "base:on:required:fail:2",
@@ -265,7 +265,7 @@ AfterAll(function () {
   }, 60_000);
 });
 
-describe("the old world's environments", () => {
+describe("the old system's environments", () => {
   const environments = (entries: Readonly<Record<string, string>>, defaults?: readonly string[]): string =>
     `{\n${defaults === undefined ? "" : `  defaultEnvironments: ${JSON.stringify(defaults)},\n`}  environments: {\n${Object.entries(
       entries,
@@ -276,7 +276,7 @@ describe("the old world's environments", () => {
   const wrongInB = cartModule('return process.env.WHERE === "b" ? 7 : count * 2;');
 
   function cellsOf(row: TableRow): string[] {
-    return row.cells.map((cell) => `${cell.world}:${cell.environment}:${cell.role}:${cell.outcome}`);
+    return row.cells.map((cell) => `${cell.system}:${cell.environment}:${cell.role}:${cell.outcome}`);
   }
 
   it("are the ones the base's mapping requires the row in, so a cell head made a control still runs there", async () => {
@@ -296,7 +296,7 @@ describe("the old world's environments", () => {
     const [row] = rows(project.root);
     expect(row!.verdict).toBe("moved");
     expect(cellsOf(row!)).toEqual(["head:a:required:pass", "head:b:control:fail", "old:a:required:pass", "old:b:required:fail"]);
-    expect(row!.cells.find((cell) => cell.world === "old" && cell.environment === "b")!.conditions).toEqual({ flag: true });
+    expect(row!.cells.find((cell) => cell.system === "old" && cell.environment === "b")!.conditions).toEqual({ flag: true });
   }, 60_000);
 
   it("start head's recipe of an environment the base selects and head's run does not", async () => {
@@ -332,15 +332,15 @@ describe("the old world's environments", () => {
     expect(row!.verdict).toBe("moved");
     expect(cellsOf(row!)).toEqual(["head:a:required:pass", "old:a:required:pass", "old:b:required:not-run"]);
     expect(row!.reason).toBe(
-      "passes in a, but the mapping changed since the base, and it did not run in the old world in b: the base's mapping requires this environment, and head's program no longer has it",
+      "passes in a, but the mapping changed since the base, and it did not run in the old system in b: the base's mapping requires this environment, and head's program no longer has it",
     );
     const document = latestRunJson(project.root) as { run_dir: string };
     expect(readFileSync(path.join(project.root, document.run_dir, "summary.md"), "utf8")).toContain(
-      "), so each unchanged criterion needed the old world, but it ran none of them; each moved row says why.",
+      "), so each unchanged criterion needed the old system, but it ran none of them; each moved row says why.",
     );
   }, 60_000);
 
-  it("name every environment the old world did not run, and say it ran none, when the base's config does not load", async () => {
+  it("name every environment the old system did not run, and say it ran none, when the base's config does not load", async () => {
     project = await makeBaseProject();
     project.write({
       program: environments({ a: "{ flag: true }", b: "{ flag: true }" }),
@@ -359,10 +359,10 @@ describe("the old world's environments", () => {
     const [row] = rows(project.root);
     expect(row!.verdict).toBe("moved");
     expect(cellsOf(row!)).toEqual(["head:a:required:pass", "head:b:required:pass", "old:a:required:not-run", "old:b:required:not-run"]);
-    expect(row!.reason).toMatch(/^passes in a, b, but the mapping changed since the base, and it did not run in the old world in a, b: the base's program did not load, so the environments its mapping requires are not known: Invalid config at nukadoko.config.ts/);
+    expect(row!.reason).toMatch(/^passes in a, b, but the mapping changed since the base, and it did not run in the old system in a, b: the base's program did not load, so the environments its mapping requires are not known: Invalid config at nukadoko.config.ts/);
     const document = latestRunJson(project.root) as { run_dir: string };
     expect(readFileSync(path.join(project.root, document.run_dir, "summary.md"), "utf8")).toContain(
-      "), so each unchanged criterion needed the old world, but it ran none of them; each moved row says why.",
+      "), so each unchanged criterion needed the old system, but it ran none of them; each moved row says why.",
     );
   }, 60_000);
 });
@@ -407,11 +407,11 @@ describe("a project whose steps run build output git ignores", () => {
     expect(result.exitCode).toBe(1);
     const [row] = rows(project.root);
     expect(row!.verdict).toBe("unproven");
-    expect(row!.cells.find((cell) => cell.world === "base")!.outcome).not.toBe("fail");
+    expect(row!.cells.find((cell) => cell.system === "base")!.outcome).not.toBe("fail");
   }, 60_000);
 });
 
-describe("a shape --base cannot build a world for", () => {
+describe("a shape --base cannot build a system for", () => {
   interface JudgedFinding {
     readonly code: string;
     readonly fix?: string;
@@ -428,7 +428,7 @@ describe("a shape --base cannot build a world for", () => {
     };
   }
 
-  it("a symbolic link to the steps leaves both worlds unbuilt, so a shared Then head weakened neither holds a row nor proves one", async () => {
+  it("a symbolic link to the steps leaves both systems unbuilt, so a shared Then head weakened neither holds a row nor proves one", async () => {
     project = await makeBaseProject();
     rmSync(path.join(project.root, "features", "steps"), { recursive: true });
     project.write({
@@ -458,7 +458,7 @@ describe("a shape --base cannot build a world for", () => {
       ["three items", "unchanged", "moved", ["head:default:pass", "old:default:not-run"]],
       ["four items", "new", "unproven", ["head:default:pass", "base:default:not-run"]],
     ]);
-    expect(three!.reason).toBe(`passes in default, but the mapping could not be compared with the base's, and it did not run in the old world in default: ${reason}`);
+    expect(three!.reason).toBe(`passes in default, but the mapping could not be compared with the base's, and it did not run in the old system in default: ${reason}`);
     expect(four!.cells[1]!.reason).toBe(reason);
     const fix = "replace the symbolic link features/steps with the files it points to";
     expect(judged.findings).toEqual([
@@ -467,7 +467,7 @@ describe("a shape --base cannot build a world for", () => {
     ]);
   }, 60_000);
 
-  it("a feature file outside the features directory leaves both worlds unbuilt", async () => {
+  it("a feature file outside the features directory leaves both systems unbuilt", async () => {
     project = await makeBaseProject();
     project.write({ "extra/cart.feature": feature(scenario("three items", 3, 6)) });
     project.commit("base");
@@ -492,7 +492,7 @@ describe("a shape --base cannot build a world for", () => {
     ]);
   }, 60_000);
 
-  it("a workspace package leaves the base world unbuilt, rather than run head's copy as the base's code", async () => {
+  it("a workspace package leaves the base system unbuilt, rather than run head's copy as the base's code", async () => {
     project = await makeBaseProject();
     project.write({
       "packages/pricing/package.json": `${JSON.stringify({ name: "pricing", type: "module", main: "index.mjs" })}\n`,
@@ -519,12 +519,12 @@ describe("a shape --base cannot build a world for", () => {
       ["five items", "new", "unproven", ["head:default:pass", "base:default:not-run"]],
     ]);
     expect(five!.cells[1]!.reason).toBe(
-      "node_modules/pricing links to a package inside the repository, so the base world would run head's copy of it as the base's code, and --base does not support workspace packages yet",
+      "node_modules/pricing links to a package inside the repository, so the base system would run head's copy of it as the base's code, and --base does not support workspace packages yet",
     );
     expect(judged.findings).toEqual([{ code: "criterion-unproven", do: "nuka run features/cart.feature:7" }]);
   }, 60_000);
 
-  it.each(["submodule", "nested repository"])("a %s leaves both worlds unbuilt, rather than stop the run", async (shape) => {
+  it.each(["submodule", "nested repository"])("a %s leaves both systems unbuilt, rather than stop the run", async (shape) => {
     project = await makeBaseProject();
     project.write({ "features/cart.feature": feature(scenario("three items", 3, 6)) });
     const nested = (dir: string): void => {
@@ -540,7 +540,7 @@ describe("a shape --base cannot build a world for", () => {
       }
       project.commit("base");
       project.git("branch", "base-branch");
-      // A step file changes, so the unchanged row needs the old world.
+      // A step file changes, so the unchanged row needs the old system.
       project.write({
         "features/steps/total-is.ts": `${totalStep("equal")}// reworded\n`,
         "features/cart.feature": feature(scenario("three items", 3, 6), scenario("four items", 4, 8)),

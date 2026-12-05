@@ -7,15 +7,15 @@ import { defaultEnvironmentNames } from "../src/environment/resolve-environment.
 import { createCaptureSink, removeTempDir, repoRoot, testsDir } from "./helpers/fixtures.js";
 
 // Responsibility: every whole config with a program the reader-facing docs
-// show loads, and `nuka check` passes it for each world it can start:
-// each environment, and the default world when a run without `--env`
-// starts it. A default world no run starts unless `--env default` names it
+// show loads, and `nuka check` passes it for each system it can start:
+// each environment, and the default system when a run without `--env`
+// starts it. A default system no run starts unless `--env default` names it
 // is left out: a top-level `{condition.<name>}`, the way the docs derive a
-// switch from its condition, has no value there, since the default world
+// switch from its condition, has no value there, since the default system
 // declares no condition, and `--env default` refuses it by name as the spec
 // says. The spec's own Environments example
 // once failed `nuka check`: its staging environment swapped `serve` for a
-// `url` and kept the top level's `PORT: "{port}"`, which a url world had no
+// `url` and kept the top level's `PORT: "{port}"`, which a url system had no
 // value for.
 //
 // A block is a whole config file with a program when it holds `export
@@ -23,7 +23,7 @@ import { createCaptureSink, removeTempDir, repoRoot, testsDir } from "./helpers/
 // `environments` entry alone) is not read.
 // The block is written as it is, with `"nukadoko"` pointed at this
 // checkout's `src/`; a function it calls but does not define (`seedAdmin`)
-// is not called, since nothing here starts a world.
+// is not called, since nothing here starts a system.
 
 const DOCS = [
   "docs/guide.md",
@@ -35,7 +35,7 @@ const DOCS = [
   "docs/typescript/migration.md",
   "docs/typescript/migration.ja.md",
   "skills/nukadoko/references/program.md",
-  "skills/nukadoko/references/perturbed-worlds.md",
+  "skills/nukadoko/references/perturbed-systems.md",
 ];
 
 interface ProgramBlock {
@@ -109,7 +109,7 @@ describe("the programs the docs show", () => {
   });
 
   for (const block of blocks) {
-    it(`${block.file}:${block.line} loads and passes nuka check in every world it can start`, async () => {
+    it(`${block.file}:${block.line} loads and passes nuka check in every system it can start`, async () => {
       const rootDir = projectFor(block);
       const program = await loadProgram(rootDir);
       const envs = [...new Set([...defaultEnvironmentNames(program?.program ?? null), ...Object.keys(program?.program.environments ?? {})])];

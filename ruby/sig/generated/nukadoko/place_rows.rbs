@@ -29,7 +29,7 @@ module Nukadoko
       # : (Array[Hash[Symbol, untyped]], Array[Hash[Symbol, untyped]], ?Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def self?.flag_rows: (Array[Hash[Symbol, untyped]], Array[Hash[Symbol, untyped]], ?Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
 
-      # One entry per method and route a head world's routes list or a head
+      # One entry per method and route a head system's routes list or a head
       # step's request line names, by route (a route no line matched last),
       # then by method. `listed` is each environment whose routes list was
       # read, in the run's order.

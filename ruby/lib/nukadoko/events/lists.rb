@@ -29,7 +29,7 @@ require "json"
 module Nukadoko
   module Engine
     module Events
-      # Every kind, in the order a world reads them.
+      # Every kind, in the order a system reads them.
       LIST_KINDS = %w[routes flags tables].freeze
 
       module Lists

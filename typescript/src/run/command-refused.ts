@@ -3,7 +3,7 @@ import type { RunScenario } from "../record/run-result.js";
 import { scenarioLabel, type RunConditions } from "./progress-log.js";
 
 // Responsibility: the `command-refused` finding, one per scenario and
-// environment where a world that declares `stepsReach: "url"` refused a
+// environment where a system that declares `stepsReach: "url"` refused a
 // command (docs/spec.md "Steps reach"). Boundary: pure. The refusal is
 // thrown by src/context/steps-reach.ts and recorded by the step boundary;
 // the cell it turns broke is src/run/verdict-table.ts's.
@@ -16,12 +16,12 @@ import { scenarioLabel, type RunConditions } from "./progress-log.js";
 
 /** One `command-refused` failed finding per head execution with a refused
  * command, per scenario and environment: the runs of `--repeat` would say
- * it again, and a base or an old world's cell is named by its row's own
+ * it again, and a base or an old system's cell is named by its row's own
  * finding. Pure. */
 export function commandRefusedFindings(scenarios: readonly RunScenario[], conditions: Pick<RunConditions, "named" | "rerun">): Finding[] {
   const findings = new Map<string, Finding>();
   for (const scenario of scenarios) {
-    if (scenario.world !== undefined) continue;
+    if (scenario.system !== undefined) continue;
     const refused = scenario.steps.flatMap((step, index) => {
       const commands = (step.observed?.processes ?? []).filter((entry) => entry.refused !== undefined);
       return commands.length === 0 ? [] : [{ index, step, commands }];

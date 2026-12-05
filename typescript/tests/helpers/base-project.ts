@@ -115,11 +115,11 @@ export interface TableRow {
   retagged?: boolean;
   verdict: string;
   reason: string;
-  cells: { world: string; environment: string; role: string; outcome: string; line?: number; runs: number; reason?: string; conditions: Record<string, unknown> }[];
+  cells: { system: string; environment: string; role: string; outcome: string; line?: number; runs: number; reason?: string; conditions: Record<string, unknown> }[];
 }
 
 /** Each row as `[name, change, verdict, cells]`, the cells as
- * `world:environment:outcome`. */
+ * `system:environment:outcome`. */
 export function rowSummary(rows: readonly TableRow[]): [string, string | null, string, string[]][] {
-  return rows.map((row) => [row.name, row.change, row.verdict, row.cells.map((cell) => `${cell.world}:${cell.environment}:${cell.outcome}`)]);
+  return rows.map((row) => [row.name, row.change, row.verdict, row.cells.map((cell) => `${cell.system}:${cell.environment}:${cell.outcome}`)]);
 }

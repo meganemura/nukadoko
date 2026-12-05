@@ -288,11 +288,11 @@ describe("nuka check: state-missing", () => {
     try {
       await mkdir(path.join(dir, "features", "support"), { recursive: true });
       await writeFile(
-        path.join(dir, "features", "support", "world.ts"),
+        path.join(dir, "features", "support", "system.ts"),
         [
           'import { setWorldConstructor, World } from "../../nukadoko-compat-shim.js";',
           "",
-          "setWorldConstructor(class SignedInWorld extends World {});",
+          "setWorldConstructor(class SignedInSystem extends World {});",
           "",
         ].join("\n"),
       );

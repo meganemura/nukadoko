@@ -1,19 +1,19 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-// Responsibility: say which commit a service's checkout had when a world
+// Responsibility: say which commit a service's checkout had when a system
 // started, and whether it had an uncommitted change (docs/spec.md
 // "Services"). A checkout is a directory outside the repository, the same
 // in every tree of a `nuka run --base`, so its commit is what tells a
-// reader which code head's and the base's worlds both ran. Boundary: when
-// it is read is src/program/world.ts's; this module only asks git.
+// reader which code head's and the base's systems both ran. Boundary: when
+// it is read is src/program/system.ts's; this module only asks git.
 //
 // One call, as the run's own commit is read (src/run/probe-git.ts says
 // why one): `status --porcelain=v2 --branch` names the commit in a `#`
 // header and every change, an untracked file included, on a line of its
 // own. A directory in no repository, a repository with no commit yet, and
 // a git that does not answer all read as unknown: a checkout with no
-// commit fails no world.
+// commit fails no system.
 
 const execFileAsync = promisify(execFile);
 

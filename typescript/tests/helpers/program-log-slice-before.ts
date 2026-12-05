@@ -14,7 +14,7 @@ import { withoutChannelRecording } from "../../src/context/channels.js";
 import type { BoundaryTrace } from "../../src/context/observed.js";
 import { completeLines, traceIdIn } from "../../src/context/trace-context.js";
 
-/** The slice the record kept for a step before a world had services. */
+/** The slice the record kept for a step before a system had services. */
 export interface ProgramLogSlice {
   readonly trace_id: string;
   readonly lines: number;
@@ -23,9 +23,9 @@ export interface ProgramLogSlice {
   readonly truncated?: true;
 }
 
-// Responsibility: the lines of a world's `program.log` that belong to a
+// Responsibility: the lines of a system's `program.log` that belong to a
 // step (docs/spec.md "Trace context and the program's log"): the step's
-// slice, written beside its record when the step ends, and, once the world
+// slice, written beside its record when the step ends, and, once the system
 // has stopped, the lines of each step that arrived after its slice was
 // written. Boundary: reading the log and writing those two files. Which
 // trace id a line carries is trace-context.ts's, each boundary's trace id
@@ -54,7 +54,7 @@ export interface ProgramLogSlice {
 // does not wait.
 //
 // A line that arrives after that is still the step's. The step's record
-// is already written and is not rewritten, so when the world stops, one
+// is already written and is not rewritten, so when the system stops, one
 // pass over the whole log counts each step's lines again: the slice held
 // the first `lines` of them, read in the order the log holds them, and
 // every one after those goes to the step's PROGRAM_LOG_LATE_FILE_NAME. The
@@ -82,7 +82,7 @@ export const SLICE_CAP_BYTES = 16 * 1024 * 1024;
  * into memory. */
 const READ_CHUNK_BYTES = 1024 * 1024;
 
-/** How many late lines the world's stop holds before it appends them to
+/** How many late lines the system's stop holds before it appends them to
  * their files. */
 const LATE_FLUSH_BYTES = 4 * 1024 * 1024;
 
@@ -151,7 +151,7 @@ export interface ProgramLogReader {
   slice(dir: string, trace: BoundaryTrace): Promise<ProgramLogSlice>;
 }
 
-/** A reader of the log at `logPath` for the world whose trace ids start
+/** A reader of the log at `logPath` for the system whose trace ids start
  * with `prefix`, from the log's size now. */
 export function createProgramLogReader(logPath: string, prefix: string, secrets: SecretSet): ProgramLogReader {
   let offset = sizeOf(logPath) ?? 0;
@@ -209,7 +209,7 @@ export function createProgramLogReader(logPath: string, prefix: string, secrets:
   };
 }
 
-/** A step the world's stop looks for late lines of. */
+/** A step the system's stop looks for late lines of. */
 export interface TracedStep {
   readonly traceId: string;
   /** How many of its lines its slice read: `observed.program_log.lines`. */
@@ -227,14 +227,14 @@ export interface LateSlice {
 }
 
 export interface LateLines {
-  /** How many lines of the log carry a trace id of the world, a hook's
+  /** How many lines of the log carry a trace id of the system, a hook's
    * included. */
   readonly tagged: number;
   /** Each step with a line after its slice, by trace id. */
   readonly late: ReadonlyMap<string, LateSlice>;
 }
 
-/** Reads the whole log of a stopped world, counts the lines that carry a
+/** Reads the whole log of a stopped system, counts the lines that carry a
  * trace id of it, and writes each step's lines past its slice to its
  * PROGRAM_LOG_LATE_FILE_NAME, redacted (module header). */
 export function collectLateLines(logPath: string, prefix: string, steps: readonly TracedStep[], secrets: SecretSet): LateLines {

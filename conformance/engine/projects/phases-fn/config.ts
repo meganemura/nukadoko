@@ -3,10 +3,10 @@ import { writeFileSync } from "node:fs";
 
 export default defineConfig({
   program: () => ({
-    setup: (world) => writeFileSync("setup.txt", `set up ${world.name} ${world.tree}\n`),
+    setup: (system) => writeFileSync("setup.txt", `set up ${system.name} ${system.tree}\n`),
     environments: {
       default: { version: () => "1.2.3" },
-      remote: { url: (world) => `http://localhost:9/${world.name}` },
+      remote: { url: (system) => `http://localhost:9/${system.name}` },
       failing: {
         setup: () => {
           throw new Error("no seed data");

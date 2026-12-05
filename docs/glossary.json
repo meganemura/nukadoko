@@ -25,7 +25,7 @@
     {
       "en": ["base", "approved base"],
       "ja": "基点",
-      "note": "nuka run --base <ref> が名指す commit。pull request の向かう先など。人が承認した基点、とも書く。world の名前 `base` と run.json の `table.base` はコードスパンで英語のまま"
+      "note": "nuka run --base <ref> が名指す commit。pull request の向かう先など。人が承認した基点、とも書く。system の名前 `base` と run.json の `table.base` はコードスパンで英語のまま"
     },
     { "en": ["problem"], "ja": "課題", "context": "節タイトル" },
     { "en": ["running"], "ja": "実行", "context": "scenario の実行を指す節タイトル" },
@@ -240,12 +240,12 @@
     {
       "en": ["cell", "cells"],
       "ja": "セル",
-      "note": "run.json の table の行(受け入れ基準)と列(world と environment)が交わるところ。その実行がどうなったか(`pass`、`fail@<行>`、`broke@<行>`、`flaky@<行>`、`·`)と役割(必須か対照か)を持つ。値はコードスパンで英語のまま"
+      "note": "run.json の table の行(受け入れ基準)と列(system と environment)が交わるところ。その実行がどうなったか(`pass`、`fail@<行>`、`broke@<行>`、`flaky@<行>`、`·`)と役割(必須か対照か)を持つ。値はコードスパンで英語のまま"
     },
     {
       "en": ["verdict table", "the table"],
       "ja": "断定の表",
-      "note": "run.json の `table` と run サマリの冒頭の表。受け入れ基準ごとに 1 行、world と environment ごとに 1 列で、行ごとに 1 つの断定を持つ。フィールド名 `table` はコードスパンで英語のまま"
+      "note": "run.json の `table` と run サマリの冒頭の表。受け入れ基準ごとに 1 行、system と environment ごとに 1 列で、行ごとに 1 つの断定を持つ。フィールド名 `table` はコードスパンで英語のまま"
     },
     {
       "en": ["required", "required cell"],
@@ -464,7 +464,7 @@
     {
       "en": ["held", "holds"],
       "ja": "成り立つ",
-      "note": "claim の比較が真だったこと。claim record の `outcome` の値 `held` はコードスパンで英語のまま。成否(outcome)は fixture の pass/fail を指す別語。断定の表の行の断定 `held` も 成り立った と書く(必須のセルがすべて通り、それ以上を求められない。--base のもとでは、変わっていないか、old の world でも通ったか、@held の付いた行が基点でも通った)"
+      "note": "claim の比較が真だったこと。claim record の `outcome` の値 `held` はコードスパンで英語のまま。成否(outcome)は fixture の pass/fail を指す別語。断定の表の行の断定 `held` も 成り立った と書く(必須のセルがすべて通り、それ以上を求められない。--base のもとでは、変わっていないか、old の system でも通ったか、@held の付いた行が基点でも通った)"
     },
     {
       "en": ["broken", "breaks", "a broken claim"],
@@ -554,12 +554,12 @@
     {
       "en": ["limit (of a phase)"],
       "ja": "持ち時間",
-      "note": "world の各段階(build、prepare、serve、setup、url の関数)に与える時間。フィールド名 `timeout_ms` はコードスパンで英語のまま。段階は phase の訳"
+      "note": "system の各段階(build、prepare、serve、setup、url の関数)に与える時間。フィールド名 `timeout_ms` はコードスパンで英語のまま。段階は phase の訳"
     },
     {
       "en": ["abandon", "abandoned"],
       "ja": "見捨てる",
-      "note": "持ち時間を過ぎた setup や url の関数を待たずに world を失敗させること。nukadoko は関数を止められないので、関数は `signal` に従わない限り動き続ける。止める(stop)とは別の語"
+      "note": "持ち時間を過ぎた setup や url の関数を待たずに system を失敗させること。nukadoko は関数を止められないので、関数は `signal` に従わない限り動き続ける。止める(stop)とは別の語"
     },
     {
       "en": ["mapping", "the mapping"],
@@ -594,12 +594,12 @@
     {
       "en": ["moved"],
       "ja": "意味が動いた",
-      "note": "行の断定の一つ。変わっていない受け入れ基準が head で通るのに、対応づけが変わり、old の world で通らない。承認された文の意味がその下で動いた。値 `moved` はコードスパンで英語のまま。赤"
+      "note": "行の断定の一つ。変わっていない受け入れ基準が head で通るのに、対応づけが変わり、old の system で通らない。承認された文の意味がその下で動いた。値 `moved` はコードスパンで英語のまま。赤"
     },
     {
       "en": ["symbolic link"],
       "ja": "シンボリックリンク",
-      "note": "docs/spec.ja.md で既に使われていた形。--base はまだたどらず、features ディレクトリとその上、その下、config のファイルにあると world を作らない"
+      "note": "docs/spec.ja.md で既に使われていた形。--base はまだたどらず、features ディレクトリとその上、その下、config のファイルにあると system を作らない"
     },
     {
       "en": ["submodule"],
@@ -614,7 +614,7 @@
     {
       "en": ["workspace package"],
       "ja": "ワークスペースのパッケージ",
-      "note": "node_modules にあり、リポジトリの中のディレクトリを指すシンボリックリンクのパッケージ。npm や pnpm の workspaces が入れる形。--base はまだ扱わず、base の world を作らない"
+      "note": "node_modules にあり、リポジトリの中のディレクトリを指すシンボリックリンクのパッケージ。npm や pnpm の workspaces が入れる形。--base はまだ扱わず、base の system を作らない"
     },
     {
       "en": ["pause", "paused", "pauses after each step"],
@@ -703,7 +703,7 @@
     {
       "en": ["process group", "a group of its own"],
       "ja": "プロセスグループ / 自分のプロセスグループ",
-      "note": "POSIX のプロセスグループ。world のコマンドについて書いた 専用のプロセスグループ も同じ意味で、新しく書くときは 自分のプロセスグループ にそろえる。値 `ended` と `running`、フィールド `group` はコードスパンで英語のまま"
+      "note": "POSIX のプロセスグループ。system のコマンドについて書いた 専用のプロセスグループ も同じ意味で、新しく書くときは 自分のプロセスグループ にそろえる。値 `ended` と `running`、フィールド `group` はコードスパンで英語のまま"
     },
     {
       "en": ["daemon"],
@@ -764,9 +764,9 @@
       "note": "claim step が claim を判定するときに、前の step の trace の行を読んで数えること。observe を呼んで得る 読み取り(reading)とは別の語"
     },
     {
-      "en": ["counts again once the world stops", "after the world stopped"],
-      "ja": "world が止まったときの数え直し",
-      "note": "world が止まったあと、各読みを trace のすべての行で数え直すこと。判定が変わった claim はフィールド `after_world_stop` を持ち、そのセルは `broke`。フィールド名はコードスパンで英語のまま"
+      "en": ["counts again once the system stops", "after the system stopped"],
+      "ja": "system が止まったときの数え直し",
+      "note": "system が止まったあと、各読みを trace のすべての行で数え直すこと。判定が変わった claim はフィールド `after_system_stop` を持ち、そのセルは `broke`。フィールド名はコードスパンで英語のまま"
     },
     {
       "en": ["group (of the lines a count counted)", "the lines a count counted"],
@@ -825,12 +825,12 @@
     {
       "en": ["base pair (of paths)", "a pair against the base"],
       "ja": "基点との組",
-      "note": "nuka run --base のもとで、environment の base の world(a 側)と head の world(b 側)の組。`between` の `{ \"kind\": \"base\" }` はコードスパンで英語のまま。サマリの見出し `base → head` も英語のまま"
+      "note": "nuka run --base のもとで、environment の base の system(a 側)と head の system(b 側)の組。`between` の `{ \"kind\": \"base\" }` はコードスパンで英語のまま。サマリの見出し `base → head` も英語のまま"
     },
     {
-      "en": ["for paths (an execution of the base world)", "for_paths"],
+      "en": ["for paths (an execution of the base system)", "for_paths"],
       "ja": "実行経路のためだけの実行",
-      "note": "変わっていない受け入れ基準の行を、base の world が run.json の paths のためだけに 1 回走らせた実行。セルではなく、証明の実行も無く、表と断定は読まない。フィールド `for_paths` と stderr の `(for paths)` はコードスパンで英語のまま"
+      "note": "変わっていない受け入れ基準の行を、base の system が run.json の paths のためだけに 1 回走らせた実行。セルではなく、証明の実行も無く、表と断定は読まない。フィールド `for_paths` と stderr の `(for paths)` はコードスパンで英語のまま"
     },
     {
       "en": ["premise (of a pair)"],
@@ -910,7 +910,7 @@
     {
       "en": ["accessibility tree"],
       "ja": "アクセシビリティツリー",
-      "note": "ブラウザがページの役割、名前、状態から組み立てるツリー。world のコードの置き場所を指す keep_english の tree とは別の語で、カタカナのまま ツリー と書く"
+      "note": "ブラウザがページの役割、名前、状態から組み立てるツリー。system のコードの置き場所を指す keep_english の tree とは別の語で、カタカナのまま ツリー と書く"
     },
     {
       "en": ["locator"],
@@ -935,7 +935,7 @@
     {
       "en": ["in flight (a request)", "a request in flight", "read with a request in flight"],
       "ja": "レスポンス待ち / レスポンス待ちのリクエスト",
-      "note": "ページが world に送ったリクエストで、claim step の読み取りのあいだのどこかで、ページがまだレスポンスを受け取り終えていなかったもの。順序の計測で、ページが古かったという判定ではない。フィールド名 `in_flight` と run サマリの `read with a request in flight` はコードスパンで英語のまま"
+      "note": "ページが system に送ったリクエストで、claim step の読み取りのあいだのどこかで、ページがまだレスポンスを受け取り終えていなかったもの。順序の計測で、ページが古かったという判定ではない。フィールド名 `in_flight` と run サマリの `read with a request in flight` はコードスパンで英語のまま"
     },
     {
       "en": ["finish receiving (a response)", "last response", "the latest response the page had finished receiving"],
@@ -970,7 +970,7 @@
     {
       "en": ["working tree (git)", "working tree id", "commit.working_tree"],
       "ja": "作業ツリー / 作業ツリーの id",
-      "note": "git の作業ツリー。run.json の `commit.working_tree` は、それを 1 つの git のツリー id にしたもの(未追跡ファイルを含み、無視されるファイルと state ディレクトリを除く)。keep_english の tree(world が build するコードの置き場所、`head`、`base`、`old`)とは別の語なので、作業ツリーと書き、ツリー単独では書かない。フィールド名はコードスパンで英語のまま"
+      "note": "git の作業ツリー。run.json の `commit.working_tree` は、それを 1 つの git のツリー id にしたもの(未追跡ファイルを含み、無視されるファイルと state ディレクトリを除く)。keep_english の tree(system が build するコードの置き場所、`head`、`base`、`old`)とは別の語なので、作業ツリーと書き、ツリー単独では書かない。フィールド名はコードスパンで英語のまま"
     },
     {
       "en": ["intent (of a change)", "the change's intent", "INTENT.md"],
@@ -1065,7 +1065,7 @@
     {
       "en": ["service (of a program)", "services"],
       "ja": "サービス",
-      "note": "program の `services` が名前で並べる 1 つ。それぞれが build、prepare、serve か url、env、lists を持ち、world は全サービスを起動するか、届く URL を知る。サービスを書かない program は `main` という名前のサービス 1 つとして読む。フィールド名 `services` とサービス名はコードスパンで英語のまま"
+      "note": "program の `services` が名前で並べる 1 つ。それぞれが build、prepare、serve か url、env、lists を持ち、system は全サービスを起動するか、届く URL を知る。サービスを書かない program は `main` という名前のサービス 1 つとして読む。フィールド名 `services` とサービス名はコードスパンで英語のまま"
     },
     {
       "en": ["primary (service)", "the primary service"],
@@ -1075,7 +1075,7 @@
     {
       "en": ["checkout (a service's code outside the repository)"],
       "ja": "チェックアウト",
-      "note": "サービスの `root` がリポジトリの外を指すときのコードの置き場所で、run.json では `code: \"checkout\"`。どの tree の world でも同じディレクトリなので、`nuka run --base` でも作り直さず、build は 1 run で 1 回。git の checkout コマンドのことではない"
+      "note": "サービスの `root` がリポジトリの外を指すときのコードの置き場所で、run.json では `code: \"checkout\"`。どの tree の system でも同じディレクトリなので、`nuka run --base` でも作り直さず、build は 1 run で 1 回。git の checkout コマンドのことではない"
     },
     {
       "en": ["external service", "external: true"],
@@ -1085,18 +1085,18 @@
     {
       "en": ["tenant", "test tenant"],
       "ja": "テナント / テストのテナント",
-      "note": "共有された environment の中で 1 つの world が使う、ほかの run と混ざらないデータの区画。world の `setup` がテスト API で作り、`setupResult` が持つ。カタカナで書き、「テナント」以外(借主、区画など)に訳さない"
+      "note": "共有された environment の中で 1 つの system が使う、ほかの run と混ざらないデータの区画。system の `setup` がテスト API で作り、`setupResult` が持つ。カタカナで書き、「テナント」以外(借主、区画など)に訳さない"
     },
     {
       "en": ["test API"],
       "ja": "テスト API",
-      "note": "テナントを作り、データを用意し、フラグを切り替えるために、プログラムが test と staging のビルドだけに載せる自前のインタフェース。step が `stepsReach: \"url\"` の world でコマンドラインの代わりに使う。API は英語のまま"
+      "note": "テナントを作り、データを用意し、フラグを切り替えるために、プログラムが test と staging のビルドだけに載せる自前のインタフェース。step が `stepsReach: \"url\"` の system でコマンドラインの代わりに使う。API は英語のまま"
     }
   ],
   "keep_english": [
     {
-      "term": "world",
-      "why": "1 つのプログラムに対する run の 1 回の pass。run.json の `worlds`、step record の `world_name`、`.nukadoko/runs/<run_id>/worlds/<env>/` と直接対応する。小文字の world として書き、compat の this オブジェクトである大文字の World とは別の語。見出しは World"
+      "term": "system",
+      "why": "1 つのプログラムに対する run の 1 回の pass。run.json の `systems`、step record の `system_name`、`.nukadoko/runs/<run_id>/systems/<env>/` と直接対応する。小文字の system として書き、compat の this オブジェクトである大文字の World とは別の語。見出しは System。カタカナにも和語にも訳さない"
     },
     {
       "term": "envelope",
@@ -1246,7 +1246,7 @@
     },
     {
       "term": "tree",
-      "why": "world が build するコードの置き場所。run.json の `worlds[].tree` の値 `head`、`base`、`old` と、run ディレクトリの `trees/base`、`trees/old` と直接対応する。小文字の tree と書く。プロセスのツリーやディレクトリのツリーの ツリー とは別の語"
+      "why": "system が build するコードの置き場所。run.json の `systems[].tree` の値 `head`、`base`、`old` と、run ディレクトリの `trees/base`、`trees/old` と直接対応する。小文字の tree と書く。プロセスのツリーやディレクトリのツリーの ツリー とは別の語"
     },
     {
       "term": "walk",
@@ -1262,7 +1262,7 @@
     },
     {
       "term": "setup result",
-      "why": "world の `setup` が返した値。fixture 名 `setupResult`(gem では `setup_result`)、run.json の `worlds[].setup_result`、finding の `setup-result-missing`、TypeScript の `SetupResult` 型と直接対応する。訳すと API との対応が切れる"
+      "why": "system の `setup` が返した値。fixture 名 `setupResult`(gem では `setup_result`)、run.json の `systems[].setup_result`、finding の `setup-result-missing`、TypeScript の `SetupResult` 型と直接対応する。訳すと API との対応が切れる"
     }
   ],
   "identifiers": {

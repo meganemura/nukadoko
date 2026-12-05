@@ -187,7 +187,7 @@ const CHECK_CODES = {
   },
   "events-inlet-missing": {
     description:
-      "A step's events counts execution events, and a world the run would serve names no {events} in its program, so the program has no file to write them to and each claim on the count is unjudged there (inlet-unnamed).",
+      "A step's events counts execution events, and a system the run would serve names no {events} in its program, so the program has no file to write them to and each claim on the count is unjudged there (inlet-unnamed).",
     severity: "error",
     fix: 'Set the variable the program reads to {events} under env in the program, such as EXECUTION_EVENTS: "{events}", and have the program append its execution events to that file.',
   },
@@ -205,9 +205,9 @@ const CHECK_CODES = {
   },
   "events-unread": {
     description:
-      "A step's events counts execution events, and a world the run would start is one nukadoko does not serve (a url, or a project whose config has no program), so it reads no execution events there and each claim on the count is unjudged (world-unread).",
+      "A step's events counts execution events, and a system the run would start is one nukadoko does not serve (a url, or a project whose config has no program), so it reads no execution events there and each claim on the count is unjudged (system-unread).",
     severity: "warning",
-    fix: "Run those scenarios in a world nukadoko serves, with {events} in env, or select one with --env.",
+    fix: "Run those scenarios in a system nukadoko serves, with {events} in env, or select one with --env.",
   },
   "expects-tag-malformed": {
     description:
@@ -217,9 +217,9 @@ const CHECK_CODES = {
   },
   "expects-unread": {
     description:
-      "An @expects:error= tag accepts an unhandled error the program reports in its execution events, and no world the run would start reads them (the program names no {events}, the world runs at a url, or there is no program), so the tag can never match.",
+      "An @expects:error= tag accepts an unhandled error the program reports in its execution events, and no system the run would start reads them (the program names no {events}, the system runs at a url, or there is no program), so the tag can never match.",
     severity: "warning",
-    fix: "Name {events} in env of the program in nukadoko.config.ts for a world the run starts, such as env: { EXECUTION_EVENTS: \"{events}\" }, and have the program append its execution events there, or remove the tag.",
+    fix: "Name {events} in env of the program in nukadoko.config.ts for a system the run starts, such as env: { EXECUTION_EVENTS: \"{events}\" }, and have the program append its execution events there, or remove the tag.",
   },
   "feature-parse-error": {
     description: "A .feature file could not be parsed, so nothing in it was checked.",
@@ -380,13 +380,13 @@ const CHECK_CODES = {
   },
   "program-placeholder-unfilled": {
     description:
-      "A command or an env value in the program in nukadoko.config.ts names a placeholder a world that nuka run with the same --env flags would start has no value for: {port} or {url} in a world with neither serve nor url, {condition.<name>} in one whose environment does not declare that condition, or anything but {root} in a build command.",
+      "A command or an env value in the program in nukadoko.config.ts names a placeholder a system that nuka run with the same --env flags would start has no value for: {port} or {url} in a system with neither serve nor url, {condition.<name>} in one whose environment does not declare that condition, or anything but {root} in a build command.",
     severity: "error",
-    fix: "Remove the placeholder from the field the message names, or give the world what fills it: serve or url for {port} or {url}, the condition under its environment's conditions for {condition.<name>}; in a build command, write only {root}, or move the command to prepare.",
+    fix: "Remove the placeholder from the field the message names, or give the system what fills it: serve or url for {port} or {url}, the condition under its environment's conditions for {condition.<name>}; in a build command, write only {root}, or move the command to prepare.",
   },
   "program-service-root-missing": {
     description:
-      "A service of the program in nukadoko.config.ts names a root, the directory its commands run in, that is no directory, in a world that nuka run with the same --env flags would start: a checkout of another repository that is not there, or a path with a mistake. nuka run and nuka do refuse such a world before anything builds.",
+      "A service of the program in nukadoko.config.ts names a root, the directory its commands run in, that is no directory, in a system that nuka run with the same --env flags would start: a checkout of another repository that is not there, or a path with a mistake. nuka run and nuka do refuse such a system before anything builds.",
     severity: "error",
     fix: "Check out the service's code at the root that the message names, or point the service's root in nukadoko.config.ts at the directory that holds it.",
   },
@@ -426,9 +426,9 @@ const CHECK_CODES = {
   },
   "setup-result-missing": {
     description:
-      "A step the run would run, or a fixture it needs, destructures setupResult, and a world the run starts declares no setup, so nothing makes a value for it. Reading it throws there, every time.",
+      "A step the run would run, or a fixture it needs, destructures setupResult, and a system the run starts declares no setup, so nothing makes a value for it. Reading it throws there, every time.",
     severity: "error",
-    fix: "Write setup in the program in nukadoko.config.ts for the world the finding names, and return what the steps read, such as { tenant }; or stop the step and its fixtures destructuring setupResult.",
+    fix: "Write setup in the program in nukadoko.config.ts for the system the finding names, and return what the steps read, such as { tenant }; or stop the step and its fixtures destructuring setupResult.",
   },
   "state-missing": {
     description:
@@ -465,7 +465,7 @@ const CHECK_CODES = {
   },
   "steps-reach-command": {
     description:
-      'A world the run starts declares stepsReach: "url", and the body of a step it would run, or of a fixture it needs, calls runCommand, which starts a process that world refuses. Whether the call is reached depends on the body, so this is a note: the run refuses the call itself (command-refused).',
+      'A system the run starts declares stepsReach: "url", and the body of a step it would run, or of a fixture it needs, calls runCommand, which starts a process that system refuses. Whether the call is reached depends on the body, so this is a note: the run refuses the call itself (command-refused).',
     severity: "note",
     fix: "Send the request to the service's URL instead (baseURL, or services.<name>.url), such as its test API. A job that must not ship such a call runs nuka check --fail-on steps-reach-command.",
   },

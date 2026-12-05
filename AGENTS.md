@@ -62,7 +62,7 @@ M10 (harvesting) was built and then removed: `nuka harvest` drafted a
 feature from a named `do` sequence but left every claim blank, and the
 agent that ran the sequence can write the scenario itself, claims
 included. M11 (live sessions) was built and then removed: `nuka session
-start` held one `ctx` open in a process so `nuka do` could land on a world
+start` held one `ctx` open in a process so `nuka do` could land on a system
 already partway through, and a Playwright MCP server the agent's host
 already runs does the same exploring with no process of nukadoko's own;
 the nukadoko skill says how. M12 (concurrency) is in: `nuka run

@@ -1,6 +1,6 @@
-Feature: the program's functions run in the world's order
+Feature: the program's functions run in the system's order
 
-  setup runs once the world's program answers, and a url function names a program nukadoko does not start.
+  setup runs once the system's program answers, and a url function names a program nukadoko does not start.
   An environment's version function names the version every record of it ran against.
 
   Scenario: setup runs before the scenarios, and the version names the run
@@ -12,20 +12,20 @@ Feature: the program's functions run in the world's order
       "1.2.3"
       """
 
-  Scenario: a url function names the world's URL
+  Scenario: a url function names the system's URL
     Given the project "phases-fn"
     When nuka runs "run features/note.feature --env remote --json"
     Then it exits with 0
-    And the run.json at "worlds[0].url" is
+    And the run.json at "systems[0].url" is
       """
       "http://localhost:9/remote"
       """
 
-  Scenario: a setup that raises stops the world and says so
+  Scenario: a setup that raises stops the system and says so
     Given the project "phases-fn"
     When nuka runs "run --env failing --json"
     Then it exits with 1
-    And the run.json at "worlds[0].error" is
+    And the run.json at "systems[0].error" is
       """
       "setup threw: no seed data"
       """

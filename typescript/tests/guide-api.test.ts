@@ -211,10 +211,10 @@ describe(`docs/guide.md: ${FETCH}`, () => {
         path.join(stepRecordDir(projectDir, record.steps[0]!.step_record_id), "record.json"),
         "utf8",
       ),
-    ) as { evidence: { http?: string }; observed: { http: number | null }; world_name: string };
+    ) as { evidence: { http?: string }; observed: { http: number | null }; system_name: string };
     expect(when.evidence.http).toBe("http.jsonl");
     expect(when.observed.http).toBe(1);
-    expect(when.world_name).toBe("default");
+    expect(when.system_name).toBe("default");
     const lines = httpLogLines(projectDir, record.steps[0]!.step_record_id);
     expect(lines.map(({ method, via, status, response_body }) => ({ method, via, status, response_body }))).toEqual([
       { method: "GET", via: "fetch", status: 200, response_body: { text: JSON.stringify({ message: "Hello, Ada!" }), bytes: expect.any(Number) } },
@@ -299,8 +299,8 @@ describe(`docs/guide.md: ${HTTP_API}`, () => {
 
     const result = await nukaIn(["run", "--records"]);
     expect(result.code, result.stderr).toBe(0);
-    expect(result.stderr).toMatch(/^world default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/\S+\/worlds\/default\/main\/program\.log\)$/m);
-    expect(latestRunJson(apiDir).worlds).toEqual([
+    expect(result.stderr).toMatch(/^system default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/\S+\/systems\/default\/main\/program\.log\)$/m);
+    expect(latestRunJson(apiDir).systems).toEqual([
       expect.objectContaining({ name: "default", error: null, services: [expect.objectContaining({ commands: [{ phase: "serve", argv: ["node", "src/server.ts"] }], error: null })] }),
     ]);
     const record = JSON.parse(result.stdout.trim().split("\n").at(-1)!) as {

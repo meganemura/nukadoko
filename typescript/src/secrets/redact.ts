@@ -60,7 +60,7 @@ import { MIN_REDACTABLE_LENGTH, type SecretSet } from "./types.js";
 //     distinct keys end up identical after redaction, redact throws rather
 //     than picking one and dropping the other's subtree (see redactInner);
 //   - an entry marked `keep: "trace-ids"` is no secret (types.ts): the
-//     world's trace ids, its prefix followed by 24 hexadecimal characters,
+//     system's trace ids, its prefix followed by 24 hexadecimal characters,
 //     and the `traceparent` values that hold them are left as they are. A
 //     secret's spelling that overlaps one still becomes the token for the
 //     characters outside it, so no part of a secret is left beside the id.
@@ -76,7 +76,7 @@ interface Plan {
   readonly keep: RegExp | undefined;
 }
 
-/** nukadoko's own trace ids for the worlds whose ids start with
+/** nukadoko's own trace ids for the systems whose ids start with
  * `prefixes`, and the `traceparent` values that hold them
  * (src/context/trace-context.ts): a prefix, then 24 hexadecimal
  * characters, in either case, as a line's trace id is read. */

@@ -1565,7 +1565,7 @@ export default defineStep({
       error: {
         kind: "unobserved",
         message:
-          'the step observed nothing, so no claim was judged: observe of step "the-cart-count-matches" read "cart", which a claim reads as its actual value and compares with a value observe returns. observe reads the world, and the claim compares what it read with the actual value',
+          'the step observed nothing, so no claim was judged: observe of step "the-cart-count-matches" read "cart", which a claim reads as its actual value and compares with a value observe returns. observe reads the system, and the claim compares what it read with the actual value',
       },
     });
   });
@@ -1801,7 +1801,7 @@ export default defineStep({
   });
 });
 
-describe("observe reads the world, never an earlier step's result", () => {
+describe("observe reads the system, never an earlier step's result", () => {
   it("throws on resultOf inside observe, so the step observed nothing", async () => {
     const rootDir = await project({
       "features/steps/the-cart-still-holds.ts": `import { defineStep, z } from "nukadoko";
@@ -1824,7 +1824,7 @@ export default defineStep({
     expect(step.error).toEqual({
       kind: "unobserved",
       message:
-        'the step observed nothing, so no claim was judged: resultOf is not available to step "the-cart-still-holds", a claim step: observe reads the world, and a value from an earlier step reaches a claim step only through from, where the record names its origin. Declare the value in the step\'s from instead',
+        'the step observed nothing, so no claim was judged: resultOf is not available to step "the-cart-still-holds", a claim step: observe reads the system, and a value from an earlier step reaches a claim step only through from, where the record names its origin. Declare the value in the step\'s from instead',
     });
     expect(step.claims[0].outcome).toBe("unobserved");
   });

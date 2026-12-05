@@ -8,7 +8,7 @@ import { copyFixtureToTempDir, createCaptureSink, removeTempDir } from "./helper
 // directory nukadoko writes beside the step record when it serves the
 // program, against tests/fixtures/late-log-project: the step's lines of
 // the program's log (program-log.main.txt, program-log-late.main.txt) and, under
-// nuka do, the world's directory (world). Each is refused at the call,
+// nuka do, the system's directory (system). Each is refused at the call,
 // so the program's lines never replace what the step attached, and what
 // the step attached never replaces them.
 
@@ -26,7 +26,7 @@ interface DoRecord {
   readonly observed: { readonly program_log: { readonly services: { readonly main: { readonly lines: number; readonly file: string | null } } } };
 }
 
-describe("evidence names beside a world", () => {
+describe("evidence names beside a system", () => {
   let rootDir: string;
 
   beforeEach(async () => {
@@ -37,7 +37,7 @@ describe("evidence names beside a world", () => {
     await removeTempDir(rootDir);
   });
 
-  it.each(["program-log.main.txt", "Program-Log-Late.Main.txt", "world"])("refuses a step's evidence named %s under nuka do", async (name) => {
+  it.each(["program-log.main.txt", "Program-Log-Late.Main.txt", "system"])("refuses a step's evidence named %s under nuka do", async (name) => {
     const { exitCode, stdout } = await cli(rootDir, ["do", "attach-named", "--args", JSON.stringify({ name })]);
 
     expect(exitCode).toBe(1);

@@ -3,21 +3,21 @@ import { tallyInputsOfSlice } from "../context/events-read.js";
 import { COUNT_COMPARES, describeRange, judgeCount, rangeOf, type CountCompare } from "../execution-events/count.js";
 import { describeCounted, groupsAdded } from "../execution-events/counted.js";
 import type { Finding } from "../finding/finding.js";
-import type { RunAfterWorldStop, RunClaim, RunScenario, RunStep } from "../record/run-result.js";
+import type { RunAfterSystemStop, RunClaim, RunScenario, RunStep } from "../record/run-result.js";
 import type { EventsReadRecord, EventsSlice } from "../record/types.js";
 import { scenarioLabel, type RunConditions } from "./progress-log.js";
 
 // Responsibility: a claim on a count of execution events, judged again
-// once its world has stopped, over every line of the producer's trace the
+// once its system has stopped, over every line of the producer's trace the
 // program wrote. A claim step reads the producer's events when its claims
 // are judged, and waits only while they may still become whole
 // (src/context/events-read.ts), so a line can still arrive after that: a
 // gap no line closes was open, the deadline passed, or a writer was
-// slower than the claim. The world's stop counts every line again, and a
+// slower than the claim. The system's stop counts every line again, and a
 // claim the whole count would have judged otherwise was judged on lines
 // still on their way, so the run marks its cell `broke`
 // (src/run/verdict-table.ts): the verdict stands on nothing either way.
-// Pure. Boundary: counting the lines is the world's stop's
+// Pure. Boundary: counting the lines is the system's stop's
 // (src/context/events-file.ts), judging a count is
 // src/execution-events/count.ts's, and which claim reads which reading
 // is the step contract's, which names the reading's key in the claim's
@@ -35,10 +35,10 @@ export interface ReadingPlace {
   readonly key: string;
 }
 
-/** The readings of `scenarios`, the entries of one world's pass, whose
+/** The readings of `scenarios`, the entries of one system's pass, whose
  * producer is a step of the same pass: what its stop counts again, each
  * with its place. A reading of a finished record (`nuka do --use`) has
- * its producer in another world, and a reading of nothing has none. */
+ * its producer in another system, and a reading of nothing has none. */
 export function readingsToRecount(scenarios: readonly RunScenario[]): { readonly places: readonly ReadingPlace[]; readonly recounts: readonly Recount[] } {
   const producers = new Map<string, EventsSlice>();
   for (const scenario of scenarios) {
@@ -80,7 +80,7 @@ function isCountCompare(compare: string): compare is CountCompare {
  * when the claim is not one on a count, judged nothing, or no line of the
  * trace arrived after it was judged. The reason names what the whole
  * count counted that the claim's did not. Pure. */
-export function afterWorldStop(claim: RunClaim, read: EventsReadRecord, recounted: Recounted): RunAfterWorldStop | undefined {
+export function afterSystemStop(claim: RunClaim, read: EventsReadRecord, recounted: Recounted): RunAfterSystemStop | undefined {
   if ("each" in claim || claim.outcome === "unobserved") return undefined;
   if (!isCountCompare(claim.compare) || typeof claim.expected !== "number") return undefined;
   const judged = read.lines + read.unreadable;
@@ -112,10 +112,10 @@ function readingKeyOf(claim: RunClaim, step: RunStep): string | undefined {
   return measured.channel.slice(READING_CHANNEL.length);
 }
 
-/** `scenario` with `after_world_stop` on each claim measured on a reading
+/** `scenario` with `after_system_stop` on each claim measured on a reading
  * `recountedAt` has the whole count of, by the claim step's index and the
  * reading's key. The same entry when no claim changed. Pure. */
-export function withAfterWorldStop(scenario: RunScenario, recountedAt: (step: number, key: string) => Recounted | undefined): RunScenario {
+export function withAfterSystemStop(scenario: RunScenario, recountedAt: (step: number, key: string) => Recounted | undefined): RunScenario {
   let changed = false;
   const steps = scenario.steps.map((step, index) => {
     const readings = step.events_read;
@@ -126,10 +126,10 @@ export function withAfterWorldStop(scenario: RunScenario, recountedAt: (step: nu
       const read = key === undefined ? undefined : readings[key];
       const recounted = key === undefined ? undefined : recountedAt(index, key);
       if (read === undefined || recounted === undefined) return claim;
-      const after = afterWorldStop(claim, read, recounted);
+      const after = afterSystemStop(claim, read, recounted);
       if (after === undefined) return claim;
       stepChanged = true;
-      return { ...claim, after_world_stop: after };
+      return { ...claim, after_system_stop: after };
     });
     if (!stepChanged) return step;
     changed = true;
@@ -138,26 +138,26 @@ export function withAfterWorldStop(scenario: RunScenario, recountedAt: (step: nu
   return changed ? { ...scenario, steps } : scenario;
 }
 
-/** The index of the first step with a claim the world's stop judged
+/** The index of the first step with a claim the system's stop judged
  * otherwise than the claim itself was judged, or -1: that execution was
  * judged on lines still on their way. Pure. */
 export function stepJudgedTooEarly(steps: readonly RunStep[]): number {
   return steps.findIndex((step) => (step.claims ?? []).some(judgedTooEarly));
 }
 
-function judgedTooEarly(claim: RunClaim): claim is RunClaim & { readonly after_world_stop: RunAfterWorldStop } {
-  return claim.after_world_stop !== undefined && claim.after_world_stop.outcome !== claim.outcome;
+function judgedTooEarly(claim: RunClaim): claim is RunClaim & { readonly after_system_stop: RunAfterSystemStop } {
+  return claim.after_system_stop !== undefined && claim.after_system_stop.outcome !== claim.outcome;
 }
 
 /** A `claim-judged-early` finding for each of head's executions with a
- * claim the world's stop judged otherwise, naming the first: its scenario
+ * claim the system's stop judged otherwise, naming the first: its scenario
  * may have passed, so no scenario finding says why its row is red. One
  * per scenario and environment, since the runs of `--repeat` would say
  * it again. Pure. */
 export function judgedEarlyFindings(scenarios: readonly RunScenario[], conditions: Pick<RunConditions, "named" | "rerun">): Finding[] {
   const findings = new Map<string, Finding>();
   for (const scenario of scenarios) {
-    if (scenario.world !== undefined) continue;
+    if (scenario.system !== undefined) continue;
     const index = stepJudgedTooEarly(scenario.steps);
     if (index === -1) continue;
     const step = scenario.steps[index]!;
@@ -172,7 +172,7 @@ export function judgedEarlyFindings(scenarios: readonly RunScenario[], condition
       line,
       message:
         `${scenarioLabel(scenario.scenario, scenario.environment, conditions)}: a claim at line ${line} ${claim.outcome} before every execution event it counts ` +
-        `had arrived, so its cell is broke: ${claim.after_world_stop.reason}`,
+        `had arrived, so its cell is broke: ${claim.after_system_stop.reason}`,
       do: conditions.rerun(scenario),
     });
   }

@@ -76,18 +76,18 @@ describe("nuka report on a run.json with one field deleted or null", () => {
     failed.teardown_errors = [{ fixture: "db", message: "gone" }];
     // What `--base` adds, so its fields are tried too: the base and the
     // mapping, a base cell and an old cell, a renamed row, a removed row,
-    // and an execution of the old world.
+    // and an execution of the old system.
     document.table.base = { ref: "main", commit: "0123456789abcdef0123456789abcdef01234567" };
     document.table.mapping_changed = true;
     document.table.mapping_changes = { files: ["features/steps/a.ts"], config: false, conditions: ["staging"], default_environments: false, unseen: [] };
-    document.table.worlds = [...document.table.worlds, { world: "base", environment: "default" }, { world: "old", environment: "default" }];
+    document.table.systems = [...document.table.systems, { system: "base", environment: "default" }, { system: "old", environment: "default" }];
     const [row] = document.table.rows;
     row.change = "unchanged";
     row.renamed_from = { feature: "features/old.feature", name: "an earlier name" };
     row.cells = [
       ...row.cells,
-      { world: "base", environment: "default", role: "required", conditions: {}, outcome: "broke", line: 4, runs: 1 },
-      { world: "old", environment: "default", role: "required", conditions: {}, outcome: "not-run", runs: 0, reason: "it did not load" },
+      { system: "base", environment: "default", role: "required", conditions: {}, outcome: "broke", line: 4, runs: 1 },
+      { system: "old", environment: "default", role: "required", conditions: {}, outcome: "not-run", runs: 0, reason: "it did not load" },
     ];
     row.verdict = "moved";
     document.table.rows.push({
@@ -101,7 +101,7 @@ describe("nuka report on a run.json with one field deleted or null", () => {
       reason: "the base holds this criterion, and head no longer does",
       lines: ["Given a step"],
     });
-    document.worlds = [
+    document.systems = [
       {
         name: "default",
         tree: "base",
@@ -113,7 +113,7 @@ describe("nuka report on a run.json with one field deleted or null", () => {
         services: [{ name: "main", code: "tree", root: ".", url: null, commands: [], timings: {}, log: null, error: "it did not start" }],
       },
     ];
-    document.scenarios.push({ ...structuredClone(first), world: "old", row: { feature: first.feature, line: first.line } });
+    document.scenarios.push({ ...structuredClone(first), system: "old", row: { feature: first.feature, line: first.line } });
     // What a program's flag lines add.
     document.flags = [
       {
@@ -126,10 +126,10 @@ describe("nuka report on a run.json with one field deleted or null", () => {
       },
       { name: "quick_reorder", side: "off", criteria: [], counts: { held: 0, proven: 0, failed: 0, unproven: 0, moved: 0, controls: 0 }, listed_in: ["default"] },
     ];
-    // What a program's lists add: a head world that read one list and
+    // What a program's lists add: a head system that read one list and
     // not the other, a route a step requested, and a request the program
     // matched to no route.
-    document.worlds.push({
+    document.systems.push({
       name: "default",
       tree: "head",
       primary: "main",

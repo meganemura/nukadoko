@@ -1,6 +1,6 @@
 # The program in TypeScript
 
-What the program is, how a world starts it, and every field are in
+What the program is, how a system starts it, and every field are in
 `../program.md`. This page is how `nukadoko.config.ts` writes it.
 
 ## The program
@@ -14,7 +14,7 @@ import { defineConfig } from "nukadoko";
 export default defineConfig({
   program: () => ({
     build: ["npm run build"],              // once per run, in the tree's root
-    prepare: ["node dist/migrate.js"],     // once per world, with env below
+    prepare: ["node dist/migrate.js"],     // once per system, with env below
     serve: { command: "node dist/server.js", ready: "/health" },
     env: { PORT: "{port}", DATABASE_PATH: "{dir}/app.sqlite3" },
   }),
@@ -66,7 +66,7 @@ async run({ request, services }) {
 `stepsReach: "url"` makes a service URL the only way into the program, so
 `runCommand` throws `CommandRefusedError` there instead of starting a
 process. The program's own test API, called by `setup`, is what seeds the
-world then, and every step reads what `setup` returned as `setupResult`:
+system then, and every step reads what `setup` returned as `setupResult`:
 
 ```ts
 export default defineConfig({

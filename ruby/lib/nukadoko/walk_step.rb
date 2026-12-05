@@ -110,7 +110,7 @@ module Nukadoko
             *(pause[:failure] ? ["  failure: #{Engine::Walk.failure_text(pause)}"] : []),
             "  record: #{joined(run_dir, pause[:record])}/record.json",
             *views,
-            *(seen[:world] ? ["  world: #{seen[:world][:url]}"] : []),
+            *(seen[:system] ? ["  system: #{seen[:system][:url]}"] : []),
             "  do: #{Engine::Walk.answer_command(seen[:number], pause[:pause], "next")}#{stop}"
           ]
           "#{lines.join("\n")}\n"

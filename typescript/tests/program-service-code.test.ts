@@ -7,12 +7,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { layerProgram, programSchema } from "../src/config/program-schema.js";
 import { checkoutStateOf } from "../src/program/checkout-state.js";
 import { serviceCode, serviceDirectory } from "../src/program/service-code.js";
-import { missingServiceRoots, serviceRootRefusal } from "../src/program/world.js";
+import { missingServiceRoots, serviceRootRefusal } from "../src/program/system.js";
 
 // Responsibility: where a service's code is (src/program/service-code.ts)
-// and the roots a world needs before it builds (src/program/world.ts): a
+// and the roots a system needs before it builds (src/program/system.ts): a
 // directory inside the repository is a directory of the tree, one outside
-// it a checkout, and a root that names no directory refuses the world.
+// it a checkout, and a root that names no directory refuses the system.
 
 const segment = gs.sampledFrom(["..", "apps", "shop", ".", "billing"]);
 
@@ -87,11 +87,11 @@ describe("a service's root", () => {
     environments: { staging: { services: { shop: { url: "https://shop.example" } } } },
   });
 
-  it("refuses a world whose service runs in no directory, before anything builds", () => {
-    const worlds = [{ name: "default", recipe: layerProgram(program, undefined) }];
-    expect(missingServiceRoots(worlds, treeRoot)).toEqual([{ world: "default", service: "shop", root: "../shop-checkout" }]);
-    expect(serviceRootRefusal(worlds, treeRoot, "nukadoko.config.ts")).toEqual({
-      message: "world default: service shop runs in ../shop-checkout, which is no directory; nothing ran",
+  it("refuses a system whose service runs in no directory, before anything builds", () => {
+    const systems = [{ name: "default", recipe: layerProgram(program, undefined) }];
+    expect(missingServiceRoots(systems, treeRoot)).toEqual([{ system: "default", service: "shop", root: "../shop-checkout" }]);
+    expect(serviceRootRefusal(systems, treeRoot, "nukadoko.config.ts")).toEqual({
+      message: "system default: service shop runs in ../shop-checkout, which is no directory; nothing ran",
       fix: "Check out service shop's code at ../shop-checkout, or point its root in nukadoko.config.ts at the directory that holds it.",
     });
   });

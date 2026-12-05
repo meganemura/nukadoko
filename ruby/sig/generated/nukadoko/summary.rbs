@@ -93,7 +93,7 @@ module Nukadoko
       # The line above the table under `--base`: what the run compared with,
       # how many criteria changed, and whether the mapping changed and what
       # in it, since an unchanged criterion over a changed mapping is what
-      # the old world was run for.
+      # the old system was run for.
       # : (Hash[Symbol, untyped]) -> Array[String]
       def self?.base_line: (Hash[Symbol, untyped]) -> Array[String]
 
@@ -175,14 +175,14 @@ module Nukadoko
       # : (Hash[Symbol, untyped]) -> Array[String]
       def self?.late_items: (Hash[Symbol, untyped]) -> Array[String]
 
-      # Once per service of each world, what of the program's log and
-      # execution events no step's record holds. A world of more than one
+      # Once per service of each system, what of the program's log and
+      # execution events no step's record holds. A system of more than one
       # service names the service on each entry. A head step's late lines
-      # are its own entry, so the world names its late count only when it
+      # are its own entry, so the system names its late count only when it
       # is the pattern a program that buffers its output on a pipe makes,
-      # or when the world is the base's or the old one.
+      # or when the system is the base's or the old one.
       # : (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
-      def self?.world_limits: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
+      def self?.system_limits: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
 
       # : (Hash[Symbol, untyped], Hash[Symbol, untyped], bool) -> Array[Hash[Symbol, untyped]]
       def self?.service_limits: (Hash[Symbol, untyped], Hash[Symbol, untyped], bool) -> Array[Hash[Symbol, untyped]]
@@ -207,7 +207,7 @@ module Nukadoko
 
       # A checkout holds code the run's commit does not name: it sits
       # outside the repository. One line per checkout says which commit the
-      # worlds ran, and, under --base, that head's worlds and the base's ran
+      # systems ran, and, under --base, that head's systems and the base's ran
       # the same one, since a checkout is the same directory in every tree.
       # A dirty checkout fails nothing; the line says so, as the commit
       # line does.
@@ -220,11 +220,11 @@ module Nukadoko
       # : (Hash[Symbol, untyped], String?) -> String
       def self?.claim_line: (Hash[Symbol, untyped], String?) -> String
 
-      # A claim on a count of execution events the world's stop judged
+      # A claim on a count of execution events the system's stop judged
       # otherwise was judged on lines still on their way: its line says what
       # the whole count came to, since its outcome proves nothing.
       # : (Hash[Symbol, untyped]) -> String
-      def self?.after_world_stop_text: (Hash[Symbol, untyped]) -> String
+      def self?.after_system_stop_text: (Hash[Symbol, untyped]) -> String
 
       # : (Hash[Symbol, untyped], String?) -> String
       def self?.measured_text: (Hash[Symbol, untyped], String?) -> String
@@ -408,16 +408,16 @@ module Nukadoko
       def self?.program_word: (String) -> String
 
       # : (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
-      def self?.head_worlds: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
+      def self?.head_systems: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
 
-      # The lists the primary service of `world` read: the steps' requests
+      # The lists the primary service of `system` read: the steps' requests
       # and flags are read against them.
       # : (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
       def self?.primary_lists: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
 
       # One line per flag and side of run.json's `flags`: its counts, and
       # the gates its lines named, or that no criterion evaluated a side the
-      # flags list declares. A world whose flags list was not read is named,
+      # flags list declares. A system whose flags list was not read is named,
       # so a missing side is never read as one the program does not have.
       # : (Hash[Symbol, untyped]) -> Array[String]
       def self?.flags: (Hash[Symbol, untyped]) -> Array[String]
@@ -431,7 +431,7 @@ module Nukadoko
       # The places of run.json's `routes` no step reached: the listed routes
       # no head step requested, split from those whose handler a request
       # reached through another route, then the requests the lists do not
-      # account for. A world whose list was not read is named.
+      # account for. A system whose list was not read is named.
       # : (Hash[Symbol, untyped]) -> Array[String]
       def self?.routes: (Hash[Symbol, untyped]) -> Array[String]
 
@@ -448,7 +448,7 @@ module Nukadoko
       def self?.rerun: (Hash[Symbol, untyped]) -> Array[String]
 
       # A walk is a run that paused after each step for an answer: its
-      # verdicts were measured, but between steps the world and the browser
+      # verdicts were measured, but between steps the system and the browser
       # were open to anything, which no record covers. The longest pause
       # says how long that was.
       # : (Hash[Symbol, untyped]) -> String

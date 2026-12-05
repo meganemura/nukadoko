@@ -3,7 +3,7 @@
 // defines, and the one function that turns a line of text into what the
 // line is. Pure: no I/O, no secrets, no clock. Boundary: which step a
 // line belongs to is decided from the trace id this module reads and the
-// world's prefix the caller passes (`ownerOf`); what the lines of one
+// system's prefix the caller passes (`ownerOf`); what the lines of one
 // trace add up to is tally.ts's.
 //
 // EVENT_KINDS is the only list of kinds and fields. The parser reads it,
@@ -109,7 +109,7 @@ export interface TraceRef {
   readonly span: string | null;
 }
 
-/** What one line is. Every reader of a world's events gets it from
+/** What one line is. Every reader of a system's events gets it from
  * `parseEventLine`, so a line has one owner wherever it is read. */
 export type ParsedLine =
   | { readonly state: "event"; readonly trace: TraceRef; readonly kind: EventKindName; readonly object: JsonObject }
@@ -181,7 +181,7 @@ export function traceRefOf(value: unknown): TraceRef | undefined {
   return { traceId, span };
 }
 
-/** The trace id of a step a line belongs to, in a world whose trace ids
+/** The trace id of a step a line belongs to, in a system whose trace ids
  * start with `prefix`, or `null`: an unreadable line, or a trace the
  * program made for a request nukadoko did not stamp. */
 export function ownerOf(line: ParsedLine, prefix: string): string | null {
@@ -263,7 +263,7 @@ function unreadable(why: string): ParsedLine {
   return { state: "unreadable", why };
 }
 
-/** Reads one line of a world's events file, without its line feed. */
+/** Reads one line of a system's events file, without its line feed. */
 export function parseEventLine(text: string): ParsedLine {
   let value: unknown;
   try {

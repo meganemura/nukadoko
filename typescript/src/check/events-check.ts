@@ -2,7 +2,7 @@ import type { Pickle } from "@cucumber/messages";
 import type { LoadedProgram } from "../config/load-program.js";
 import type { Vocabulary } from "../discover/discover-steps.js";
 import { primaryService } from "../config/program-schema.js";
-import { worldsToStart } from "../environment/resolve-environment.js";
+import { systemsToStart } from "../environment/resolve-environment.js";
 import { namesPlaceholder } from "../program/placeholders.js";
 import {
   producersOf,
@@ -18,11 +18,11 @@ import type { CheckIssue } from "./types.js";
 // way. A count of an earlier step's execution events is read at run time,
 // and the run leaves every claim on it unjudged when nothing can be read:
 // no earlier line ran a step `of` names (`producer-not-run`), two of its
-// candidates ran so none can be chosen, the world's program names no
-// `{events}` (`inlet-unnamed`), or nukadoko does not serve the world
-// (`world-unread`). Each of those is known from the feature file, the
+// candidates ran so none can be chosen, the system's program names no
+// `{events}` (`inlet-unnamed`), or nukadoko does not serve the system
+// (`system-unread`). Each of those is known from the feature file, the
 // step contracts, and the program, so the check names it before a
-// world starts. What only the lines can say (a kind the program never
+// system starts. What only the lines can say (a kind the program never
 // reports, a job that never performs) stays the run's.
 //
 // The order rule is `from`'s (src/check/from-order.ts): a line binds a
@@ -34,15 +34,15 @@ import type { CheckIssue } from "./types.js";
 // stay an error, since no later wording of an undefined line lowers how
 // many already did.
 //
-// The world findings are judged for the worlds a `nuka run` with the same
-// `--env` flags would start, once per world, naming each bound step that
+// The system findings are judged for the systems a `nuka run` with the same
+// `--env` flags would start, once per system, naming each bound step that
 // declares `events`: the fix is the program's, so one line per
-// world says it once. A served world whose program names no
+// system says it once. A served system whose program names no
 // `{events}` is an error, since the fix is in the project's own file. A
-// world nukadoko does not serve (a url, or no program) is a warning:
-// such a world is often one the project does not run, such as a shared
+// system nukadoko does not serve (a url, or no program) is a warning:
+// such a system is often one the project does not run, such as a shared
 // staging server, the other scenarios still have something to say there,
-// and the run names each claim it cannot judge with `world-unread`.
+// and the run names each claim it cannot judge with `system-unread`.
 //
 // A claim step's `files` (docs/spec.md "Files an earlier step changed")
 // chooses its producer by the same order rule, so the same two findings
@@ -208,11 +208,11 @@ function eventsStepsOf(
 }
 
 /** `events-inlet-missing` (errors) and `events-unread` (warnings) for
- * the worlds a run with `envs` starts, when a bound step declares
- * `events`: a world nukadoko serves whose program names no
- * `{events}`, and a world it does not serve, or a project with no program
+ * the systems a run with `envs` starts, when a bound step declares
+ * `events`: a system nukadoko serves whose program names no
+ * `{events}`, and a system it does not serve, or a project with no program
  * file to start one. Pure. */
-export function findEventsWorldGaps(
+export function findEventsSystemGaps(
   bound: readonly BoundStepLine[],
   vocabulary: Vocabulary,
   program: LoadedProgram | null,
@@ -227,21 +227,21 @@ export function findEventsWorldGaps(
   if (program === null) {
     warnings.push({
       code: "events-unread",
-      message: `${counting}, and ${programFileName} has no program, so no world starts and nukadoko reads no execution events: each claim on a count is unjudged (world-unread)`,
+      message: `${counting}, and ${programFileName} has no program, so no system starts and nukadoko reads no execution events: each claim on a count is unjudged (system-unread)`,
       fix: `Add program to ${programFileName} with serve, the command that starts the program, and {events} in env, such as program: () => ({ serve: { command, ready }, env: { EXECUTION_EVENTS: "{events}" } }).`,
     });
     return { errors, warnings };
   }
-  for (const world of worldsToStart(program.program, envs)) {
-    const primary = primaryService(world.recipe);
+  for (const system of systemsToStart(program.program, envs)) {
+    const primary = primaryService(system.recipe);
     const { reach } = primary;
     if (reach.kind === "serve") {
       if (namesPlaceholder(primary, "events")) continue;
       errors.push({
         code: "events-inlet-missing",
-        message: `world ${world.name}: ${counting}, and the program names no {events}, so the program has no file to write them to: each claim on a count is unjudged (inlet-unnamed)`,
+        message: `system ${system.name}: ${counting}, and the program names no {events}, so the program has no file to write them to: each claim on a count is unjudged (inlet-unnamed)`,
         file: program.fileName,
-        fix: `Name {events} in env of ${program.fileName} for world ${world.name}, such as env: { EXECUTION_EVENTS: "{events}" }, and have the program append its execution events to that file (docs/execution-events.md).`,
+        fix: `Name {events} in env of ${program.fileName} for system ${system.name}, such as env: { EXECUTION_EVENTS: "{events}" }, and have the program append its execution events to that file (docs/execution-events.md).`,
       });
       continue;
     }
@@ -251,9 +251,9 @@ export function findEventsWorldGaps(
         : "it has neither serve nor url, so no program runs";
     warnings.push({
       code: "events-unread",
-      message: `world ${world.name}: ${counting}, and ${why}, so nukadoko reads no execution events there: each claim on a count is unjudged (world-unread)`,
+      message: `system ${system.name}: ${counting}, and ${why}, so nukadoko reads no execution events there: each claim on a count is unjudged (system-unread)`,
       file: program.fileName,
-      fix: `Run these scenarios in a world nukadoko serves: give world ${world.name} serve in ${program.fileName}, with {events} in env, or select one that has it with --env.`,
+      fix: `Run these scenarios in a system nukadoko serves: give system ${system.name} serve in ${program.fileName}, with {events} in env, or select one that has it with --env.`,
     });
   }
   return { errors, warnings };

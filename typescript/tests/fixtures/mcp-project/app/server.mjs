@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { addNote, answer, emit, newId } from "./notes.mjs";
 
-// The world: an MCP server over streamable HTTP at POST /mcp, answering
+// The system: an MCP server over streamable HTTP at POST /mcp, answering
 // each message with JSON, and POST /notes for the stdio server to call.
 // Every line a request causes carries the traceparent the request arrived
 // with, and the request's own line comes last, after its body is sent.

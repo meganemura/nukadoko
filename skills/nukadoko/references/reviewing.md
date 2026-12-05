@@ -15,7 +15,7 @@ npx nuka step wait
 ```
 
 `--step` runs one scenario in one environment, and after each step it
-pauses with the world, the browser, and the fixtures still open until a
+pauses with the system, the browser, and the fixtures still open until a
 `nuka step` call answers. Start it in the host's background mode (in
 Claude Code, `run_in_background`), since it does not return until the
 walk ends. `nuka step wait` waits up to `--timeout` seconds (default 90)
@@ -26,14 +26,14 @@ walk 1 paused after step 1/4 (passed): the shopper opens the cart
   scenario: features/checkout.feature:12 Pay for a cart (default)
   record: .nukadoko/runs/<run_id>/steps/<id>/record.json
   view: page 1 http://127.0.0.1:41233/cart "Cart": <run_dir>/pauses/1/page.png <run_dir>/pauses/1/page.aria.yml
-  world: http://127.0.0.1:41233
+  system: http://127.0.0.1:41233
   do: nuka step next 1 --walk 1   (or: nuka step stop 1 --walk 1)
 ```
 
 `--json` gives the same as fields: `walk`, `pause` (`pause`, `of`,
 `line`, `text`, `step`, `status`, `record`, `failure` when the scenario
 failed there, `remaining`, `paused_at`, `views`), `run_id`, `run_dir`,
-`scenario`, `world`, and `do`. A wait that prints `starting` or
+`scenario`, `system`, and `do`. A wait that prints `starting` or
 `running` ran out before the walk paused: run it again. A run that
 refused (more than one scenario, say) never pauses, and a wait shows it
 ended before its scenario ran. A wait reports each end once, then waits
@@ -54,7 +54,7 @@ For each pause, before you say anything about the step:
   (`page-2.*`, `page.<name>.*` for a second page or a `pageAs` context),
   taken after the step's record. What a page sent while the walk waited
   is in `pauses/<n>/http.jsonl`, not in the step's.
-- The world, when there is one: its URL is live, so you can read it, but
+- The system, when there is one: its URL is live, so you can read it, but
   anything you change there is what the next step finds.
 
 What each part of `observed` says (a `null` channel means nothing was
@@ -79,7 +79,7 @@ measured there, not that nothing happened):
 - `program_log.services` counts each service's lines, in `program-log.<service>.txt`
   (late ones in `program-log-late.<service>.txt`): what it did for this step.
   `lines: 0` with `stamped` above 0 is explained by the run summary's line
-  for the world (`program.md`); a service's `null`: it runs at a `url`.
+  for the system (`program.md`); a service's `null`: it runs at a `url`.
 - `events` counts the step's execution events by kind, in `events.jsonl`
   (late ones in `events-late.jsonl`); `open` names why `whole` is false.
 - `mcp` and `websocket` count the lines of `mcp.jsonl` and `websocket.jsonl` (`evidence.md`).
@@ -162,7 +162,7 @@ Tell the person, in their language and in plain words:
 
 Then stop and wait for the person. Never answer a pause they have not
 answered: the run waits exactly so that they judge each step while its
-world is still there. Answer with the pause number they saw and the walk
+system is still there. Answer with the pause number they saw and the walk
 number it printed (`walk 1 paused ...`), as the `do` line spells it:
 
 - To go on: `npx nuka step next <n> --walk <w>`. It runs the next step
@@ -183,7 +183,7 @@ views, answer `next` once the person has seen them, and go to `diagnosing.md`. A
 walk a signal ended (the host's background limit, Ctrl-C) prints `interrupted`;
 one whose run was killed prints `walk-gone`, and its `do:` starts it again.
 
-A walked run is not the run a reviewer approves (the world and the browser
+A walked run is not the run a reviewer approves (the system and the browser
 stayed open between steps, and its summary says so): after the walk, run the
 scenario once more without `--step`.
 

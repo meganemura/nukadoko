@@ -165,7 +165,7 @@ true` in `nukadoko.config.ts`, `evidence.requests_trace` names a trace
 body that came back, redacted as http.jsonl is. http.jsonl holds the same
 facts as text, and is quicker to read.
 
-A Then that read a page while a request to the world was in flight says so on
+A Then that read a page while a request to the system was in flight says so on
 its summary line (`read with a request in flight`, each request with the step
 that sent it), and its record's `pages` name each page's `last_response` and
 `in_flight` in `page_requests`, whose `span_id` finds the page's `http.jsonl`

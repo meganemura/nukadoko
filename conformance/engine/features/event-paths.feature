@@ -1,6 +1,6 @@
 Feature: the paths a run compares
 
-  A run compares what each criterion's steps did on two sides, as their execution events report it: two environments whose conditions differ in one, or, under --base, the base world and head.
+  A run compares what each criterion's steps did on two sides, as their execution events report it: two environments whose conditions differ in one, or, under --base, the base system and head.
   A count that a side's missing lines could still reach is open, never a change, and a write to a table the program marks as bookkeeping is listed apart.
 
   Scenario: two environments that switch one condition are compared

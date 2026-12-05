@@ -7,9 +7,9 @@ import { traceIdIn } from "./trace-context.js";
 
 export { forEachLogLine, SLICE_CAP_BYTES, type LateSlice, type TracedStep } from "./trace-slice.js";
 
-// Responsibility: the lines of a world's `program.log` that belong to a
+// Responsibility: the lines of a system's `program.log` that belong to a
 // step (docs/spec.md "Trace context and the program's log"): the step's
-// slice, written beside its record when the step ends, and, once the world
+// slice, written beside its record when the step ends, and, once the system
 // has stopped, the lines of each step that arrived after its slice was
 // written. Boundary: which lines are the step's and what the record keeps
 // of them. Reading the log forward, the wait for a step's lines still on
@@ -19,7 +19,7 @@ export { forEachLogLine, SLICE_CAP_BYTES, type LateSlice, type TracedStep } from
 // (src/program/program-log.ts), whole lines only, as they arrive.
 //
 // A line belongs to the step whose trace id it carries, wherever it is in
-// the log: the first place in the line where the world's prefix begins 32
+// the log: the first place in the line where the system's prefix begins 32
 // hexadecimal characters. Under `--concurrency` the parent writes the log
 // and each worker reads it, and each worker keeps only its own steps'
 // lines. The log is redacted as the parent writes it; a step's own
@@ -50,7 +50,7 @@ export interface ProgramLogReader {
   slice(dir: string, trace: BoundaryTrace): Promise<ServiceLogSlice>;
 }
 
-/** A reader of service `service`'s log at `logPath`, for the world whose
+/** A reader of service `service`'s log at `logPath`, for the system whose
  * trace ids start with `prefix`, from the log's size now. */
 export function createProgramLogReader(service: string, logPath: string, prefix: string, secrets: SecretSet): ProgramLogReader {
   const reader = createTraceFileReader(logPath);
@@ -71,15 +71,15 @@ export function createProgramLogReader(service: string, logPath: string, prefix:
 }
 
 export interface LateLines {
-  /** How many lines of the log carry a trace id of the world, a hook's
+  /** How many lines of the log carry a trace id of the system, a hook's
    * included. */
   readonly tagged: number;
   /** Each step with a line after its slice, by trace id. */
   readonly late: ReadonlyMap<string, LateSlice>;
 }
 
-/** Reads service `service`'s whole log once its world stopped, counts the
- * lines that carry a trace id of the world, and writes each step's lines
+/** Reads service `service`'s whole log once its system stopped, counts the
+ * lines that carry a trace id of the system, and writes each step's lines
  * past its slice to its `programLogLateFileName(service)`, redacted. */
 export function collectLateLines(service: string, logPath: string, prefix: string, steps: readonly TracedStep[], secrets: SecretSet): LateLines {
   const { owned, late } = collectLate(logPath, steps, {

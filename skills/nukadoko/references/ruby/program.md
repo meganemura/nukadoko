@@ -1,6 +1,6 @@
 # The program in Ruby
 
-What the program is, how a world starts it, and every field are in
+What the program is, how a system starts it, and every field are in
 `../program.md`. This page is how `nukadoko.config.rb` writes it.
 
 ## The program
@@ -9,7 +9,7 @@ What the program is, how a world starts it, and every field are in
 every field `../program.md` names, and refuses any key it does not know. A command never
 goes through a shell unless it names one (`["sh", "-c", "..."]`).
 `setup`, a `url` that is not a fixed URL, and an environment's `version`
-are lambdas; `setup` and a `url` lambda receive the world (`name`,
+are lambdas; `setup` and a `url` lambda receive the system (`name`,
 `root`, `dir`, `tree`, and, for `setup`, `url`, `port`, `env`,
 `services`, and `conditions`).
 
@@ -21,7 +21,7 @@ Nukadoko.config(
       prepare: [["bin/rails", "db:prepare"]],
       serve: { command: "ruby src/server.rb", ready: "/health" },
       env: { PORT: "{port}", DATABASE_URL: "sqlite3:{dir}/db.sqlite3" },
-      setup: ->(world) { Seed.call(world.url) },
+      setup: ->(system) { Seed.call(system.url) },
     }
   },
 )
@@ -72,7 +72,7 @@ end
 `stepsReach: "url"` makes a service URL the only way into the program, so
 `Nukadoko.run_command` raises `Nukadoko::CommandRefused` there instead of
 starting a process. The program's own test API, called by `setup`, is what
-seeds the world then, and a step names `setup_result:` to read what
+seeds the system then, and a step names `setup_result:` to read what
 `setup` returned, with string keys:
 
 ```ruby
@@ -80,9 +80,9 @@ Nukadoko.config(program: lambda {
   {
     stepsReach: "url",
     serve: { command: "bin/rails server -p {port}", ready: "/up" },
-    setup: ->(world) {
-      answer = Net::HTTP.post(URI("#{world.url}/test/tenants"),
-                              JSON.generate({ flags: world.conditions }),
+    setup: ->(system) {
+      answer = Net::HTTP.post(URI("#{system.url}/test/tenants"),
+                              JSON.generate({ flags: system.conditions }),
                               "content-type" => "application/json")
       { tenant: JSON.parse(answer.body)["tenant"] }
     },

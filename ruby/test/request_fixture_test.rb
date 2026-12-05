@@ -4,7 +4,7 @@ require "nukadoko"
 require "socket"
 
 # The request fixture goes to an absolute URL as named, and joins a path onto
-# the world's URL; with no world URL a path is refused with a reason.
+# the system's URL; with no system URL a path is refused with a reason.
 class RequestFixtureTest < Minitest::Test
   def with_server
     server = TCPServer.new("127.0.0.1", 0)
@@ -22,7 +22,7 @@ class RequestFixtureTest < Minitest::Test
     server&.close
   end
 
-  def test_an_absolute_url_needs_no_world_url
+  def test_an_absolute_url_needs_no_system_url
     with_server do |origin|
       request = Nukadoko::Engine::Request.new(nil)
       response = request.get("#{origin}/todos?open=1")
@@ -32,12 +32,12 @@ class RequestFixtureTest < Minitest::Test
     end
   end
 
-  def test_a_path_with_no_world_url_is_refused
+  def test_a_path_with_no_system_url_is_refused
     error = assert_raises(ArgumentError) { Nukadoko::Engine::Request.new(nil).get("/todos") }
     assert_includes error.message, "no base URL"
   end
 
-  def test_a_path_joins_the_world_url
+  def test_a_path_joins_the_system_url
     with_server do |origin|
       request = Nukadoko::Engine::Request.new(origin)
       assert_equal "/items", request.get("/items").body

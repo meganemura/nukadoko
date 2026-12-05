@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
-import type { RunDocument, RunScenario, RunService, RunStep, RunWorld } from "../src/record/run-result.js";
+import type { RunDocument, RunScenario, RunService, RunStep, RunSystem } from "../src/record/run-result.js";
 import type { UnmeasuredEntry } from "../src/record/types.js";
 import { renderRunSummary } from "../src/run/run-summary.js";
 import { buildTable, executionOutcome, type SelectedCriterion } from "../src/run/verdict-table.js";
@@ -29,7 +29,7 @@ const base: RunDocument = {
   selection: "full",
   counts: { scenarios: 0, passed: 0, failed: 0, not_run: 0, controls: 0, controls_not_run: 0 },
   scenarios: [],
-  table: { base: null, mapping_changed: null, mapping_changes: null, worlds: [{ world: "head", environment: "default" }], rows: [], left_out: 0, proof_runs: 2 },
+  table: { base: null, mapping_changed: null, mapping_changes: null, systems: [{ system: "head", environment: "default" }], rows: [], left_out: 0, proof_runs: 2 },
 };
 
 // A document whose `table` reads its own scenarios, as `nuka run` builds
@@ -307,7 +307,7 @@ describe("renderRunSummary", () => {
       "<!-- nukadoko:run -->",
       "# nukadoko run failed: 1 criterion, 0 held, 1 failed",
       "",
-      "Walked one step at a time (`nuka run --step`): 2 pauses, the longest 12m 0s. Between steps the world and the browser were open to anything, so this run is not the run a reviewer approves.",
+      "Walked one step at a time (`nuka run --step`): 2 pauses, the longest 12m 0s. Between steps the system and the browser were open to anything, so this run is not the run a reviewer approves.",
       "",
       "| verdict | criterion | head default |",
       "| --- | --- | --- |",
@@ -319,7 +319,7 @@ describe("renderRunSummary", () => {
     expect(markdown.split("\n").slice(-7)).toEqual(["", "## Rerun a stopped scenario", "", "```sh", "nuka run features/walk.feature:3", "```", ""]);
   });
 
-  it("draws one column per world and environment, and folds a cell's runs under --repeat", () => {
+  it("draws one column per system and environment, and folds a cell's runs under --repeat", () => {
     const at = (environment: string, status: "passed" | "failed", extra: Partial<RunScenario> = {}) =>
       scenario("features/flag.feature", 4, "the banner is shown", status, 500, { environment, ...extra });
     const markdown = renderRunSummary(run({
@@ -437,16 +437,16 @@ describe("renderRunSummary", () => {
     expect(markdown).toContain('- environment: ja (conditions locale: "ja", banner: true)\n');
   });
 
-  it("names a world whose program did not start, with its log, and a hook failure beside it", () => {
+  it("names a system whose program did not start, with its log, and a hook failure beside it", () => {
     const error = "serve command node app/server.mjs exited with code 4";
-    const unstarted = { ...world("default", "http://localhost:41563", { log: "worlds/default/main/program.log", error }), error };
-    const failedStart = { severity: "failed" as const, code: "program-start-failed", message: "the program did not start for world default" };
+    const unstarted = { ...system("default", "http://localhost:41563", { log: "systems/default/main/program.log", error }), error };
+    const failedStart = { severity: "failed" as const, code: "program-start-failed", message: "the program did not start for system default" };
     const headline = (findings: RunDocument["findings"]): string =>
-      renderRunSummary(run({ verdict: "failed", run_dir: ".nukadoko/runs/run-1", worlds: [unstarted], findings, scenarios: [] })).split("\n")[3]!;
+      renderRunSummary(run({ verdict: "failed", run_dir: ".nukadoko/runs/run-1", systems: [unstarted], findings, scenarios: [] })).split("\n")[3]!;
 
     expect(headline([failedStart])).toBe(
-      "No scenario that ran failed, but the run did. The program did not start for world default (`program-start-failed`), so no scenario ran there; " +
-        "its log is `.nukadoko/runs/run-1/worlds/default/main/program.log`. The findings below say why.",
+      "No scenario that ran failed, but the run did. The program did not start for system default (`program-start-failed`), so no scenario ran there; " +
+        "its log is `.nukadoko/runs/run-1/systems/default/main/program.log`. The findings below say why.",
     );
     expect(headline([failedStart, { severity: "failed", code: "hook-failed", message: "AfterAll: x" }])).toContain(
       "A BeforeAll or AfterAll hook, or a worker that wrote no scenario, also failed outside every scenario. The findings below say why.",
@@ -750,9 +750,9 @@ describe("renderRunSummary", () => {
 
 });
 
-// A world record of one service as `nuka run` writes it, `own` the
+// A system record of one service as `nuka run` writes it, `own` the
 // service's own fields.
-function world(name: string, url: string | null, own: Partial<RunService> = {}): RunWorld {
+function system(name: string, url: string | null, own: Partial<RunService> = {}): RunSystem {
   return { name, tree: "head", primary: "main", url, error: null, timings: {}, services: [{ name: "main", code: "tree", root: ".", url, commands: [], timings: {}, log: null, error: null, ...own }] };
 }
 
@@ -769,18 +769,18 @@ describe("the checkout lines of the summary", () => {
     log: null,
     error: null,
   });
-  const twoServices = (tree: "head" | "base" | "old", ...services: RunService[]): RunWorld => ({
-    ...world("default", "http://localhost:41873"),
+  const twoServices = (tree: "head" | "base" | "old", ...services: RunService[]): RunSystem => ({
+    ...system("default", "http://localhost:41873"),
     tree,
     services: [{ name: "main", code: "tree", root: ".", url: "http://localhost:41873", commands: [], timings: {}, log: null, error: null }, ...services],
   });
   const conditionLines = (markdown: string): string[] => markdown.split("\n").filter((line) => line.startsWith("- service "));
 
-  it("names each checkout once with the commit it had, and says when head's worlds and the base's ran the same one", () => {
+  it("names each checkout once with the commit it had, and says when head's systems and the base's ran the same one", () => {
     const sha = "9f2c1e0a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e";
     const markdown = renderRunSummary(
       run({
-        worlds: [
+        systems: [
           twoServices("head", checkout("shop", "../shop", sha, false), checkout("crm", "../crm", sha, true), checkout("seed", "/opt/seed", null, null)),
           twoServices("base", checkout("shop", "../shop", sha, false)),
         ],
@@ -801,7 +801,7 @@ const CAME_LATE = "arrived after that step ended";
 const BUFFERED = "buffers its output on a pipe";
 
 describe("the program log lines of the summary", () => {
-  it("says once per world that a log was not read, carries no trace ids, or has late lines, and nothing for the others", () => {
+  it("says once per system that a log was not read, carries no trace ids, or has late lines, and nothing for the others", () => {
     const markdown = renderRunSummary(
       run({
         environments: [
@@ -811,25 +811,25 @@ describe("the program log lines of the summary", () => {
           { name: "staging", target_version: null, base_url: "https://staging.example.test" },
           { name: "quiet", target_version: null, base_url: "http://localhost:41875" },
         ],
-        worlds: [
-          world("default", "http://localhost:41873", { program_log: { stamped: 4, lines: 7, late: 2, tagged: 9 } }),
-          world("untagged", "http://localhost:41874", { program_log: { stamped: 4, lines: 0, late: 0, tagged: 0 } }),
-          world("buffered", "http://localhost:41876", { program_log: { stamped: 4, lines: 0, late: 8, tagged: 8 } }),
-          world("staging", "https://staging.example.test", { program_log: null }),
-          world("quiet", "http://localhost:41875", { program_log: { stamped: 0, lines: 0, late: 0, tagged: 0 } }),
+        systems: [
+          system("default", "http://localhost:41873", { program_log: { stamped: 4, lines: 7, late: 2, tagged: 9 } }),
+          system("untagged", "http://localhost:41874", { program_log: { stamped: 4, lines: 0, late: 0, tagged: 0 } }),
+          system("buffered", "http://localhost:41876", { program_log: { stamped: 4, lines: 0, late: 8, tagged: 8 } }),
+          system("staging", "https://staging.example.test", { program_log: null }),
+          system("quiet", "http://localhost:41875", { program_log: { stamped: 0, lines: 0, late: 0, tagged: 0 } }),
         ],
       }),
     );
-    // The condition lines name the worlds and no longer say what of the
+    // The condition lines name the systems and no longer say what of the
     // log no record holds: that is a limit, said once.
-    expect(markdown).not.toContain("program log of world");
+    expect(markdown).not.toContain("program log of system");
     expect(limitsSection(markdown)).toEqual([
       "- **The program's log** (`unrecorded-log`, 3): what of it no step's record holds",
-      "  - world untagged: carries no trace ids, so each step's slice of it is empty",
-      "  - world buffered: 8 lines carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`), and none in time, " +
+      "  - system untagged: carries no trace ids, so each step's slice of it is empty",
+      "  - system buffered: 8 lines carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`), and none in time, " +
         "which is what a program that buffers its output on a pipe looks like; " +
         "fix: if that is the cause, set `STDOUT.sync = true` in Ruby, or `PYTHONUNBUFFERED=1` for Python",
-      "  - world staging: not read, since the program runs at https://staging.example.test, which nukadoko did not start",
+      "  - system staging: not read, since the program runs at https://staging.example.test, which nukadoko did not start",
     ]);
   });
 
@@ -837,12 +837,12 @@ describe("the program log lines of the summary", () => {
     hegel.test((tc) => {
       const lines = tc.draw(gs.integers({ minValue: 0, maxValue: 4 }));
       const late = tc.draw(gs.integers({ minValue: 0, maxValue: 4 }));
-      // Hooks' lines carry the world's trace ids too.
+      // Hooks' lines carry the system's trace ids too.
       const tagged = lines + late + tc.draw(gs.integers({ minValue: 0, maxValue: 2 }));
       const stamped = tc.draw(gs.integers({ minValue: 0, maxValue: 4 }));
-      const markdown = renderRunSummary(run({ worlds: [world("default", "http://localhost:1", { program_log: { stamped, lines, late, tagged } })] }));
+      const markdown = renderRunSummary(run({ systems: [system("default", "http://localhost:1", { program_log: { stamped, lines, late, tagged } })] }));
       expect(markdown.includes(NO_TRACE_IDS)).toBe(stamped > 0 && tagged === 0);
-      // A head world's late lines are each step's own entry, so the world
+      // A head system's late lines are each step's own entry, so the system
       // counts them only when none came in time.
       expect(markdown.includes(CAME_LATE)).toBe(stamped > 0 && tagged > 0 && late > 0 && lines === 0);
       expect(markdown.includes(BUFFERED)).toBe(stamped > 0 && tagged > 0 && lines === 0 && late > 0);
@@ -872,27 +872,27 @@ describe("the program log lines of the summary", () => {
 });
 
 describe("the execution events lines of the summary", () => {
-  const counts = { file: "worlds/default/events.jsonl", lines: 9, owned: 8, late: 0, unowned: 1, unreadable: 0, undefined_kinds: {} };
+  const counts = { file: "systems/default/events.jsonl", lines: 9, owned: 8, late: 0, unowned: 1, unreadable: 0, undefined_kinds: {} };
 
-  it("says once per world that the file was not read, got no line, or holds lines no record holds, and nothing for the others", () => {
+  it("says once per system that the file was not read, got no line, or holds lines no record holds, and nothing for the others", () => {
     const markdown = renderRunSummary(
       run({
-        worlds: [
-          world("default", "http://localhost:41873", { events: counts }),
-          world("silent", "http://localhost:41874", { events: { ...counts, file: "worlds/silent/events.jsonl", lines: 0, owned: 0, unowned: 0 } }),
-          world("busy", "http://localhost:41875", { events: { ...counts, file: null, late: 3, unreadable: 1, undefined_kinds: { queue: 2, cache: 1 } } }),
-          world("staging", "https://staging.example.test", { events: null }),
-          world("plain", "http://localhost:41876"),
+        systems: [
+          system("default", "http://localhost:41873", { events: counts }),
+          system("silent", "http://localhost:41874", { events: { ...counts, file: "systems/silent/events.jsonl", lines: 0, owned: 0, unowned: 0 } }),
+          system("busy", "http://localhost:41875", { events: { ...counts, file: null, late: 3, unreadable: 1, undefined_kinds: { queue: 2, cache: 1 } } }),
+          system("staging", "https://staging.example.test", { events: null }),
+          system("plain", "http://localhost:41876"),
         ],
       }),
     );
-    expect(markdown).not.toContain("events of world");
+    expect(markdown).not.toContain("events of system");
     expect(limitsSection(markdown)).toEqual([
       "- **The program's execution events** (`unrecorded-events`, 3): what of them no step's record holds",
-      "  - world silent: the program wrote no line to the file `{events}` names, so no step's record has an event",
-      "  - world busy: 1 line is not one readable line of the format; 3 lines name a kind the format does not define (`queue`, `cache`); " +
-        "the world's copy of the file could not be written",
-      "  - world staging: not read, since the program runs at https://staging.example.test, which nukadoko did not start",
+      "  - system silent: the program wrote no line to the file `{events}` names, so no step's record has an event",
+      "  - system busy: 1 line is not one readable line of the format; 3 lines name a kind the format does not define (`queue`, `cache`); " +
+        "the system's copy of the file could not be written",
+      "  - system staging: not read, since the program runs at https://staging.example.test, which nukadoko did not start",
     ]);
   });
 
@@ -918,20 +918,20 @@ describe("the execution events lines of the summary", () => {
     ]);
   });
 
-  it("names a base world's late lines on the world, since its steps have no entries", () => {
+  it("names a base system's late lines on the system, since its steps have no entries", () => {
     const markdown = renderRunSummary(
       run({
-        worlds: [
-          world("default", "http://localhost:41873", { events: { ...counts, late: 2 } }),
-          { ...world("default", "http://localhost:41874", { events: { ...counts, late: 3 }, program_log: { stamped: 4, lines: 2, late: 1, tagged: 3 } }), tree: "base" },
+        systems: [
+          system("default", "http://localhost:41873", { events: { ...counts, late: 2 } }),
+          { ...system("default", "http://localhost:41874", { events: { ...counts, late: 3 }, program_log: { stamped: 4, lines: 2, late: 1, tagged: 3 } }), tree: "base" },
         ],
       }),
     );
     expect(limitsSection(markdown)).toEqual([
       "- **The program's log** (`unrecorded-log`, 1): what of it no step's record holds",
-      "  - world default (base): 1 line carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`)",
+      "  - system default (base): 1 line carrying a step's trace id arrived after that step ended (`program-log-late.main.txt`)",
       "- **The program's execution events** (`unrecorded-events`, 1): what of them no step's record holds",
-      "  - world default (base): 3 lines carrying a step's trace id arrived after that step ended (`events-late.jsonl`); the whole file is in `worlds/default/events.jsonl`",
+      "  - system default (base): 3 lines carrying a step's trace id arrived after that step ended (`events-late.jsonl`); the whole file is in `systems/default/events.jsonl`",
     ]);
   });
 });
@@ -1003,6 +1003,6 @@ describe("the comparison line of the summary", () => {
       const table = { ...base.table, base: { ref, commit }, mapping_changed: false, mapping_changes: { files: [], config: false, conditions: [], default_environments: false, unseen: [] }, rows: [removed] };
       const line = renderRunSummary({ ...base, table }).split("\n").find((text) => text.startsWith("Compared with "));
       const named = commit.startsWith(ref) ? `\`${ref}\`` : `\`${ref}\` (\`${commit.slice(0, 7)}\`)`;
-      expect(line).toBe(`Compared with ${named}: 0 unchanged, 0 changed, 0 new, 1 removed. The mapping did not change, so no unchanged criterion needed the old world.`);
+      expect(line).toBe(`Compared with ${named}: 0 unchanged, 0 changed, 0 new, 1 removed. The mapping did not change, so no unchanged criterion needed the old system.`);
     }));
 });

@@ -27,7 +27,7 @@ require "json"
 # request the client sends from a thread of its own) goes as it was given
 # and is recorded nowhere.
 #
-# Over HTTP to the world, the request the transport sends for a call goes
+# Over HTTP to the system, the request the transport sends for a call goes
 # out with the call's traceparent as its header, and counts as a stamped
 # request with the call's span, so the program's `request` line for it
 # closes the call. Over stdio no line can close a call: that is the
@@ -72,7 +72,7 @@ module Nukadoko
         Thread.current[:nukadoko_mcp_sending] = nil
       end
 
-      # The header an MCP call's own HTTP request to a service of the world
+      # The header an MCP call's own HTTP request to a service of the system
       # takes: the call's traceparent, so the header and `params._meta`
       # carry one value. Nil outside a call, or to another origin.
       #: (String) -> String?
@@ -120,7 +120,7 @@ module Nukadoko
 
       # A call as it starts: the message as it goes out, and the
       # traceparent nukadoko gave it, nil when it kept the step's own or
-      # the run has no world.
+      # the run has no system.
       #: (Hash[untyped, untyped]) -> Hash[Symbol, untyped]
       def self.start(message)
         boundary = Trace.current

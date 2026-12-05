@@ -1,11 +1,11 @@
 # Generated from lib/nukadoko/program.rb with RBS::Inline
 
 # How the program under test starts, once per environment: an environment
-# is a world of its own, with its own port, directory, and process, so one
-# environment's state never reaches another's scenarios. A world goes
+# is a system of its own, with its own port, directory, and process, so one
+# environment's state never reaches another's scenarios. A system goes
 # through the TypeScript engine's phases in its order: build (once per
 # tree per run), prepare, serve or url, then setup. Each phase has a limit,
-# and a phase past it, or one that fails, stops the world and names itself.
+# and a phase past it, or one that fails, stops the system and names itself.
 module Nukadoko
   module Engine
     class Environment < Data
@@ -25,12 +25,12 @@ module Nukadoko
       def members: () -> [ :name, :conditions, :env, :env_files ]
     end
 
-    # One service of a world, its environment's layer applied and each
+    # One service of a system, its environment's layer applied and each
     # limit filled. `root` is the directory its commands run in, as the
     # program writes it: relative to the tree's root (`.` when it writes
     # none), or absolute; nil for a service with `external: true`. Whether
     # it is a directory of the tree or a checkout outside it is known
-    # where the tree is (Program.service_code). `reach` is how the world
+    # where the tree is (Program.service_code). `reach` is how the system
     # reaches it: `{ kind: "serve", serve: }`, `{ kind: "url", url:,
     # timeout_ms: }`, or `{ kind: "none" }`. `env` is the program's env with
     # the service's own over it, its placeholders not yet filled.
@@ -59,7 +59,7 @@ module Nukadoko
 
     # One environment's program, its layer over the top level applied:
     # its services in the program's order, the one the steps reach, and
-    # what the world runs once.
+    # what the system runs once.
     class Recipe < Data
       attr_reader services(): Array[ServiceRecipe]
 
@@ -95,7 +95,7 @@ module Nukadoko
 
       DEFAULT_URL_TIMEOUT_MS: ::Integer
 
-      # How long a `lists` command may run: a list is read while the world
+      # How long a `lists` command may run: a list is read while the system
       # waits to run its first scenario.
       DEFAULT_LIST_TIMEOUT_MS: ::Integer
 
@@ -115,21 +115,21 @@ module Nukadoko
       def initialize: (Hash[Symbol, untyped]) -> void
 
       # The builds this program already ran, by the directory and the
-      # commands: the world that ran each one, as its lines name it, and
+      # commands: the system that ran each one, as its lines name it, and
       # "failed" when it failed. A `--base` tree's pass runs in a process
       # of its own, so the run hands each pass what ran before it and takes
       # back what the pass ran: a checkout is the same directory in every
       # tree, and builds once a run.
       attr_reader builds: Hash[String, [ String, String? ]]
 
-      # The worlds a run starts: each --env in the order given; without one,
+      # The systems a run starts: each --env in the order given; without one,
       # defaultEnvironments in its order, else every environment that
       # declares conditions, else the top level under the name default.
       # default is always a name, whether or not the file defines it.
       # : (?Array[String]) -> Array[Environment]
       def environments: (?Array[String]) -> Array[Environment]
 
-      # Whether the config gave a program, so each step names its world.
+      # Whether the config gave a program, so each step names its system.
       # : () -> bool
       def file?: () -> bool
 
@@ -188,11 +188,11 @@ module Nukadoko
       # : () -> String
       def chosen_by: () -> String
 
-      # Each placeholder a world's program names that has no value there,
+      # Each placeholder a system's program names that has no value there,
       # as `<where> names {<name>}, which has no value here: <why>`: build
-      # runs before any world exists, a world with neither serve nor url has
+      # runs before any system exists, a system with neither serve nor url has
       # no port or URL, and a condition must be one the environment declares.
-      # `{events}` is the file nukadoko makes only for a world it serves.
+      # `{events}` is the file nukadoko makes only for a system it serves.
       # : (Recipe) -> Array[String]
       def self.placeholder_gaps: (Recipe) -> Array[String]
 
@@ -203,20 +203,20 @@ module Nukadoko
       # : (Recipe) -> Array[Hash[Symbol, String]]
       def self.placeholder_gap_list: (Recipe) -> Array[Hash[Symbol, String]]
 
-      # One service's gaps, in the order the world reaches its fields.
-      # `peers` is every service of the world, this one among them, by
+      # One service's gaps, in the order the system reaches its fields.
+      # `peers` is every service of the system, this one among them, by
       # name, with its reach: what `{service.<name>.url}` can name.
       # : (ServiceRecipe, Hash[String, untyped], ?Hash[String, String]) -> Array[Hash[Symbol, String]]
       def self.service_gaps: (ServiceRecipe, Hash[String, untyped], ?Hash[String, String]) -> Array[Hash[Symbol, String]]
 
       URL_EVENTS_WHY: ::String
 
-      # The edit that closes `gap` in world `world` of `file`: it names only
-      # what the world lacks. Outside a build, only a world with neither
-      # serve nor url lacks a value, so the edit offers either one; a world
+      # The edit that closes `gap` in system `system` of `file`: it names only
+      # what the system lacks. Outside a build, only a system with neither
+      # serve nor url lacks a value, so the edit offers either one; a system
       # that has one of them is never told to add the other, which the file
-      # refuses beside it. A condition is declared on the world's
-      # environment, and a world that is no entry of `environments` is sent
+      # refuses beside it. A condition is declared on the system's
+      # environment, and a system that is no entry of `environments` is sent
       # to one that declares it.
       # : (Hash[Symbol, String], String, String, Hash[untyped, untyped]) -> String
       def self.placeholder_gap_fix: (Hash[Symbol, String], String, String, Hash[untyped, untyped]) -> String
@@ -224,7 +224,7 @@ module Nukadoko
       # : (String, String, Hash[String, untyped], ?Hash[String, String]) -> String?
       def self.absence: (String, String, Hash[String, untyped], ?Hash[String, String]) -> String?
 
-      # Whether a world of the environment writes execution events:
+      # Whether a system of the environment writes execution events:
       # nukadoko serves a service of it, and that service names {events}.
       # : (Environment) -> bool
       def writes_events?: (Environment) -> bool
@@ -233,11 +233,11 @@ module Nukadoko
       # : (ServiceRecipe, String) -> bool
       def self.names_placeholder?: (ServiceRecipe, String) -> bool
 
-      # The file a served world's program appends its execution events to,
+      # The file a served system's program appends its execution events to,
       # made before its first command runs. The program writes it directly,
       # so it holds whatever the program wrote, secrets included, until
       # nukadoko reads and redacts it: it lives in a directory of its own
-      # in the system's temporary directory, made with mode 0700, and the
+      # in the machine's temporary directory, made with mode 0700, and the
       # file with mode 0600, never in the run directory, which CI uploads.
       # Only the redacted copies reach the run directory. The file exists
       # before the program starts, so every reader opens the same file, and
@@ -254,7 +254,7 @@ module Nukadoko
 
       # The path of the first part of `value` that JSON cannot carry, or nil
       # when every part of it can. A setup's answer crosses a process
-      # boundary as JSON (a `--concurrency` worker reads it from the world
+      # boundary as JSON (a `--concurrency` worker reads it from the system
       # it was handed), so a value that cannot make the crossing is named
       # where it sits, not at the top level.
       # : (untyped, ?String, ?Array[untyped]) -> String?
@@ -279,17 +279,17 @@ module Nukadoko
       # The events directories still to remove, however nukadoko ends.
       EVENTS_DIRS: Array[String]
 
-      # Started, or StartFailed with the world as far as it got, and the
-      # message the run reports as program-start-failed. A base world that
+      # Started, or StartFailed with the system as far as it got, and the
+      # message the run reports as program-start-failed. A base system that
       # has no URL of its own raises Unavailable.
-      # `lists` reads the program's routes and flags lists in head's worlds,
-      # as `nuka run` does; `tables` reads its tables list in a world of any
+      # `lists` reads the program's routes and flags lists in head's systems,
+      # as `nuka run` does; `tables` reads its tables list in a system of any
       # tree, which `nuka do` leaves out when its step reads no events.
       # `progress` gets one line per phase as it starts, and one when the
-      # world is ready, redacted, since a `{token}` can be in a command.
+      # system is ready, redacted, since a `{token}` can be in a command.
       # `secrets` are the environment's: each service's program.log, and
       # what setup and a url function print, are redacted with them and
-      # with the world's own.
+      # with the system's own.
       # Each service keeps its state and its log in a directory of its own
       # under `dir`. Every service's port and URL are known before any of
       # them runs a command, so each can name the others in its env; every
@@ -303,16 +303,16 @@ module Nukadoko
       # or a checkout (Program.service_code): found with git when absent.
       # `env_vars` is what the environment's env files define, which setup
       # reads under the program's own env, so setup and a step read one env.
-      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> World
-      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> World
+      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> System
+      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> System
 
       # Where `root` puts a service's code, as the TypeScript engine says
       # it: a directory inside the repository is part of the tree, which
       # `nuka run --base` builds again from the base's tree, and one
-      # outside it is a checkout, the same directory whichever tree a world
+      # outside it is a checkout, the same directory whichever tree a system
       # runs. Where the code is decides, rather than how the config is
       # written. `root` is as the program writes it, relative to
-      # `tree_root` (head's project root, whichever tree a world runs, so
+      # `tree_root` (head's project root, whichever tree a system runs, so
       # a checkout is head's directory and a tree directory keeps its place
       # in the tree: Program.service_directory) or absolute; nil is a
       # service with `external: true`. `repository_root` is in the same
@@ -349,7 +349,7 @@ module Nukadoko
       # : (String) -> String
       def self.repository_root_of: (String) -> String
 
-      # A service of a world whose root names no directory: a checkout a
+      # A service of a system whose root names no directory: a checkout a
       # run needs and does not have is named before anything builds, so a
       # missing clone reads as one rather than as a build that failed in a
       # directory that is not there.
@@ -362,14 +362,14 @@ module Nukadoko
       # : (Hash[Symbol, String], String) -> String
       def self.missing_service_root_fix: (Hash[Symbol, String], String) -> String
 
-      # The refusal for the worlds a command is about to start, before any
+      # The refusal for the systems a command is about to start, before any
       # of them builds: every missing root in one message, and the edit for
       # the first. nil when every root is there.
       # : (Array[[String, Recipe]], String, String) -> Refusal?
       def self.service_root_refusal: (Array[[ String, Recipe ]], String, String) -> Refusal?
 
       # One service as setup and a step's `services` read it, its entry in
-      # the world's address book: where it answers, the directory its
+      # the system's address book: where it answers, the directory its
       # commands run in, its own directory, and its env, placeholders
       # filled. The TypeScript engine names it ProgramService.
       class Address < Data
@@ -392,9 +392,9 @@ module Nukadoko
       end
 
       # What setup receives once its program answers, and a url function
-      # as it is asked, as the TypeScript engine's ProgramWorld names it.
+      # as it is asked, as the TypeScript engine's ProgramSystem names it.
       # `service` is the service it answers for: the primary for setup.
-      # `services` is every service of the world by name, empty for a url
+      # `services` is every service of the system by name, empty for a url
       # function, which runs before every address is known.
       # `env` is what the steps' env fixture holds: the environment's env
       # files, then the primary service's env with its placeholders filled,
@@ -402,10 +402,10 @@ module Nukadoko
       # program's first client, so it reads what a step reads, down to a
       # test API key an env file keeps for a shared environment.
       # `conditions` are the facts a scenario's @with: and @without: tags
-      # name, which setup switches for the world it is making, so a
+      # name, which setup switches for the system it is making, so a
       # scenario names a switch with a tag and no step branches on the
       # environment.
-      class SetupWorld < Data
+      class SetupSystem < Data
         attr_reader name(): String
 
         attr_reader service(): String
@@ -434,24 +434,24 @@ module Nukadoko
         def members: () -> [ :name, :service, :root, :dir, :tree, :url, :port, :env, :services, :conditions ]
       end
 
-      # Why a world did not start, in the TypeScript engine's words.
+      # Why a system did not start, in the TypeScript engine's words.
       class StartError < StandardError
       end
 
-      # A base world with no URL to reach: it runs no cell, and nothing failed.
+      # A base system with no URL to reach: it runs no cell, and nothing failed.
       class Unavailable < StandardError
       end
 
-      # A world that did not start: the message program-start-failed
-      # carries, and the world as far as it got, which run.json names with
+      # A system that did not start: the message program-start-failed
+      # carries, and the system as far as it got, which run.json names with
       # its cause.
       class StartFailed < StandardError
-        attr_reader world: World
+        attr_reader system: System
 
         attr_reader cause_text: String
 
-        # : (String, World, String) -> void
-        def initialize: (String, World, String) -> void
+        # : (String, System, String) -> void
+        def initialize: (String, System, String) -> void
       end
 
       # argv as a shell would read it back, for a message and the log.
@@ -469,12 +469,12 @@ module Nukadoko
 
       # Runs one list command to its end and reads what it printed: the
       # list's entries (`{ entries: }`), or why it was not read
-      # (`{ problem: }`). A failure is the list's and never the world's.
+      # (`{ problem: }`). A failure is the list's and never the system's.
       # : (String, Array[String], Integer, Hash[String, String], String, ProgramLog) -> Hash[Symbol, untyped]
       def self.read_list: (String, Array[String], Integer, Hash[String, String], String, ProgramLog) -> Hash[Symbol, untyped]
 
       # Runs one build, prepare, or list command to its end in the tree's
-      # root, its stderr in the world's log and its stdout in `out` (the
+      # root, its stderr in the system's log and its stdout in `out` (the
       # log unless a list reads it), its process group stopped at its limit.
       # It returns once what it printed is in the log, so the next
       # command's line comes after it.
@@ -485,8 +485,8 @@ module Nukadoko
       # : (String) -> Integer
       def self.url_port: (String) -> Integer
 
-      # Why `url` cannot be a world's URL: only http: and https: reach the
-      # world, and a user or a password in it would print in every record.
+      # Why `url` cannot be a system's URL: only http: and https: reach the
+      # system, and a user or a password in it would print in every record.
       # The reason never quotes the URL, for that password.
       # : (String) -> String?
       def self.url_problem: (String) -> String?
@@ -504,8 +504,8 @@ module Nukadoko
 
       private
 
-      # A service's build, once per run for its root and commands: a world
-      # whose build already ran for another world waits on nothing and
+      # A service's build, once per run for its root and commands: a system
+      # whose build already ran for another system waits on nothing and
       # notes it in the service's log.
       # : (ServiceRecipe, Service, String, ^(String) -> void) -> Integer?
       def build: (ServiceRecipe, Service, String, ^(String) -> void) -> Integer?
@@ -513,8 +513,8 @@ module Nukadoko
       # A url function's answer, under its limit, checked by the rule a
       # written url is checked by when the file is read. What it prints
       # goes to the log and to `progress`.
-      # : (Hash[Symbol, untyped], SetupWorld, String, ProgramLog, untyped) -> String
-      def reach_url: (Hash[Symbol, untyped], SetupWorld, String, ProgramLog, untyped) -> String
+      # : (Hash[Symbol, untyped], SetupSystem, String, ProgramLog, untyped) -> String
+      def reach_url: (Hash[Symbol, untyped], SetupSystem, String, ProgramLog, untyped) -> String
 
       # Runs a setup or a url function under its limit. Ruby's Timeout stops
       # it where it is, which the TypeScript engine cannot do.
@@ -531,7 +531,7 @@ module Nukadoko
       def printing_to: [T] (ProgramLog, untyped) { () -> T } -> T
     end
 
-    # One started service of a world: where it answers, its env, its log,
+    # One started service of a system: where it answers, its env, its log,
     # and what it ran. `timings` gains each phase as it ends. `pid` is the
     # process group nukadoko serves; `events_path` the file it appends its
     # execution events to when it names {events}.
@@ -584,7 +584,7 @@ module Nukadoko
       # Ready once `path` answers 2xx, as in the TypeScript engine: a 404 or
       # a 503 from a server still starting is not a program that can take
       # requests. A program that exits first, or never answers 2xx within
-      # `timeout_ms`, stops the world.
+      # `timeout_ms`, stops the system.
       # A redirect is an answer, not ready: following one would let a ready
       # path that sends the check elsewhere answer for the program.
       # : (String, Integer, Array[String]) -> void
@@ -606,9 +606,9 @@ module Nukadoko
 
     # A started program: the prefix of every trace id its steps carry, its
     # services, and the one the steps reach. `timings` gains setup_ms, and
-    # stop_ms at its stop. `secrets` are the world's own, its {token} as
-    # WORLD_TOKEN and its trace ids kept, which every record redacts with.
-    class World < Data
+    # stop_ms at its stop. `secrets` are the system's own, its {token} as
+    # SYSTEM_TOKEN and its trace ids kept, which every record redacts with.
+    class System < Data
       attr_reader trace_prefix(): String
 
       attr_reader timings(): Hash[Symbol, Integer]
@@ -631,7 +631,7 @@ module Nukadoko
       def members: () -> [ :trace_prefix, :timings, :secrets, :primary, :services, :setup_result, :steps_reach ]
     end
 
-    class World
+    class System
       # The service the steps reach.
       # : () -> Service
       def primary_service: () -> Service

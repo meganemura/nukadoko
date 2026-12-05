@@ -6,7 +6,7 @@ import { runCli } from "../src/cli/run-cli.js";
 import { copyFixtureToTempDir, createCaptureSink, latestRunDir, latestRunJson, removeTempDir } from "./helpers/fixtures.js";
 
 // Responsibility: what a Then's record and the run summary say the page
-// had received from the world when the Then read it, end to end through
+// had received from the system when the Then read it, end to end through
 // `nuka run` against tests/fixtures/page-order-project, whose program
 // holds back the answer to a refresh: one Then reads a page whose last
 // answer finished, one reads it while the refresh is in flight and holds
@@ -46,7 +46,7 @@ describe.skipIf(!chromiumAvailable)("what the page had received when a Then read
     exitCode = await runCli(["run"], { rootDir, stdout: createCaptureSink(), stderr: createCaptureSink() });
     const runDir = latestRunDir(rootDir);
     const run = latestRunJson(rootDir);
-    origin = run.worlds[0].url;
+    origin = run.systems[0].url;
     thens = run.scenarios.map((scenario: { steps: Record<string, any>[] }) => {
       const runStep = scenario.steps.at(-1)!;
       return {
@@ -96,7 +96,7 @@ describe.skipIf(!chromiumAvailable)("what the page had received when a Then read
     expect(summary).toContain(
       `- \`features/room.feature:10\` the room shows "ready", read with a request in flight (GET ${origin}/state?hold=1500 on page 1, sent during the step at line 9); seen: [page](<steps/`,
     );
-    expect(summary).toContain("An entry read with a request in flight names each request a page sent to the world that was in flight during the reading the claims were judged on");
+    expect(summary).toContain("An entry read with a request in flight names each request a page sent to the system that was in flight during the reading the claims were judged on");
   });
 
   it("keeps each reading's pages under the change points rule, and the judged reading has the held response finished", () => {

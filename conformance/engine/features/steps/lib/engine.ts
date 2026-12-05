@@ -1,5 +1,5 @@
-// Builds a project from projects/<name> for the engine this world targets,
-// and runs that engine's `nuka` in it. The engine is the world's
+// Builds a project from projects/<name> for the engine this system targets,
+// and runs that engine's `nuka` in it. The engine is the system's
 // NUKA_ENGINE: "typescript" or "ruby".
 import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";

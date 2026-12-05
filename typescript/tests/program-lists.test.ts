@@ -11,11 +11,11 @@ import { writeProgram } from "./helpers/fixtures.js";
 // Responsibility: the program's `lists` end to end, against
 // tests/fixtures/events-project, whose app/list.mjs prints the program's
 // routes, flags, and tables after it has asked the running program: each command
-// runs once per served world with an events file, after the program
-// answers, with the world's env and placeholders, and the world's record
+// runs once per served system with an events file, after the program
+// answers, with the system's env and placeholders, and the system's record
 // counts each list's entries. A command that fails or prints what is not
-// a list fails no world and no scenario: the record says why the list was
-// not read, and a warning names it. A world at a URL, a world with no
+// a list fails no system and no scenario: the record says why the list was
+// not read, and a warning names it. A system at a URL, a system with no
 // events file, and a program with no `lists` read none.
 
 const FEATURE = ["Feature: A room", "", "  Scenario: a room is read", '    When the client gets "/rooms/7"', ""].join("\n");
@@ -62,29 +62,29 @@ describe("the program's lists", () => {
     await removeTempDir(rootDir);
   });
 
-  it("runs each list once the program answers, with the world's placeholders, and counts its entries", async () => {
+  it("runs each list once the program answers, with the system's placeholders, and counts its entries", async () => {
     writeProgram(rootDir, program(EVENTS));
     const { exitCode, stderr } = await run(rootDir);
 
     expect(exitCode).toBe(0);
-    const [world] = latestRunJson(rootDir).worlds[0].services;
-    expect(world.lists).toEqual({ routes: { entries: 7, error: null }, flags: { entries: 2, error: null } });
-    expect(world.commands.filter((command: { phase: string }) => command.phase === "lists")).toEqual([
-      { phase: "lists", argv: ["node", "app/list.mjs", "routes", world.url] },
-      { phase: "lists", argv: ["node", "app/list.mjs", "flags", world.url] },
+    const [system] = latestRunJson(rootDir).systems[0].services;
+    expect(system.lists).toEqual({ routes: { entries: 7, error: null }, flags: { entries: 2, error: null } });
+    expect(system.commands.filter((command: { phase: string }) => command.phase === "lists")).toEqual([
+      { phase: "lists", argv: ["node", "app/list.mjs", "routes", system.url] },
+      { phase: "lists", argv: ["node", "app/list.mjs", "flags", system.url] },
     ]);
-    expect(world.timings.lists_ms).toBeGreaterThanOrEqual(0);
-    expect(stderr).toContain(`world default: lists started: node app/list.mjs routes ${world.url}; node app/list.mjs flags ${world.url}`);
+    expect(system.timings.lists_ms).toBeGreaterThanOrEqual(0);
+    expect(stderr).toContain(`system default: lists started: node app/list.mjs routes ${system.url}; node app/list.mjs flags ${system.url}`);
     expect(listFindings(rootDir)).toEqual([]);
   });
 
   it("reads the tables list beside the others, each table once, and refuses one that says two things of a table", async () => {
     writeProgram(rootDir, program(EVENTS, 'lists: { tables: "node app/list.mjs tables {url}", routes: "node app/list.mjs routes {url}" },'));
     expect((await run(rootDir)).exitCode).toBe(0);
-    const [world] = latestRunJson(rootDir).worlds[0].services;
+    const [system] = latestRunJson(rootDir).systems[0].services;
     // The kinds are read in one order, whatever order the file names them in.
-    expect(world.commands.filter((command: { phase: string }) => command.phase === "lists").map((command: { argv: string[] }) => command.argv[2])).toEqual(["routes", "tables"]);
-    expect(world.lists).toEqual({ routes: { entries: 7, error: null }, tables: { entries: 5, error: null } });
+    expect(system.commands.filter((command: { phase: string }) => command.phase === "lists").map((command: { argv: string[] }) => command.argv[2])).toEqual(["routes", "tables"]);
+    expect(system.lists).toEqual({ routes: { entries: 7, error: null }, tables: { entries: 5, error: null } });
 
     await writeFile(
       path.join(rootDir, "app", "two-holdings.mjs"),
@@ -92,7 +92,7 @@ describe("the program's lists", () => {
     );
     writeProgram(rootDir, program(EVENTS, 'lists: { tables: "node app/two-holdings.mjs" },'));
     expect((await run(rootDir)).exitCode).toBe(0);
-    const [refused] = latestRunJson(rootDir).worlds[0].services;
+    const [refused] = latestRunJson(rootDir).systems[0].services;
     expect(refused.lists).toEqual({
       tables: {
         entries: null,
@@ -111,19 +111,19 @@ describe("the program's lists", () => {
     expect(exitCode).toBe(0);
     const document = latestRunJson(rootDir);
     expect(document.table.rows.map((row: { verdict: string }) => row.verdict)).toEqual(["held"]);
-    const [world] = document.worlds[0].services;
-    expect(world.lists).toEqual({
-      routes: { entries: null, error: `lists.routes command node app/list.mjs routes ${world.url} exited with code 3` },
-      flags: { entries: null, error: `lists.flags command node app/list.mjs flags ${world.url} exited with code 3` },
+    const [system] = document.systems[0].services;
+    expect(system.lists).toEqual({
+      routes: { entries: null, error: `lists.routes command node app/list.mjs routes ${system.url} exited with code 3` },
+      flags: { entries: null, error: `lists.flags command node app/list.mjs flags ${system.url} exited with code 3` },
     });
     // With no list read, nothing reads as a route no step requested.
     expect(document).not.toHaveProperty("routes");
-    const log = path.join(latestRunDir(rootDir), world.log);
+    const log = path.join(latestRunDir(rootDir), system.log);
     expect(readFileSync(log, "utf8")).toContain("the routes list is not ready");
     const logPath = path.relative(rootDir, log);
     expect(listFindings(rootDir)).toEqual([
-      { severity: "warning", code: "program-list-unread", message: `world default: the routes list was not read: ${world.lists.routes.error}; see ${logPath}` },
-      { severity: "warning", code: "program-list-unread", message: `world default: the flags list was not read: ${world.lists.flags.error}; see ${logPath}` },
+      { severity: "warning", code: "program-list-unread", message: `system default: the routes list was not read: ${system.lists.routes.error}; see ${logPath}` },
+      { severity: "warning", code: "program-list-unread", message: `system default: the flags list was not read: ${system.lists.flags.error}; see ${logPath}` },
     ]);
     expect(stderr).toContain("program-list-unread");
   });
@@ -133,33 +133,33 @@ describe("the program's lists", () => {
     const { exitCode } = await run(rootDir);
 
     expect(exitCode).toBe(0);
-    const [world] = latestRunJson(rootDir).worlds[0].services;
-    expect(world.lists).toEqual({
+    const [system] = latestRunJson(rootDir).systems[0].services;
+    expect(system.lists).toEqual({
       routes: {
         entries: null,
-        error: `lists.routes command node app/list.mjs routes ${world.url} printed a line that is not one entry of the list: line 2 has the key "path", which a routes line does not have (method, route, handler, or an x_ key of the program's own)`,
+        error: `lists.routes command node app/list.mjs routes ${system.url} printed a line that is not one entry of the list: line 2 has the key "path", which a routes line does not have (method, route, handler, or an x_ key of the program's own)`,
       },
     });
     expect(listFindings(rootDir)).toHaveLength(1);
   });
 
-  it("reads no list in a world with no events file, nor in a program with no lists", async () => {
+  it("reads no list in a system with no events file, nor in a program with no lists", async () => {
     writeProgram(rootDir, program(""));
     expect((await run(rootDir)).exitCode).toBe(0);
-    let [world] = latestRunJson(rootDir).worlds[0].services;
-    expect(world).not.toHaveProperty("lists");
+    let [system] = latestRunJson(rootDir).systems[0].services;
+    expect(system).not.toHaveProperty("lists");
     expect(latestRunJson(rootDir)).not.toHaveProperty("routes");
-    expect(world.commands.map((command: { phase: string }) => command.phase)).toEqual(["serve"]);
-    expect(world.timings).not.toHaveProperty("lists_ms");
+    expect(system.commands.map((command: { phase: string }) => command.phase)).toEqual(["serve"]);
+    expect(system.timings).not.toHaveProperty("lists_ms");
 
     writeProgram(rootDir, program(EVENTS, ""));
     expect((await run(rootDir)).exitCode).toBe(0);
-    [world] = latestRunJson(rootDir).worlds[0].services;
-    expect(world).not.toHaveProperty("lists");
+    [system] = latestRunJson(rootDir).systems[0].services;
+    expect(system).not.toHaveProperty("lists");
     expect(listFindings(rootDir)).toEqual([]);
   });
 
-  describe("in a world at a URL", () => {
+  describe("in a system at a URL", () => {
     let server: Server;
     let url: string;
 
@@ -177,10 +177,10 @@ describe("the program's lists", () => {
       await writeUrlProgram(rootDir, url, 'lists: { routes: "node app/list.mjs routes {url}" }');
       expect((await run(rootDir)).exitCode).toBe(0);
 
-      const [world] = latestRunJson(rootDir).worlds[0].services;
-      expect(world).not.toHaveProperty("lists");
+      const [system] = latestRunJson(rootDir).systems[0].services;
+      expect(system).not.toHaveProperty("lists");
       expect(latestRunJson(rootDir)).not.toHaveProperty("routes");
-      expect(world.commands).toEqual([]);
+      expect(system.commands).toEqual([]);
       expect(listFindings(rootDir)).toEqual([]);
     });
   });

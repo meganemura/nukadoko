@@ -57,12 +57,12 @@ beforeEach(async () => {
   // call-stack file in a directory the test names: without it, Playwright
   // keeps it in a temporary directory of its own, which `tracing.stop`
   // removes on the step's behalf, and the record lists that removal.
-  browser = await chromium.launch({ tracesDir: path.join(dir, "world", "traces") });
+  browser = await chromium.launch({ tracesDir: path.join(dir, "system", "traces") });
   context = await browser.newContext({
     extraHTTPHeaders: { Authorization: `Bearer ${HEADER_VALUE}` },
     httpCredentials: { username: "someone", password: PASSWORD },
-    recordHar: { path: path.join(dir, "world", "network.har") },
-    recordVideo: { dir: path.join(dir, "world", "video") },
+    recordHar: { path: path.join(dir, "system", "network.har") },
+    recordVideo: { dir: path.join(dir, "system", "video") },
   });
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
   observed = createObservedCollector({ outputDir: () => path.join(dir, "record"), unwatchedDirs: [path.join(dir, "state")] });
@@ -96,7 +96,7 @@ describe("Playwright's file writes in a step that drives a browser it did not la
     expect(observed.snapshot()).toEqual({ processes: null, http: null, files: null, unmeasured: [] });
     // The writes happened, and they hold the context's credentials: what
     // the record leaves out is real, not absent.
-    expect(holdsCredential(path.join(dir, "world", "network.har"))).toBe(true);
+    expect(holdsCredential(path.join(dir, "system", "network.har"))).toBe(true);
   }, 60_000);
 
   it("lists each file the step asked Playwright to write, and none of Playwright's own", async () => {

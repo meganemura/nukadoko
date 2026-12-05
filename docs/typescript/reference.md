@@ -98,7 +98,7 @@ args: z.object({
 
 ## Claims
 
-A Then step declares `claims` and an `observe` that reads the world, in
+A Then step declares `claims` and an `observe` that reads the system, in
 place of `run`. nukadoko judges each claim ("Claims" in
 [the spec](../spec.md#claims)).
 

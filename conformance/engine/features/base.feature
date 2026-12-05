@@ -1,7 +1,7 @@
 Feature: nuka run --base judges each criterion against a commit
 
   A new or changed criterion runs at the base too, where the change is absent: a Then failing there in each proof run proves it, and one passing there leaves it unproven.
-  An unchanged criterion runs again in the old world, head's code under the base's mapping, when the mapping under it, its tags, or its name changed, and has moved when it does not pass there.
+  An unchanged criterion runs again in the old system, head's code under the base's mapping, when the mapping under it, its tags, or its name changed, and has moved when it does not pass there.
   A criterion the base holds and head does not is listed as removed, quoted as the base has it.
 
   Scenario: a new criterion that fails at the base is proven, and one that passes there is unproven
@@ -33,7 +33,7 @@ Feature: nuka run --base judges each criterion against a commit
       <!-- nukadoko:run -->
       # nukadoko run failed: 5 criteria, 2 held, 1 proven, 1 removed, 1 unproven
 
-      Compared with `HEAD` (`<commit>`): 2 unchanged, 0 changed, 2 new, 1 removed. The mapping did not change, so no unchanged criterion needed the old world.
+      Compared with `HEAD` (`<commit>`): 2 unchanged, 0 changed, 2 new, 1 removed. The mapping did not change, so no unchanged criterion needed the old system.
 
       | verdict | criterion | change | head default | base default |
       | --- | --- | --- | --- | --- |
@@ -81,7 +81,7 @@ Feature: nuka run --base judges each criterion against a commit
       - failed `criterion-unproven` features/value.feature:12: Scenario "the value is above two" is unproven: it passes in default, and nothing shows a Then failing where its behaviour is absent (base default: pass)
       """
 
-  Scenario: an unchanged criterion over a changed mapping runs in the old world
+  Scenario: an unchanged criterion over a changed mapping runs in the old system
     Given the project "base" in a git repository
     When the file "features/notes.txt" reads
       """
@@ -94,7 +94,7 @@ Feature: nuka run --base judges each criterion against a commit
       <!-- nukadoko:run -->
       # nukadoko run passed: 3 criteria, 3 held
 
-      Compared with `HEAD` (`<commit>`): 3 unchanged, 0 changed, 0 new, 0 removed. The mapping changed (file `features/notes.txt`), so the old world ran each unchanged criterion under the base's steps.
+      Compared with `HEAD` (`<commit>`): 3 unchanged, 0 changed, 0 new, 0 removed. The mapping changed (file `features/notes.txt`), so the old system ran each unchanged criterion under the base's steps.
 
       | verdict | criterion | change | head default | old default |
       | --- | --- | --- | --- | --- |
@@ -122,7 +122,7 @@ Feature: nuka run --base judges each criterion against a commit
         - 5 (observe:value) greater-than 1 (sentence:b) held; measured: none
       """
 
-  Scenario: an unchanged criterion the old world does not pass has moved
+  Scenario: an unchanged criterion the old system does not pass has moved
     Given the project "base" in a git repository
     When the file "value.txt" reads
       """
@@ -153,7 +153,7 @@ Feature: nuka run --base judges each criterion against a commit
       <!-- nukadoko:run -->
       # nukadoko run failed: 3 criteria, 2 held, 1 moved
 
-      Compared with `HEAD` (`<commit>`): 3 unchanged, 0 changed, 0 new, 0 removed. The mapping changed (file `features/scale.txt`), so the old world ran each unchanged criterion under the base's steps.
+      Compared with `HEAD` (`<commit>`): 3 unchanged, 0 changed, 0 new, 0 removed. The mapping changed (file `features/scale.txt`), so the old system ran each unchanged criterion under the base's steps.
 
       | verdict | criterion | change | head default | old default |
       | --- | --- | --- | --- | --- |
@@ -161,7 +161,7 @@ Feature: nuka run --base judges each criterion against a commit
       | held | `features/value.feature:6` the value stays positive | unchanged, renamed from `features/value.feature` the value stays above zero | pass | pass |
       | held | `features/value.feature:10` the value is not too small | unchanged, retagged | pass | pass |
 
-      - `features/value.feature:3` the value stays below a hundred: passes in default, but the mapping changed since the base, and a claim broke at line 4 of the base's feature file in the old world in default
+      - `features/value.feature:3` the value stays below a hundred: passes in default, but the mapping changed since the base, and a claim broke at line 4 of the base's feature file in the old system in default
         - old: step "the value is below 100": `claim broken: 500 (observe:value) less-than 100 (sentence:b)`; record `steps/step-<id>`
 
       - commit: `<commit>` with uncommitted changes
@@ -185,7 +185,7 @@ Feature: nuka run --base judges each criterion against a commit
 
       ## Findings
 
-      - failed `criterion-moved` features/value.feature:3: Scenario "the value stays below a hundred" is moved: it passes in default, but the mapping changed since the base, and a claim broke at line 4 of the base's feature file in the old world in default
+      - failed `criterion-moved` features/value.feature:3: Scenario "the value stays below a hundred" is moved: it passes in default, but the mapping changed since the base, and a claim broke at line 4 of the base's feature file in the old system in default
       """
 
   Scenario: a base outside git

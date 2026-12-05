@@ -146,7 +146,7 @@ module Nukadoko
         # A change with no new or changed criterion, a refactor among them,
         # is the one whose paths a reader most wants compared: an unchanged
         # criterion that did the same at the base is its evidence. So the
-        # base world is made for paths alone too, when head's program writes
+        # base system is made for paths alone too, when head's program writes
         # the events they are read from. Its unchanged rows are no cells, so
         # they move no verdict.
         base_needed = wanted.any? { %w[changed new].include?(_1&.dig(:change)) } || (@paths_wanted && wanted.any?)
@@ -164,9 +164,9 @@ module Nukadoko
         @old_environments = old_environments_of(ref_program, envs)
       end
 
-      # The environments the old world runs in, with the conditions the ref's
+      # The environments the old system runs in, with the conditions the ref's
       # program gives each; nil when the ref has no program, so
-      # head's environments are the old world's too.
+      # head's environments are the old system's too.
       #: (Hash[Symbol, untyped]?, Array[String]) -> Array[Environment]?
       def old_environments_of(program, envs)
         return nil if program.nil? || program[:problem]

@@ -11,13 +11,13 @@ import { writeProgram } from "./helpers/fixtures.js";
 // base, and head, whose server also reports a handled cache miss on a
 // room's page and an audit row on each score, and whose feature file adds
 // a criterion. Both programs name `{events}`, in two environments.
-// Each environment's base world is paired with its head world. The new
+// Each environment's base system is paired with its head system. The new
 // criterion is a cell of the base and shows the audit row head writes.
 // The two criteria that did not change are no cells of the base, so the
 // base runs them for paths alone: the room's path shows the cache miss,
 // the audit's Then fails at the base once, with no proof run, and the
 // slow writer's claim, which head fails too, is judged again when the base
-// world stops, as a cell's is. The table is what it would be without those
+// system stops, as a cell's is. The table is what it would be without those
 // executions.
 
 function git(cwd: string, ...args: string[]): string {
@@ -40,7 +40,7 @@ const PROGRAM = [
 const ROOM = ["  Scenario: a room page reads the room", '    When the client gets "/rooms/7"', ""];
 const AUDIT = ["  Scenario: a score is audited", '    When the client posts to "/scores"', '    Then "audit_log" was written 1 time', ""];
 // Its claim holds on the lines it has, and the insert `/after` writes
-// later breaks it once the world stops: `broke@13`, wherever it runs.
+// later breaks it once the system stops: `broke@13`, wherever it runs.
 const SLOW = ["  Scenario: a slow writer", '    When the client gets "/rooms/7"', '    And the client gets "/after"', "    Then nothing was written", ""];
 const SCORE = ["  Scenario: a score is placed", '    When the client posts to "/scores"', '    Then "scores" was written 1 time', ""];
 const feature = (...scenarios: string[][]): string => ["Feature: Rooms and scores", "", ...scenarios.flat()].join("\n");
@@ -68,13 +68,13 @@ const AUDITED = {
 
 interface Comparison {
   readonly between: { readonly kind: string };
-  readonly a: { readonly world: string; readonly environment: string };
+  readonly a: { readonly system: string; readonly environment: string };
   readonly unread: string | null;
   readonly criteria: readonly { readonly line: number; readonly result: string; readonly explained_by?: string | null; readonly a: unknown; readonly steps?: unknown }[];
   readonly not_compared: readonly { readonly line: number; readonly reason: string }[];
 }
 
-describe("the paths of each environment's base world against its head world", () => {
+describe("the paths of each environment's base system against its head system", () => {
   let rootDir: string;
   let stderr: string;
 
@@ -106,16 +106,16 @@ describe("the paths of each environment's base world against its head world", ()
 
   it("runs the criteria that did not change at the base for paths alone, as no cells and with no proof run", () => {
     const run = latestRunJson(rootDir) as {
-      table: { rows: { line: number; cells: { world: string }[] }[] };
-      scenarios: { line: number; world?: string; environment: string; for_paths?: unknown }[];
+      table: { rows: { line: number; cells: { system: string }[] }[] };
+      scenarios: { line: number; system?: string; environment: string; for_paths?: unknown }[];
     };
-    expect(run.table.rows.map((row) => [row.line, row.cells.map((cell) => cell.world)])).toEqual([
+    expect(run.table.rows.map((row) => [row.line, row.cells.map((cell) => cell.system)])).toEqual([
       [3, ["head", "head"]],
       [6, ["head", "head"]],
       [10, ["head", "head"]],
       [15, ["head", "head", "base", "base"]],
     ]);
-    const atBase = run.scenarios.filter((scenario) => scenario.world === "base").map((scenario) => [scenario.line, scenario.environment, scenario.for_paths]);
+    const atBase = run.scenarios.filter((scenario) => scenario.system === "base").map((scenario) => [scenario.line, scenario.environment, scenario.for_paths]);
     expect(atBase).toHaveLength(8);
     expect(atBase).toEqual(
       expect.arrayContaining([
@@ -138,8 +138,8 @@ describe("the paths of each environment's base world against its head world", ()
     const run = latestRunJson(rootDir) as { paths: Comparison[] };
     const base = run.paths.filter((comparison) => comparison.between.kind === "base");
     expect(base.map((comparison) => [comparison.a, comparison.unread])).toEqual([
-      [{ world: "base", environment: "reorder-off" }, null],
-      [{ world: "base", environment: "reorder-on" }, null],
+      [{ system: "base", environment: "reorder-off" }, null],
+      [{ system: "base", environment: "reorder-on" }, null],
     ]);
     for (const comparison of base) {
       expect(comparison.criteria.map((criterion) => [criterion.line, criterion.result, criterion.explained_by])).toEqual([

@@ -14,9 +14,9 @@ import { copyFixtureToTempDir, createCaptureSink, latestRunDir, latestRunJson, r
 // (docs/execution-events.md). Each step record holds the lines whose
 // `trace` carries its trace id, redacted, with what of its work is still
 // open; a line that arrives after the record goes to the step's late file;
-// the world's redacted copy and its counts land in the world's directory
+// the system's redacted copy and its counts land in the system's directory
 // and run.json; the file itself lives outside the run directory and is
-// gone once the world stops. A world at a URL has no such file, and
+// gone once the system stops. A system at a URL has no such file, and
 // refuses `{events}` by name.
 
 async function cli(rootDir: string, args: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }> {
@@ -154,7 +154,7 @@ function expectOnePass(rootDir: string, steps: Map<string, StepFacts>): void {
   );
 
   expect(step("secret").observed.events).toEqual(reading(step("secret"), { lines: 2, file: "events.jsonl", kinds: { db: 1, request: 1 } }));
-  expect(sliceOf(rootDir, step("secret"))[0]!.x_note).toBe("token {{secret.WORLD_TOKEN}}");
+  expect(sliceOf(rootDir, step("secret"))[0]!.x_note).toBe("token {{secret.SYSTEM_TOKEN}}");
 
   // The line split around the flag line takes the flag line with it: its
   // first half carries the step's trace id, so the step counts one line it
@@ -199,13 +199,13 @@ describe("the program's execution events", () => {
     expect(existsSync(path.dirname(inlet.file!))).toBe(false);
 
     // 18 lines: one for the ready check, which carries no trace of the
-    // world, 15 the steps' trace ids carry, one of them late, and the two
+    // system, 15 the steps' trace ids carry, one of them late, and the two
     // halves of the spliced line.
     const run = latestRunJson(rootDir);
-    expect(run.worlds[0].services[0].events).toEqual({ file: "worlds/default/main/events.jsonl", lines: 18, owned: 15, late: 1, unowned: 1, unreadable: 2, undefined_kinds: {} });
-    const copy = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "events.jsonl"), "utf8").trimEnd().split("\n");
+    expect(run.systems[0].services[0].events).toEqual({ file: "systems/default/main/events.jsonl", lines: 18, owned: 15, late: 1, unowned: 1, unreadable: 2, undefined_kinds: {} });
+    const copy = readFileSync(path.join(latestRunDir(rootDir), "systems", "default", "main", "events.jsonl"), "utf8").trimEnd().split("\n");
     expect(copy).toHaveLength(18);
-    expect(copy.filter((line) => line.includes('"x_note"'))).toEqual([expect.stringContaining('"x_note":"token {{secret.WORLD_TOKEN}}"')]);
+    expect(copy.filter((line) => line.includes('"x_note"'))).toEqual([expect.stringContaining('"x_note":"token {{secret.SYSTEM_TOKEN}}"')]);
     // The one flag line went down with the spliced line around it, so no
     // step read a flag, and run.json names none.
     expect(run).not.toHaveProperty("flags");
@@ -213,10 +213,10 @@ describe("the program's execution events", () => {
 
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8").split("\n");
     // The late line is named once, on its step's own entry. The first
-    // world line is the program log's: this program does not log trace ids.
-    expect(summary.filter((line) => line.startsWith("  - world "))).toEqual([
-      "  - world default: carries no trace ids, so each step's slice of it is empty",
-      "  - world default: 2 lines are not one readable line of the format; the whole file is in `worlds/default/main/events.jsonl`",
+    // system line is the program log's: this program does not log trace ids.
+    expect(summary.filter((line) => line.startsWith("  - system "))).toEqual([
+      "  - system default: carries no trace ids, so each step's slice of it is empty",
+      "  - system default: 2 lines are not one readable line of the format; the whole file is in `systems/default/main/events.jsonl`",
     ]);
     expect(summary.filter((line) => line.includes("events-late.jsonl"))).toEqual([
       `  - \`features/events.feature:9\` the client gets "/late": 1 line of the program's events after the step ended, in \`events-late.jsonl\`; record \`${steps!.get("late")!.record}\``,
@@ -233,10 +233,10 @@ describe("the program's execution events", () => {
     for (const steps of passes) expectOnePass(rootDir, steps);
     const traces = passes.flatMap((steps) => [...steps.values()].map((step) => step.observed.events!.trace_id));
     expect(new Set(traces).size).toBe(14);
-    expect(latestRunJson(rootDir).worlds[0].services[0].events).toMatchObject({ lines: 35, owned: 30, late: 2, unowned: 1, unreadable: 4 });
+    expect(latestRunJson(rootDir).systems[0].services[0].events).toMatchObject({ lines: 35, owned: 30, late: 2, unowned: 1, unreadable: 4 });
   });
 
-  // nuka do stops the world right after its one step, and the program
+  // nuka do stops the system right after its one step, and the program
   // writes the line it held when it is told to stop, which Windows does by
   // ending the process at once.
   it.runIf(process.platform !== "win32")("nuka do names an events line that arrived after the step on stderr, beside the record it writes", async () => {
@@ -247,7 +247,7 @@ describe("the program's execution events", () => {
     expect(record.observed.events).toMatchObject({ lines: 0, file: null, whole: false, open: [{ gap: "no-lines" }] });
     const late = path.join(".nukadoko", "do", record.step_record_id, "events-late.jsonl");
     expect(stderr).toContain(
-      `note\tevents-late\t-\tworld default: 1 line(s) of the program's execution events carry the step's trace id and arrived after the step ended; see ${late}`,
+      `note\tevents-late\t-\tsystem default: 1 line(s) of the program's execution events carry the step's trace id and arrived after the step ended; see ${late}`,
     );
     expect(linesIn(path.join(rootDir, late)).map((line) => line.route)).toEqual(["/late"]);
   });
@@ -354,7 +354,7 @@ describe("the program's execution events", () => {
         expect(recordAt(running!, 1).observed.processes[0]!.group).toBe("running");
         expect(running!.steps[1]!.observed.events).toMatchObject({ whole: false, open: [{ gap: "processes-unbounded" }] });
         expect(recordAt(running!, 2).claims).toMatchObject([{ outcome: "unjudged" }]);
-        expect(recordAt(running!, 2).claims[0]!.reason).toContain("(processes-unbounded): a process the step ran may still send the world requests");
+        expect(recordAt(running!, 2).claims[0]!.reason).toContain("(processes-unbounded): a process the step ran may still send the system requests");
       } finally {
         try {
           process.kill(helper, "SIGKILL");
@@ -394,7 +394,7 @@ describe("the program's execution events", () => {
     expect((JSON.parse(done.stdout) as { result: unknown }).result).toEqual({ named: [] });
   });
 
-  it("makes no file and sets no variable for a world whose program does not name {events}", async () => {
+  it("makes no file and sets no variable for a system whose program does not name {events}", async () => {
     const program = path.join(rootDir, "nukadoko.config.ts");
     await writeFile(program, readFileSync(program, "utf8").replace(' EXECUTION_EVENTS: "{events}",', ""));
     await writeFile(
@@ -411,15 +411,15 @@ describe("the program's execution events", () => {
       expect(step).not.toHaveProperty("path");
     }
     expect(recordOf(rootDir, steps!.get("wait")!).result).toEqual({ file: null, fileMode: null, dirMode: null, named: [] });
-    expect(latestRunJson(rootDir).worlds[0]).not.toHaveProperty("events");
+    expect(latestRunJson(rootDir).systems[0]).not.toHaveProperty("events");
     // The order page evaluated the flag, but no file took the line.
     expect(latestRunJson(rootDir)).not.toHaveProperty("flags");
-    expect(existsSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "events.jsonl"))).toBe(false);
+    expect(existsSync(path.join(latestRunDir(rootDir), "systems", "default", "main", "events.jsonl"))).toBe(false);
     expect(readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8")).not.toContain("unrecorded-events");
   });
 });
 
-describe("execution events of a world at a URL", () => {
+describe("execution events of a system at a URL", () => {
   let rootDir: string;
   let server: Server;
   let url: string;
@@ -452,23 +452,23 @@ describe("execution events of a world at a URL", () => {
       expect(recordOf(rootDir, step).observed.events).toBeNull();
       expect(step).not.toHaveProperty("path");
     }
-    expect(latestRunJson(rootDir).worlds[0].services[0].events).toBeNull();
+    expect(latestRunJson(rootDir).systems[0].services[0].events).toBeNull();
     // The order page is a step that evaluates the flag where nukadoko
     // reads lines; here it reads none, so run.json names no flag.
     expect(latestRunJson(rootDir)).not.toHaveProperty("flags");
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8").split("\n");
     // Once for the program's log and once for its events.
-    expect(summary.filter((line) => line.startsWith("  - world "))).toEqual([
-      `  - world default: not read, since the program runs at ${url}, which nukadoko did not start`,
-      `  - world default: not read, since the program runs at ${url}, which nukadoko did not start`,
+    expect(summary.filter((line) => line.startsWith("  - system "))).toEqual([
+      `  - system default: not read, since the program runs at ${url}, which nukadoko did not start`,
+      `  - system default: not read, since the program runs at ${url}, which nukadoko did not start`,
     ]);
   });
 
   it("refuses {events} by name before anything runs", async () => {
     await writeUrlProgram(rootDir, url, 'env: { EXECUTION_EVENTS: "{events}" }');
-    const gap = "world default: env.EXECUTION_EVENTS names {events}, which has no value here: nukadoko does not start this world's program, so it reads no file the program writes";
+    const gap = "system default: env.EXECUTION_EVENTS names {events}, which has no value here: nukadoko does not start this system's program, so it reads no file the program writes";
     const fix =
-      "  fix: Remove {events} from env.EXECUTION_EVENTS of nukadoko.config.ts, or serve world default in place of its url: nukadoko makes the events file only for a program it starts.\n";
+      "  fix: Remove {events} from env.EXECUTION_EVENTS of nukadoko.config.ts, or serve system default in place of its url: nukadoko makes the events file only for a program it starts.\n";
 
     const check = await cli(rootDir, ["check"]);
     expect(check.exitCode).toBe(1);

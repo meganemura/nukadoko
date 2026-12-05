@@ -27,7 +27,7 @@ module Nukadoko
       class TransitionError < StandardError; end
 
       START_KEYS = %i[number pid target started_at].freeze
-      RUN_KEYS = %i[run_id run_dir scenario world].freeze
+      RUN_KEYS = %i[run_id run_dir scenario system].freeze
 
       module_function
 
@@ -264,7 +264,7 @@ module Nukadoko
         when "gone"
           last = seen[:last]
           finding = { severity: "failed", code: "walk-gone",
-                      message: "the nuka run --step process (pid #{last[:pid]}) ended without recording how: it was killed or it crashed, so its world and browser may still run",
+                      message: "the nuka run --step process (pid #{last[:pid]}) ended without recording how: it was killed or it crashed, so its system and browser may still run",
                       do: restart_command(last[:target]) }
           { exit_code: 1, findings: [finding], fields: { walk: "gone", last: last } }
         when "ended"

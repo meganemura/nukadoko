@@ -189,8 +189,8 @@ jobs:
       # The Ruby engine's code registry is the TypeScript engine's, so one
       # code gives the same fix in either.
       - run: node typescript/scripts/ruby-codes.ts | ruby ruby/bin/sync-codes --check
-      # The scenarios under conformance/engine/, each run once in the world
-      # typescript and once in the world ruby: what nuka itself does (its
+      # The scenarios under conformance/engine/, each run once in the system
+      # typescript and once in the system ruby: what nuka itself does (its
       # targets, --tag, --env), which a case's expected.json cannot hold.
       - run: node conformance/run-engine.mjs
 

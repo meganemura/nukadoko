@@ -296,7 +296,7 @@ describe("createStepContext / ctx.page(): config.browserContext reaches newConte
   });
 
   it.skipIf(!chromiumAvailable)(
-    "passes browserContext straight through, alongside the world's baseURL",
+    "passes browserContext straight through, alongside the system's baseURL",
     async () => {
       const originalLaunch = chromium.launch.bind(chromium);
       let newContextSpy: ReturnType<typeof vi.spyOn> | undefined;
@@ -509,7 +509,7 @@ describe("createStepContext / page.request and context.request", () => {
 
 // Responsibility: proves the browser-context half of docs/spec.md "Context
 // API"'s baseURL wiring —
-// `page.goto("/path")` must resolve against the world's `baseURL` without the
+// `page.goto("/path")` must resolve against the system's `baseURL` without the
 // step assembling the full URL itself, unlike `ctx.request()`'s own baseURL
 // handling (already covered by create-context.test.ts). Own server, own
 // describe block, same reasoning as the "page traffic in http.jsonl" block

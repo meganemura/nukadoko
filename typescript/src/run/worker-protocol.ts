@@ -18,13 +18,13 @@ import type { ScenarioRecord } from "../record/scenario-record.js";
 //   { "kind": "not-run", "reason": string }
 //
 // Argv contract (never yargs — this is not a CLI command):
-//   <rootDir> <runId> <env|""> <featureListPath> <repeat> <worldPath|""> <treePath|"">
+//   <rootDir> <runId> <env|""> <featureListPath> <repeat> <systemPath|""> <treePath|"">
 // `featureListPath` names a temp file, one repo-relative `.feature` path per
 // line, in the exact order this worker should run them. `repeat` is how
 // many times the worker runs that whole list (`nuka run --repeat`), a
 // whole number of 1 or more that the parent has already validated.
-// `worldPath` names a temp file holding the world the parent started for
-// this pass (src/program/world-view.ts), or is empty when the tree has no
+// `systemPath` names a temp file holding the system the parent started for
+// this pass (src/program/system-view.ts), or is empty when the tree has no
 // program. The parent owns the program: every worker of a pass sends
 // its requests to the one server the parent started. `treePath` names a
 // temp file holding a `WorkerTree` when the worker runs a pass in a tree
@@ -120,7 +120,7 @@ export type WorkerEnvelope =
  * and no tree holds them), and whether `nuka check` runs over the
  * tree's selection first. */
 export interface WorkerTree {
-  readonly world: "base" | "old";
+  readonly system: "base" | "old";
   readonly headRoot: string;
   readonly headStateDir: string;
   readonly check: boolean;
@@ -131,7 +131,7 @@ export interface WorkerTree {
 /** Head's env files for an environment and its config's `secrets.public`
  * and `secrets.redact`: names only, so the file that carries them holds
  * no value. A tree's worker redacts with the set they build as well as
- * with its own, since the tree's config (the ref's, in the old world)
+ * with its own, since the tree's config (the ref's, in the old system)
  * must not decide which of head's values may print. */
 export interface HeadSecretSources {
   readonly envFiles: readonly string[];

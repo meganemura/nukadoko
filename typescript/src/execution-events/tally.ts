@@ -2,7 +2,7 @@ import { createCommitIndex } from "./commit-state.js";
 import { createLineGroups, type CountedGroup, type LeftOutGroup } from "./counted.js";
 import type { EventKindName, JsonObject, ParsedLine, ReadableLine } from "./format.js";
 import { matchLine, type EventSelection } from "./selection.js";
-import { markOf, NO_MARKED_TABLES, tableRule, type WorldTables } from "./tables.js";
+import { markOf, NO_MARKED_TABLES, tableRule, type SystemTables } from "./tables.js";
 
 // Responsibility: what the lines of one trace say about the work they
 // report, folded in the order the file holds them: how many there are of
@@ -25,18 +25,18 @@ import { markOf, NO_MARKED_TABLES, tableRule, type WorldTables } from "./tables.
 // order, so a job's `perform` line may come before its `enqueue` line and
 // the counts per job are compared, never their order. A `runCommand`
 // process the step ran is work no count bounds while it may still run:
-// the program it runs may send the world any number of requests, so a
+// the program it runs may send the system any number of requests, so a
 // trace whose step ran one is not whole until it has closed and no
 // process of its group is left (src/context/run-command.ts). From then on
 // nothing it started can send another request, and the lines of the ones
 // it sent are on their way like any request's: the step's slice waits
 // for them as it does for its own (src/context/trace-slice.ts), and the
-// world's stop counts again what came later. Its `TRACEPARENT` names a
+// system's stop counts again what came later. Its `TRACEPARENT` names a
 // span of its own, so a request line that carries one is the process's
 // request, told apart from the step's and never waited for by span: the
 // process may send nothing. An MCP call the step sent through measureMcp
 // (src/context/measure-mcp.ts) carries a span of its own in
-// `params._meta`. Over HTTP to the world the same value is the request's
+// `params._meta`. Over HTTP to the system the same value is the request's
 // header, so that request's line closes the call. A call that reached its
 // server another way (stdio, or another origin) has no line that closes
 // it, and the server may go on working for it after it answers, so it
@@ -55,7 +55,7 @@ import { markOf, NO_MARKED_TABLES, tableRule, type WorldTables } from "./tables.
 // the trace decides it, and decided then from every line folded so far,
 // in any order.
 //
-// A line on a table the world's tables list marks as bookkeeping or
+// A line on a table the system's tables list marks as bookkeeping or
 // infrastructure is left out of a db selection that names no table
 // (tables.ts), and grouped apart, so a record names every line it left
 // out and why; a line the tables cannot place may match
@@ -68,11 +68,11 @@ import { markOf, NO_MARKED_TABLES, tableRule, type WorldTables } from "./tables.
 
 /** Why a reading of a step's events may not hold everything its work did,
  * in the order a record lists them: why nothing was read, then what the
- * step's work leaves open, then what the world reported, then what was
+ * step's work leaves open, then what the system reported, then what was
  * lost on the way. */
 export const GAP_WORDS = [
   "inlet-unnamed",
-  "world-unread",
+  "system-unread",
   "producer-not-run",
   "no-requests",
   "processes-unbounded",
@@ -90,18 +90,18 @@ export type GapWord = (typeof GAP_WORDS)[number];
 
 /** A gap the lines of one trace show. */
 export type TraceGap =
-  /** The step sent the world no request with a `traceparent`, ran no
+  /** The step sent the system no request with a `traceparent`, ran no
    * `runCommand` process, and sent no MCP call nukadoko stamped: it
    * caused no work a line could report the end of, and no line can say
    * that it caused none. */
   | { readonly gap: "no-requests" }
-  /** A `runCommand` process the step ran may still send the world
+  /** A `runCommand` process the step ran may still send the system
    * requests (StepProcesses), and a program may send any number of them
    * or none, so no line can say all of them reported. */
   | { readonly gap: "processes-unbounded" }
   /** This many of the step's MCP calls reached their server by a way no
    * line reports the end of: over stdio, or over HTTP to another origin
-   * than the world's. The server may do work for a call after it
+   * than the system's. The server may do work for a call after it
    * answers, so no line can say all of it reported. */
   | { readonly gap: "mcp-unbounded"; readonly calls: number }
   /** The step stamped requests and no line carries its trace id: no
@@ -120,19 +120,19 @@ export type TraceGap =
   | { readonly gap: "file-replaced" };
 
 /** A gap of a reading of a step's events: one its trace shows, or one
- * that keeps the reading from counting on all of the world's lines. */
+ * that keeps the reading from counting on all of the system's lines. */
 export type EventsGap =
   | TraceGap
   /** The program names no `{events}`, so the program has no file
    * to write events to. */
   | { readonly gap: "inlet-unnamed" }
-  /** nukadoko did not start the world's program (a world at a URL, or
-   * no world), so it reads no events there. */
-  | { readonly gap: "world-unread" }
+  /** nukadoko did not start the system's program (a system at a URL, or
+   * no system), so it reads no events there. */
+  | { readonly gap: "system-unread" }
   /** No earlier line of the scenario ran the step whose events are
    * read. */
   | { readonly gap: "producer-not-run" }
-  /** No line of the world's events file so far is an event of this
+  /** No line of the system's events file so far is an event of this
    * kind: a program that does not report the kind would make an absence
    * of it hold. */
   | { readonly gap: "kind-unreported"; readonly kind: EventKindName };
@@ -211,8 +211,8 @@ export interface TallyInputs {
   readonly mcpSpans?: readonly string[];
   /** What the counts count, one count each, in order. */
   readonly selections?: readonly EventSelection[];
-  /** What the world's tables list says: none marked when absent. */
-  readonly tables?: WorldTables;
+  /** What the system's tables list says: none marked when absent. */
+  readonly tables?: SystemTables;
 }
 
 type Maybe = Record<MaybeCause, number>;
@@ -341,18 +341,18 @@ export function createTraceTally(inputs: TallyInputs): TraceTally {
   };
 }
 
-/** The kinds a world's program has reported so far: a kind is reported
- * once one line of the world's file is an event of it, whatever trace the
+/** The kinds a system's program has reported so far: a kind is reported
+ * once one line of the system's file is an event of it, whatever trace the
  * line carries. A program that never wrote a db line has not said that it
  * wrote none. */
 export interface KindsSeen {
-  /** A line of the world's file, in any order. */
+  /** A line of the system's file, in any order. */
   note(line: ParsedLine): void;
   has(kind: EventKindName): boolean;
 }
 
 /** The gaps of a reading of a selection of `kind`: the trace's, and
- * `kind-unreported` when the world's program has reported no line of
+ * `kind-unreported` when the system's program has reported no line of
  * `kind`, in the order GAP_WORDS lists them. Pure. */
 export function readingGaps(open: readonly EventsGap[], kind: EventKindName, kinds: KindsSeen): EventsGap[] {
   const gaps: EventsGap[] = kinds.has(kind) ? [...open] : [...open, { gap: "kind-unreported", kind }];

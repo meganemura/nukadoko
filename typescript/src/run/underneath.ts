@@ -14,7 +14,7 @@ import { countOf } from "./summary-markdown.js";
 // that say so. Boundary: pure, over a step record's `page_events` and the
 // parsed lines of its http.jsonl, and over run.json's scenarios. Reading
 // the files is src/cli/run.ts's, folding the program's execution events
-// into a step's `path` is the world's stop's, and folding a cell is
+// into a step's `path` is the system's stop's, and folding a cell is
 // src/run/verdict-table.ts's.
 //
 // Only a measured failure is counted: a line of http.jsonl with a status
@@ -118,7 +118,7 @@ export type Underneath = Pick<RunScenario, "line" | "expects"> & { readonly step
 type Found = Omit<SeenFailure, "step" | "line" | "expectedBy">;
 
 // Where each kind is read under one step. An unhandled error is the
-// step's `path` entry, which the world's stop folded from every line of
+// step's `path` entry, which the system's stop folded from every line of
 // its trace; a `handled: true` error is the program going on, not failing.
 const FOUND_UNDER: { readonly [K in ExpectedKind]: (step: UnderneathStep) => readonly Found[] } = {
   status: (step) => (step.underneath?.statuses ?? []).map((group) => ({ kind: "status", value: String(group.status), count: group.count, first: group.first })),
@@ -150,7 +150,7 @@ export function firstUnexpected(execution: Underneath): SeenFailure | undefined 
 }
 
 // A request as a reason names it: its method and its path. The port of a
-// world the run started differs from run to run, and a page may add a
+// system the run started differs from run to run, and a page may add a
 // query that defeats a cache, so the full URL would make two runs that
 // failed the same way disagree; the finding names it.
 function requestOf(first: RunStatusGroup["first"]): string {
@@ -205,7 +205,7 @@ export function demotingFailure(execution: Pick<RunScenario, "status" | "line" |
 export function unexpectedFailureFindings(scenarios: readonly RunScenario[], conditions: Pick<RunConditions, "named" | "rerun">): Finding[] {
   const findings = new Map<string, Finding>();
   for (const scenario of scenarios) {
-    if (scenario.world !== undefined || scenario.role === "control") continue;
+    if (scenario.system !== undefined || scenario.role === "control") continue;
     const first = demotingFailure(scenario);
     const key = `${scenario.feature}:${scenario.line}:${scenario.environment}`;
     if (first === undefined || findings.has(key)) continue;
@@ -261,7 +261,7 @@ const NOT_SEEN: { readonly [K in ExpectedKind]: (value: string) => string } = {
 export function unseenExpectationNotes(scenarios: readonly RunScenario[], conditions: Pick<RunConditions, "named">): Finding[] {
   const cells = new Map<string, RunScenario[]>();
   for (const scenario of scenarios) {
-    if (scenario.world !== undefined || scenario.role === "control" || (scenario.expects ?? []).length === 0) continue;
+    if (scenario.system !== undefined || scenario.role === "control" || (scenario.expects ?? []).length === 0) continue;
     const key = `${scenario.feature}\u0000${scenario.line}\u0000${scenario.environment}`;
     cells.set(key, [...(cells.get(key) ?? []), scenario]);
   }

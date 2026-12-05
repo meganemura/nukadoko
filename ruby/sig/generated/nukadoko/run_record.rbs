@@ -12,11 +12,11 @@ module Nukadoko
 
       # A step's record.json as `nuka run` writes it, in the TypeScript engine's
       # shape, from what the run kept of the step. The keywords name where it ran:
-      # the environment, the world, the run, the scenario, and the step's own
+      # the environment, the system, the run, the scenario, and the step's own
       # directory. A record that passed names each step it used; a failed one
       # names what each gave too, since that is what it failed on.
-      # : (Hash[Symbol, untyped], environment: String, world_name: String?, run_id: String?, scenario_record_id: String?, evidence_dir: String, ?target_version: String?) -> Hash[Symbol, untyped]
-      def self?.step_file: (Hash[Symbol, untyped], environment: String, world_name: String?, run_id: String?, scenario_record_id: String?, evidence_dir: String, ?target_version: String?) -> Hash[Symbol, untyped]
+      # : (Hash[Symbol, untyped], environment: String, system_name: String?, run_id: String?, scenario_record_id: String?, evidence_dir: String, ?target_version: String?) -> Hash[Symbol, untyped]
+      def self?.step_file: (Hash[Symbol, untyped], environment: String, system_name: String?, run_id: String?, scenario_record_id: String?, evidence_dir: String, ?target_version: String?) -> Hash[Symbol, untyped]
 
       # One comparison, as run.json's steps[].claims[] holds it. `origins`
       # maps an args key to the label of where its value came from, and
@@ -137,17 +137,17 @@ module Nukadoko
 
       # The environments a row needs a base cell and an old cell in, from its
       # head cells: none unless every required head cell passed; an
-      # unchanged row runs in the old world when something under it
+      # unchanged row runs in the old system when something under it
       # changed; a new or changed row runs at the base unless a head
       # control already proves it, or it carries @held.
       # : (Array[Hash[Symbol, untyped]], Hash[Symbol, untyped]?, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, Array[String]]
-      def self?.planned_world_cells: (Array[Hash[Symbol, untyped]], Hash[Symbol, untyped]?, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, Array[String]]
+      def self?.planned_system_cells: (Array[Hash[Symbol, untyped]], Hash[Symbol, untyped]?, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, Array[String]]
 
       # : (Hash[Symbol, untyped]) -> String
-      def self?.world_cell_clause: (Hash[Symbol, untyped]) -> String
+      def self?.system_cell_clause: (Hash[Symbol, untyped]) -> String
 
       # : (Array[Hash[Symbol, untyped]]) -> String
-      def self?.world_cells_clause: (Array[Hash[Symbol, untyped]]) -> String
+      def self?.system_cells_clause: (Array[Hash[Symbol, untyped]]) -> String
 
       # : (String, Hash[Symbol, untyped]) -> String
       def self?.control_proof_reason: (String, Hash[Symbol, untyped]) -> String
@@ -156,12 +156,12 @@ module Nukadoko
       # did not pass, or for a row with no required cell; proven when a
       # control fails at a Then the same way in each proof run. Under
       # `--base` (`context`), red too for a new or changed row nothing proves
-      # (unproven) and an unchanged row the old world does not pass (moved).
+      # (unproven) and an unchanged row the old system does not pass (moved).
       # : (Array[Hash[Symbol, untyped]], ?Hash[Symbol, untyped]?) -> [String, String]
       def self?.judge_row: (Array[Hash[Symbol, untyped]], ?Hash[Symbol, untyped]?) -> [ String, String ]
 
       # The head scenarios by status, and the head cells of the table that
-      # did not run, a required one and a control apart: a world whose
+      # did not run, a required one and a control apart: a system whose
       # program did not start runs none of its cells.
       # : (Array[Hash[Symbol, untyped]], ?Array[Hash[Symbol, untyped]]) -> Hash[Symbol, Integer]
       def self?.counts: (Array[Hash[Symbol, untyped]], ?Array[Hash[Symbol, untyped]]) -> Hash[Symbol, Integer]

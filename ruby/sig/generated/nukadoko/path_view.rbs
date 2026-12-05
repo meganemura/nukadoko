@@ -10,7 +10,7 @@
 # table's; this module adds no verdict.
 #
 # A pair is two sides of one criterion. Under `nuka run --base`, each
-# environment's base world is paired with its head world, for the rows
+# environment's base system is paired with its head system, for the rows
 # whose head cell there is required and ran. Otherwise it is two head
 # environments whose declared `conditions` differ in exactly one
 # condition. Steps align by their line in head's feature file, and a
@@ -55,8 +55,8 @@ module Nukadoko
       # : (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def self?.condition_pairs: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
 
-      # Whether a side's world read its events: "read", "none" when no
-      # base world started in the environment, or why it gave no paths.
+      # Whether a side's system read its events: "read", "none" when no
+      # base system started in the environment, or why it gave no paths.
       # : (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> (String | Hash[Symbol, String])
       def self?.reading_of: (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> (String | Hash[Symbol, String])
 

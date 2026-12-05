@@ -1,10 +1,10 @@
 // Prints one of the program's lists, as the program's `lists`
-// runs it: `node app/list.mjs <routes|flags|tables> <the world's URL>`. It asks
+// runs it: `node app/list.mjs <routes|flags|tables> <the system's URL>`. It asks
 // the running program first, so a list read before the program answers
 // fails. LIST_MODE, from the program's env, makes the list a wrong
 // one: `fail` exits 3 after a line on stderr, `malformed` prints a
 // routes line with a key the format does not have, and `short` leaves the
-// last route out, as a world whose program lacks it would.
+// last route out, as a system whose program lacks it would.
 const [kind, url] = process.argv.slice(2);
 const answer = await fetch(new URL("/up", url));
 if (!answer.ok) process.exit(4);

@@ -110,7 +110,7 @@
   "claim-judged-early": {
     "severity": "failed",
     "source": "run",
-    "description": "A claim on a count of execution events was judged before every line it counts had arrived: the world's stop counted every line of the producer's trace, and the whole count judges the claim otherwise, so its cell is broke and proves nothing.",
+    "description": "A claim on a count of execution events was judged before every line it counts had arrived: the system's stop counted every line of the producer's trace, and the whole count judges the claim otherwise, so its cell is broke and proves nothing.",
     "fix": "Have the program write a request's line after the work inside it, and run work that outlives the request as a job, which a reading waits for (docs/execution-events.md \"Inside first\")."
   },
   "claim-kind-unknown": {
@@ -152,8 +152,8 @@
   "command-refused": {
     "severity": "failed",
     "source": "run",
-    "description": "A step, a fixture, or a hook of a world whose program declares stepsReach: \"url\" called runCommand, which starts a process: there, a service URL is the only way the code that runs with the scenarios reaches the program, so nothing was started. The cell is broke, whatever the execution came to, so a step that caught the refusal proves nothing.",
-    "fix": "Send the request to the service's URL instead (baseURL, or services.<name>.url), such as its test API, and create and read the state the scenario needs through that API. A world whose steps are meant to run the program's command line declares stepsReach: \"any\", the default."
+    "description": "A step, a fixture, or a hook of a system whose program declares stepsReach: \"url\" called runCommand, which starts a process: there, a service URL is the only way the code that runs with the scenarios reaches the program, so nothing was started. The cell is broke, whatever the execution came to, so a step that caught the refusal proves nothing.",
+    "fix": "Send the request to the service's URL instead (baseURL, or services.<name>.url), such as its test API, and create and read the state the scenario needs through that API. A system whose steps are meant to run the program's command line declares stepsReach: \"any\", the default."
   },
   "compat-step-not-runnable": {
     "severity": "refused",
@@ -224,8 +224,8 @@
   "criterion-moved": {
     "severity": "failed",
     "source": "run",
-    "description": "Under nuka run --base, an unchanged criterion passes at head, its mapping or its tags changed since the base, and the old world, head's code under the base's feature files and mapping, did not pass it or could not run it: the approved sentence no longer holds under the steps it was approved with.",
-    "fix": "Restore what the changed step, helper, or tag did, so the base's steps still pass on head's code, or correct what kept the old world from running, which the message names; a sentence that should now mean something else is edited, which makes it a changed criterion to prove."
+    "description": "Under nuka run --base, an unchanged criterion passes at head, its mapping or its tags changed since the base, and the old system, head's code under the base's feature files and mapping, did not pass it or could not run it: the approved sentence no longer holds under the steps it was approved with.",
+    "fix": "Restore what the changed step, helper, or tag did, so the base's steps still pass on head's code, or correct what kept the old system from running, which the message names; a sentence that should now mean something else is edited, which makes it a changed criterion to prove."
   },
   "criterion-unproven": {
     "severity": "failed",
@@ -296,13 +296,13 @@
   "events-inlet-missing": {
     "severity": "error",
     "source": "check",
-    "description": "A step's events counts execution events, and a world the run would serve names no {events} in its program, so the program has no file to write them to and each claim on the count is unjudged there (inlet-unnamed).",
+    "description": "A step's events counts execution events, and a system the run would serve names no {events} in its program, so the program has no file to write them to and each claim on the count is unjudged there (inlet-unnamed).",
     "fix": "Set the variable the program reads to {events} under env in the program, such as EXECUTION_EVENTS: \"{events}\", and have the program append its execution events to that file."
   },
   "events-late": {
     "severity": "note",
     "source": "run",
-    "description": "nuka do found lines of the program's execution events that carry the step's trace id and arrived after the step ended, when the world stopped. They are in events-late.jsonl beside the step record, and are not in its observed.events.",
+    "description": "nuka do found lines of the program's execution events that carry the step's trace id and arrived after the step ended, when the system stopped. They are in events-late.jsonl beside the step record, and are not in its observed.events.",
     "fix": "No change is necessary. A job the step enqueued that performed after the step ended writes its lines then; observed.events.open names a job that had not performed."
   },
   "events-producer-ambiguous": {
@@ -320,8 +320,8 @@
   "events-unread": {
     "severity": "warning",
     "source": "check",
-    "description": "A step's events counts execution events, and a world the run would start is one nukadoko does not serve (a url, or a project whose config has no program), so it reads no execution events there and each claim on the count is unjudged (world-unread).",
-    "fix": "Run those scenarios in a world nukadoko serves, with {events} in env, or select one with --env."
+    "description": "A step's events counts execution events, and a system the run would start is one nukadoko does not serve (a url, or a project whose config has no program), so it reads no execution events there and each claim on the count is unjudged (system-unread).",
+    "fix": "Run those scenarios in a system nukadoko serves, with {events} in env, or select one with --env."
   },
   "expects-tag-malformed": {
     "severity": "error",
@@ -332,8 +332,8 @@
   "expects-unread": {
     "severity": "warning",
     "source": "check",
-    "description": "An @expects:error= tag accepts an unhandled error the program reports in its execution events, and no world the run would start reads them (the program names no {events}, the world runs at a url, or there is no program), so the tag can never match.",
-    "fix": "Name {events} in env of the program in nukadoko.config.ts for a world the run starts, such as env: { EXECUTION_EVENTS: \"{events}\" }, and have the program append its execution events there, or remove the tag."
+    "description": "An @expects:error= tag accepts an unhandled error the program reports in its execution events, and no system the run would start reads them (the program names no {events}, the system runs at a url, or there is no program), so the tag can never match.",
+    "fix": "Name {events} in env of the program in nukadoko.config.ts for a system the run starts, such as env: { EXECUTION_EVENTS: \"{events}\" }, and have the program append its execution events there, or remove the tag."
   },
   "expects-unseen": {
     "severity": "note",
@@ -680,8 +680,8 @@
   "program-exited": {
     "severity": "warning",
     "source": "run",
-    "description": "The program a world served exited while the scenarios still ran, so the requests after that found nothing listening.",
-    "fix": "Read the world's program.log, which the message names, for why the program exited."
+    "description": "The program a system served exited while the scenarios still ran, so the requests after that found nothing listening.",
+    "fix": "Read the system's program.log, which the message names, for why the program exited."
   },
   "program-file-moved": {
     "severity": "refused",
@@ -692,37 +692,37 @@
   "program-list-unread": {
     "severity": "warning",
     "source": "run",
-    "description": "A command under lists in the program in nukadoko.config.ts failed, passed its limit, or printed a line that is not one entry of its list, so that world's list was not read and nothing of it counts.",
-    "fix": "Correct the command the message names, or what it prints: one JSON object per line, in the shape docs/spec.md \"Lists\" gives for its kind. Its stderr is in the world's program.log."
+    "description": "A command under lists in the program in nukadoko.config.ts failed, passed its limit, or printed a line that is not one entry of its list, so that system's list was not read and nothing of it counts.",
+    "fix": "Correct the command the message names, or what it prints: one JSON object per line, in the shape docs/spec.md \"Lists\" gives for its kind. Its stderr is in the system's program.log."
   },
   "program-log-late": {
     "severity": "note",
     "source": "run",
-    "description": "nuka do found lines of the program's log that carry the step's trace id and arrived after the step ended, when the world stopped. They are in program-log-late.<service>.txt beside the step record, and are not in its observed.program_log.",
+    "description": "nuka do found lines of the program's log that carry the step's trace id and arrived after the step ended, when the system stopped. They are in program-log-late.<service>.txt beside the step record, and are not in its observed.program_log.",
     "fix": "No change is necessary. When it happens on every call, the program may buffer its output on a pipe; if so, set STDOUT.sync = true in Ruby, or PYTHONUNBUFFERED=1 for Python."
   },
   "program-placeholder-unfilled": {
     "severity": "error",
     "source": "check",
-    "description": "A command or an env value in the program in nukadoko.config.ts names a placeholder a world that nuka run with the same --env flags would start has no value for: {port} or {url} in a world with neither serve nor url, {condition.<name>} in one whose environment does not declare that condition, or anything but {root} in a build command.",
-    "fix": "Remove the placeholder from the field the message names, or give the world what fills it: serve or url for {port} or {url}, the condition under its environment's conditions for {condition.<name>}; in a build command, write only {root}, or move the command to prepare."
+    "description": "A command or an env value in the program in nukadoko.config.ts names a placeholder a system that nuka run with the same --env flags would start has no value for: {port} or {url} in a system with neither serve nor url, {condition.<name>} in one whose environment does not declare that condition, or anything but {root} in a build command.",
+    "fix": "Remove the placeholder from the field the message names, or give the system what fills it: serve or url for {port} or {url}, the condition under its environment's conditions for {condition.<name>}; in a build command, write only {root}, or move the command to prepare."
   },
   "program-service-root-missing": {
     "severity": "error",
     "source": "check",
-    "description": "A service of the program in nukadoko.config.ts names a root, the directory its commands run in, that is no directory, in a world that nuka run with the same --env flags would start: a checkout of another repository that is not there, or a path with a mistake. nuka run and nuka do refuse such a world before anything builds.",
+    "description": "A service of the program in nukadoko.config.ts names a root, the directory its commands run in, that is no directory, in a system that nuka run with the same --env flags would start: a checkout of another repository that is not there, or a path with a mistake. nuka run and nuka do refuse such a system before anything builds.",
     "fix": "Check out the service's code at the root that the message names, or point the service's root in nukadoko.config.ts at the directory that holds it."
   },
   "program-start-failed": {
     "severity": "failed",
     "source": "run",
-    "description": "The program in nukadoko.config.ts did not start for a world: a build or prepare command failed or did not finish within its timeout_ms, the server did not answer its ready path in time, or setup or the url function threw or did not finish within its timeout_ms. The world's scenarios did not run.",
-    "fix": "Correct what the message names; the end of the world's program.log is in the message, and the whole file is in the world's directory."
+    "description": "The program in nukadoko.config.ts did not start for a system: a build or prepare command failed or did not finish within its timeout_ms, the server did not answer its ready path in time, or setup or the url function threw or did not finish within its timeout_ms. The system's scenarios did not run.",
+    "fix": "Correct what the message names; the end of the system's program.log is in the message, and the whole file is in the system's directory."
   },
   "proof-run-incomplete": {
     "severity": "warning",
     "source": "run",
-    "description": "Under --concurrency, a proof round could not record a control's run: a BeforeAll or AfterAll hook failed in the worker the round started, or the worker exited without a record. Each control cell the round was given reads broke with the reason and proves nothing, so its row reads as one no control proves: held without --base, and under --base the base world runs for it.",
+    "description": "Under --concurrency, a proof round could not record a control's run: a BeforeAll or AfterAll hook failed in the worker the round started, or the worker exited without a record. Each control cell the round was given reads broke with the reason and proves nothing, so its row reads as one no control proves: held without --base, and under --base the base system runs for it.",
     "fix": "Correct what the message names, such as the hook; the control proves on the next run."
   },
   "read-only-environment": {
@@ -806,7 +806,7 @@
   "run-partial": {
     "severity": "failed",
     "source": "run",
-    "description": "nuka verdict found that the newest run left out scenarios of the files it named, with a :line target or --tag, or was a walk (nuka run --step), whose world was open to anything between steps. Such a run is for debugging or exploring, and does not judge the criteria.",
+    "description": "nuka verdict found that the newest run left out scenarios of the files it named, with a :line target or --tag, or was a walk (nuka run --step), whose system was open to anything between steps. Such a run is for debugging or exploring, and does not judge the criteria.",
     "fix": "Run the feature files again without :line, --tag, or --step."
   },
   "run-result-not-written": {
@@ -890,8 +890,8 @@
   "setup-result-missing": {
     "severity": "error",
     "source": "check",
-    "description": "A step the run would run, or a fixture it needs, destructures setupResult, and a world the run starts declares no setup, so nothing makes a value for it. Reading it throws there, every time.",
-    "fix": "Write setup in the program in nukadoko.config.ts for the world the finding names, and return what the steps read, such as { tenant }; or stop the step and its fixtures destructuring setupResult."
+    "description": "A step the run would run, or a fixture it needs, destructures setupResult, and a system the run starts declares no setup, so nothing makes a value for it. Reading it throws there, every time.",
+    "fix": "Write setup in the program in nukadoko.config.ts for the system the finding names, and return what the steps read, such as { tenant }; or stop the step and its fixtures destructuring setupResult."
   },
   "show-requests-failed": {
     "severity": "warning",
@@ -962,7 +962,7 @@
   "steps-reach-command": {
     "severity": "note",
     "source": "check",
-    "description": "A world the run starts declares stepsReach: \"url\", and the body of a step it would run, or of a fixture it needs, calls runCommand, which starts a process that world refuses. Whether the call is reached depends on the body, so this is a note: the run refuses the call itself (command-refused).",
+    "description": "A system the run starts declares stepsReach: \"url\", and the body of a step it would run, or of a fixture it needs, calls runCommand, which starts a process that system refuses. Whether the call is reached depends on the body, so this is a note: the run refuses the call itself (command-refused).",
     "fix": "Send the request to the service's URL instead (baseURL, or services.<name>.url), such as its test API. A job that must not ship such a call runs nuka check --fail-on steps-reach-command."
   },
   "summary-not-written": {
@@ -1106,7 +1106,7 @@
   "walk-gone": {
     "severity": "failed",
     "source": "run",
-    "description": "nuka step found a walk whose nuka run --step process ended without recording how: it was killed, or it crashed, so its world, its browser, and its fixtures may not have been torn down.",
+    "description": "nuka step found a walk whose nuka run --step process ended without recording how: it was killed, or it crashed, so its system, its browser, and its fixtures may not have been torn down.",
     "fix": "Stop what the walk left running, if anything, and start the walk again with the command the finding names."
   },
   "walk-in-progress": {

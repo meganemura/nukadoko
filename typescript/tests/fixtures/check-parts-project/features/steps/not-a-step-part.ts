@@ -5,7 +5,7 @@ import { defineStep, type RunStep } from "../../nukadoko-shim.js";
 // the same `as` cast bad-returns-key-step.ts (check-from-structural-project
 // fixture) uses to defeat `from`'s own type-level check — the one way a
 // step author can still get this wrong at runtime.
-const notAStep = { hello: "world" };
+const notAStep = { hello: "system" };
 
 export default defineStep({
   pattern: "a step declares a non-step part",

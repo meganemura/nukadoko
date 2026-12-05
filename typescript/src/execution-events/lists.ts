@@ -8,7 +8,7 @@ import { EXTENSION_PREFIX, repeatedKey } from "./format.js";
 // alone. As data: every kind and
 // its fields, and the one function that turns what a list command printed
 // into the kind's entries or the reason it is not a list. Pure. Boundary:
-// running the command is src/program/world.ts's, and what a run reads
+// running the command is src/program/system.ts's, and what a run reads
 // against a list is src/run/'s.
 //
 // A list is read whole or not at all. Read in part, it would leave out what
@@ -117,7 +117,7 @@ export const LIST_FIELDS = {
   },
 } as const satisfies Readonly<Record<ListKind, Readonly<Record<string, FieldRule>>>>;
 
-/** Every kind, in the order a world reads them. */
+/** Every kind, in the order a system reads them. */
 export const LIST_KINDS = Object.keys(LIST_FIELDS) as readonly ListKind[];
 
 type Line = Readonly<Record<string, unknown>>;

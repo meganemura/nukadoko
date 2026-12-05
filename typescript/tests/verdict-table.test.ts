@@ -14,7 +14,7 @@ import {
   judgedRowFindings,
   leftOutText,
   needsProofRun,
-  plannedWorldCells,
+  plannedSystemCells,
   rolesOf,
   rowsWithoutRequiredCell,
   type ExecutionOutcome,
@@ -28,7 +28,7 @@ import {
 // run saw), and a cell folds its executions so that runs that disagree are
 // flaky. Under `--base`, a base or an old cell joins the row: moved comes
 // only from an unchanged row, unproven only from a new or changed one, and
-// the cells a row plans in each world follow its change. The exact run.json
+// the cells a row plans in each system follow its change. The exact run.json
 // and summary shapes a real run
 // writes are in tests/run-verdict-table.test.ts.
 
@@ -56,7 +56,7 @@ const cellOutcome = gs.sampledFrom<RunCellOutcome>(["pass", "fail", "broke", "st
 const cell = gs
   .tuples(gs.sampledFrom(["required", "control"] as const), cellOutcome, line, gs.integers({ minValue: 1, maxValue: 4 }))
   .map(([role, cellResult, at, runs]): Omit<RunTableCell, "environment"> => ({
-    world: "head",
+    system: "head",
     role,
     conditions: {},
     outcome: cellResult,
@@ -103,7 +103,7 @@ describe("foldHeadCell", () => {
       const control = foldHeadCell(outcomes, "control", 3, "the worker of its proof run failed");
       expect(control).toEqual({ outcome: "broke", line: 3, runs: outcomes.length, reason: "the worker of its proof run failed" });
       const head = [{ environment: "on", role: "required" as const, outcome: "pass" as const, runs: 1 }, { environment: "off", role: "control" as const, ...control }];
-      expect(plannedWorldCells(head, runs, { change: "new", held: false, mappingChanged: false, retagged: false, renamed: false }).base).toEqual(["on"]);
+      expect(plannedSystemCells(head, runs, { change: "new", held: false, mappingChanged: false, retagged: false, renamed: false }).base).toEqual(["on"]);
     }));
 
   it("folds a required cell, and a control whose proof rounds finished, as foldCell does", () =>
@@ -162,7 +162,7 @@ describe("judgeRow", () => {
 
   it("says where a failed row passed, and groups the environments where it broke alike", () => {
     const cellIn = (environment: string, outcome: RunCellOutcome, at?: number): RunTableCell => ({
-      world: "head",
+      system: "head",
       environment,
       role: "required",
       conditions: {},
@@ -188,7 +188,7 @@ describe("judgeRow", () => {
   });
 
   it("says why in one sentence for each word", () => {
-    const pass = (environment: string, role: "required" | "control"): RunTableCell => ({ world: "head", environment, role, conditions: {}, outcome: "pass", runs: 1 });
+    const pass = (environment: string, role: "required" | "control"): RunTableCell => ({ system: "head", environment, role, conditions: {}, outcome: "pass", runs: 1 });
     expect(judgeRow([pass("flag-on", "required"), { ...pass("flag-off", "control"), outcome: "fail", line: 7, runs: 2 }], 2)).toEqual({
       verdict: "proven",
       reason: "passes in flag-on, and a claim broke at line 7 in flag-off, where its conditions do not hold, in each of 2 runs",
@@ -247,8 +247,8 @@ describe("--proof-runs", () => {
       expect(outcomes.length).toBeLessThanOrEqual(Math.max(1, runs));
       const verdict = judgeRow(
         [
-          { world: "head", environment: "on", role: "required", conditions: {}, outcome: "pass", runs: 1 },
-          { world: "head", environment: "off", role: "control", conditions: {}, ...folded },
+          { system: "head", environment: "on", role: "required", conditions: {}, outcome: "pass", runs: 1 },
+          { system: "head", environment: "off", role: "control", conditions: {}, ...folded },
         ],
         runs,
       ).verdict;
@@ -405,9 +405,9 @@ describe("buildTable", () => {
       base: null,
       mapping_changed: null,
       mapping_changes: null,
-      worlds: [
-        { world: "head", environment: "flag-off" },
-        { world: "head", environment: "flag-on" },
+      systems: [
+        { system: "head", environment: "flag-off" },
+        { system: "head", environment: "flag-on" },
       ],
       rows: [
         {
@@ -418,7 +418,7 @@ describe("buildTable", () => {
           conditions: ["@with:banner", "@held"],
           cells: [
             {
-              world: "head",
+              system: "head",
               environment: "flag-off",
               role: "control",
               conditions: { banner: false },
@@ -428,7 +428,7 @@ describe("buildTable", () => {
               claim: 0,
               actuals: [{ value: 503 }, { value: 404 }],
             },
-            { world: "head", environment: "flag-on", role: "required", conditions: { banner: true }, outcome: "pass", runs: 1 },
+            { system: "head", environment: "flag-on", role: "required", conditions: { banner: true }, outcome: "pass", runs: 1 },
           ],
           verdict: "proven",
           reason: "passes in flag-on, and a claim broke at line 12 in flag-off, where its conditions do not hold, in each of 2 runs",
@@ -440,8 +440,8 @@ describe("buildTable", () => {
           change: null,
           conditions: [],
           cells: [
-            { world: "head", environment: "flag-off", role: "required", conditions: {}, outcome: "pass", runs: 1 },
-            { world: "head", environment: "flag-on", role: "required", conditions: {}, outcome: "pass", runs: 1 },
+            { system: "head", environment: "flag-off", role: "required", conditions: {}, outcome: "pass", runs: 1 },
+            { system: "head", environment: "flag-on", role: "required", conditions: {}, outcome: "pass", runs: 1 },
           ],
           verdict: "held",
           reason: "passes in flag-off, flag-on",
@@ -505,7 +505,7 @@ describe("buildTable", () => {
         name: `s${index}`,
         change: null,
         conditions: tags,
-        cells: rolesOf(tags, environments).map((role, at) => ({ world: "head" as const, environment: environments[at]!.name, role, conditions: {}, outcome: "pass" as const, runs: 1 })),
+        cells: rolesOf(tags, environments).map((role, at) => ({ system: "head" as const, environment: environments[at]!.name, role, conditions: {}, outcome: "pass" as const, runs: 1 })),
         verdict: "held" as const,
         reason: "",
       }));
@@ -552,7 +552,7 @@ describe("buildTable", () => {
         { name: "a", conditions: { flag: true } },
         { name: "b", conditions: { flag: false } },
       ],
-      outcomes: (_feature, _line, environment, world = "head") => (world === "old" && environment === "c" ? [{ kind: "fail", line: 5, claim: 0, actual: { value: 7 } }] : [{ kind: "pass" }]),
+      outcomes: (_feature, _line, environment, system = "head") => (system === "old" && environment === "c" ? [{ kind: "fail", line: 5, claim: 0, actual: { value: 7 } }] : [{ kind: "pass" }]),
       notRunReason: () => undefined,
       proofRuns: 2,
       leftOut: 0,
@@ -569,16 +569,16 @@ describe("buildTable", () => {
         ],
       },
     });
-    expect(table.worlds).toEqual([
-      { world: "head", environment: "a" },
-      { world: "head", environment: "b" },
-      { world: "old", environment: "b" },
-      { world: "old", environment: "c" },
+    expect(table.systems).toEqual([
+      { system: "head", environment: "a" },
+      { system: "head", environment: "b" },
+      { system: "old", environment: "b" },
+      { system: "old", environment: "c" },
     ]);
     const [row] = table.rows;
-    expect(row!.cells.filter((entry) => entry.world === "old")).toEqual([
-      { world: "old", environment: "b", role: "required", conditions: { flag: true }, outcome: "pass", runs: 1 },
-      { world: "old", environment: "c", role: "required", conditions: { flag: true }, outcome: "fail", line: 5, runs: 1, claim: 0, actuals: [{ value: 7 }] },
+    expect(row!.cells.filter((entry) => entry.system === "old")).toEqual([
+      { system: "old", environment: "b", role: "required", conditions: { flag: true }, outcome: "pass", runs: 1 },
+      { system: "old", environment: "c", role: "required", conditions: { flag: true }, outcome: "fail", line: 5, runs: 1, claim: 0, actuals: [{ value: 7 }] },
     ]);
     expect(row!.verdict).toBe("moved");
   });
@@ -587,8 +587,8 @@ describe("buildTable", () => {
     const table = buildTable({
       criteria: [{ feature: "a.feature", line: 3, name: "s", tags: [] }],
       environments: [{ name: "default", conditions: undefined }],
-      outcomes: (_feature, _line, _environment, world = "head") => (world === "head" ? [{ kind: "pass" }] : []),
-      notRunReason: (_environment, world) => (world === "old" ? "steps is a symbolic link" : undefined),
+      outcomes: (_feature, _line, _environment, system = "head") => (system === "head" ? [{ kind: "pass" }] : []),
+      notRunReason: (_environment, system) => (system === "old" ? "steps is a symbolic link" : undefined),
       proofRuns: 2,
       leftOut: 0,
       base: {
@@ -603,7 +603,7 @@ describe("buildTable", () => {
     });
     const [row] = table.rows;
     expect(row!.verdict).toBe("moved");
-    expect(row!.reason).toBe("passes in default, but the mapping could not be compared with the base's, and it did not run in the old world in default: steps is a symbolic link");
+    expect(row!.reason).toBe("passes in default, but the mapping could not be compared with the base's, and it did not run in the old system in default: steps is a symbolic link");
   });
 
   it("says how many criteria --env left out, in the same words on stderr and in the summary", () => {
@@ -631,10 +631,10 @@ describe("buildTable", () => {
 describe("judgeRow under --base", () => {
   // A base or an old cell stands in a required head cell's environment,
   // so it carries the required role.
-  const worldCell = (world: "base" | "old") =>
+  const systemCell = (system: "base" | "old") =>
     gs.tuples(cellOutcome, line, gs.integers({ minValue: 1, maxValue: 4 }), gs.integers({ minValue: 0, maxValue: 3 })).map(
       ([cellResult, at, runs, index]): RunTableCell => ({
-        world,
+        system,
         environment: `env-${index}`,
         role: "required",
         conditions: {},
@@ -653,30 +653,30 @@ describe("judgeRow under --base", () => {
       renamed: change === "unchanged" && renamed,
     }));
   const row = gs
-    .tuples(cells, gs.arrays(worldCell("base"), { maxSize: 3 }), gs.arrays(worldCell("old"), { maxSize: 3 }))
+    .tuples(cells, gs.arrays(systemCell("base"), { maxSize: 3 }), gs.arrays(systemCell("old"), { maxSize: 3 }))
     .map(([head, base, old]) => [...head, ...base, ...old]);
   const proof = (cell: RunTableCell, runs: number): boolean => cell.outcome === "fail" && cell.runs >= runs;
 
   // Each word, as docs/spec.md "Verdicts" states its pattern.
   function expectedWord(all: readonly RunTableCell[], runs: number, given: RowContext): RunRowVerdict {
-    const head = all.filter((cell) => cell.world === "head");
+    const head = all.filter((cell) => cell.system === "head");
     const required = head.filter((cell) => cell.role === "required");
     if (required.length === 0 || required.some((cell) => cell.outcome !== "pass")) return "failed";
     const controlProves = head.some((cell) => cell.role === "control" && proof(cell, runs));
     if (given.change === "unchanged") {
-      const old = all.filter((cell) => cell.world === "old");
+      const old = all.filter((cell) => cell.system === "old");
       const moved = (given.mappingChanged || given.retagged || given.renamed) && !(old.length > 0 && old.every((cell) => cell.outcome === "pass"));
       if (moved) return "moved";
       return controlProves ? "proven" : "held";
     }
-    const base = all.filter((cell) => cell.world === "base");
+    const base = all.filter((cell) => cell.system === "base");
     if (base.some((cell) => proof(cell, runs))) return "proven";
     if (controlProves) return "proven";
     if (given.held && base.length > 0 && base.every((cell) => cell.outcome === "pass")) return "held";
     return "unproven";
   }
 
-  it("gives each word from exactly its pattern of worlds and cells", () =>
+  it("gives each word from exactly its pattern of systems and cells", () =>
     hegel.test((tc) => {
       const all = tc.draw(row);
       const runs = tc.draw(proofRuns);
@@ -689,7 +689,7 @@ describe("judgeRow under --base", () => {
       const all = tc.draw(row);
       const runs = tc.draw(proofRuns);
       const given = tc.draw(context);
-      const withoutControls = all.filter((cell) => !(cell.world === "head" && cell.role === "control"));
+      const withoutControls = all.filter((cell) => !(cell.system === "head" && cell.role === "control"));
       if (RED_VERDICTS.has(judgeRow(all, runs, given).verdict)) expect(RED_VERDICTS.has(judgeRow(withoutControls, runs, given).verdict)).toBe(true);
     }));
 
@@ -703,15 +703,15 @@ describe("judgeRow under --base", () => {
       expect(verdict).not.toBe("removed");
     }));
 
-  it("reads an unchanged row's cells as a run without --base does, unless the old world shows its meaning moved", () =>
+  it("reads an unchanged row's cells as a run without --base does, unless the old system shows its meaning moved", () =>
     hegel.test((tc) => {
       // A green head, so its controls decide the word.
       const required = tc.draw(gs.integers({ minValue: 1, maxValue: 2 }));
       const controls = tc.draw(gs.arrays(cell, { maxSize: 3 })).map((entry): RunTableCell => ({ ...entry, role: "control", environment: "" }));
-      const head = [...Array.from({ length: required }, (): RunTableCell => ({ world: "head", environment: "", role: "required", conditions: {}, outcome: "pass", runs: 1 })), ...controls].map(
+      const head = [...Array.from({ length: required }, (): RunTableCell => ({ system: "head", environment: "", role: "required", conditions: {}, outcome: "pass", runs: 1 })), ...controls].map(
         (entry, index) => ({ ...entry, environment: `env-${index}` }),
       );
-      const old = tc.draw(gs.arrays(worldCell("old"), { maxSize: 2 }));
+      const old = tc.draw(gs.arrays(systemCell("old"), { maxSize: 2 }));
       const runs = tc.draw(proofRuns);
       const given: RowContext = { ...tc.draw(context), change: "unchanged" };
       const verdict = judgeRow([...head, ...old], runs, given).verdict;
@@ -728,17 +728,17 @@ describe("judgeRow under --base", () => {
       const head = tc.draw(cells);
       const runs = tc.draw(proofRuns);
       const given = tc.draw(context);
-      const planned = plannedWorldCells(head, runs, given);
+      const planned = plannedSystemCells(head, runs, given);
       const required = head.filter((cell) => cell.role === "required");
       const green = required.length > 0 && required.every((cell) => cell.outcome === "pass");
       const passedIn = required.map((cell) => cell.environment);
       const controlProves = head.some((cell) => cell.role === "control" && proof(cell, runs));
       expect(planned.old).toEqual(green && given.change === "unchanged" && (given.mappingChanged || given.retagged || given.renamed) ? passedIn : []);
       expect(planned.base).toEqual(green && given.change !== "unchanged" && (given.held || !controlProves) ? passedIn : []);
-      expect(plannedWorldCells(head, runs, undefined)).toEqual({ base: [], old: [] });
+      expect(plannedSystemCells(head, runs, undefined)).toEqual({ base: [], old: [] });
     }));
 
-  it("plans an unchanged row's old cells where the old world's environments require it, whatever head's roles are", () =>
+  it("plans an unchanged row's old cells where the old system's environments require it, whatever head's roles are", () =>
     hegel.test((tc) => {
       const head = tc.draw(cells);
       const runs = tc.draw(proofRuns);
@@ -746,7 +746,7 @@ describe("judgeRow under --base", () => {
       const oldRoles = tc
         .draw(gs.arrays(gs.sampledFrom(["required", "control"] as const), { maxSize: 4 }))
         .map((role, index) => ({ environment: `old-${index}`, role }));
-      const planned = plannedWorldCells(head, runs, given, oldRoles);
+      const planned = plannedSystemCells(head, runs, given, oldRoles);
       const required = head.filter((cell) => cell.role === "required");
       const green = required.length > 0 && required.every((cell) => cell.outcome === "pass");
       const oldRequired = oldRoles.filter((cell) => cell.role === "required").map((cell) => cell.environment);
@@ -759,10 +759,10 @@ describe("judgeRow under --base", () => {
       const renamed = tc.draw(gs.booleans());
       const given: RowContext = { ...tc.draw(context), change: "unchanged", retagged: !renamed, renamed };
       const { verdict } = judgeRow(all, tc.draw(proofRuns), given);
-      const old = all.filter((cell) => cell.world === "old");
+      const old = all.filter((cell) => cell.system === "old");
       if (verdict === "held") expect(old.length > 0 && old.every((cell) => cell.outcome === "pass")).toBe(true);
-      const head = all.filter((cell) => cell.world === "head");
-      const planned = plannedWorldCells(head, tc.draw(proofRuns), given);
+      const head = all.filter((cell) => cell.system === "head");
+      const planned = plannedSystemCells(head, tc.draw(proofRuns), given);
       const required = head.filter((cell) => cell.role === "required");
       if (required.length > 0 && required.every((cell) => cell.outcome === "pass")) expect(planned.old.length).toBeGreaterThan(0);
     }));
@@ -782,35 +782,35 @@ describe("judgeRow under --base", () => {
       const name = gs.text({ minSize: 1, maxSize: 6, alphabet: "a$&\x60'" });
       const first = tc.draw(name);
       const second = tc.draw(name.filter((value) => value !== first));
-      const pass = (environment: string): RunTableCell => ({ world: "head", environment, role: "required", conditions: {}, outcome: "pass", runs: 1 });
-      const notRun = (environment: string): RunTableCell => ({ world: "old", environment, role: "required", conditions: {}, outcome: "not-run", runs: 0, reason: "the config file did not load" });
+      const pass = (environment: string): RunTableCell => ({ system: "head", environment, role: "required", conditions: {}, outcome: "pass", runs: 1 });
+      const notRun = (environment: string): RunTableCell => ({ system: "old", environment, role: "required", conditions: {}, outcome: "not-run", runs: 0, reason: "the config file did not load" });
       expect(judgeRow([pass(first), pass(second), notRun(first), notRun(second)], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: false, renamed: false }).reason).toBe(
-        `passes in ${first}, ${second}, but the mapping changed since the base, and it did not run in the old world in ${first}, ${second}: the config file did not load`,
+        `passes in ${first}, ${second}, but the mapping changed since the base, and it did not run in the old system in ${first}, ${second}: the config file did not load`,
       );
     }));
 
   it("says why in one sentence for each word", () => {
-    const head: RunTableCell = { world: "head", environment: "default", role: "required", conditions: {}, outcome: "pass", runs: 1 };
-    const at = (world: "base" | "old", outcomeOf: RunCellOutcome, extra: Partial<RunTableCell> = {}): RunTableCell => ({ world, environment: "default", role: "required", conditions: {}, outcome: outcomeOf, runs: 1, ...extra });
+    const head: RunTableCell = { system: "head", environment: "default", role: "required", conditions: {}, outcome: "pass", runs: 1 };
+    const at = (system: "base" | "old", outcomeOf: RunCellOutcome, extra: Partial<RunTableCell> = {}): RunTableCell => ({ system, environment: "default", role: "required", conditions: {}, outcome: outcomeOf, runs: 1, ...extra });
     expect(judgeRow([head], 2, { change: "unchanged", held: false, mappingChanged: false, retagged: false, renamed: false })).toEqual({
       verdict: "held",
       reason: "passes in default, and neither it nor the mapping changed since the base",
     });
     expect(judgeRow([head, at("old", "pass")], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: false, renamed: false })).toEqual({
       verdict: "held",
-      reason: "passes in default, and in the old world, where the base's mapping runs head's code",
+      reason: "passes in default, and in the old system, where the base's mapping runs head's code",
     });
     expect(judgeRow([head, at("old", "broke", { line: 4 })], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: false, renamed: false })).toEqual({
       verdict: "moved",
-      reason: "passes in default, but the mapping changed since the base, and it stopped at line 4 of the base's feature file in the old world in default before a claim there was judged",
+      reason: "passes in default, but the mapping changed since the base, and it stopped at line 4 of the base's feature file in the old system in default before a claim there was judged",
     });
     expect(judgeRow([head, at("old", "broke", { line: 3, reason: "an After hook failed after its steps passed" })], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: false, renamed: false })).toEqual({
       verdict: "moved",
-      reason: "passes in default, but the mapping changed since the base, and in the old world in default, an After hook failed after its steps passed",
+      reason: "passes in default, but the mapping changed since the base, and in the old system in default, an After hook failed after its steps passed",
     });
     expect(judgeRow([head, at("old", "not-run", { runs: 0, reason: "its step files did not load" })], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: false, renamed: false })).toEqual({
       verdict: "moved",
-      reason: "passes in default, but the mapping changed since the base, and it did not run in the old world in default: its step files did not load",
+      reason: "passes in default, but the mapping changed since the base, and it did not run in the old system in default: its step files did not load",
     });
     const onIn = (environment: string): RunTableCell => ({ ...head, environment });
     const notRunIn = (environment: string, reason: string): RunTableCell => at("old", "not-run", { environment, runs: 0, reason });
@@ -818,36 +818,36 @@ describe("judgeRow under --base", () => {
       judgeRow([onIn("on"), onIn("off"), notRunIn("on", "the config file did not load"), notRunIn("off", "the config file did not load")], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: false, renamed: false }),
     ).toEqual({
       verdict: "moved",
-      reason: "passes in on, off, but the mapping changed since the base, and it did not run in the old world in on, off: the config file did not load",
+      reason: "passes in on, off, but the mapping changed since the base, and it did not run in the old system in on, off: the config file did not load",
     });
     expect(
       judgeRow([onIn("on"), onIn("off"), notRunIn("on", "the config file did not load"), notRunIn("off", "its step files did not load")], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: false, renamed: false }).reason,
-    ).toBe("passes in on, off, but the mapping changed since the base, and it did not run in the old world in on: the config file did not load");
+    ).toBe("passes in on, off, but the mapping changed since the base, and it did not run in the old system in on: the config file did not load");
     expect(judgeRow([head, at("old", "fail", { line: 6, runs: 1, claim: 0, actuals: [] })], 2, { change: "unchanged", held: false, mappingChanged: false, retagged: true, renamed: false })).toEqual({
       verdict: "moved",
-      reason: "passes in default, but its tags changed since the base, and a claim broke at line 6 of the base's feature file in the old world in default",
+      reason: "passes in default, but its tags changed since the base, and a claim broke at line 6 of the base's feature file in the old system in default",
     });
     expect(judgeRow([head], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: true, renamed: false })).toEqual({
       verdict: "moved",
-      reason: "passes in default, but the mapping and its tags changed since the base and the old world did not run it",
+      reason: "passes in default, but the mapping and its tags changed since the base and the old system did not run it",
     });
     expect(judgeRow([head, at("old", "fail", { line: 6, runs: 1, claim: 0, actuals: [] })], 2, { change: "unchanged", held: false, mappingChanged: false, retagged: false, renamed: true })).toEqual({
       verdict: "moved",
-      reason: "passes in default, but its name or its file changed since the base, and a claim broke at line 6 of the base's feature file in the old world in default",
+      reason: "passes in default, but its name or its file changed since the base, and a claim broke at line 6 of the base's feature file in the old system in default",
     });
-    const control: RunTableCell = { world: "head", environment: "off", role: "control", conditions: {}, outcome: "fail", line: 8, runs: 2, claim: 0, actuals: [] };
+    const control: RunTableCell = { system: "head", environment: "off", role: "control", conditions: {}, outcome: "fail", line: 8, runs: 2, claim: 0, actuals: [] };
     expect(judgeRow([head, control], 2, { change: "unchanged", held: false, mappingChanged: false, retagged: false, renamed: false })).toEqual({
       verdict: "proven",
       reason: "passes in default, and a claim broke at line 8 in off, where its conditions do not hold, in each of 2 runs",
     });
     expect(judgeRow([head, control, at("old", "pass")], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: false, renamed: false })).toEqual({
       verdict: "proven",
-      reason: "passes in default, and a claim broke at line 8 in off, where its conditions do not hold, in each of 2 runs, and it passed in the old world, where the base's mapping runs head's code",
+      reason: "passes in default, and a claim broke at line 8 in off, where its conditions do not hold, in each of 2 runs, and it passed in the old system, where the base's mapping runs head's code",
     });
     expect(judgeRow([head, control, at("old", "broke", { line: 4 })], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: false, renamed: false }).verdict).toBe("moved");
     expect(judgeRow([head], 2, { change: "unchanged", held: false, mappingChanged: true, retagged: true, renamed: true })).toEqual({
       verdict: "moved",
-      reason: "passes in default, but the mapping, its tags, and its name or its file changed since the base and the old world did not run it",
+      reason: "passes in default, but the mapping, its tags, and its name or its file changed since the base and the old system did not run it",
     });
     expect(judgeRow([head, at("base", "fail", { line: 9, runs: 2 })], 2, { change: "changed", held: false, mappingChanged: false, retagged: false, renamed: false })).toEqual({
       verdict: "proven",
@@ -871,15 +871,15 @@ describe("judgeRow under --base", () => {
     });
     expect(judgeRow([head], 2, { change: "new", held: false, mappingChanged: false, retagged: false, renamed: false })).toEqual({
       verdict: "unproven",
-      reason: "passes in default, and no world where its behaviour is absent ran it, so nothing shows a Then failing without the change",
+      reason: "passes in default, and no system where its behaviour is absent ran it, so nothing shows a Then failing without the change",
     });
     expect(judgeRow([head, at("base", "broke", { line: 5 })], 2, { change: "new", held: false, mappingChanged: false, retagged: false, renamed: false, thenJudgesNoClaim: "compat" })).toEqual({
       verdict: "unproven",
-      reason: "passes in default, but its Then is a compat step, which judges no claim, so no world can show a Then failing where its behaviour is absent (base default: broke@5)",
+      reason: "passes in default, but its Then is a compat step, which judges no claim, so no system can show a Then failing where its behaviour is absent (base default: broke@5)",
     });
     expect(judgeRow([head], 2, { change: "changed", held: false, mappingChanged: false, retagged: false, renamed: false, thenJudgesNoClaim: "nothing" })).toEqual({
       verdict: "unproven",
-      reason: "passes in default, but no claim step stands in its Then position, so no world can show a Then failing where its behaviour is absent",
+      reason: "passes in default, but no claim step stands in its Then position, so no system can show a Then failing where its behaviour is absent",
     });
     // @held still holds a row the base passes, whatever its Then is.
     expect(judgeRow([head, at("base", "pass")], 2, { change: "new", held: true, mappingChanged: false, retagged: false, renamed: false, thenJudgesNoClaim: "compat" }).verdict).toBe("held");
@@ -902,16 +902,16 @@ describe("judgedRowFindings", () => {
       }
     }));
 
-  it("runs a row without --base, and gives the obstacle's edit, where an obstacle kept the world its verdict reads from being built", () =>
+  it("runs a row without --base, and gives the obstacle's edit, where an obstacle kept the system its verdict reads from being built", () =>
     hegel.test((tc) => {
       const verdicts = tc.draw(gs.arrays(gs.sampledFrom<RunRowVerdict>(["unproven", "moved"]), { minSize: 1, maxSize: 4 }));
       const blocked = tc.draw(gs.arrays(gs.sampledFrom(["base", "old"] as const), { maxSize: 2 }));
-      const obstacles = [...new Set(blocked)].map((world) => ({ world, fix: `replace the link in the ${world} world` }));
+      const obstacles = [...new Set(blocked)].map((system) => ({ system, fix: `replace the link in the ${system} system` }));
       const rows = verdicts.map((word, index) => ({ feature: "features/a.feature", line: index + 3, name: `row ${index}`, verdict: word, reason: "passes in default", cells: [] }));
       const findings = judgedRowFindings({ rows } as unknown as Parameters<typeof judgedRowFindings>[0], "origin/main", [], obstacles);
       for (const [index, finding] of findings.entries()) {
-        const world = rows[index]!.verdict === "unproven" ? "base" : "old";
-        const obstacle = obstacles.find((entry) => entry.world === world);
+        const system = rows[index]!.verdict === "unproven" ? "base" : "old";
+        const obstacle = obstacles.find((entry) => entry.system === system);
         expect(finding.do).toBe(obstacle === undefined ? `nuka run features/a.feature:${index + 3} --base origin/main` : `nuka run features/a.feature:${index + 3}`);
         expect(finding.fix).toBe(obstacle?.fix);
       }

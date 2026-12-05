@@ -37,7 +37,7 @@ function joined(runDir: string, relative: string): string {
 function walkText(seen: WalkFound, fields: Readonly<Record<string, unknown>>): string {
   if (seen.state === "gone") return `walk ${seen.last.number} ${walkStanding(seen)}\n`;
   if (seen.state === "paused") {
-    const { pause, run_dir: runDir, scenario, world } = seen;
+    const { pause, run_dir: runDir, scenario, system } = seen;
     const lines = [
       `walk ${seen.number} paused after step ${pause.pause}/${pause.of} (${pause.status}): ${pause.text}`,
       `  scenario: ${scenario.feature}:${scenario.line} ${scenario.name} (${scenario.environment})`,
@@ -49,7 +49,7 @@ function walkText(seen: WalkFound, fields: Readonly<Record<string, unknown>>): s
         const title = view.title === null ? "(no title)" : JSON.stringify(view.title);
         return `  view: ${name} ${view.url} ${title}${files.length === 0 ? " (no capture)" : `: ${files.join(" ")}`}`;
       }),
-      ...(world === null ? [] : [`  world: ${world.url}`]),
+      ...(system === null ? [] : [`  system: ${system.url}`]),
       `  do: ${answerCommand(seen.number, pause.pause, "next")}${pause.remaining > 0 ? `   (or: ${answerCommand(seen.number, pause.pause, "stop")})` : ""}`,
     ];
     return `${lines.join("\n")}\n`;

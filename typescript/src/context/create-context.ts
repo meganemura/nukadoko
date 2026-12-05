@@ -64,7 +64,7 @@ import { type BoundarySender, type ContextPageAtReading, type PageBoundary, type
 export type { BoundarySender, ContextPageAtReading, PageAtReading, PageBoundary, PageRequest } from "./page-order.js";
 import { createEventsReader } from "./events-file.js";
 import { readEvents, type EventsProducer, type EventsRequest } from "./events-read.js";
-import { NO_MARKED_TABLES, type WorldTables } from "../execution-events/tables.js";
+import { NO_MARKED_TABLES, type SystemTables } from "../execution-events/tables.js";
 import { createProgramLogReader, type ProgramLogReader } from "./program-log-slice.js";
 import { newTracePrefix, originOf, type TraceOrigin } from "./trace-context.js";
 import { MAIN_SERVICE, SERVICE_NAME_PATTERN } from "../config/program-schema.js";
@@ -90,8 +90,8 @@ import { createRequestStage } from "./request-stage.js";
 // (`beginStep`) stay executor-only, the same trust-model rule as everything
 // else on this handle — a step can write a label or run a poll but can
 // never read back or clear what it or an earlier step already wrote.
-// With a world URL, each step boundary is one trace (trace-context.ts):
-// `observed` makes its trace id, and every request to the world's origin
+// With a system URL, each step boundary is one trace (trace-context.ts):
+// `observed` makes its trace id, and every request to the system's origin
 // carries it, whichever client sent it. `observedSnapshot` then adds the
 // lines of the program's log that carry it (program-log-slice.ts).
 // `poll`'s own retry loop still lives entirely in src/context/poll.ts
@@ -402,7 +402,7 @@ export interface StepContextHandle {
   afterStepEnd(): AfterStepEnd;
   /** Executor-only: where a claim step of this scenario reads the
    * execution events of the earlier step `of`, whose trace is `traceId`:
-   * the world's file from where that step's slice began, or why there is
+   * the system's file from where that step's slice began, or why there is
    * nothing to read (src/context/events-read.ts). One trace gives one
    * producer, so every key that reads it shares one reading. */
   eventsProducer(of: EventsProducerRecord, traceId: string): EventsProducer;
@@ -447,7 +447,7 @@ export interface StepContextHandle {
   beginStepRun(step: Step, fixtures: FixtureBag): void;
   /** Executor-only: until the next `beginStep`, `ctx.resultOf` throws
    * a `ResultsWithheldError` naming `stepName`, a claim step
-   * (docs/spec.md "Claims"). Its `observe` reads the world, and a value
+   * (docs/spec.md "Claims"). Its `observe` reads the system, and a value
    * from an earlier step reaches it only through `from`, where the record
    * names its origin; an earlier result read in code would let `observe`
    * pick what to read by the value the claim compares. Set before the
@@ -490,8 +490,8 @@ export interface StepContextHandle {
   viewJudgedPages(dir: string, recordedAs: string, options: { readonly aria: boolean; readonly readingEndedAt: number }): Promise<JudgedPageView[]>;
   /** Executor-only: opens a reading of a claim step on every page each
    * browser context has open, in `viewOpenPages`' order, and returns
-   * what closes it with what each page had received from the world
-   * (page-order.ts). Each page's entry is empty-handed without a world, and
+   * what closes it with what each page had received from the system
+   * (page-order.ts). Each page's entry is empty-handed without a system, and
    * there are none before a browser launched. Never exposed on `ctx`. */
   beginPageReading(): { end(): PageAtReadingOf[] };
   /** Executor-only: `requests` as a claim step's record keeps them, with
@@ -578,56 +578,56 @@ export interface StepContextHandle {
 
 export interface CreateStepContextOptions {
   config: NukadokoConfig;
-  /** The world's base URL (src/program/world-view.ts): `page`, `context`,
+  /** The system's base URL (src/program/system-view.ts): `page`, `context`,
    * `request`, and `pageAs` resolve a relative URL against it, and
-   * `ctx.baseURL` is it. `undefined` when the run has no world, or a world
+   * `ctx.baseURL` is it. `undefined` when the run has no system, or a system
    * with neither `serve` nor `url`. */
   baseURL?: string | undefined;
-  /** The world's `program.log` (src/program/world-view.ts), which each
+  /** The system's `program.log` (src/program/system-view.ts), which each
    * step's record slices by trace context: its path when nukadoko serves
-   * the program, `null` for a world at a `url`, whose log nukadoko does
+   * the program, `null` for a system at a `url`, whose log nukadoko does
    * not read. Absent, or ignored without `baseURL`, when there is no
-   * world URL. With `services`, the primary's `log`, which only decides
+   * system URL. With `services`, the primary's `log`, which only decides
    * whether a step records `events: null`. */
   programLog?: string | null | undefined;
-  /** Every service of the world (src/program/world-view.ts): a request to
+  /** Every service of the system (src/program/system-view.ts): a request to
    * a stamped one's origin carries the step's `traceparent`, and each
-   * step's record slices each one's log. Without it, the world is one
+   * step's record slices each one's log. Without it, the system is one
    * service, `main`, at `baseURL` with `programLog`. */
   services?: readonly ContextService[] | undefined;
-  /** What the world's `setup` gave back (src/program/world-view.ts), which
+  /** What the system's `setup` gave back (src/program/system-view.ts), which
    * `setupResult` hands a step. `null` or absent when nothing made one, and
    * reading the fixture then throws `SetupResultMissingError`. */
   setupResult?: JsonValue | null | undefined;
-  /** `true` when the run has a world at all, which only decides which
+  /** `true` when the run has a system at all, which only decides which
    * `SetupResultMissingError` a step reads. */
-  hasWorld?: boolean | undefined;
-  /** The file the world's program appends its execution events to
-   * (src/program/world-view.ts), which each step's record slices by trace
+  hasSystem?: boolean | undefined;
+  /** The file the system's program appends its execution events to
+   * (src/program/system-view.ts), which each step's record slices by trace
    * id: its path when the program names `{events}` and nukadoko
-   * serves the program, `null` or absent otherwise. A world at a `url`
+   * serves the program, `null` or absent otherwise. A system at a `url`
    * (`programLog: null`) records `events: null`, since nukadoko reads
    * nothing a program it did not start writes. Ignored without
    * `baseURL`. */
   events?: string | null | undefined;
-  /** The prefix every trace id of the world starts with
-   * (src/program/world-view.ts). Without one, the handle makes its own. */
+  /** The prefix every trace id of the system starts with
+   * (src/program/system-view.ts). Without one, the handle makes its own. */
   tracePrefix?: string | undefined;
-  /** What the world's tables list says (src/program/world-view.ts), which
-   * decides the lines a claim step's count leaves out. A world whose
+  /** What the system's tables list says (src/program/system-view.ts), which
+   * decides the lines a claim step's count leaves out. A system whose
    * program names no tables list marks none, as when it is absent. */
-  tables?: WorldTables | undefined;
-  /** The world's directory (src/program/world-view.ts). It is inside the
+  tables?: SystemTables | undefined;
+  /** The system's directory (src/program/system-view.ts). It is inside the
    * state directory, which the file measurement leaves out, and a step's
    * own write there is recorded all the same (observed.ts). */
-  worldDir?: string | undefined;
+  systemDir?: string | undefined;
   /** Absolute path to this execution's browser evidence directory (trace.zip,
    * screenshots) and, until `beginStep` first moves it, http.jsonl too; must
    * already exist. */
   evidenceDir: string;
   /** More names a step may not attach or allocate in its record directory,
    * because the caller keeps a file or directory of its own there (src/
-   * context/evidence.ts): `nuka do` keeps its world's directory, `world`,
+   * context/evidence.ts): `nuka do` keeps its system's directory, `system`,
    * beside the record. */
   reservedEvidenceNames?: readonly string[];
   /** Hears the first reason `showRequests` could not draw a request
@@ -729,8 +729,8 @@ interface OpenedContext {
   chunkOpen: boolean;
 }
 
-/** One service of the world as this context reaches it. The world view in
- * src/program/world-view.ts carries the same fields and more; this file
+/** One service of the system as this context reaches it. The system view in
+ * src/program/system-view.ts carries the same fields and more; this file
  * names only what it reads, because the program layer sits above it. */
 interface ContextService {
   readonly name: string;
@@ -743,7 +743,7 @@ interface ContextService {
   readonly stamped: boolean;
 }
 
-/** The `services` fixture: each service of the world as a step reads it.
+/** The `services` fixture: each service of the system as a step reads it.
  * Reading a name the program does not write throws
  * `UnknownServiceError`. `then` reads as absent, so the value can pass
  * through a promise, and a name that cannot be a service's (not lowercase
@@ -816,7 +816,7 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
   // What `services` gives a step, by name; a name the program does not
   // write throws rather than reading as `undefined`.
   const servicesByName = servicesFixture(options.services ?? []);
-  // Each service's origin and log; a world of one service when the caller
+  // Each service's origin and log; a system of one service when the caller
   // names none, whose log is unknown, not unread, when it names none.
   const services: readonly { readonly name: string; readonly url: string | undefined; readonly log: string | null | undefined; readonly stamped: boolean }[] =
     options.services ?? (baseURL === undefined ? [] : [{ name: MAIN_SERVICE, url: baseURL, log: options.programLog, stamped: true }]);
@@ -839,7 +839,7 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
       ...(config.stateDir === undefined ? [] : [path.resolve(options.rootDir ?? process.cwd(), config.stateDir)]),
       ...(options.recordsDir === undefined ? [] : [path.resolve(options.recordsDir)]),
     ],
-    ...(options.worldDir === undefined ? {} : { watchedDirs: [options.worldDir] }),
+    ...(options.systemDir === undefined ? {} : { watchedDirs: [options.systemDir] }),
     outputDir: () => boundaryDir,
     secrets,
     httpLogFailed,
@@ -1119,11 +1119,11 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
     },
     baseURL,
     services: servicesByName,
-    // A getter, so nothing is read until a step names it: a world whose
+    // A getter, so nothing is read until a step names it: a system whose
     // program declares no `setup` runs every step that does not.
     get setupResult(): SetupResult {
       const made = options.setupResult;
-      if (made === undefined || made === null) throw new SetupResultMissingError(options.hasWorld === true);
+      if (made === undefined || made === null) throw new SetupResultMissingError(options.hasSystem === true);
       return made as SetupResult;
     },
     async page(): Promise<Page> {
@@ -1627,12 +1627,12 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
     if (known !== undefined) return known;
     let producer: EventsProducer;
     if (eventsReader === undefined) {
-      // A world nukadoko serves has a log path; one whose program
+      // A system nukadoko serves has a log path; one whose program
       // names no {events} has no events file to read.
-      producer = { source: "unread", of, gap: trace !== undefined && typeof options.programLog === "string" ? "inlet-unnamed" : "world-unread" };
+      producer = { source: "unread", of, gap: trace !== undefined && typeof options.programLog === "string" ? "inlet-unnamed" : "system-unread" };
     } else {
       const start = eventsReader.producer(traceId);
-      producer = start === undefined ? { source: "unread", of, gap: "producer-not-run" } : { source: "live", of, start, file: eventsReader.world };
+      producer = start === undefined ? { source: "unread", of, gap: "producer-not-run" } : { source: "live", of, start, file: eventsReader.system };
     }
     producers.set(traceId, producer);
     return producer;

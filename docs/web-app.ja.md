@@ -48,9 +48,9 @@ export default defineConfig({
 });
 ```
 
-world は、run が起動するプログラムの 1 つの複製で、自分のポートと自分のディレクトリを持ちます。
-run は world を 1 つ起動するか、config の `environments` が挙げる environment ごとに 1 つずつ起動します([World](spec.ja.md#world))。
-nukadoko は world ごとに次の手順を踏みます。
+system は、run が起動するプログラムの 1 つの複製で、自分のポートと自分のディレクトリを持ちます。
+run は system を 1 つ起動するか、config の `environments` が挙げる environment ごとに 1 つずつ起動します([System](spec.ja.md#system))。
+nukadoko は system ごとに次の手順を踏みます。
 
 1. 空いているポートを見つけ、コマンドの `{port}` の場所に入れます。
 2. コマンドを起動します。
@@ -70,8 +70,8 @@ nukadoko は、プログラムが求めない変数を何も設定しません�
 `nuka run` は URL とプログラムのログを stderr に出します。
 
 ```text
-world default: serve started: node app/server.ts --port 37139, waiting for http://localhost:37139/todos
-world default: serve 0.1s, http://localhost:37139  (log .nukadoko/runs/run-20261203-235017-2z3j/worlds/default/main/program.log)
+system default: serve started: node app/server.ts --port 37139, waiting for http://localhost:37139/todos
+system default: serve 0.1s, http://localhost:37139  (log .nukadoko/runs/run-20261203-235017-2z3j/systems/default/main/program.log)
 ```
 
 `program.log` は、プログラムが出力したものを持ちます。
@@ -350,15 +350,15 @@ env file は step の secret を持つので、プログラムはそれを受け
 
 ## run ごとに新しいデータ
 
-run のたびに、プログラムは新しい world で、自分のディレクトリ `{dir}` を持って起動し直します。
+run のたびに、プログラムは新しい system で、自分のディレクトリ `{dir}` を持って起動し直します。
 データは run ごとに新しくなります。
 scenario ごとではありません。
 `program` のあと 3 つのフィールドが、データを準備します。
 
-- `build`: run ごとに 1 回、どの world も起動する前に動くコマンドです。
-- `prepare`: world ごとに 1 回、その env で動くコマンドです。
+- `build`: run ごとに 1 回、どの system も起動する前に動くコマンドです。
+- `prepare`: system ごとに 1 回、その env で動くコマンドです。
   `{dir}` へのデータベースのマイグレーションなどです。
-- `setup`: `ready` が答えたあと、最初の scenario の前に、world(`url`、`port`、`dir`、`env` など)を受け取る関数です。
+- `setup`: `ready` が答えたあと、最初の scenario の前に、system(`url`、`port`、`dir`、`env` など)を受け取る関数です。
 
 この `setup` は todo を 1 つ足すので、最初の scenario はそれを見つけます。
 
@@ -367,7 +367,7 @@ Nukadoko.config(
   program: -> {
     {
       serve: { command: "node app/server.ts --port {port}", ready: "/todos" },
-      setup: ->(world) { Net::HTTP.post(URI("#{world.url}/todos"), JSON.generate(title: "Water the plants")) },
+      setup: ->(system) { Net::HTTP.post(URI("#{system.url}/todos"), JSON.generate(title: "Water the plants")) },
     }
   },
 )
@@ -379,14 +379,14 @@ import { defineConfig } from "nukadoko";
 export default defineConfig({
   program: () => ({
     serve: { command: "node app/server.ts --port {port}", ready: "/todos" },
-    setup: async (world) => {
-      await fetch(`${world.url}/todos`, { method: "POST", body: JSON.stringify({ title: "Water the plants" }) });
+    setup: async (system) => {
+      await fetch(`${system.url}/todos`, { method: "POST", body: JSON.stringify({ title: "Water the plants" }) });
     },
   }),
 });
 ```
 
-world のすべての scenario は同じプログラムに届きます。
+system のすべての scenario は同じプログラムに届きます。
 なので、ある scenario が書いた状態は次の scenario まで残ります。
 状態を読む scenario は、先にその状態を作り、自分が作ったものにだけ claim を置きます。
 [spec](spec.ja.md#テスト対象のプログラム) の「テスト対象のプログラム」に、各段階とその持ち時間があります。
@@ -409,7 +409,7 @@ bundle exec nuka init
 ```
 
 プログラムは、test 環境で Rails のサーバを起動します。
-world ごとに、自分のディレクトリに新しい SQLite のデータベースができます。
+system ごとに、自分のディレクトリに新しい SQLite のデータベースができます。
 `prepare` は、サーバが起動する前にスキーマを作ります。
 `/up` は、新しい Rails アプリのヘルスチェックです。
 
@@ -433,9 +433,9 @@ step は、コントローラが期待するものを送ります。
 
 ```text
 bundle exec nuka run
-world default: prepare started: bin/rails db:prepare
-world default: serve started: bin/rails server -p 38195, waiting for http://localhost:38195/up
-world default: prepare 1.3s, serve 1.6s, http://localhost:38195  (log .nukadoko/runs/run-20261204-001418-pufs/worlds/default/main/program.log)
+system default: prepare started: bin/rails db:prepare
+system default: serve started: bin/rails server -p 38195, waiting for http://localhost:38195/up
+system default: prepare 1.3s, serve 1.6s, http://localhost:38195  (log .nukadoko/runs/run-20261204-001418-pufs/systems/default/main/program.log)
 scenario 1/1  features/todos.feature:3  an added todo is in the list
   step 1/2  passed  0.1s  a todo titled "Buy milk" is added
   step 2/2  passed  0.1s  the todo list includes "Buy milk"
@@ -443,7 +443,7 @@ scenario 1/1  features/todos.feature:3  an added todo is in the list
 
 test 環境では、Rails はリクエストのログを `program.log` ではなく `log/test.log` に書きます。
 `bin/rails server` に `-d` フラグを付けないでください。
-付けると、コマンドは `ready` が答える前に終了し、world は `program-start-failed` で失敗し、サーバは run のあともバックグラウンドに残ります。
+付けると、コマンドは `ready` が答える前に終了し、system は `program-start-failed` で失敗し、サーバは run のあともバックグラウンドに残ります。
 
 ## 複数のサービス
 
@@ -520,16 +520,16 @@ async run({ request, services }) {
 ```
 
 そのため、`nuka run` は両方のサービスを起動し、`nuka run --env staging` は同じ scenario と step を、何も起動せずに配備されたサービスに対して走らせます。
-各サービスは `worlds/<environment>/<service>/` の下に自分の `program.log` を持ちます。
+各サービスは `systems/<environment>/<service>/` の下に自分の `program.log` を持ちます。
 各 step record は、それぞれのうち自分の trace id を持つ行を `program-log.<service>.txt` に残します。
 shop が `traceparent` ごと billing へ渡したリクエストは、billing のログでもその step のものです。
 隣に置いた clone を指す `../billing` のように、リポジトリの外の `root` はチェックアウトです。
-`nuka run --base` はそれを head の world と base の world のために 1 回だけ build し、run のサマリーはそれが持っていたコミットを名指します。
+`nuka run --base` はそれを head の system と base の system のために 1 回だけ build し、run のサマリーはそれが持っていたコミットを名指します。
 [spec](spec.ja.md#サービス) の「サービス」に、すべての規則があります。
 
 ## テスト API
 
-nukadoko が起動する world ではプログラムのコマンドラインが手元にあるので、step は `bin/rails runner` でデータを用意できます。
+nukadoko が起動する system ではプログラムのコマンドラインが手元にあるので、step は `bin/rails runner` でデータを用意できます。
 配備された environment ではそれができません。
 scenario を走らせるマシンの上には、プログラムは何もないからです。
 1 つのスイートが両方で動く必要があるので、`stepsReach: "url"` を宣言して、step はプログラムの URL だけに届くようにします:
@@ -541,9 +541,9 @@ Nukadoko.config(program: lambda {
     stepsReach: "url",
     serve: { command: "bin/rails server -p {port}", ready: "/up" },
     env: { RAILS_ENV: "test" },
-    setup: ->(world) {
-      answer = Net::HTTP.post(URI("#{world.url}/test/tenants"),
-                              JSON.generate({ flags: world.conditions }),
+    setup: ->(system) {
+      answer = Net::HTTP.post(URI("#{system.url}/test/tenants"),
+                              JSON.generate({ flags: system.conditions }),
                               "content-type" => "application/json")
       { tenant: JSON.parse(answer.body)["tenant"] }
     },
@@ -582,8 +582,8 @@ export default defineConfig({
 });
 ```
 
-`setup` は world ごとに 1 回、`ready` が答えたあと、最初の scenario の前に実行され、返したものは `setupResult` fixture としてすべての step に届きます。
-こうして 1 つの world が 1 つのテストのテナントになるので、同じ staging の environment に対する 2 つの run が互いのデータを読むことはありません。
+`setup` は system ごとに 1 回、`ready` が答えたあと、最初の scenario の前に実行され、返したものは `setupResult` fixture としてすべての step に届きます。
+こうして 1 つの system が 1 つのテストのテナントになるので、同じ staging の environment に対する 2 つの run が互いのデータを読むことはありません。
 
 コマンドラインがしていたことは、プログラムが受け持ちます。
 テナントを作り、そのデータを用意し、そのフラグを切り替える小さな API を、test と staging のビルドだけに載せ、ほかのどこにも載せません。
@@ -610,10 +610,10 @@ async run({ request, setupResult }) {
 }
 ```
 
-`"url"` を宣言した world では、`runCommand`(gem では `Nukadoko.run_command`)はどこで呼んでも何も起動せず、代わりに例外を投げます。
+`"url"` を宣言した system では、`runCommand`(gem では `Nukadoko.run_command`)はどこで呼んでも何も起動せず、代わりに例外を投げます。
 `nuka check` は、body がそれを呼ぶ step を、何も実行する前に `steps-reach-command` の注記として報告します。
 `nuka check --fail-on steps-reach-command` は、その注記でジョブを失敗させます。
-チームが自分のマシンで起動する world のために、environment が `stepsReach: "any"` で扉をもう一度開けられます。
+チームが自分のマシンで起動する system のために、environment が `stepsReach: "any"` で扉をもう一度開けられます。
 [spec](spec.ja.md#steps-reachstep-が届く範囲) の「Steps reach(step が届く範囲)」に、すべての規則があります。
 
 ## 次に読むもの

@@ -36,7 +36,7 @@ module Nukadoko
     module Events
       # Why a reading of a step's events may not hold everything its work
       # did, in the order a record lists them.
-      GAP_WORDS = %w[inlet-unnamed world-unread producer-not-run no-requests processes-unbounded mcp-unbounded no-lines
+      GAP_WORDS = %w[inlet-unnamed system-unread producer-not-run no-requests processes-unbounded mcp-unbounded no-lines
                      request-unreported jobs-pending kind-unreported unreadable truncated file-replaced].freeze
 
       # Why a line may match a selection, as a count's `maybe` names it.
@@ -44,7 +44,7 @@ module Nukadoko
 
       TABLE_HOLDS = %w[state bookkeeping infrastructure].freeze
 
-      # The tables of a world whose program names no tables list.
+      # The tables of a system whose program names no tables list.
       NO_MARKED_TABLES = { marked: {} }.freeze #: Hash[Symbol, untyped]
 
 
@@ -73,14 +73,14 @@ module Nukadoko
       end
 
       # The gaps of a reading of a selection of `kind`: the trace's, and
-      # `kind-unreported` when the world's program reported no line of it.
+      # `kind-unreported` when the system's program reported no line of it.
       #: (Array[Hash[Symbol, untyped]], String, KindsSeen) -> Array[Hash[Symbol, untyped]]
       def self.reading_gaps(open, kind, kinds)
         gaps = kinds.has?(kind) ? open.dup : [*open, { gap: "kind-unreported", kind: kind }]
         gaps.sort_by { GAP_WORDS.index(_1[:gap]) || GAP_WORDS.size }
       end
 
-      # The kinds a world's program has reported so far.
+      # The kinds a system's program has reported so far.
       class KindsSeen
         #: () -> void
         def initialize

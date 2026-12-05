@@ -9,7 +9,7 @@ import { copyFixtureToTempDir, createCaptureSink, latestRunJson, removeTempDir, 
 import { writeProgram } from "./helpers/fixtures.js";
 
 // Responsibility: `nuka run --base <ref>` on a real git history, end to
-// end: the base and the old tree, the worlds they run, each change kind and
+// end: the base and the old tree, the systems they run, each change kind and
 // each of the six words, as run.json, the --json document, and the summary
 // give them; and the refusals: `--since`, a ref that names nothing, a
 // project outside git, and a shallow clone that lacks the ref.
@@ -95,7 +95,7 @@ const HEAD_FEATURE = `Feature: Cart
 `;
 
 interface Cell {
-  world: string;
+  system: string;
   environment: string;
   role: string;
   conditions: Record<string, unknown>;
@@ -139,7 +139,7 @@ describe("nuka run --base", () => {
     for (const file of ["features/checkout.feature", "features/steps/a-cart.ts", "features/steps/cart-holds.ts"]) {
       rmSync(path.join(rootDir, file));
     }
-    // No program: the fixture's worlds are URLs nothing answers at.
+    // No program: the fixture's systems are URLs nothing answers at.
     writeFileSync(path.join(rootDir, "nukadoko.config.ts"), 'import { defineConfig } from "./nukadoko-shim.js";\nexport default defineConfig({});\n');
     writeFileSync(path.join(rootDir, "nukadoko-shim.ts"), `export * from ${JSON.stringify(pathToFileURL(path.join(repoRoot, "src", "index.ts")).href)};\n`);
     writeFileSync(path.join(rootDir, ".gitignore"), ".nukadoko/\n");
@@ -174,17 +174,17 @@ describe("nuka run --base", () => {
   it("gives each row its change and its word, and fails on unproven and moved", () => {
     expect(result.stderr).toBe("");
     expect(result.exitCode).toBe(1);
-    const document = JSON.parse(result.stdout) as { table: { base: unknown; mapping_changed: boolean; mapping_changes: unknown; worlds: unknown; rows: Row[] } };
+    const document = JSON.parse(result.stdout) as { table: { base: unknown; mapping_changed: boolean; mapping_changes: unknown; systems: unknown; rows: Row[] } };
     expect(document.table.base).toEqual({ ref: "base-branch", commit: base });
     expect(document.table.mapping_changed).toBe(true);
     expect(document.table.mapping_changes).toEqual({ files: ["features/steps/total-about.ts"], config: false, conditions: [], default_environments: false, unseen: [] });
-    expect(document.table.worlds).toEqual([
-      { world: "head", environment: "default" },
-      { world: "base", environment: "default" },
-      { world: "old", environment: "default" },
+    expect(document.table.systems).toEqual([
+      { system: "head", environment: "default" },
+      { system: "base", environment: "default" },
+      { system: "old", environment: "default" },
     ]);
     const head = (outcome: string, runs = 1, line?: number): Cell => ({
-      world: "head",
+      system: "head",
       environment: "default",
       role: "required",
       conditions: {},
@@ -192,10 +192,10 @@ describe("nuka run --base", () => {
       ...(line === undefined ? {} : { line }),
       runs,
     });
-    const at = (world: string, outcome: string, runs = 1, line?: number): Cell => ({ ...head(outcome, runs, line), world });
+    const at = (system: string, outcome: string, runs = 1, line?: number): Cell => ({ ...head(outcome, runs, line), system });
     // A fail cell names the claim every run broke, by its position in the
     // step, and keeps the value each run read.
-    const failed = (world: string, line: number, values: number[]): Cell => ({ ...at(world, "fail", values.length, line), claim: 0, actuals: values.map((value) => ({ value })) });
+    const failed = (system: string, line: number, values: number[]): Cell => ({ ...at(system, "fail", values.length, line), claim: 0, actuals: values.map((value) => ({ value })) });
     expect(document.table.rows).toEqual([
       {
         feature: "features/cart.feature",
@@ -206,7 +206,7 @@ describe("nuka run --base", () => {
         conditions: [],
         cells: [head("pass"), at("old", "pass")],
         verdict: "held",
-        reason: "passes in default, and in the old world, where the base's mapping runs head's code",
+        reason: "passes in default, and in the old system, where the base's mapping runs head's code",
       },
       {
         feature: "features/cart.feature",
@@ -216,7 +216,7 @@ describe("nuka run --base", () => {
         conditions: [],
         cells: [head("pass"), failed("old", 9, [7])],
         verdict: "moved",
-        reason: "passes in default, but the mapping changed since the base, and a claim broke at line 9 of the base's feature file in the old world in default",
+        reason: "passes in default, but the mapping changed since the base, and a claim broke at line 9 of the base's feature file in the old system in default",
       },
       {
         feature: "features/cart.feature",
@@ -262,12 +262,12 @@ describe("nuka run --base", () => {
     ]);
   });
 
-  it("records the base and the old world's executions with their world and row, and counts head's alone", () => {
+  it("records the base and the old system's executions with their system and row, and counts head's alone", () => {
     const document = latestRunJson(rootDir);
-    const tree = (document.scenarios as { world?: string; row?: unknown; scenario: string; feature: string; line: number; do?: string }[]).filter(
-      (scenario) => scenario.world !== undefined,
+    const tree = (document.scenarios as { system?: string; row?: unknown; scenario: string; feature: string; line: number; do?: string }[]).filter(
+      (scenario) => scenario.system !== undefined,
     );
-    expect(tree.map((scenario) => [scenario.world, scenario.scenario, scenario.line, scenario.row])).toEqual(
+    expect(tree.map((scenario) => [scenario.system, scenario.scenario, scenario.line, scenario.row])).toEqual(
       expect.arrayContaining([
         ["old", "an empty cart", 3, { feature: "features/cart.feature", line: 3 }],
         ["old", "three items", 7, { feature: "features/cart.feature", line: 7 }],
@@ -292,7 +292,7 @@ describe("nuka run --base", () => {
       [
         "# nukadoko run failed: 6 criteria, 2 held, 1 proven, 1 removed, 1 unproven, 1 moved",
         "",
-        `Compared with \`base-branch\` (\`${base.slice(0, 7)}\`): 2 unchanged, 1 changed, 2 new, 1 removed. The mapping changed (file \`features/steps/total-about.ts\`), so the old world ran each unchanged criterion under the base's steps.`,
+        `Compared with \`base-branch\` (\`${base.slice(0, 7)}\`): 2 unchanged, 1 changed, 2 new, 1 removed. The mapping changed (file \`features/steps/total-about.ts\`), so the old system ran each unchanged criterion under the base's steps.`,
         "",
         "| verdict | criterion | change | head default | base default | old default |",
         "| --- | --- | --- | --- | --- | --- |",
@@ -303,7 +303,7 @@ describe("nuka run --base", () => {
         "| unproven | `features/cart.feature:20` four items | new | pass | pass |  |",
         "| removed | `features/cart.feature:15` gone soon | removed |  |  |  |",
         "",
-        "- `features/cart.feature:7` three items: passes in default, but the mapping changed since the base, and a claim broke at line 9 of the base's feature file in the old world in default",
+        "- `features/cart.feature:7` three items: passes in default, but the mapping changed since the base, and a claim broke at line 9 of the base's feature file in the old system in default",
       ].join("\n"),
     );
     // The record's name carries the time it was written.
@@ -335,7 +335,7 @@ describe("nuka run --base", () => {
         file: "features/cart.feature",
         line: 7,
         message:
-          'Scenario "three items" is moved: it passes in default, but the mapping changed since the base, and a claim broke at line 9 of the base\'s feature file in the old world in default',
+          'Scenario "three items" is moved: it passes in default, but the mapping changed since the base, and a claim broke at line 9 of the base\'s feature file in the old system in default',
         do: `nuka run features/cart.feature:7 --base ${base}`,
       },
       {
@@ -425,7 +425,7 @@ describe("nuka run --base, when the base's steps no longer load against head", (
     for (const file of ["features/checkout.feature", "features/steps/a-cart.ts", "features/steps/cart-holds.ts"]) {
       rmSync(path.join(rootDir, file));
     }
-    // No program: the fixture's worlds are URLs nothing answers at.
+    // No program: the fixture's systems are URLs nothing answers at.
     writeFileSync(path.join(rootDir, "nukadoko.config.ts"), 'import { defineConfig } from "./nukadoko-shim.js";\nexport default defineConfig({});\n');
     writeFileSync(path.join(rootDir, "nukadoko-shim.ts"), `export * from ${JSON.stringify(pathToFileURL(path.join(repoRoot, "src", "index.ts")).href)};\n`);
     writeFileSync(path.join(rootDir, ".gitignore"), ".nukadoko/\n");
@@ -463,16 +463,16 @@ describe("nuka run --base, when the base's steps no longer load against head", (
       ["gone soon", "unchanged", "moved"],
     ]);
     for (const row of rows) {
-      const old = row.cells.find((cell) => cell.world === "old");
+      const old = row.cells.find((cell) => cell.system === "old");
       expect(old).toMatchObject({ outcome: "not-run" });
       expect(old?.reason).toMatch(/^nuka check reports \d+ errors? in the old tree, the first step-file-import-failed at features\/steps\/a-cart\.ts: .*lib\/cart\.mjs/);
       expect(old?.reason).not.toContain(rootDir);
     }
     // stderr says it once, where the count line shows the red rows.
     const notRun = result.stderr.split("\n").filter((line) => line.startsWith("old default  not run: "));
-    expect(notRun).toEqual([`old default  not run: ${rows[0]!.cells.find((cell) => cell.world === "old")!.reason}`]);
+    expect(notRun).toEqual([`old default  not run: ${rows[0]!.cells.find((cell) => cell.system === "old")!.reason}`]);
     // And each moved row is a finding after the count line, with a do: line.
-    expect(result.stderr).toContain("failed\tcriterion-moved\tfeatures/cart.feature:3\tScenario \"an empty cart\" is moved: it passes in default, but the mapping changed since the base, and it did not run in the old world in default: ");
+    expect(result.stderr).toContain("failed\tcriterion-moved\tfeatures/cart.feature:3\tScenario \"an empty cart\" is moved: it passes in default, but the mapping changed since the base, and it did not run in the old system in default: ");
     expect(result.stderr).toContain(`  do: nuka run features/cart.feature:3 --base ${git("rev-parse", "base-branch")}\n`);
   });
 });
@@ -484,7 +484,7 @@ describe("nuka run --base, with a program at the base and at head", () => {
   const git = (...args: string[]): string =>
     execFileSync("git", ["-C", rootDir, "-c", "user.email=test@example.com", "-c", "user.name=test", ...args], { encoding: "utf8" }).trim();
 
-  // Every world runs a prepare command that names its directory, so its
+  // Every system runs a prepare command that names its directory, so its
   // progress line shows how a tree's path is printed. The environment
   // `unused` names {port} and has neither serve nor url, which `nuka check`
   // reports only for a run that starts it: this one starts `default` alone,
@@ -534,17 +534,17 @@ describe("nuka run --base, with a program at the base and at head", () => {
     await removeTempDir(rootDir);
   });
 
-  it("checks the placeholders of only the worlds each tree starts, and names a tree's paths from the project root", () => {
+  it("checks the placeholders of only the systems each tree starts, and names a tree's paths from the project root", () => {
     expect(result.exitCode).toBe(0);
     const document = latestRunJson(rootDir) as { run_dir: string; table: { rows: Row[] } };
-    expect(document.table.rows.map((row) => [row.name, row.change, row.verdict, row.cells.map((cell) => `${cell.world}:${cell.outcome}`)])).toEqual([
+    expect(document.table.rows.map((row) => [row.name, row.change, row.verdict, row.cells.map((cell) => `${cell.system}:${cell.outcome}`)])).toEqual([
       ["an empty cart", "unchanged", "held", ["head:pass", "old:pass"]],
       ["five items", "new", "proven", ["head:pass", "base:fail"]],
     ]);
     const prepared = result.stderr.split("\n").filter((line) => line.includes("prepare started: "));
-    expect(prepared.filter((line) => line.startsWith("world default (base): ") || line.startsWith("world default (old): ")).sort()).toEqual([
-      `world default (base): prepare started: node -e '' ${document.run_dir}/worlds/default@base/main`,
-      `world default (old): prepare started: node -e '' ${document.run_dir}/worlds/default@old/main`,
+    expect(prepared.filter((line) => line.startsWith("system default (base): ") || line.startsWith("system default (old): ")).sort()).toEqual([
+      `system default (base): prepare started: node -e '' ${document.run_dir}/systems/default@base/main`,
+      `system default (old): prepare started: node -e '' ${document.run_dir}/systems/default@old/main`,
     ]);
   });
 });

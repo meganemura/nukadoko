@@ -14,7 +14,7 @@ import { writeProgram } from "./helpers/fixtures.js";
 // handler of which the steps requested one, a request to a route the
 // list does not name, and a request the program matched to no route. A
 // list that was not read gives no `routes`, and the summary says why.
-// Two worlds whose lists name the same routes share one list in the
+// Two systems whose lists name the same routes share one list in the
 // summary; two whose lists differ each count their own.
 
 const FEATURE = [
@@ -136,7 +136,7 @@ describe("run.json's routes", () => {
       "",
       "- Never requested (4): `GET /orders/:id`, `DELETE /rooms/:id`, `POST /scores`, `GET /up`",
       "- Never requested, though a route with its handler was (1): `PATCH /rooms/:id` through `PUT /rooms/:id`",
-      "- 1 request to a route its world's list does not name: `GET /extra` 1",
+      "- 1 request to a route its system's list does not name: `GET /extra` 1",
       "- 1 request the program matched to no route: `GET` 1",
     ]);
   });
@@ -147,7 +147,7 @@ describe("run.json's routes", () => {
 
     const document = latestRunJson(rootDir);
     expect(document).not.toHaveProperty("routes");
-    expect(document.worlds[0].services[0].lists.routes.entries).toBeNull();
+    expect(document.systems[0].services[0].lists.routes.entries).toBeNull();
     expect(routesSection(summaryOf(rootDir))).toEqual([
       "## Routes",
       "",
@@ -155,7 +155,7 @@ describe("run.json's routes", () => {
     ]);
   });
 
-  it("names the program's list once when two worlds list the same routes", async () => {
+  it("names the program's list once when two systems list the same routes", async () => {
     const environments = ['"reorder-off": { conditions: { quick_reorder: false } },', '"reorder-on": { conditions: { quick_reorder: true } },'];
     writeProgram(rootDir, program(', QUICK_REORDER: "{condition.quick_reorder}"', environments));
     expect(await run(rootDir)).toBe(0);
@@ -163,17 +163,17 @@ describe("run.json's routes", () => {
     expect(routesSection(summaryOf(rootDir))).toEqual([
       "## Routes",
       "",
-      "Head steps requested 2 of the 7 routes the program's routes list names (the same in 2 worlds).",
+      "Head steps requested 2 of the 7 routes the program's routes list names (the same in 2 systems).",
       "A request says which route the program matched, not that a step checked what it answered.",
       "",
       "- Never requested (4): `GET /orders/:id`, `DELETE /rooms/:id`, `POST /scores`, `GET /up`",
       "- Never requested, though a route with its handler was (1): `PATCH /rooms/:id` through `PUT /rooms/:id`",
-      "- 2 requests to a route its world's list does not name: `GET /extra` 2",
+      "- 2 requests to a route its system's list does not name: `GET /extra` 2",
       "- 2 requests the program matched to no route: `GET` 2",
     ]);
   });
 
-  it("counts each world's list when two worlds list different routes", async () => {
+  it("counts each system's list when two systems list different routes", async () => {
     const environments = ['"full-list": { conditions: { list_mode: "full" } },', '"short-list": { conditions: { list_mode: "short" } },'];
     writeProgram(rootDir, program(', LIST_MODE: "{condition.list_mode}"', environments));
     expect(await run(rootDir)).toBe(0);
@@ -181,12 +181,12 @@ describe("run.json's routes", () => {
     expect(routesSection(summaryOf(rootDir))).toEqual([
       "## Routes",
       "",
-      "Head steps requested 2 of the 7 routes the routes lists of 2 worlds name.",
+      "Head steps requested 2 of the 7 routes the routes lists of 2 systems name.",
       "A request says which route the program matched, not that a step checked what it answered.",
       "",
       "- Never requested (4): `GET /orders/:id`, `DELETE /rooms/:id`, `POST /scores`, `GET /up`",
       "- Never requested, though a route with its handler was (1): `PATCH /rooms/:id` through `PUT /rooms/:id`",
-      "- 2 requests to a route its world's list does not name: `GET /extra` 2",
+      "- 2 requests to a route its system's list does not name: `GET /extra` 2",
       "- 2 requests the program matched to no route: `GET` 2",
     ]);
   });

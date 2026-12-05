@@ -1,4 +1,4 @@
-Feature: What an agent's MCP calls through the official client did to the world
+Feature: What an agent's MCP calls through the official client did to the system
 
   Scenario: a note added over HTTP with the SDK client is one insert
     When the agent adds the note "milk" over HTTP with the SDK client

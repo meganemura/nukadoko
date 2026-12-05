@@ -82,13 +82,13 @@ The keyword tells the reader what the line does:
 - **When** is the action under test.
 - **Then** states what a person can see after the action.
 
-The world is the program under test and everything that it holds, such
+The system is the program under test and everything that it holds, such
 as its data and its files. A Given or a When step has a `run` body. The
-body acts on the world. It returns values that a later step can read.
+body acts on the system. It returns values that a later step can read.
 
 A Then step has no `run`. It declares **claims**. A claim names the value
 to read, the comparison, and the source of the expected value. nukadoko
-compares the two values. To read the world, a Then step declares an
+compares the two values. To read the system, a Then step declares an
 `observe` body. This body returns the values that the claims read. A Then
 step runs no assertion of its own.
 
@@ -313,7 +313,7 @@ contract without running the step:
   description.
 - **`returns`**: each value that the step gives to a later step, with its
   type and a description. A step that returns nothing leaves it out.
-- **`mutates`**: a Given or a When that changes the world a later scenario
+- **`mutates`**: a Given or a When that changes the system a later scenario
   reads says `mutates` `true`. This is the value when you do not write it.
   A Given or a When that only reads, or writes only in its own temporary
   directory, says `false`. A Then does not declare `mutates` or `returns`,

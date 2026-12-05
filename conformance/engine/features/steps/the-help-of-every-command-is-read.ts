@@ -11,7 +11,7 @@ function flagsOf(help: string): string[] {
 }
 
 export default defineStep({
-  description: "Read nuka --help for the commands this world's engine has, then each command's --help for its flags",
+  description: "Read nuka --help for the commands this system's engine has, then each command's --help for its flags",
   pattern: "the help of every command is read",
   args: z.object({ dir: theProject.returns.shape.dir }),
   from: { dir: [theProject, "dir"] },

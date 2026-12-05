@@ -49,7 +49,7 @@ describe("examples/todo", () => {
     expect(stripRunProgressLines(stderr)).toBe("");
     expect(statuses).toEqual(["passed", "passed", "passed"]);
     expect(exitCode).toBe(0);
-    expect(latestRunJson(rootDir).worlds).toEqual([expect.objectContaining({ name: "default", error: null })]);
+    expect(latestRunJson(rootDir).systems).toEqual([expect.objectContaining({ name: "default", error: null })]);
   });
 
   it("fails the same feature under --env v2 (the field rename breaks it)", async () => {
@@ -60,7 +60,7 @@ describe("examples/todo", () => {
 
     expect(statuses).toEqual(["failed", "failed", "failed"]);
     expect(exitCode).toBe(1);
-    expect(latestRunJson(rootDir).worlds).toEqual([expect.objectContaining({ name: "v2", error: null })]);
+    expect(latestRunJson(rootDir).systems).toEqual([expect.objectContaining({ name: "v2", error: null })]);
   });
 });
 

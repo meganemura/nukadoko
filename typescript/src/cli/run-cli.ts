@@ -107,7 +107,7 @@ interface StepArgs {
 interface RunArgs {
   feature?: string[];
   /** `--base <git ref>`: compare with the commit the ref names, and add
-   * the base and the old world (docs/spec.md "Verdicts"). */
+   * the base and the old system (docs/spec.md "Verdicts"). */
   base?: string;
   /** `false` under `--no-check` (yargs' own boolean negation). */
   check?: boolean;
@@ -678,7 +678,7 @@ export async function runCli(
           describe:
             "write each scenario's run.json entry to stdout as one JSON line, as the scenario finishes " +
             "(without it, stdout stays empty; run.json holds every entry either way). A step's program_log_late " +
-            "is only in run.json, written when the world stops, after the scenario's line",
+            "is only in run.json, written when the system stops, after the scenario's line",
         })
         .option("json", {
           type: "boolean",
@@ -733,7 +733,7 @@ export async function runCli(
           type: "boolean",
           default: false,
           describe:
-            "walk one scenario one step at a time: after each step the run pauses, with the world, the browser, and the " +
+            "walk one scenario one step at a time: after each step the run pauses, with the system, the browser, and the " +
             "fixtures still open, until nuka step next or nuka step stop answers that pause. One scenario in one " +
             "environment; run it in the background and follow it with nuka step wait",
         })
@@ -1012,8 +1012,8 @@ export async function runCli(
         .option("env", {
           type: "string",
           describe:
-            "check as a nuka run with the same --env flags would run (repeatable): the placeholders of the worlds it " +
-            "would start, and no other world's, and the condition tags read against its environments; omitted, every " +
+            "check as a nuka run with the same --env flags would run (repeatable): the placeholders of the systems it " +
+            "would start, and no other system's, and the condition tags read against its environments; omitted, every " +
             "environment that declares conditions, or default when none does",
         }) as Argv<CheckArgs>,
     handler: async (args: Arguments<CheckArgs>) => {

@@ -1,6 +1,6 @@
 // Runs the scenarios under conformance/engine/features with the TypeScript
-// engine. Each scenario runs once in the world `typescript` and once in the
-// world `ruby`, and drives that engine's own `nuka` in a project of its own,
+// engine. Each scenario runs once in the system `typescript` and once in the
+// system `ruby`, and drives that engine's own `nuka` in a project of its own,
 // so a behavior those scenarios describe holds only when both engines show it.
 // Arguments go to `nuka run` as they are (`--env typescript`, a feature file).
 import { spawnSync } from "node:child_process";

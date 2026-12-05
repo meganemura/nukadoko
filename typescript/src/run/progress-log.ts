@@ -275,7 +275,7 @@ export interface ProofRunBoundary {
   /** Which run of the cell this is, and how many `--proof-runs` asks. */
   readonly run: number;
   readonly of: number;
-  /** Where the cell stands: a head control, or a world of `nuka run
+  /** Where the cell stands: a head control, or a system of `nuka run
    * --base`. A control when absent. */
   readonly where?: "control" | "base" | "old";
 }
@@ -570,7 +570,7 @@ export function failedScenarioFindings(failures: readonly FailedScenario[], cond
 
 /** The command that runs one failed scenario again, alone, in the same
  * environment: a file-order run's rerun line. `rerunFlags` carries only
- * flags that change which world the scenario ran against (`--env`): a flag
+ * flags that change which system the scenario ran against (`--env`): a flag
  * that only shapes output stays out, so the line stays short enough to
  * copy. */
 export function formatRerunCommand(failure: Pick<FailedScenario, "feature" | "line">, rerunFlags: readonly string[]): string {

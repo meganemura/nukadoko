@@ -15,7 +15,7 @@ import { HELD_TAG, isConditionShaped, isExpectsShaped } from "../condition/condi
 // another file, or tagged `@smoke` still says what it said. A tag can still
 // change what runs (a hook selected by tag, a World that reads the tags),
 // so a criterion whose tags changed keeps its identity and its change and
-// is marked `retagged`, which runs it in the old world as a changed
+// is marked `retagged`, which runs it in the old system as a changed
 // mapping does. A name or a file can too (a hook or a World that reads the
 // pickle's name or its document), so a criterion matched under another
 // identity (`renamedFrom`) runs there as well. A name and a
@@ -64,7 +64,7 @@ export interface CriterionPlace {
 export type CriterionChange =
   | {
       readonly change: "unchanged";
-      /** The same criterion at the ref, where the ref's world runs it. */
+      /** The same criterion at the ref, where the ref's system runs it. */
       readonly at: { readonly feature: string; readonly line: number };
       /** Present when the ref holds it under another name or file. */
       readonly renamedFrom?: CriterionPlace;

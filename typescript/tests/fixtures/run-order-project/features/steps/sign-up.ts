@@ -3,7 +3,7 @@ import { defineStep } from "../../nukadoko-shim.js";
 
 export default defineStep({
   pattern: "{name:string} signs up",
-  description: "POST /accounts/<name> to the world's program",
+  description: "POST /accounts/<name> to the system's program",
   args: z.object({ name: z.string() }),
   returns: z.object({ status: z.number().int() }),
   mutates: true,

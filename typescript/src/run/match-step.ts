@@ -173,10 +173,10 @@ export type MatchOutcome =
  * `defineParameterType` entry's own transformer). cucumber-expressions
  * applies that transformer with `getValue`'s argument as `this`
  * (`Function.prototype.apply`). cucumber-js passes the scenario World
- * (`arg.getValue(world)`) and awaits every value before the step runs
- * (`Promise.all` over `getValue`). This function does the same: `world` is
+ * (`arg.getValue(system)`) and awaits every value before the step runs
+ * (`Promise.all` over `getValue`). This function does the same: `system` is
  * that object, and a Promise a transformer returns is awaited here, so the
- * step receives the resolved value. `world` is `null` only for a caller
+ * step receives the resolved value. `system` is `null` only for a caller
  * that has no World, such as a test of the binding alone. If a transformer throws, or
  * an async transformer rejects, that failure propagates unchanged, straight
  * out of this function (cucumber-expressions itself does no try/catch
@@ -204,7 +204,7 @@ export async function matchPickleStep(
   bindings: readonly StepBinding[],
   /** The scenario World cucumber-expressions binds as `this` inside a
    * parameter-type transformer. `null` where no World exists. */
-  world: unknown,
+  system: unknown,
 ): Promise<MatchOutcome> {
   const byStep = new Map<string, { binding: StepBinding; values: readonly unknown[]; texts: readonly string[] }>();
   for (const binding of bindings) {
@@ -223,7 +223,7 @@ export async function matchPickleStep(
         binding,
         // `Promise.all` awaits an async transformer and passes a sync one
         // through. cucumber-js does the same before it calls the step.
-        values: await Promise.all(args.map((argument) => argument.getValue(world))),
+        values: await Promise.all(args.map((argument) => argument.getValue(system))),
         texts: args.map((argument) => argument.group.value ?? ""),
       });
     }

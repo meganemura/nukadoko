@@ -82,16 +82,16 @@ Background には、ファイルのすべての scenario が共有する Given �
 - **When** は、テストする操作です。
 - **Then** は、操作のあとに人が見られることを述べます。
 
-world とは、テスト対象のプログラムと、それが持つデータやファイルなどのすべてです。
+system とは、テスト対象のプログラムと、それが持つデータやファイルなどのすべてです。
 Given や When の step は `run` の本体を持ちます。
-本体は world に働きかけます。
+本体は system に働きかけます。
 本体は、あとの step が読める値を返します。
 
 Then の step は `run` を持ちません。
 代わりに **claim** を宣言します。
 claim は、読む値、比べ方、期待する値の出どころを名指しします。
 nukadoko がその 2 つの値を比べます。
-world を読むために、Then の step は `observe` の本体を宣言します。
+system を読むために、Then の step は `observe` の本体を宣言します。
 この本体は、claim が読む値を返します。
 Then の step は、自分ではアサーションを実行しません。
 
@@ -311,7 +311,7 @@ step のフィールドは、その step の契約です。
 - **`args`**: step が受け取る値の 1 つずつを、型と説明とともに書きます。
 - **`returns`**: step があとの step に渡す値の 1 つずつを、型と説明とともに書きます。
   何も返さない step は省きます。
-- **`mutates`**: あとの scenario が読む world を変える Given や When は、`mutates` を `true` と言います。
+- **`mutates`**: あとの scenario が読む system を変える Given や When は、`mutates` を `true` と言います。
   書かなかったときの値もこれです。
   読むだけの Given や When、あるいは自分の一時ディレクトリにだけ書く Given や When は、`false` と言います。
   Then は `mutates` も `returns` も宣言しません。

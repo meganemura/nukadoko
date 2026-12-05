@@ -8,7 +8,7 @@ import { undeclaredWriteFindings } from "../src/run/undeclared-writes.js";
 // `mutates: false` and whose trace holds a persisted write to state, once
 // per step line of a scenario and environment however many times
 // `--repeat` ran it; never a step that declares it writes, a compat step,
-// or a base or old world's step.
+// or a base or old system's step.
 
 const SCORES: readonly CountedGroup[] = [{ kind: "db", fields: { op: "insert", table: "scores" }, lines: 1 }];
 
@@ -45,6 +45,6 @@ describe("the undeclared-write note", () => {
 
   it("names no step that declares it writes, no compat step, no step of another tree, and no step with no persisted write to state", () => {
     expect(notes([scenario([step("t-write", true), step("t-compat", null), step("t-none", false)])])).toEqual([]);
-    expect(notes([scenario([step("t-base", false)], { world: "base" })])).toEqual([]);
+    expect(notes([scenario([step("t-base", false)], { system: "base" })])).toEqual([]);
   });
 });

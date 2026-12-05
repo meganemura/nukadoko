@@ -1,4 +1,4 @@
-import { RED_VERDICTS, type RunFields, type RunLimit, type RunLimitKind, type RunScenario, type RunStep, type RunService, type RunTableRow, type RunWorld, type RunEventsLate, type RunProgramLogLate } from "../record/run-result.js";
+import { RED_VERDICTS, type RunFields, type RunLimit, type RunLimitKind, type RunScenario, type RunStep, type RunService, type RunTableRow, type RunSystem, type RunEventsLate, type RunProgramLogLate } from "../record/run-result.js";
 import { codeSpan, countOf } from "./summary-markdown.js";
 import { cellText as cellWord, leftOutText } from "./verdict-table.js";
 import { programLogLateFileName } from "../context/program-log-slice.js";
@@ -48,15 +48,15 @@ export const LIMIT_KINDS: readonly RunLimitKind[] = [
 ];
 
 /** What `limitsOf` reads of a run. */
-export type LimitSource = Pick<RunFields, "table" | "scenarios" | "worlds" | "check">;
+export type LimitSource = Pick<RunFields, "table" | "scenarios" | "systems" | "check">;
 
 // How many unmeasured actions one entry names before it counts the rest.
 const UNMEASURED_SHOWN = 3;
 
 /** Every limit of the run `fields` records, by kind in `LIMIT_KINDS`
- * order, and within a kind by feature file and line, or in world order. */
+ * order, and within a kind by feature file and line, or in system order. */
 export function limitsOf(fields: LimitSource): RunLimit[] {
-  const head = fields.scenarios.filter((scenario) => scenario.world === undefined);
+  const head = fields.scenarios.filter((scenario) => scenario.system === undefined);
   const byPlace = (a: RunLimit, b: RunLimit): number => (a.feature ?? "").localeCompare(b.feature ?? "") || (a.line ?? 0) - (b.line ?? 0);
   const limits: RunLimit[] = [];
   if (fields.table.left_out > 0) {
@@ -92,7 +92,7 @@ export function limitsOf(fields: LimitSource): RunLimit[] {
   limits.push(...noClaimLimits(unjudged).sort(byPlace));
   limits.push(...judgmentLimits(fields.table.rows));
   limits.push(...stepLimits(head).sort(byPlace));
-  for (const world of fields.worlds ?? []) limits.push(...worldLimits(world));
+  for (const system of fields.systems ?? []) limits.push(...systemLimits(system));
   const rank = (limit: RunLimit): number => LIMIT_KINDS.indexOf(limit.kind);
   // A stable sort keeps each kind's own order.
   return limits.sort((a, b) => rank(a) - rank(b));
@@ -107,7 +107,7 @@ function placeKey(feature: string, line: number): string {
 // its Then notices the behaviour is gone. A control that broke before its
 // Then (`broke@<line>`) is the case only run.json's `reason` said before.
 function controlLimit(row: RunTableRow, head: readonly RunScenario[]): RunLimit | undefined {
-  const controls = row.cells.filter((cell) => cell.world === "head" && cell.role === "control");
+  const controls = row.cells.filter((cell) => cell.system === "head" && cell.role === "control");
   if (controls.length === 0) return undefined;
   const outcomes = new Set(controls.map((cell) => cell.outcome));
   const fix = outcomes.has("pass")
@@ -260,7 +260,7 @@ function lateItems(step: RunStep): string[] {
     ];
     if (parts.length > 0) items.push(`started after the step ended: ${parts.join(", ")}`);
   }
-  // A step of a world of more than one service names the service whose
+  // A step of a system of more than one service names the service whose
   // log a late line is in.
   const named = Object.keys(step.observed?.program_log?.services ?? {}).length > 1;
   const lates: [RunProgramLogLate | RunEventsLate | undefined, string][] = [
@@ -279,19 +279,19 @@ function lateItems(step: RunStep): string[] {
   return items;
 }
 
-// Once per service of each world, what of the program's log and
-// execution events no step's record holds. A world of more than one
+// Once per service of each system, what of the program's log and
+// execution events no step's record holds. A system of more than one
 // service names the service on each entry. A head step's late lines are its own entry, so the
-// world names its late count only when it is the pattern a program that
-// buffers its output on a pipe makes, or when the world is the base's or
+// system names its late count only when it is the pattern a program that
+// buffers its output on a pipe makes, or when the system is the base's or
 // the old one, whose steps have no entries.
-function worldLimits(world: RunWorld): RunLimit[] {
-  return world.services.flatMap((service) => serviceLimits(world, service));
+function systemLimits(system: RunSystem): RunLimit[] {
+  return system.services.flatMap((service) => serviceLimits(system, service));
 }
 
-function serviceLimits(world: RunWorld, service: RunService): RunLimit[] {
-  const tree = world.tree ?? "head";
-  const at = { environment: world.name, world: tree, ...(world.services.length > 1 ? { service: service.name } : {}) };
+function serviceLimits(system: RunSystem, service: RunService): RunLimit[] {
+  const tree = system.tree ?? "head";
+  const at = { environment: system.name, system: tree, ...(system.services.length > 1 ? { service: service.name } : {}) };
   const limits: RunLimit[] = [];
   const log = service.program_log;
   if (log === null) {
@@ -334,7 +334,7 @@ function serviceLimits(world: RunWorld, service: RunService): RunLimit[] {
           : []),
       ];
       if (facts.length > 0) {
-        const copy = events.file === null ? "the world's copy of the file could not be written" : `the whole file is in ${codeSpan(events.file)}`;
+        const copy = events.file === null ? "the system's copy of the file could not be written" : `the whole file is in ${codeSpan(events.file)}`;
         limits.push({ kind: "unrecorded-events", ...at, detail: `${facts.join("; ")}; ${copy}` });
       }
     }

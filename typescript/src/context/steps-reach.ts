@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { StepsReach } from "../config/program-schema.js";
 
-// Responsibility: the rule a world declares with `stepsReach` and the
+// Responsibility: the rule a system declares with `stepsReach` and the
 // place in the pass that is running now, which together decide whether
 // `runCommand` may start a process (docs/spec.md "Steps reach"). The
 // refusal itself is thrown by src/context/run-command.ts, before anything
@@ -19,18 +19,18 @@ import type { StepsReach } from "../config/program-schema.js";
 // not in module variables, for the reason src/context/run-command.ts's own
 // header gives: a step file can reach a second copy of this module, and a
 // module variable would then leave one copy with no rule at all, so every
-// call would be allowed in a world that declared otherwise.
+// call would be allowed in a system that declared otherwise.
 
-/** What a world declares, while its pass runs. */
+/** What a system declares, while its pass runs. */
 export interface StepsReachRule {
   readonly reach: StepsReach;
-  /** The environment the world runs, which the refusal names, so a reader
+  /** The environment the system runs, which the refusal names, so a reader
    * knows which entry of the program declared the rule. */
   readonly environment: string;
 }
 
 /** Where in the pass the code that called runs: a step, one of the
- * project's fixtures, a hook, or the world's own `setup`. The refusal
+ * project's fixtures, a hook, or the system's own `setup`. The refusal
  * names it, so the edit is in one file rather than somewhere in the
  * suite. */
 export type StepsReachPlace =
@@ -53,9 +53,9 @@ function placeScope(): AsyncLocalStorage<StepsReachPlace> {
 }
 
 /** Executor-only: declares `rule` for every process that runs steps of
- * this world, from the start of its `setup` until it stops. The returned
+ * this system, from the start of its `setup` until it stops. The returned
  * function takes it away again, so a later pass of the same process is
- * not held to another world's rule. */
+ * not held to another system's rule. */
 export function setStepsReach(rule: StepsReachRule): () => void {
   const held = holder();
   const previous = held[RULE_KEY];
@@ -66,7 +66,7 @@ export function setStepsReach(rule: StepsReachRule): () => void {
   };
 }
 
-/** The rule of the world running now, or `undefined` outside a pass (a
+/** The rule of the system running now, or `undefined` outside a pass (a
  * script, a control CLI). */
 export function stepsReachRule(): StepsReachRule | undefined {
   return holder()[RULE_KEY];
@@ -91,7 +91,7 @@ export function placeText(place: StepsReachPlace | undefined): string {
   return `in ${place.kind} ${JSON.stringify(place.name)}`;
 }
 
-/** Thrown instead of starting a process, in a world that declares
+/** Thrown instead of starting a process, in a system that declares
  * `stepsReach: "url"`. The `code` is the finding a run reports for it, so
  * a step that catches the error can tell it from a program that failed. */
 export class CommandRefusedError extends Error {
@@ -121,7 +121,7 @@ export function refusalText(helper: string, rule: StepsReachRule, place: StepsRe
 }
 
 /** The error that refuses `helper` here, or `undefined` where it may run:
- * no world, or a world whose `stepsReach` is `"any"`. */
+ * no system, or a system whose `stepsReach` is `"any"`. */
 export function commandRefusal(helper: string): CommandRefusedError | undefined {
   const rule = stepsReachRule();
   if (rule === undefined || rule.reach !== "url") return undefined;

@@ -31,7 +31,7 @@ const RUN: WalkRun = {
   run_id: "run-20261029-100000-abcd",
   run_dir: ".nukadoko/runs/run-20261029-100000-abcd",
   scenario: { feature: "features/order.feature", line: 3, name: "an order is placed", environment: "default" },
-  world: null,
+  system: null,
 };
 const STEPS = 5;
 

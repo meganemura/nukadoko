@@ -29,7 +29,7 @@ class PathViewPropertiesTest < Minitest::Test
   def draw_doc(tc, same: false)
     rows = Array.new(tc.draw(integers(min_value: 1, max_value: 3))) do |index|
       { feature: "features/a.feature", line: (index + 1) * 10, name: "s#{index}", verdict: "held", change: nil,
-        cells: %w[off on].map { { world: "head", environment: _1, role: "required", outcome: "pass" } } }
+        cells: %w[off on].map { { system: "head", environment: _1, role: "required", outcome: "pass" } } }
     end
     scenarios = []
     rows.each do |row|
@@ -42,8 +42,8 @@ class PathViewPropertiesTest < Minitest::Test
       end
     end
     environments = [{ name: "off", conditions: { quick: false } }, { name: "on", conditions: { quick: true } }]
-    worlds = %w[off on].map { { name: _1, tree: "head", primary: "main", error: nil, services: [{ name: "main", events: {} }] } }
-    { scenarios: scenarios, table: { base: nil, rows: rows }, environments: environments, worlds: worlds }
+    systems = %w[off on].map { { name: _1, tree: "head", primary: "main", error: nil, services: [{ name: "main", events: {} }] } }
+    { scenarios: scenarios, table: { base: nil, rows: rows }, environments: environments, systems: systems }
   end
 
   def test_the_counts_add_up_to_what_was_compared

@@ -18,11 +18,11 @@ module Nukadoko
 
       # A step's record.json as `nuka run` writes it, in the TypeScript engine's
       # shape, from what the run kept of the step. The keywords name where it ran:
-      # the environment, the world, the run, the scenario, and the step's own
+      # the environment, the system, the run, the scenario, and the step's own
       # directory. A record that passed names each step it used; a failed one
       # names what each gave too, since that is what it failed on.
-      #: (Hash[Symbol, untyped], environment: String, world_name: String?, run_id: String?, scenario_record_id: String?, evidence_dir: String, ?target_version: String?) -> Hash[Symbol, untyped]
-      def step_file(record, environment:, world_name:, run_id:, scenario_record_id:, evidence_dir:, target_version: nil)
+      #: (Hash[Symbol, untyped], environment: String, system_name: String?, run_id: String?, scenario_record_id: String?, evidence_dir: String, ?target_version: String?) -> Hash[Symbol, untyped]
+      def step_file(record, environment:, system_name:, run_id:, scenario_record_id:, evidence_dir:, target_version: nil)
         passed = record[:status] == "passed"
         # A compat step returns nothing nukadoko reads, so its result is null.
         outcome = if passed && record[:mutates].nil? && record[:kind] != "claim" && record[:step].to_s.start_with?("compat: ") then { result: nil }
@@ -35,7 +35,7 @@ module Nukadoko
         end
         { schema_version: SCHEMA_VERSION, nukadoko: VERSION, step_record_id: record[:step_record_id], step: record[:step], kind: "run",
           args: record[:args] || {}, **(record[:args_origin]&.any? ? { args_origin: record[:args_origin] } : {}),
-          **outcome, status: record[:status], environment: environment, world_name: world_name,
+          **outcome, status: record[:status], environment: environment, system_name: system_name,
           **(target_version ? { target_version: target_version } : {}),
           scenario_record_id: scenario_record_id, run_id: run_id, started_at: record[:started_at], finished_at: record[:finished_at],
           evidence: { dir: evidence_dir, screenshots: [], **(record[:attachments] ? { attachments: record[:attachments] } : {}),
@@ -339,7 +339,7 @@ module Nukadoko
       # proves the criterion tells the behaviour apart.
       #: (Hash[Symbol, untyped]) -> bool
       def proves?(cell)
-        absent = cell[:world] == "base" || (cell[:world] != "old" && cell[:role] == "control")
+        absent = cell[:system] == "base" || (cell[:system] != "old" && cell[:role] == "control")
         absent && cell[:outcome] == "fail" && cell[:runs] >= Table.proof_runs
       end
 
@@ -366,11 +366,11 @@ module Nukadoko
 
       # The environments a row needs a base cell and an old cell in, from its
       # head cells: none unless every required head cell passed; an
-      # unchanged row runs in the old world when something under it
+      # unchanged row runs in the old system when something under it
       # changed; a new or changed row runs at the base unless a head
       # control already proves it, or it carries @held.
       #: (Array[Hash[Symbol, untyped]], Hash[Symbol, untyped]?, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, Array[String]]
-      def planned_world_cells(head_cells, context, old_roles)
+      def planned_system_cells(head_cells, context, old_roles)
         none = { base: [], old: [] }
         return none unless context
 
@@ -390,9 +390,9 @@ module Nukadoko
       end
 
       #: (Hash[Symbol, untyped]) -> String
-      def world_cell_clause(cell)
-        where = cell[:world] == "old" ? "in the old world in #{cell[:environment]}" : "at the base in #{cell[:environment]}"
-        line = cell[:world] == "old" ? "line #{cell[:line]} of the base's feature file" : "line #{cell[:line]}"
+      def system_cell_clause(cell)
+        where = cell[:system] == "old" ? "in the old system in #{cell[:environment]}" : "at the base in #{cell[:environment]}"
+        line = cell[:system] == "old" ? "line #{cell[:line]} of the base's feature file" : "line #{cell[:line]}"
         case cell[:outcome]
         when "not-run" then "it did not run #{where}: #{cell[:reason] || "no execution was recorded"}"
         when "pass" then "it passed #{where}"
@@ -400,7 +400,7 @@ module Nukadoko
         when "stopped" then "the walk was stopped after #{line} #{where}"
         when "flaky" then "its #{runs_text(cell[:runs])} #{where} disagree, the first that did not pass at #{line}"
         else
-          if cell[:world] == "base" && cell[:runs] < Table.proof_runs
+          if cell[:system] == "base" && cell[:runs] < Table.proof_runs
             "a claim broke at #{line} #{where} in only #{runs_text(cell[:runs])}, and proof needs #{Table.proof_runs}"
           else
             "a claim broke at #{line} #{where}"
@@ -409,9 +409,9 @@ module Nukadoko
       end
 
       #: (Array[Hash[Symbol, untyped]]) -> String
-      def world_cells_clause(cells)
-        template = world_cell_clause(cells.first.merge(environment: "\u0000"))
-        same = cells.select { world_cell_clause(_1.merge(environment: "\u0000")) == template }.map { _1[:environment] }
+      def system_cells_clause(cells)
+        template = system_cell_clause(cells.first.merge(environment: "\u0000"))
+        same = cells.select { system_cell_clause(_1.merge(environment: "\u0000")) == template }.map { _1[:environment] }
         template.sub("\u0000") { same.join(", ") }
       end
 
@@ -424,10 +424,10 @@ module Nukadoko
       # did not pass, or for a row with no required cell; proven when a
       # control fails at a Then the same way in each proof run. Under
       # `--base` (`context`), red too for a new or changed row nothing proves
-      # (unproven) and an unchanged row the old world does not pass (moved).
+      # (unproven) and an unchanged row the old system does not pass (moved).
       #: (Array[Hash[Symbol, untyped]], ?Hash[Symbol, untyped]?) -> [String, String]
       def judge_row(cells, context = nil)
-        head = cells.select { _1[:world] == "head" }
+        head = cells.select { _1[:system] == "head" }
         required = head.select { _1[:role] == "required" }
         if required.empty?
           return ["failed", "no environment of this run meets its conditions, so every cell is a control and nothing shows that it holds"]
@@ -455,21 +455,21 @@ module Nukadoko
         if context[:change] == "unchanged"
           changed = underneath_change(context)
           if changed
-            old = cells.select { _1[:world] == "old" }
+            old = cells.select { _1[:system] == "old" }
             moved = old.reject { _1[:outcome] == "pass" }
-            return ["moved", "passes in #{passed_in}, but #{changed} and the old world did not run it"] if old.empty?
-            return ["moved", "passes in #{passed_in}, but #{changed}, and #{world_cells_clause(moved)}"] if moved.any?
+            return ["moved", "passes in #{passed_in}, but #{changed} and the old system did not run it"] if old.empty?
+            return ["moved", "passes in #{passed_in}, but #{changed}, and #{system_cells_clause(moved)}"] if moved.any?
           end
           if proof
             proven = control_proof_reason(passed_in, proof)
-            return ["proven", changed ? "#{proven}, and it passed in the old world, where the base's mapping runs head's code" : proven]
+            return ["proven", changed ? "#{proven}, and it passed in the old system, where the base's mapping runs head's code" : proven]
           end
           return ["held", "passes in #{passed_in}, and neither it nor the mapping changed since the base"] unless changed
 
-          return ["held", "passes in #{passed_in}, and in the old world, where the base's mapping runs head's code"]
+          return ["held", "passes in #{passed_in}, and in the old system, where the base's mapping runs head's code"]
         end
 
-        base = cells.select { _1[:world] == "base" }
+        base = cells.select { _1[:system] == "base" }
         base_proof = base.find { proves?(_1) }
         if base_proof
           proven = "passes in #{passed_in}, and a claim broke at line #{base_proof[:line]} at the base in #{base_proof[:environment]} in each of #{runs_text(base_proof[:runs])}"
@@ -481,39 +481,39 @@ module Nukadoko
           return ["held", "passes in #{passed_in} and at the base, as @held says"] if base.any? && base.all? { _1[:outcome] == "pass" }
 
           short = base.reject { _1[:outcome] == "pass" }
-          clause = short.empty? ? "it did not run at the base" : world_cells_clause(short)
+          clause = short.empty? ? "it did not run at the base" : system_cells_clause(short)
           return ["unproven", "passes in #{passed_in}, and @held says the base has this behaviour, but #{clause}"]
         end
         absent = [*base.map { "base #{_1[:environment]}: #{cell_text(_1)}#{" (#{_1[:reason]})" if _1[:outcome] == "not-run" && _1[:reason]}" },
                   *controls.map { "control #{_1[:environment]}: #{cell_text(_1)}" }]
-        # A Then whose claims a reader judges compares nothing, so no world
-        # can prove it, and no world can leave it unproven either: the
+        # A Then whose claims a reader judges compares nothing, so no system
+        # can prove it, and no system can leave it unproven either: the
         # judgment column decides it, and the row is held on what the
         # machine compared, which is everything before that Then.
         if context[:then_judges_no_claim] == "judgment"
-          return ["held", "passes in #{passed_in}, and its Then asks for a judgment and compares nothing, so no world can show it failing where its behaviour is absent: " \
+          return ["held", "passes in #{passed_in}, and its Then asks for a judgment and compares nothing, so no system can show it failing where its behaviour is absent: " \
                           "its judgment decides it"]
         end
         if context[:then_judges_no_claim]
           then_text = context[:then_judges_no_claim] == "compat" ? "its Then is a compat step, which judges no claim" : "no claim step stands in its Then position"
-          return ["unproven", "passes in #{passed_in}, but #{then_text}, so no world can show a Then failing where its behaviour is absent" \
+          return ["unproven", "passes in #{passed_in}, but #{then_text}, so no system can show a Then failing where its behaviour is absent" \
                               "#{absent.empty? ? "" : " (#{absent.join(", ")})"}"]
         end
         if absent.empty?
-          return ["unproven", "passes in #{passed_in}, and no world where its behaviour is absent ran it, so nothing shows a Then failing without the change"]
+          return ["unproven", "passes in #{passed_in}, and no system where its behaviour is absent ran it, so nothing shows a Then failing without the change"]
         end
 
         ["unproven", "passes in #{passed_in}, and nothing shows a Then failing where its behaviour is absent (#{absent.join(", ")})"]
       end
 
       # The head scenarios by status, and the head cells of the table that
-      # did not run, a required one and a control apart: a world whose
+      # did not run, a required one and a control apart: a system whose
       # program did not start runs none of its cells.
       #: (Array[Hash[Symbol, untyped]], ?Array[Hash[Symbol, untyped]]) -> Hash[Symbol, Integer]
       def counts(scenarios, rows = [])
         head = scenarios.reject { _1[:role] == "control" }
         controls = scenarios.select { _1[:role] == "control" }
-        not_run = ->(role) { rows.sum { |row| row[:cells].count { _1[:world] == "head" && _1[:role] == role && _1[:outcome] == "not-run" } } }
+        not_run = ->(role) { rows.sum { |row| row[:cells].count { _1[:system] == "head" && _1[:role] == role && _1[:outcome] == "not-run" } } }
         { scenarios: head.size, passed: head.count { _1[:status] == "passed" }, failed: head.count { _1[:status] == "failed" },
           stopped: head.count { _1[:status] == "stopped" }, not_run: not_run.("required"), controls: controls.size, controls_not_run: not_run.("control") }
       end

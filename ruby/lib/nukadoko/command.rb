@@ -24,7 +24,7 @@ module Nukadoko
   # `unbundled: true` runs the command with the environment from before
   # Bundler set up nuka (no BUNDLE_GEMFILE, no -rbundler/setup in RUBYOPT),
   # for a command in another Ruby project, which has a Gemfile of its own.
-  # A world whose program declares stepsReach: "url" refuses the call
+  # A system whose program declares stepsReach: "url" refuses the call
   # before anything starts, with CommandRefused: there, a service URL is
   # the only way the code that runs with the scenarios reaches the program.
   #: (String, ?Array[String], ?cwd: String, ?env: Hash[String | Symbol, String], ?input: String?, ?stdin: String?, ?timeout: Numeric?, ?redact: Hash[String | Symbol, String], ?files: bool, ?unbundled: bool) -> Hash[Symbol, untyped]
@@ -33,7 +33,7 @@ module Nukadoko
     held = Engine::Secrets.new(redact.to_h { |name, value| [name.to_s, value.to_s] })
     recording = Engine::Processes.current
     cwd = File.expand_path(cwd)
-    # Refused before the spawn, in a world that declares stepsReach: "url".
+    # Refused before the spawn, in a system that declares stepsReach: "url".
     # The entry is pushed even so, and with no exit code: a step that
     # rescues the error still leaves the reason in its record, so no
     # refusal passes silently.
@@ -65,7 +65,7 @@ module Nukadoko
     { exitCode: status.exitstatus, signal: signal, stdout: stdout, stderr: stderr, **(changes ? { files: changes } : {}) }
   end
 
-  # Raised instead of starting a process, in a world whose program declares
+  # Raised instead of starting a process, in a system whose program declares
   # stepsReach: "url". There, a service URL is the only way the code that
   # runs with the scenarios reaches the program, so one set of steps runs
   # against services nukadoko starts and against services that are only
@@ -90,9 +90,9 @@ module Nukadoko
   class SetupResultMissing < StandardError; end
 
   module Engine
-    # The rule a world declares with stepsReach, and where in the pass the
+    # The rule a system declares with stepsReach, and where in the pass the
     # code that called runs, which together decide whether
-    # Nukadoko.run_command may start a process. The rule is the world's, so
+    # Nukadoko.run_command may start a process. The rule is the system's, so
     # it is held for the process that runs its steps; the place is per
     # thread, like the processes a step records.
     #
@@ -106,7 +106,7 @@ module Nukadoko
       #: () -> Hash[Symbol, String]?
       def self.rule = @rule
 
-      # Declares `reach` for `environment` from the start of the world's
+      # Declares `reach` for `environment` from the start of the system's
       # setup until it stops, and gives back what takes it away again.
       #: (String, String) -> ^() -> void
       def self.declare(reach, environment)
@@ -130,7 +130,7 @@ module Nukadoko
       end
 
       # The error that refuses `helper` here, or nil where it may run: no
-      # world, or a world whose stepsReach is "any".
+      # system, or a system whose stepsReach is "any".
       #: (String) -> CommandRefused?
       def self.refusal(helper)
         held = @rule
@@ -308,7 +308,7 @@ module Nukadoko
         @dirs = []
       end
 
-      # A directory under the system's temporary directory, named
+      # A directory under the machine's temporary directory, named
       # `<prefix>-` and six characters, as the TypeScript engine names it.
       #: (?String) -> String
       def dir(prefix = "nukadoko-scratch")

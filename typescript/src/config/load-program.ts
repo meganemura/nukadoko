@@ -12,10 +12,10 @@ import { importInNamespace, newNamespace } from "./ts-loader.js";
 // of its nukadoko.config.ts, validated against src/config/program-schema.ts.
 // Boundary: reading it. Layering an environment is
 // src/environment/resolve-environment.ts's job, and running the recipe is
-// src/program/world.ts's.
+// src/program/system.ts's.
 //
 // A config with no `program` has no program: `null`, and a run starts no
-// world, which is what a CLI tool whose steps run commands needs.
+// system, which is what a CLI tool whose steps run commands needs.
 //
 // The program goes with the code, and the criteria with the config, so a
 // `nuka run --base` tree can hold one side's config and the other side's

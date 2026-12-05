@@ -130,7 +130,7 @@ Feature: a refusal says what to change, in the same words in each engine
       """
 
   Scenario: an environment the program does not define
-    Given the project "worlds"
+    Given the project "systems"
     When nuka runs "run --env nope --json"
     Then it exits with 2
     And the stop is

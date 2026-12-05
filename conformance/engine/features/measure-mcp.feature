@@ -1,8 +1,8 @@
 Feature: the MCP calls a step sends through a measured transport
 
-  `measureMcp` (`Nukadoko.measure_mcp` in the gem) wraps an MCP client's transport. Each call a step sends through it is a line of the step's mcp.jsonl, carries the step's trace context in `params._meta.traceparent`, and, over HTTP to the world, as its header too.
+  `measureMcp` (`Nukadoko.measure_mcp` in the gem) wraps an MCP client's transport. Each call a step sends through it is a line of the step's mcp.jsonl, carries the step's trace context in `params._meta.traceparent`, and, over HTTP to the system, as its header too.
 
-  Scenario: a tool call to the world is one line, and the request line for it closes the step's events
+  Scenario: a tool call to the system is one line, and the request line for it closes the step's events
     Given the project "measure-mcp"
     When nuka runs "run features/notes.feature:3 --json"
     Then it exits with 0
@@ -43,7 +43,7 @@ Feature: the MCP calls a step sends through a measured transport
       true
       """
 
-  Scenario: a call that never reaches the world leaves the step's events open
+  Scenario: a call that never reaches the system leaves the step's events open
     Given the project "measure-mcp"
     When nuka runs "run features/notes.feature:11 --json"
     Then it exits with 0

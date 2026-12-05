@@ -4,17 +4,17 @@ import { redactString } from "../secrets/redact.js";
 import type { SecretSet } from "../secrets/types.js";
 import { createLineBuffer } from "../sink/line-buffer.js";
 
-// Responsibility: a world's `program.log`, the one file that holds what
+// Responsibility: a system's `program.log`, the one file that holds what
 // its build, prepare, and serve commands printed, redacted line by line
 // as it arrives. Boundary: writing and reading the file; which commands
-// run is src/program/world.ts's.
+// run is src/program/system.ts's.
 //
 // Each stream of each command is split into lines of its own before it is
 // written (src/sink/line-buffer.ts), so a secret a chunk boundary cuts in
 // two is still one line when it is redacted, and a stdout line and a
 // stderr line never splice. A line is written as soon as it is complete,
 // so a step that reads the log at its end sees what the program printed
-// while the step ran. The file opens at the first line, so a world that
+// while the step ran. The file opens at the first line, so a system that
 // runs no command leaves no empty log behind.
 
 export interface ProgramLog {

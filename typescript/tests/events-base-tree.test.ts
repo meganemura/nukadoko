@@ -7,12 +7,12 @@ import { rowSummary, type TableRow } from "./helpers/base-project.js";
 import { copyFixtureToTempDir, createCaptureSink, latestRunDir, latestRunJson, removeTempDir } from "./helpers/fixtures.js";
 import { writeProgram } from "./helpers/fixtures.js";
 
-// Responsibility: that `nuka run --base` runs the base world when head's
+// Responsibility: that `nuka run --base` runs the base system when head's
 // steps count execution events and the ref's program names no
 // `{events}`, the shape of the change that adds them. The base tree's
 // check does not stop the tree on `events-inlet-missing`: the claim on a
 // count is unjudged there with the gap word, and the row's other cells
-// run as before. The base world wrote no execution events, so its pair
+// run as before. The base system wrote no execution events, so its pair
 // with head in run.json's `paths` says why once and compares nothing.
 
 function git(cwd: string, ...args: string[]): string {
@@ -63,12 +63,12 @@ describe("--base with a ref whose program names no {events}", () => {
     const { stdout } = await cli(rootDir, ["run", "--base", "base-branch"]);
     const run = latestRunJson(rootDir) as {
       table: { rows: TableRow[] };
-      scenarios: { scenario: string; world?: string; steps: { claims?: { outcome: string; reason?: string }[] }[] }[];
+      scenarios: { scenario: string; system?: string; steps: { claims?: { outcome: string; reason?: string }[] }[] }[];
     };
     const write = run.table.rows.find((row) => row.name === "a write")!;
     expect(rowSummary([write]), stdout).toEqual([["a write", "new", "unproven", ["head:default:pass", "base:default:broke"]]]);
     expect(write.reason).toBe("passes in default, and nothing shows a Then failing where its behaviour is absent (base default: broke@8)");
-    const atBase = run.scenarios.find((scenario) => scenario.scenario === "a write" && scenario.world === "base")!;
+    const atBase = run.scenarios.find((scenario) => scenario.scenario === "a write" && scenario.system === "base")!;
     const [claim] = atBase.steps[1]!.claims!;
     expect(claim!.outcome).toBe("unjudged");
     expect(claim!.reason).toContain("(inlet-unnamed): the program names no {events}");
@@ -77,9 +77,9 @@ describe("--base with a ref whose program names no {events}", () => {
     expect(paths).toEqual([
       {
         between: { kind: "base" },
-        a: { world: "base", environment: "default" },
-        b: { world: "head", environment: "default" },
-        unread: "the base's program names no {events}, so the base world wrote no execution events",
+        a: { system: "base", environment: "default" },
+        b: { system: "head", environment: "default" },
+        unread: "the base's program names no {events}, so the base system wrote no execution events",
         counts: { changed: 0, open: 0, same_so_far: 0, marked_only: 0, same: 0, not_compared: 0 },
         criteria: [],
         not_compared: [],
@@ -87,6 +87,6 @@ describe("--base with a ref whose program names no {events}", () => {
     ]);
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8").split("\n");
     const start = summary.indexOf("### base → head");
-    expect(summary.slice(start, start + 3)).toEqual(["### base → head", "", "Not compared: the base's program names no {events}, so the base world wrote no execution events."]);
+    expect(summary.slice(start, start + 3)).toEqual(["### base → head", "", "Not compared: the base's program names no {events}, so the base system wrote no execution events."]);
   }, 120_000);
 });

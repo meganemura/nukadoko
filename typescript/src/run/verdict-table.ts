@@ -1,15 +1,15 @@
 import { conditionTagText, describeConditions, expectsTagsOf, HELD_TAG, readCriterionTags, roleIn, type CellRole, type Conditions } from "../condition/condition.js";
 import type { Finding } from "../finding/finding.js";
-import type { RunClaim, RunMappingChanges, RunRowChange, RunRowVerdict, RunScenario, RunTable, RunTableCell, RunTableRow, RunWorldName } from "../record/run-result.js";
+import type { RunClaim, RunMappingChanges, RunRowChange, RunRowVerdict, RunScenario, RunTable, RunTableCell, RunTableRow, RunSystemName } from "../record/run-result.js";
 import type { ClaimReadingValue } from "../record/types.js";
 import { shellWord } from "../shell/shell-word.js";
 import { stepJudgedTooEarly } from "./events-after-stop.js";
 import { firstUnexpected, unexpectedReason } from "./underneath.js";
 
 // Responsibility: the verdict table (docs/spec.md "Verdicts"): from a run's
-// executions, one cell per criterion, world, and environment, and from the
+// executions, one cell per criterion, system, and environment, and from the
 // cells, one verdict per criterion, which the exit code follows. Also which
-// cells of the base and the old world a criterion needs, and when a cell
+// cells of the base and the old system a criterion needs, and when a cell
 // needs another proof run. Boundary: pure. Running scenarios, in head's
 // tree and in the trees of `nuka run --base`, and running them again for
 // proof, is src/cli/run.ts's, src/run/run-concurrent.ts's, and
@@ -34,29 +34,29 @@ import { firstUnexpected, unexpectedReason } from "./underneath.js";
 // instead, for a reader to weigh. A required head cell and an old cell
 // need no proof runs: a failure there is red whether or not it repeats.
 //
-// The worlds, and why each runs only some rows: head runs every row. The
-// base world (the ref's code under head's criteria and mapping) runs a new
+// The systems, and why each runs only some rows: head runs every row. The
+// base system (the ref's code under head's criteria and mapping) runs a new
 // or changed row, where it shows the behaviour is absent before the change;
 // it is skipped when head already failed, or when a head control already
 // proves the row, since nothing it shows could change the verdict. A row
 // tagged `@held` always runs there, since `@held` says the base has the
-// behaviour and only the base can show that. The old world (head's code
+// behaviour and only the base can show that. The old system (head's code
 // under the ref's criteria and mapping) runs an unchanged row when the
 // mapping changed or the row was retagged or renamed, and head passed,
 // where it shows the approved sentence still means what it meant. A retag
 // or a rename is judged as a mapping change because a tag, a name, or a
 // file can select a hook or steer a World: the sentence is the same, and
 // what runs it may not be. Which environments
-// the old world runs a row in is mapping too: the ref's environments, and
+// the old system runs a row in is mapping too: the ref's environments, and
 // the row's role in each from the conditions the ref gives them, since an
 // unchanged row's condition tags are the ref's.
 
 /** One execution, read for the table. A `pass` that judged no claim in
  * Then position says why in `judgedBy` (run.json's `judged_by`), since
- * no world can then show its Then failing. A `fail` names the claim that
+ * no system can then show its Then failing. A `fail` names the claim that
  * broke, by its position among its step's claims, and the actual value it
  * saw. A `broke` a hook caused names the hook in `reason`, and so does
- * one whose claim on execution events the world's stop judged otherwise
+ * one whose claim on execution events the system's stop judged otherwise
  * (src/run/events-after-stop.ts). A `stopped`
  * names the line of the step a walk was stopped after: the steps after
  * it did not run, which is neither a pass nor something the program
@@ -79,10 +79,10 @@ export function executionOutcome(execution: Execution, inThen: (index: number) =
     const line = execution.steps[tooEarly]!.line ?? execution.line;
     return { kind: "broke", line, reason: `a claim at line ${line} was judged before every execution event it counts had arrived` };
   }
-  // A world that declares `stepsReach: "url"` refused a command the
+  // A system that declares `stepsReach: "url"` refused a command the
   // execution tried to run (src/context/steps-reach.ts). Whatever the
   // execution came to, nothing it did reached the program the way the
-  // world says it must, and a step that caught the refusal would
+  // system says it must, and a step that caught the refusal would
   // otherwise pass.
   const refused = execution.steps.findIndex((step) => (step.observed?.processes ?? []).some((entry) => entry.refused !== undefined));
   if (refused !== -1) {
@@ -173,7 +173,7 @@ export function foldCell(outcomes: readonly ExecutionOutcome[]): Pick<RunTableCe
  * whose proof round could not finish (`proofProblem`,
  * src/run/run-concurrent.ts) is `broke` at the scenario's `line` with
  * that reason, whatever its earlier runs came to, since a proof that
- * could not finish proves nothing. The plan of the base and the old world
+ * could not finish proves nothing. The plan of the base and the old system
  * reads this same cell, or it would skip a base cell for a proof the
  * table does not count. Pure. */
 export function foldHeadCell(
@@ -189,25 +189,25 @@ export function foldHeadCell(
 
 /** Whether a cell stands where the criterion's behaviour is absent, so
  * that a Then failing there is proof: a head control, or a base cell. */
-function absentHere(role: CellRole, world: RunWorldName): boolean {
-  return world === "base" || (world === "head" && role === "control");
+function absentHere(role: CellRole, system: RunSystemName): boolean {
+  return system === "base" || (system === "head" && role === "control");
 }
 
 /** Whether a cell runs once more for proof: a head control or a base cell
  * whose every run so far broke the same claim at the same Then line, fewer
  * than `proofRuns` times. A pass, a `broke`, or a run that disagrees ends
  * the proof runs. Pure. */
-export function needsProofRun(role: CellRole, outcomes: readonly ExecutionOutcome[], proofRuns: number, world: RunWorldName = "head"): boolean {
+export function needsProofRun(role: CellRole, outcomes: readonly ExecutionOutcome[], proofRuns: number, system: RunSystemName = "head"): boolean {
   const first = outcomes[0];
-  if (!absentHere(role, world) || first === undefined || first.kind !== "fail") return false;
+  if (!absentHere(role, system) || first === undefined || first.kind !== "fail") return false;
   return outcomes.length < proofRuns && outcomes.every((outcome) => sameOutcome(outcome, first));
 }
 
 /** Whether a cell is proof that its criterion tells the behaviour apart:
  * a head control or a base cell that broke the same claim at the same
  * Then line in `proofRuns` runs or more. Pure. */
-export function proves(cell: Pick<RunTableCell, "role" | "outcome" | "runs"> & { readonly world?: RunWorldName }, proofRuns: number): boolean {
-  return absentHere(cell.role, cell.world ?? "head") && cell.outcome === "fail" && cell.runs >= proofRuns;
+export function proves(cell: Pick<RunTableCell, "role" | "outcome" | "runs"> & { readonly system?: RunSystemName }, proofRuns: number): boolean {
+  return absentHere(cell.role, cell.system ?? "head") && cell.outcome === "fail" && cell.runs >= proofRuns;
 }
 
 function runsText(runs: number): string {
@@ -218,7 +218,7 @@ function runsText(runs: number): string {
  * ref, whether it carries `@held`, whether the mapping changed, and
  * whether its own tags, or its name or file (`renamed_from`), changed.
  * `mappingUnseen`: the mapping counts as changed only because the
- * comparison could not see all of it (src/run/world-obstacles.ts), so a
+ * comparison could not see all of it (src/run/system-obstacles.ts), so a
  * reason must not say it changed. */
 export interface RowContext {
   readonly change: "unchanged" | "changed" | "new";
@@ -248,10 +248,10 @@ function underneathChange(context: RowContext): string | null {
 }
 
 /** The environments a row needs a base cell and an old cell in, from its
- * head cells and its role in each of the old world's environments
+ * head cells and its role in each of the old system's environments
  * (module header). `context` absent: a run without `--base`, which has
- * neither world. Pure. */
-export function plannedWorldCells(
+ * neither system. Pure. */
+export function plannedSystemCells(
   headCells: readonly Pick<RunTableCell, "environment" | "role" | "outcome" | "runs">[],
   proofRuns: number,
   context: RowContext | undefined,
@@ -266,7 +266,7 @@ export function plannedWorldCells(
     if (underneathChange(context) === null) return none;
     return { base: [], old: oldRoles.filter((cell) => cell.role === "required").map((cell) => cell.environment) };
   }
-  if (!context.held && headCells.some((cell) => proves({ ...cell, world: "head" }, proofRuns))) return none;
+  if (!context.held && headCells.some((cell) => proves({ ...cell, system: "head" }, proofRuns))) return none;
   // A Then a judgment decides compares nothing, so a base cell passes
   // whatever the base does and cannot change the verdict.
   if (!context.held && context.thenJudgesNoClaim === "judgment") return none;
@@ -284,7 +284,7 @@ function failedReason(red: RunTableCell): string {
 
 // Why a row with a required head cell that did not pass is red. The first
 // such cell's clause names every other required environment whose cell
-// came to the same thing, as the base and the old world's clauses do, and
+// came to the same thing, as the base and the old system's clauses do, and
 // the clause ends with the required environments that passed. Every one
 // of those cells was required, so the criterion was declared to hold in
 // each, and a pass beside a failure is the shape a defect that depends on
@@ -298,7 +298,7 @@ function failedRowReason(required: readonly RunTableCell[]): string {
   const template = (cell: RunTableCell): string => failedReason({ ...cell, environment: placeholder });
   const first = template(red[0]!);
   const broke = red.filter((cell) => template(cell) === first).map((cell) => cell.environment);
-  // A function, for the reason worldCellsClause gives.
+  // A function, for the reason systemCellsClause gives.
   const clause = first.replace(placeholder, () => broke.join(", "));
   const passed = required.filter((cell) => cell.outcome === "pass").map((cell) => cell.environment);
   return passed.length === 0 ? clause : `${clause}, and passes in ${passed.join(", ")}, where it is required too`;
@@ -306,16 +306,16 @@ function failedRowReason(required: readonly RunTableCell[]): string {
 
 // What a base or an old cell came to, as the clause of a reason that
 // names it. An old cell's line is in the base's feature file, which the
-// old world runs, so it says so.
-function worldCellClause(cell: RunTableCell, proofRuns: number): string {
-  const where = cell.world === "old" ? `in the old world in ${cell.environment}` : `at the base in ${cell.environment}`;
-  const line = cell.world === "old" ? `line ${cell.line} of the base's feature file` : `line ${cell.line}`;
+// old system runs, so it says so.
+function systemCellClause(cell: RunTableCell, proofRuns: number): string {
+  const where = cell.system === "old" ? `in the old system in ${cell.environment}` : `at the base in ${cell.environment}`;
+  const line = cell.system === "old" ? `line ${cell.line} of the base's feature file` : `line ${cell.line}`;
   if (cell.outcome === "not-run") return `it did not run ${where}: ${cell.reason ?? "no execution was recorded"}`;
   if (cell.outcome === "pass") return `it passed ${where}`;
   if (cell.outcome === "broke") return cell.reason === undefined ? `it stopped at ${line} ${where} before a claim there was judged` : `${where}, ${cell.reason}`;
   if (cell.outcome === "stopped") return `the walk was stopped after ${line} ${where}`;
   if (cell.outcome === "flaky") return `its ${runsText(cell.runs)} ${where} disagree, the first that did not pass at ${line}`;
-  return cell.world === "base" && cell.runs < proofRuns
+  return cell.system === "base" && cell.runs < proofRuns
     ? `a claim broke at ${line} ${where} in only ${runsText(cell.runs)}, and proof needs ${proofRuns}`
     : `a claim broke at ${line} ${where}`;
 }
@@ -323,9 +323,9 @@ function worldCellClause(cell: RunTableCell, proofRuns: number): string {
 // The clause for the first cell that did not pass, naming every other
 // environment whose cell came to the same thing, so a reason does not read
 // as if one environment alone fell short when several did.
-function worldCellsClause(cells: readonly RunTableCell[], proofRuns: number): string {
+function systemCellsClause(cells: readonly RunTableCell[], proofRuns: number): string {
   const placeholder = "\u0000";
-  const template = (cell: RunTableCell): string => worldCellClause({ ...cell, environment: placeholder }, proofRuns);
+  const template = (cell: RunTableCell): string => systemCellClause({ ...cell, environment: placeholder }, proofRuns);
   const first = template(cells[0]!);
   const environments = cells.filter((cell) => template(cell) === first).map((cell) => cell.environment);
   // A function, since a replacement string reads `$&` or `$`` in a name as a pattern.
@@ -340,7 +340,7 @@ function controlProofReason(passedIn: string, proof: RunTableCell): string {
  * header and docs/spec.md "Verdicts"). Red for a required head cell that
  * did not pass, or for a row with no required cell at all, which nothing
  * shows holds; under `--base`, red too for a new or changed row nothing
- * proves (`unproven`) and an unchanged row the old world does not pass
+ * proves (`unproven`) and an unchanged row the old system does not pass
  * (`moved`). A control never turns a row red, and proves a row that is
  * not red, unchanged or not. Pure. */
 export function judgeRow(
@@ -348,7 +348,7 @@ export function judgeRow(
   proofRuns: number,
   context?: RowContext,
 ): { readonly verdict: RunRowVerdict; readonly reason: string } {
-  const head = cells.filter((cell) => cell.world === "head");
+  const head = cells.filter((cell) => cell.system === "head");
   const required = head.filter((cell) => cell.role === "required");
   if (required.length === 0) {
     return { verdict: "failed", reason: "no environment of this run meets its conditions, so every cell is a control and nothing shows that it holds" };
@@ -370,13 +370,13 @@ export function judgeRow(
   if (context.change === "unchanged") {
     const changed = underneathChange(context);
     if (changed !== null) {
-      const old = cells.filter((cell) => cell.world === "old");
+      const old = cells.filter((cell) => cell.system === "old");
       const moved = old.filter((cell) => cell.outcome !== "pass");
       if (old.length === 0) {
-        return { verdict: "moved", reason: `passes in ${passedIn}, but ${changed} and the old world did not run it` };
+        return { verdict: "moved", reason: `passes in ${passedIn}, but ${changed} and the old system did not run it` };
       }
       if (moved.length > 0) {
-        return { verdict: "moved", reason: `passes in ${passedIn}, but ${changed}, and ${worldCellsClause(moved, proofRuns)}` };
+        return { verdict: "moved", reason: `passes in ${passedIn}, but ${changed}, and ${systemCellsClause(moved, proofRuns)}` };
       }
     }
     // The base answers whether an unchanged row's meaning moved, not
@@ -384,13 +384,13 @@ export function judgeRow(
     // as it would without --base: one set of cells reads one way.
     if (controlProof !== undefined) {
       const proven = controlProofReason(passedIn, controlProof);
-      return { verdict: "proven", reason: changed === null ? proven : `${proven}, and it passed in the old world, where the base's mapping runs head's code` };
+      return { verdict: "proven", reason: changed === null ? proven : `${proven}, and it passed in the old system, where the base's mapping runs head's code` };
     }
     if (changed === null) return { verdict: "held", reason: `passes in ${passedIn}, and neither it nor the mapping changed since the base` };
-    return { verdict: "held", reason: `passes in ${passedIn}, and in the old world, where the base's mapping runs head's code` };
+    return { verdict: "held", reason: `passes in ${passedIn}, and in the old system, where the base's mapping runs head's code` };
   }
 
-  const base = cells.filter((cell) => cell.world === "base");
+  const base = cells.filter((cell) => cell.system === "base");
   const baseProof = base.find((cell) => proves(cell, proofRuns));
   if (baseProof !== undefined) {
     const proven = `passes in ${passedIn}, and a claim broke at line ${baseProof.line} at the base in ${baseProof.environment} in each of ${runsText(baseProof.runs)}`;
@@ -402,21 +402,21 @@ export function judgeRow(
       return { verdict: "held", reason: `passes in ${passedIn} and at the base, as @held says` };
     }
     const short = base.filter((cell) => cell.outcome !== "pass");
-    const clause = short.length === 0 ? "it did not run at the base" : worldCellsClause(short, proofRuns);
+    const clause = short.length === 0 ? "it did not run at the base" : systemCellsClause(short, proofRuns);
     return { verdict: "unproven", reason: `passes in ${passedIn}, and @held says the base has this behaviour, but ${clause}` };
   }
   const absent = [
     ...base.map((cell) => `base ${cell.environment}: ${cellText(cell)}${cell.outcome === "not-run" && cell.reason !== undefined ? ` (${cell.reason})` : ""}`),
     ...controls.map((cell) => `control ${cell.environment}: ${cellText(cell)}`),
   ];
-  // A Then whose claims a reader judges compares nothing, so no world can
-  // prove it, and no world can leave it unproven either: the judgment
+  // A Then whose claims a reader judges compares nothing, so no system can
+  // prove it, and no system can leave it unproven either: the judgment
   // column decides it (src/run/judgments.ts), and the row is held on what
   // the machine compared, which is everything before that Then.
   if (context.thenJudgesNoClaim === "judgment" && !context.held) {
     return {
       verdict: "held",
-      reason: `passes in ${passedIn}, and its Then asks for a judgment and compares nothing, so no world can show it failing where its behaviour is absent: its judgment decides it`,
+      reason: `passes in ${passedIn}, and its Then asks for a judgment and compares nothing, so no system can show it failing where its behaviour is absent: its judgment decides it`,
     };
   }
   // Only a claim in Then position proves, so a row whose Then judges none
@@ -425,14 +425,14 @@ export function judgeRow(
     const then = context.thenJudgesNoClaim === "compat" ? "its Then is a compat step, which judges no claim" : "no claim step stands in its Then position";
     return {
       verdict: "unproven",
-      reason: `passes in ${passedIn}, but ${then}, so no world can show a Then failing where its behaviour is absent${absent.length === 0 ? "" : ` (${absent.join(", ")})`}`,
+      reason: `passes in ${passedIn}, but ${then}, so no system can show a Then failing where its behaviour is absent${absent.length === 0 ? "" : ` (${absent.join(", ")})`}`,
     };
   }
   return {
     verdict: "unproven",
     reason:
       absent.length === 0
-        ? `passes in ${passedIn}, and no world where its behaviour is absent ran it, so nothing shows a Then failing without the change`
+        ? `passes in ${passedIn}, and no system where its behaviour is absent ran it, so nothing shows a Then failing without the change`
         : `passes in ${passedIn}, and nothing shows a Then failing where its behaviour is absent (${absent.join(", ")})`,
   };
 }
@@ -524,20 +524,20 @@ export function rowsWithoutRequiredCell(
  * execution to carry one: the row's reason, and a `do:` line that judges
  * the row again against `base`, the commit the run compared with, in the
  * environments the run named.
- * Where an obstacle kept the world the verdict reads (the base world for
- * `unproven`, the old world for `moved`) from being built
- * (src/run/world-obstacles.ts), `--base` cannot judge the row until it
+ * Where an obstacle kept the system the verdict reads (the base system for
+ * `unproven`, the old system for `moved`) from being built
+ * (src/run/system-obstacles.ts), `--base` cannot judge the row until it
  * goes: the `do:` line runs the row without `--base`, and the obstacle's
  * edit, when it has one, is the `fix:` line. Pure. */
 export function judgedRowFindings(
   table: Pick<RunTable, "rows">,
   base: string,
   envFlags: readonly string[],
-  obstacles: readonly { readonly world: "base" | "old"; readonly fix?: string }[] = [],
+  obstacles: readonly { readonly system: "base" | "old"; readonly fix?: string }[] = [],
 ): Finding[] {
   return table.rows.flatMap((row): Finding[] => {
     if (row.verdict !== "unproven" && row.verdict !== "moved") return [];
-    const obstacle = obstacles.find((entry) => entry.world === (row.verdict === "unproven" ? "base" : "old"));
+    const obstacle = obstacles.find((entry) => entry.system === (row.verdict === "unproven" ? "base" : "old"));
     return [
       {
         severity: "failed",
@@ -582,7 +582,7 @@ export interface TableBase {
     line: number,
   ) => { readonly change: "unchanged" | "changed" | "new"; readonly renamedFrom?: { readonly feature: string; readonly name: string }; readonly retagged?: true };
   readonly removed: readonly RemovedCriterion[];
-  /** The old world's environments, with the conditions the ref's mapping
+  /** The old system's environments, with the conditions the ref's mapping
    * gives each (module header). */
   readonly oldEnvironments: readonly TableEnvironment[];
 }
@@ -592,10 +592,10 @@ export interface TableInput {
   readonly environments: readonly TableEnvironment[];
   /** Every execution of a cell, in the order it ran. A base or an old
    * cell is keyed by its row's head feature and line. */
-  readonly outcomes: (feature: string, line: number, environment: string, world?: RunWorldName) => readonly ExecutionOutcome[];
+  readonly outcomes: (feature: string, line: number, environment: string, system?: RunSystemName) => readonly ExecutionOutcome[];
   /** Why a cell with no execution did not run, when the run knows: the
-   * program did not start for its world, or a BeforeAll failed. */
-  readonly notRunReason: (environment: string, world?: RunWorldName) => string | undefined;
+   * program did not start for its system, or a BeforeAll failed. */
+  readonly notRunReason: (environment: string, system?: RunSystemName) => string | undefined;
   readonly proofRuns: number;
   /** How many selected criteria the run left out, having no required cell
    * in an environment `--env` named. */
@@ -609,7 +609,7 @@ export interface TableInput {
   readonly base?: TableBase;
 }
 
-const WORLD_ORDER: readonly RunWorldName[] = ["head", "base", "old"];
+const SYSTEM_ORDER: readonly RunSystemName[] = ["head", "base", "old"];
 
 function byPlace(a: { readonly feature: string; readonly line: number }, b: { readonly feature: string; readonly line: number }): number {
   return (a.feature < b.feature ? -1 : a.feature > b.feature ? 1 : 0) || a.line - b.line;
@@ -621,17 +621,17 @@ function byPlace(a: { readonly feature: string; readonly line: number }, b: { re
 export function buildTable(input: TableInput): RunTable {
   // A base cell names the conditions of head's environment it stands
   // under, as its role does, and an old cell the ref's (module header).
-  const cellOf = (criterion: SelectedCriterion, environment: TableEnvironment, role: CellRole, world: RunWorldName): RunTableCell => {
-    const outcomes = input.outcomes(criterion.feature, criterion.line, environment.name, world);
+  const cellOf = (criterion: SelectedCriterion, environment: TableEnvironment, role: CellRole, system: RunSystemName): RunTableCell => {
+    const outcomes = input.outcomes(criterion.feature, criterion.line, environment.name, system);
     const folded =
-      world === "head" ? foldHeadCell(outcomes, role, criterion.line, input.proofProblem?.(criterion.feature, criterion.line, environment.name)) : foldCell(outcomes);
+      system === "head" ? foldHeadCell(outcomes, role, criterion.line, input.proofProblem?.(criterion.feature, criterion.line, environment.name)) : foldCell(outcomes);
     return {
-      world,
+      system,
       environment: environment.name,
       role,
       conditions: conditionsOfCell(criterion.tags, environment.conditions),
       ...folded,
-      ...(folded.outcome === "not-run" ? { reason: input.notRunReason(environment.name, world) ?? "no execution of it was recorded" } : {}),
+      ...(folded.outcome === "not-run" ? { reason: input.notRunReason(environment.name, system) ?? "no execution of it was recorded" } : {}),
     };
   };
   const rows: RunTableRow[] = input.criteria.map((criterion) => {
@@ -656,7 +656,7 @@ export function buildTable(input: TableInput): RunTable {
           };
     const oldEnvironments = input.base?.oldEnvironments ?? [];
     const oldRoles = rolesOf(criterion.tags, oldEnvironments).map((role, index) => ({ environment: oldEnvironments[index]!.name, role }));
-    const planned = plannedWorldCells(headCells, input.proofRuns, context, oldRoles);
+    const planned = plannedSystemCells(headCells, input.proofRuns, context, oldRoles);
     const roleIn = (environment: string): CellRole => headCells.find((cell) => cell.environment === environment)?.role ?? "required";
     const cells = [
       ...headCells,
@@ -690,16 +690,16 @@ export function buildTable(input: TableInput): RunTable {
     reason: "the base holds this criterion, and head no longer does",
     lines: criterion.lines,
   }));
-  const worlds = WORLD_ORDER.flatMap((world) =>
-    (world === "old" ? (input.base?.oldEnvironments ?? []) : input.environments)
-      .filter((environment) => world === "head" || rows.some((row) => row.cells.some((cell) => cell.world === world && cell.environment === environment.name)))
-      .map((environment) => ({ world, environment: environment.name })),
+  const systems = SYSTEM_ORDER.flatMap((system) =>
+    (system === "old" ? (input.base?.oldEnvironments ?? []) : input.environments)
+      .filter((environment) => system === "head" || rows.some((row) => row.cells.some((cell) => cell.system === system && cell.environment === environment.name)))
+      .map((environment) => ({ system, environment: environment.name })),
   );
   return {
     base: input.base === undefined ? null : { ref: input.base.ref, commit: input.base.commit },
     mapping_changed: input.base === undefined ? null : input.base.mappingChanged,
     mapping_changes: input.base === undefined ? null : input.base.mapping,
-    worlds,
+    systems,
     rows: [...rows, ...removed],
     left_out: input.leftOut,
     proof_runs: input.proofRuns,

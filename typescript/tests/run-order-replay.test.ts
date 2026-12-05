@@ -11,7 +11,7 @@ import { copyFixtureToTempDir, createCaptureSink, latestRunDir, removeTempDir } 
 // order every scenario passes, a shuffled order breaks the ones that need
 // an earlier scenario or that one pollutes, the seed is said on stderr, in
 // run.json, and in the summary, and each failed scenario's rerun line runs
-// the same failure again, under `--tag` too. The fixture's world holds its accounts in
+// the same failure again, under `--tag` too. The fixture's system holds its accounts in
 // memory: "nobody has signed up yet" passes only before "alice signs up",
 // and "alice signs in" passes only after it.
 
@@ -197,12 +197,12 @@ describe("nuka run --order with --tag", () => {
 });
 
 describe("nuka run --order with --base", () => {
-  it("runs the base world's cells in the order head ran their rows", async () => {
+  it("runs the base system's cells in the order head ran their rows", async () => {
     const project = await makeBaseProject();
     try {
       project.write({ "features/cart.feature": feature(scenario("one item", 1, 2)) });
       const base = project.commit("base");
-      // Four new criteria, each with a cell in the base world.
+      // Four new criteria, each with a cell in the base system.
       project.write({
         "features/cart.feature": feature(scenario("one item", 1, 2), scenario("two items", 2, 4), scenario("three items", 3, 6)),
         "features/more.feature": "Feature: More\n\n" + scenario("four items", 4, 8) + "\n" + scenario("five items", 5, 10),
@@ -218,11 +218,11 @@ describe("nuka run --order with --base", () => {
       while (orderOf(seed).join(" ") === fresh.join(" ")) seed += 1;
 
       const result = await project.cli(["run", "--json", "--order", `shuffled:${seed}`, "--base", base]);
-      const document = JSON.parse(result.stdout) as { scenarios: { feature: string; line: number; world?: string; row?: { feature: string; line: number } }[] };
-      const head = document.scenarios.filter((entry) => entry.world === undefined).map((entry) => `${entry.feature}:${entry.line}`);
+      const document = JSON.parse(result.stdout) as { scenarios: { feature: string; line: number; system?: string; row?: { feature: string; line: number } }[] };
+      const head = document.scenarios.filter((entry) => entry.system === undefined).map((entry) => `${entry.feature}:${entry.line}`);
       // A row's proof runs come after the pass, so each row counts once, where
       // its first base cell ran.
-      const inBase = [...new Set(document.scenarios.filter((entry) => entry.world === "base").map((entry) => `${entry.row!.feature}:${entry.row!.line}`))];
+      const inBase = [...new Set(document.scenarios.filter((entry) => entry.system === "base").map((entry) => `${entry.row!.feature}:${entry.row!.line}`))];
       expect(head.filter((key) => fresh.includes(key))).toEqual(orderOf(seed));
       expect(inBase).toEqual(orderOf(seed));
     } finally {

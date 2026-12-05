@@ -106,18 +106,18 @@ export function describeGap(gap: EventsGap): string {
   switch (gap.gap) {
     case "inlet-unnamed":
       return "the program names no {events}, so the program has no events file";
-    case "world-unread":
-      return "nukadoko did not start the world's program, so it reads no events there";
+    case "system-unread":
+      return "nukadoko did not start the system's program, so it reads no events there";
     case "producer-not-run":
       return "no earlier line of the scenario ran the step whose events are read";
     case "no-requests":
-      return "the step sent the world no request with a traceparent, ran no process, and sent no MCP call";
+      return "the step sent the system no request with a traceparent, ran no process, and sent no MCP call";
     case "mcp-unbounded":
       return gap.calls === 1
-        ? "1 MCP call of the step went to its server by a way no line reports the end of (stdio, or another origin than the world's), and the server may still work for it"
-        : `${gap.calls} MCP calls of the step went to their server by a way no line reports the end of (stdio, or another origin than the world's), and the server may still work for them`;
+        ? "1 MCP call of the step went to its server by a way no line reports the end of (stdio, or another origin than the system's), and the server may still work for it"
+        : `${gap.calls} MCP calls of the step went to their server by a way no line reports the end of (stdio, or another origin than the system's), and the server may still work for them`;
     case "processes-unbounded":
-      return "a process the step ran may still send the world requests, and no line can say that every one reported";
+      return "a process the step ran may still send the system requests, and no line can say that every one reported";
     case "no-lines":
       return "no line carries the step's trace id";
     case "request-unreported":
@@ -125,7 +125,7 @@ export function describeGap(gap: EventsGap): string {
     case "jobs-pending":
       return gap.job_ids.length === 1 ? `job ${gap.job_ids[0]} was enqueued and has not performed` : `jobs ${gap.job_ids.join(", ")} were enqueued and have not performed`;
     case "kind-unreported":
-      return `the program has reported no ${gap.kind} line in this world`;
+      return `the program has reported no ${gap.kind} line in this system`;
     case "unreadable":
       return `${lines(gap.lines)} of the trace could not be read`;
     case "truncated":
@@ -163,7 +163,7 @@ export function describeRange(range: CountRange): string {
 
 /** The gaps that say nothing was read, rather than that what was read
  * may lack lines. */
-const UNREAD_GAPS: ReadonlySet<GapWord> = new Set(["inlet-unnamed", "world-unread", "producer-not-run"]);
+const UNREAD_GAPS: ReadonlySet<GapWord> = new Set(["inlet-unnamed", "system-unread", "producer-not-run"]);
 
 /** Judges `compare` between a count in `reading.range` and `expected`:
  * `held` or `broken` only when every count in the range gives that

@@ -1,8 +1,8 @@
-Feature: a served world's program writes its execution events to {events}
+Feature: a served system's program writes its execution events to {events}
 
-  nukadoko makes the file {events} names before the world's first command runs, only for a world it serves.
+  nukadoko makes the file {events} names before the system's first command runs, only for a system it serves.
   Each step's lines are the ones whose trace holds the step's trace id, kept beside its record, and its observed.events says what they add up to.
-  Once the world stops, the world's redacted copy goes beside program.log, and a step's lines that arrived after its record go beside that record.
+  Once the system stops, the system's redacted copy goes beside program.log, and a step's lines that arrived after its record go beside that record.
 
   Scenario: each step's lines say whether the work it sent is whole
     Given the project "events"
@@ -54,10 +54,10 @@ Feature: a served world's program writes its execution events to {events}
         "lines": 1
       }
       """
-    And the run.json at "worlds[0].services[0].events" is
+    And the run.json at "systems[0].services[0].events" is
       """
       {
-        "file": "worlds/default/main/events.jsonl",
+        "file": "systems/default/main/events.jsonl",
         "late": 1,
         "lines": 6,
         "owned": 5,
@@ -67,13 +67,13 @@ Feature: a served world's program writes its execution events to {events}
       }
       """
 
-  Scenario: a world at a url has no events file
+  Scenario: a system at a url has no events file
     Given the project "events"
     When nuka runs "check --env remote --json"
     Then it exits with 1
     And the check reports
       """
-      error program-placeholder-unfilled nukadoko.config.* world remote: env.EVENTS_FILE names {events}, which has no value here: nukadoko does not start this world's program, so it reads no file the program writes
+      error program-placeholder-unfilled nukadoko.config.* system remote: env.EVENTS_FILE names {events}, which has no value here: nukadoko does not start this system's program, so it reads no file the program writes
       warning scenario-without-then features/items.feature:3 Scenario "an item is added" has no Then step, so it passes whenever its steps run without an error, and no step checks an outcome.
       warning scenario-without-then features/items.feature:6 Scenario "a job is queued" has no Then step, so it passes whenever its steps run without an error, and no step checks an outcome.
       """

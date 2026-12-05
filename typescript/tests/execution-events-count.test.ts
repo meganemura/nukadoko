@@ -303,7 +303,7 @@ describe("createTraceTally's counts", () => {
 });
 
 describe("createKindsSeen", () => {
-  it("knows a kind once a line of the world is an event of it, whoever's trace it carries", () => {
+  it("knows a kind once a line of the system is an event of it, whoever's trace it carries", () => {
     const seen = createKindsSeen();
     seen.note(parseEventLine(JSON.stringify({ trace: traceparent(U, SPANS[0]!), kind: "db", table: "t", op: "read", v: 2 })));
     seen.note(parseEventLine(JSON.stringify({ trace: traceparent(U, SPANS[0]!), kind: "db", op: "read" })));
@@ -338,9 +338,9 @@ describe("judging a count", () => {
       reason: "the events are not whole (jobs-pending): job 3f2a9c41 was enqueued and has not performed, so the count is at least 0, with no upper bound, and equal 0 is not known",
       gap: "jobs-pending",
     });
-    expect(judgeCount({ range: { at_least: 0, at_most: null }, whole: false, open: [{ gap: "world-unread" }], maybe: NO_MAYBE }, "equal", 0, "place-score@20")).toMatchObject({
+    expect(judgeCount({ range: { at_least: 0, at_most: null }, whole: false, open: [{ gap: "system-unread" }], maybe: NO_MAYBE }, "equal", 0, "place-score@20")).toMatchObject({
       outcome: "unjudged",
-      reason: "the events of place-score@20 were not read (world-unread): nukadoko did not start the world's program, so it reads no events there, so the count is at least 0, with no upper bound, and equal 0 is not known",
+      reason: "the events of place-score@20 were not read (system-unread): nukadoko did not start the system's program, so it reads no events there, so the count is at least 0, with no upper bound, and equal 0 is not known",
     });
     expect(judgeCount({ range: { at_least: 0, at_most: 1 }, whole: true, open: [], maybe: { ...NO_MAYBE, commit_unknown: 1 } }, "equal", 0)).toEqual({
       outcome: "unjudged",

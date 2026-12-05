@@ -9,7 +9,7 @@ require "uri"
 # which turns a pass broke in its cell; and the findings that say so.
 # Pure, over a step's page events and the entries of its http.jsonl, and
 # over run.json's scenarios. Writing those is Run#execute's, and folding
-# the program's execution events into a step's `path` is the world's stop.
+# the program's execution events into a step's `path` is the system's stop.
 #
 # Only a measured failure is counted: an entry of http.jsonl with a status
 # from 500 to 599, and an error the page threw that nothing caught. Each is
@@ -116,7 +116,7 @@ module Nukadoko
 
       # What one step shows of one kind, each as the key a tag names, a
       # count, and where the first one is. An unhandled error is the step's
-      # `path` entry, which the world's stop folded from every line of its
+      # `path` entry, which the system's stop folded from every line of its
       # trace; a `handled: true` error is the program going on, not failing.
       #: (String, Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
       def found_under(kind, step)
@@ -156,7 +156,7 @@ module Nukadoko
       def first_unexpected(execution) = failures(execution).find { _1[:expected_by].nil? }
 
       # A request as a reason names it: its method and its path. The port
-      # of a world differs from run to run, so the full URL would make two
+      # of a system differs from run to run, so the full URL would make two
       # runs that failed the same way disagree.
       #: (Hash[Symbol, untyped]) -> String
       def request_of(first)
@@ -206,7 +206,7 @@ module Nukadoko
       # Whether a claim of `steps` was judged on lines still on their way.
       #: (Array[Hash[Symbol, untyped]]) -> bool
       def judged_too_early?(steps)
-        steps.any? { |step| (at(step, :claims) || []).any? { (late = at(_1, :after_world_stop)) && at(late, :outcome) != at(_1, :outcome) } }
+        steps.any? { |step| (at(step, :claims) || []).any? { (late = at(_1, :after_system_stop)) && at(late, :outcome) != at(_1, :outcome) } }
       end
 
       # The failure underneath that turns `execution` broke in its cell:
@@ -229,7 +229,7 @@ module Nukadoko
       def unexpected_findings(scenarios, label:, rerun:)
         findings = {} #: Hash[String, Hash[Symbol, untyped]]
         scenarios.each do |scenario|
-          next if scenario[:world] || scenario[:role] == "control"
+          next if scenario[:system] || scenario[:role] == "control"
 
           first = demoting(scenario)
           key = "#{scenario[:feature]}:#{scenario[:line]}:#{scenario[:environment]}"
@@ -287,7 +287,7 @@ module Nukadoko
       # failure in every later run.
       #: (Array[Hash[Symbol, untyped]], label: ^(Hash[Symbol, untyped]) -> String) -> Array[Hash[Symbol, untyped]]
       def unseen_notes(scenarios, label:)
-        cells = scenarios.reject { _1[:world] || _1[:role] == "control" || (_1[:expects] || []).empty? }
+        cells = scenarios.reject { _1[:system] || _1[:role] == "control" || (_1[:expects] || []).empty? }
                          .group_by { [_1[:feature], _1[:line], _1[:environment]] }
         cells.values.flat_map do |executions|
           passed = executions.all? { _1[:status] == "passed" && !judged_too_early?(_1[:steps] || []) && first_unexpected(_1).nil? }

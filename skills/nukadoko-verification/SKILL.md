@@ -122,7 +122,7 @@ only values loaded from env files or named in `redact` are redacted, so
 pass a token through `env`, never as an argument. The record names every
 variable in `env` but shows a value only when it is an absolute path that
 exists, a decimal integer, or `true` or `false`. When the run has a
-world, the process also gets `TRACEPARENT`, the step's trace context
+system, the process also gets `TRACEPARENT`, the step's trace context
 (its entry's `traceparent`), unless the step set its own: a tool that
 copies it into the `traceparent` header of its requests makes the
 program's log lines and execution events for them the step's.
@@ -194,7 +194,7 @@ has run.
 
 When the scenario and the program live in the product's repository,
 `nuka run --base <the commit before the fix>` shows red before and green
-after in one run: the base world builds the base's code from its program
+after in one run: the base system builds the base's code from its program
 file. When the scenario lives outside the product's repository, `--base`
 compares the scenario project's commits, not the product's, so showing
 both takes two checkouts: put the commit before the fix and the fix commit

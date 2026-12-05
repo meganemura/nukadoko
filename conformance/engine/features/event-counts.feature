@@ -83,7 +83,7 @@ Feature: a claim on a count of an earlier step's execution events
     Given the project "event-counts"
     When nuka runs "run --json features/arrivals.feature"
     Then it exits with 1
-    And the run.json at "scenarios[0].steps[1].claims[0].after_world_stop.outcome" is
+    And the run.json at "scenarios[0].steps[1].claims[0].after_system_stop.outcome" is
       """
       "held"
       """

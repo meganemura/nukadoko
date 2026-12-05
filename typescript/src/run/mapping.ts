@@ -10,7 +10,7 @@ import type { NukadokoConfig } from "../config/schema.js";
 // in missed a helper module no step file registers, and an unchanged
 // criterion over a rewritten helper read as held. Imports out of the
 // features directory are not followed either: what is outside it is the
-// program's code, which the base world measures. Boundary: pure. Listing
+// program's code, which the base system measures. Boundary: pure. Listing
 // and hashing the files is src/run/base-run.ts's.
 //
 // The config is mapping, all of it but `RUN_SETTINGS`: the fields that
@@ -27,7 +27,7 @@ import type { NukadokoConfig } from "../config/schema.js";
 // file the user wrote. A module the config file imports is not followed,
 // as a step file's import out of the features directory is not. A change
 // to `stateDir` or `retention` alone changes the bytes too and reads as a
-// mapping change: the old world runs the unchanged rows, which costs a
+// mapping change: the old system runs the unchanged rows, which costs a
 // pass and at worst a row it cannot run reads `moved`, never a false
 // `held`.
 //

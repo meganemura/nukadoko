@@ -28,7 +28,7 @@ module Nukadoko
                     "the expected value and where it came from, whether it held, and the recorded channel that holds the actual value " \
                     "(`measured: none` when no channel does, or when another channel holds the same number). " \
                     "An expected value an earlier step returned or `observe` read gets the same, as `expected measured`."
-      LATE_NOTE = " A claim on a count of execution events that the world's stop counted again and judged otherwise says what the whole count came to, after its outcome: it was judged on lines still on their way."
+      LATE_NOTE = " A claim on a count of execution events that the system's stop counted again and judged otherwise says what the whole count came to, after its outcome: it was judged on lines still on their way."
       CONTROL_NOTE = " An entry marked `control` is a control's: a claim it broke is evidence that the scenario tells the behaviour apart, not a failure."
       LIMIT_KINDS = %w[left-out check-skipped control-not-proving no-claim judgment unmeasured after-record unrecorded-log unrecorded-events].freeze
       LIMIT_HEADINGS = {
@@ -129,7 +129,7 @@ module Nukadoko
       end
 
       #: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
-      def head_scenarios(doc) = doc[:scenarios].reject { _1[:world] }
+      def head_scenarios(doc) = doc[:scenarios].reject { _1[:system] }
 
       #: (Hash[untyped, untyped]) -> String
       def conditions_text(conditions)
@@ -177,14 +177,14 @@ module Nukadoko
 
       #: (Hash[Symbol, untyped]) -> Array[String]
       def table(doc)
-        worlds = doc[:table][:worlds]
+        systems = doc[:table][:systems]
         rows = doc[:table][:rows]
         base = doc[:table][:base]
         return [] if rows.empty?
 
         heading = lambda do |column|
-          declared = column[:world] == "head" ? doc[:environments].find { _1[:name] == column[:environment] }&.dig(:conditions) : nil #: Hash[untyped, untyped]?
-          "#{column[:world]} #{column[:environment]}#{declared ? " (#{conditions_text(declared)})" : ""}"
+          declared = column[:system] == "head" ? doc[:environments].find { _1[:name] == column[:environment] }&.dig(:conditions) : nil #: Hash[untyped, untyped]?
+          "#{column[:system]} #{column[:environment]}#{declared ? " (#{conditions_text(declared)})" : ""}"
         end
         change = lambda do |row|
           next [] unless base
@@ -198,13 +198,13 @@ module Nukadoko
         [
           *base_line(doc),
           "",
-          "| verdict | #{"judgment | " if judged}criterion | #{"change | " if base}#{worlds.map { cell_text(heading.(_1)) }.join(" | ")}#{" | seen" if seen} |",
-          "| --- | #{"--- | " if judged}--- | #{"--- | " if base}#{worlds.map { "---" }.join(" | ")}#{" | ---" if seen} |",
+          "| verdict | #{"judgment | " if judged}criterion | #{"change | " if base}#{systems.map { cell_text(heading.(_1)) }.join(" | ")}#{" | seen" if seen} |",
+          "| --- | #{"--- | " if judged}--- | #{"--- | " if base}#{systems.map { "---" }.join(" | ")}#{" | ---" if seen} |",
           *rows.map do |row|
             written = [*row[:conditions], *row[:expects]]
             tags = written.empty? ? "" : " #{written.map { cell_code(_1) }.join(" ")}"
-            cells = worlds.map do |column|
-              cell = row[:cells].find { _1[:world] == column[:world] && _1[:environment] == column[:environment] }
+            cells = systems.map do |column|
+              cell = row[:cells].find { _1[:system] == column[:system] && _1[:environment] == column[:environment] }
               cell ? table_cell(cell) : ""
             end
             judgment = judged ? [row.dig(:judgment, :state).to_s] : []
@@ -216,7 +216,7 @@ module Nukadoko
       # The line above the table under `--base`: what the run compared with,
       # how many criteria changed, and whether the mapping changed and what
       # in it, since an unchanged criterion over a changed mapping is what
-      # the old world was run for.
+      # the old system was run for.
       #: (Hash[Symbol, untyped]) -> Array[String]
       def base_line(doc)
         base = doc[:table][:base] or return []
@@ -233,15 +233,15 @@ module Nukadoko
         end
         unchanged = rows.select { _1[:change] == "unchanged" && _1[:verdict] != "failed" }
         ran_old = unchanged.count do |row|
-          old = row[:cells].select { _1[:world] == "old" }
+          old = row[:cells].select { _1[:system] == "old" }
           old.any? && old.none? { _1[:outcome] == "not-run" }
         end
-        old_ran = if ran_old == unchanged.size then "so the old world ran each unchanged criterion under the base's steps."
-                  else "so each unchanged criterion needed the old world, but it ran #{ran_old.zero? ? "none of them" : "only #{ran_old} of the #{unchanged.size}"}; each moved row says why."
+        old_ran = if ran_old == unchanged.size then "so the old system ran each unchanged criterion under the base's steps."
+                  else "so each unchanged criterion needed the old system, but it ran #{ran_old.zero? ? "none of them" : "only #{ran_old} of the #{unchanged.size}"}; each moved row says why."
                   end
         mapping_line = if doc[:table][:mapping_changed]
                          "The mapping changed (#{parts.empty? ? "the base's could not be read" : parts.join("; ")}), #{old_ran}"
-                       else "The mapping did not change, so no unchanged criterion needed the old world."
+                       else "The mapping did not change, so no unchanged criterion needed the old system."
                        end
         compared = base[:commit].start_with?(base[:ref]) ? cell_code(base[:ref]) : "#{cell_code(base[:ref])} (`#{base[:commit][0, 7]}`)"
         # Judgments are not mapping, so the line names them apart: a reviewer
@@ -342,17 +342,17 @@ module Nukadoko
         end
         red.each do |row|
           lines << "- #{code_span("#{row[:feature]}:#{row[:line]}")} #{cell_text(row[:name])}: #{cell_text(row[:reason])}"
-          world = { "moved" => "old", "unproven" => "base" }.fetch(row[:verdict], "head")
-          cell = row[:cells].find { _1[:world] == world && _1[:role] == "required" && !%w[pass not-run].include?(_1[:outcome]) }
+          system = { "moved" => "old", "unproven" => "base" }.fetch(row[:verdict], "head")
+          cell = row[:cells].find { _1[:system] == system && _1[:role] == "required" && !%w[pass not-run].include?(_1[:outcome]) }
           next unless cell
 
           execution = doc[:scenarios].find do |scenario|
             at = scenario[:row] || { feature: scenario[:feature], line: scenario[:line] }
-            at[:feature] == row[:feature] && at[:line] == row[:line] && (scenario[:world] || "head") == world &&
+            at[:feature] == row[:feature] && at[:line] == row[:line] && (scenario[:system] || "head") == system &&
               scenario[:environment] == cell[:environment] && (scenario[:status] != "passed" || Underneath.demoting(scenario))
           end
           failure = execution && describe_failure(execution)
-          lines << "  - #{world == "head" ? "" : "#{world}: "}#{failure}" if failure
+          lines << "  - #{system == "head" ? "" : "#{system}: "}#{failure}" if failure
         end
         lines
       end
@@ -456,7 +456,7 @@ module Nukadoko
         end.sort(&by_place))
         list.concat(judgment_limits(rows))
         list.concat(step_limits(head).sort(&by_place))
-        (doc[:worlds] || []).each { list.concat(world_limits(_1)) }
+        (doc[:systems] || []).each { list.concat(system_limits(_1)) }
         list.sort_by.with_index { |limit, index| [LIMIT_KINDS.index(limit[:kind]), index] }
       end
 
@@ -537,7 +537,7 @@ module Nukadoko
                    *("#{count_of(started[:mcp], "MCP call", "MCP calls")} in #{code_span("mcp.jsonl")}" if started[:mcp].to_i.positive?)]
           items << "started after the step ended: #{parts.join(", ")}" if parts.any?
         end
-        # A step of a world of more than one service names the service whose
+        # A step of a system of more than one service names the service whose
         # log a late line is in.
         named = (step.dig(:observed, :program_log, :services) || {}).size > 1
         lates = [*(step[:program_log_late] || {}).map { |service, late| [late, named ? "service #{service}'s log" : "the program's log"] },
@@ -551,22 +551,22 @@ module Nukadoko
         items
       end
 
-      # Once per service of each world, what of the program's log and
-      # execution events no step's record holds. A world of more than one
+      # Once per service of each system, what of the program's log and
+      # execution events no step's record holds. A system of more than one
       # service names the service on each entry. A head step's late lines
-      # are its own entry, so the world names its late count only when it
+      # are its own entry, so the system names its late count only when it
       # is the pattern a program that buffers its output on a pipe makes,
-      # or when the world is the base's or the old one.
+      # or when the system is the base's or the old one.
       #: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
-      def world_limits(world)
-        services = world[:services] || []
-        services.flat_map { service_limits(world, _1, services.size > 1) }
+      def system_limits(system)
+        services = system[:services] || []
+        services.flat_map { service_limits(system, _1, services.size > 1) }
       end
 
       #: (Hash[Symbol, untyped], Hash[Symbol, untyped], bool) -> Array[Hash[Symbol, untyped]]
-      def service_limits(world, service, named)
-        tree = world[:tree] || "head"
-        at = { environment: world[:name], world: tree, **(named ? { service: service[:name] } : {}) }
+      def service_limits(system, service, named)
+        tree = system[:tree] || "head"
+        at = { environment: system[:name], system: tree, **(named ? { service: service[:name] } : {}) }
         limits = [] #: Array[Hash[Symbol, untyped]]
         not_read = "not read, since the program runs at #{service[:url] || "a URL"}, which nukadoko did not start"
         late_log = ->(count) { "#{count_of(count, "line", "lines")} carrying a step's trace id arrived after that step ended (#{code_span(Trace::Log.late_file(service[:name].to_s))})" }
@@ -596,7 +596,7 @@ module Nukadoko
               *("#{count_of(kinds.sum { _2 }, "line names", "lines name")} a kind the format does not define (#{kinds.map { code_span(_1.first.to_s) }.join(", ")})" if kinds.any?)
             ]
             if facts.any?
-              copy = events[:file].nil? ? "the world's copy of the file could not be written" : "the whole file is in #{code_span(events[:file])}"
+              copy = events[:file].nil? ? "the system's copy of the file could not be written" : "the whole file is in #{code_span(events[:file])}"
               limits << { kind: "unrecorded-events", **at, detail: "#{facts.join("; ")}; #{copy}" }
             end
           end
@@ -606,7 +606,7 @@ module Nukadoko
 
       #: (Hash[Symbol, untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
       def control_limit(row, head)
-        controls = row[:cells].select { _1[:world] == "head" && _1[:role] == "control" }
+        controls = row[:cells].select { _1[:system] == "head" && _1[:role] == "control" }
         return nil if controls.empty?
 
         outcomes = controls.map { _1[:outcome] }
@@ -628,7 +628,7 @@ module Nukadoko
 
       #: (Hash[Symbol, untyped], bool) -> String
       def limit_place(limit, named)
-        return limit[:environment] ? "world #{cell_text(limit[:world].nil? || limit[:world] == "head" ? limit[:environment] : "#{limit[:environment]} (#{limit[:world]})")}#{", service #{cell_text(limit[:service])}" if limit[:service]}" : "" unless limit[:feature]
+        return limit[:environment] ? "system #{cell_text(limit[:system].nil? || limit[:system] == "head" ? limit[:environment] : "#{limit[:environment]} (#{limit[:system]})")}#{", service #{cell_text(limit[:service])}" if limit[:service]}" : "" unless limit[:feature]
 
         environment = named && limit[:environment] ? " (#{cell_text(limit[:environment])})" : ""
         "#{code_span("#{limit[:feature]}:#{limit[:line]}")}#{limit[:text] ? " #{cell_text(limit[:text])}" : ""}#{environment}"
@@ -705,19 +705,19 @@ module Nukadoko
 
       # A checkout holds code the run's commit does not name: it sits
       # outside the repository. One line per checkout says which commit the
-      # worlds ran, and, under --base, that head's worlds and the base's ran
+      # systems ran, and, under --base, that head's systems and the base's ran
       # the same one, since a checkout is the same directory in every tree.
       # A dirty checkout fails nothing; the line says so, as the commit
       # line does.
       #: (Hash[Symbol, untyped]) -> Array[String]
       def checkout_lines(doc)
         found = {} #: Hash[Array[untyped], Hash[Symbol, untyped]]
-        (doc[:worlds] || []).each do |world|
-          world[:services].each do |service|
+        (doc[:systems] || []).each do |system|
+          system[:services].each do |service|
             next unless service[:code] == "checkout" && service[:root]
 
             entry = found[[service[:name], service[:root], service[:commit], service[:dirty]]] ||= { **service.slice(:name, :root, :commit, :dirty), trees: [] }
-            tree = world[:tree] || "head"
+            tree = system[:tree] || "head"
             entry[:trees] << tree unless entry[:trees].include?(tree)
           end
         end
@@ -736,17 +736,17 @@ module Nukadoko
       # measured: a value no recorded channel holds is what a constant in
       # step code looks like, so the line says `measured: none`.
       #: (Hash[Symbol, untyped], String?) -> String
-      def claim_line(claim, own) = "#{ClaimLine.line(claim)}#{after_world_stop_text(claim)}#{measured_text(claim, own)}"
+      def claim_line(claim, own) = "#{ClaimLine.line(claim)}#{after_system_stop_text(claim)}#{measured_text(claim, own)}"
 
-      # A claim on a count of execution events the world's stop judged
+      # A claim on a count of execution events the system's stop judged
       # otherwise was judged on lines still on their way: its line says what
       # the whole count came to, since its outcome proves nothing.
       #: (Hash[Symbol, untyped]) -> String
-      def after_world_stop_text(claim)
-        after = (claim[:each] ? nil : claim[:after_world_stop]) #: Hash[Symbol, untyped]?
+      def after_system_stop_text(claim)
+        after = (claim[:each] ? nil : claim[:after_system_stop]) #: Hash[Symbol, untyped]?
         return "" if after.nil? || after[:outcome] == claim[:outcome]
 
-        "; after the world stopped, #{after[:reason]}, and the cell is broke"
+        "; after the system stopped, #{after[:reason]}, and the cell is broke"
       end
 
       #: (Hash[Symbol, untyped], String?) -> String
@@ -785,7 +785,7 @@ module Nukadoko
             attempts = step[:attempts].to_i > 1 ? ", #{step[:attempts]} readings" : ""
             observation = step[:observation] == "unobserved" ? ", observed nothing" : ""
             head = "- #{cell_code(where)} #{cell_text(step[:text])}#{marks.empty? ? "" : " (#{marks.join(", ")})"}#{attempts}#{observation}"
-            any_late ||= step[:claims].any? { !after_world_stop_text(_1).empty? }
+            any_late ||= step[:claims].any? { !after_system_stop_text(_1).empty? }
             claim_lines = step[:claims].map { "  - #{cell_text(claim_line(_1, step[:step_record_id]))}" }
             key = [head, *claim_lines].join("\n")
             next if entries.key?(key)
@@ -1284,21 +1284,21 @@ module Nukadoko
       def program_word(text) = text.to_s.gsub(/[\u0000-\u001f\u007f\u{2028}\u{2029}]/) { format("\\u%04x", _1.ord) }
 
       #: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
-      def head_worlds(doc) = (doc[:worlds] || []).select { _1[:tree].nil? || _1[:tree] == "head" }
+      def head_systems(doc) = (doc[:systems] || []).select { _1[:tree].nil? || _1[:tree] == "head" }
 
-      # The lists the primary service of `world` read: the steps' requests
+      # The lists the primary service of `system` read: the steps' requests
       # and flags are read against them.
       #: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
-      def primary_lists(world) = (world[:services] || []).find { _1[:name] == world[:primary] }&.dig(:lists)
+      def primary_lists(system) = (system[:services] || []).find { _1[:name] == system[:primary] }&.dig(:lists)
 
       # One line per flag and side of run.json's `flags`: its counts, and
       # the gates its lines named, or that no criterion evaluated a side the
-      # flags list declares. A world whose flags list was not read is named,
+      # flags list declares. A system whose flags list was not read is named,
       # so a missing side is never read as one the program does not have.
       #: (Hash[Symbol, untyped]) -> Array[String]
       def flags(doc)
         rows = doc[:flags] || []
-        unread = head_worlds(doc).select { primary_lists(_1)&.dig(:flags, :error) }
+        unread = head_systems(doc).select { primary_lists(_1)&.dig(:flags, :error) }
         return [] if rows.empty? && unread.empty?
 
         lines = rows.map do |row|
@@ -1317,7 +1317,7 @@ module Nukadoko
                 "One seen on that side only in controls is counted apart, since its verdict is about another side.",
                 "`gates` lists the gates those lines named, and a line may name none.", ""]
         ["", "## Flags", "", *(rows.empty? ? [] : lead), *lines,
-         *unread.map { "- World #{code_span(program_word(_1[:name]))} read no flags list (`program-list-unread` under Findings), so a side of a flag its steps never evaluated may not stand here." }]
+         *unread.map { "- System #{code_span(program_word(_1[:name]))} read no flags list (`program-list-unread` under Findings), so a side of a flag its steps never evaluated may not stand here." }]
       end
 
       #: (Hash[Symbol, untyped]) -> String
@@ -1332,15 +1332,15 @@ module Nukadoko
       # The places of run.json's `routes` no step reached: the listed routes
       # no head step requested, split from those whose handler a request
       # reached through another route, then the requests the lists do not
-      # account for. A world whose list was not read is named.
+      # account for. A system whose list was not read is named.
       #: (Hash[Symbol, untyped]) -> Array[String]
       def routes(doc)
-        heads = head_worlds(doc)
+        heads = head_systems(doc)
         unread = heads.select { primary_lists(_1)&.dig(:routes, :error) }
         routes = doc[:routes] || []
         return [] if unread.empty? && doc[:routes].nil?
 
-        read = heads.select { |world| (list = primary_lists(world)&.dig(:routes)) && list.key?(:error) && list[:error].nil? }.map { _1[:name] }.uniq
+        read = heads.select { |system| (list = primary_lists(system)&.dig(:routes)) && list.key?(:error) && list[:error].nil? }.map { _1[:name] }.uniq
         listed = routes.select { _1[:listed_in].any? }
         requested = listed.select { _1[:requests].positive? }
         through = {} #: Hash[String, Array[Hash[Symbol, untyped]]]
@@ -1366,17 +1366,17 @@ module Nukadoko
         unmatched = routes.select { _1[:route].nil? && _1[:requests].positive? }
         same = listed.all? { |route| read.all? { route[:listed_in].include?(_1) } }
         lists = if read.size == 1 then "the program's routes list names"
-                elsif same then "the program's routes list names (the same in #{read.size} worlds)"
-                else "the routes lists of #{read.size} worlds name"
+                elsif same then "the program's routes list names (the same in #{read.size} systems)"
+                else "the routes lists of #{read.size} systems name"
                 end
         lines = [
           *(doc[:routes].nil? ? [] : ["Head steps requested #{requested.size} of the #{count_of(listed.size, "route", "routes")} #{lists}.",
                                       "A request says which route the program matched, not that a step checked what it answered.", ""]),
           *("- Never requested (#{gaps.size}): #{named_list(gaps)}" if gaps.any?),
           *("- Never requested, though a route with its handler was (#{aliases.size}): #{named_list(aliases)}" if aliases.any?),
-          *("- #{count_of(unlisted.sum(&:last), "request", "requests")} to a route its world's list does not name: #{named_list(unlisted.map { "#{route_name(_1)} #{_2}" })}" if unlisted.any?),
+          *("- #{count_of(unlisted.sum(&:last), "request", "requests")} to a route its system's list does not name: #{named_list(unlisted.map { "#{route_name(_1)} #{_2}" })}" if unlisted.any?),
           *("- #{count_of(unmatched.sum { _1[:requests] }, "request", "requests")} the program matched to no route: #{named_list(unmatched.map { "#{route_name(_1)} #{_1[:requests]}" })}" if unmatched.any?),
-          *unread.map { "- World #{code_span(program_word(_1[:name]))} read no routes list (`program-list-unread` under Findings), so none of its routes stands here." }
+          *unread.map { "- System #{code_span(program_word(_1[:name]))} read no routes list (`program-list-unread` under Findings), so none of its routes stands here." }
         ].compact
         lines.pop if lines.last == ""
         ["", "## Routes", "", *lines]
@@ -1416,14 +1416,14 @@ module Nukadoko
       end
 
       # A walk is a run that paused after each step for an answer: its
-      # verdicts were measured, but between steps the world and the browser
+      # verdicts were measured, but between steps the system and the browser
       # were open to anything, which no record covers. The longest pause
       # says how long that was.
       #: (Hash[Symbol, untyped]) -> String
       def walk_sentence(walk)
         longest = [0, *walk[:pauses].map { ((Time.iso8601(_1[:answered_at]) - Time.iso8601(_1[:paused_at])) * 1000).round }].max
         "Walked one step at a time (`nuka run --step`): #{count_of(walk[:pauses].size, "pause", "pauses")}, the longest #{duration(longest)}. " \
-          "Between steps the world and the browser were open to anything, so this run is not the run a reviewer approves."
+          "Between steps the system and the browser were open to anything, so this run is not the run a reviewer approves."
       end
     end
   end

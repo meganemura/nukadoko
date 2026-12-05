@@ -68,10 +68,10 @@ module Nukadoko
       # judgment, once per Then, claim, and value.
       #: (Hash[Symbol, untyped], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def judged_values(row, scenarios)
-        required = row[:cells].select { _1[:world] == "head" && _1[:role] == "required" }.map { _1[:environment] }
+        required = row[:cells].select { _1[:system] == "head" && _1[:role] == "required" }.map { _1[:environment] }
         values = [] #: Array[Hash[Symbol, untyped]]
         scenarios.each do |scenario|
-          next if scenario[:world] || scenario[:feature] != row[:feature] || scenario[:line] != row[:line]
+          next if scenario[:system] || scenario[:feature] != row[:feature] || scenario[:line] != row[:line]
           next if scenario[:role] == "control" || scenario[:status] != "passed" || !required.include?(scenario[:environment])
 
           scenario[:steps].each do |step|
@@ -176,7 +176,7 @@ module Nukadoko
       #: (Array[Hash[Symbol, untyped]], Array[Hash[Symbol, untyped]], ^(String) -> Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def with_judgments(rows, scenarios, entries_of)
         rows.map do |row|
-          required = row[:cells].select { _1[:world] == "head" && _1[:role] == "required" }
+          required = row[:cells].select { _1[:system] == "head" && _1[:role] == "required" }
           next row if required.empty? || required.any? { _1[:outcome] != "pass" }
 
           judgment = row_judgment(row, scenarios, entries_of.(row[:feature]))
@@ -188,7 +188,7 @@ module Nukadoko
       # the base's file already held that very judgment (the same claim,
       # value, verdict, judge, reason, and time), false when the change
       # brought it. A change cannot be trusted to judge its own output any
-      # more than to rewrite its own Thens, and the old world covers only
+      # more than to rewrite its own Thens, and the old system covers only
       # the Thens. `base_entries_of` answers nil for a feature whose base
       # file could not be read, and its reads stay unmarked.
       #: (Array[Hash[Symbol, untyped]], ^(String) -> Array[Hash[Symbol, untyped]]?) -> Array[Hash[Symbol, untyped]]

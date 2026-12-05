@@ -194,7 +194,7 @@ const NOISE = [
   "MODULE_LOAD",
   "BEFORE_ALL",
   "AFTER_ALL",
-  "WORLD_CTOR",
+  "SYSTEM_CTOR",
   "BEFORE_HOOK",
   "AFTER_HOOK",
   "SCENARIO_FIXTURE_SETUP",
@@ -304,13 +304,13 @@ async function writeNoisyProject(rootDir: string): Promise<void> {
   await writeFile(
     path.join(rootDir, "features", "support", "hooks.ts"),
     `import { After, AfterAll, Before, BeforeAll, setWorldConstructor, World, type IWorldOptions } from "../../nukadoko-compat-shim.js";\n\n` +
-      `class NoisyWorld extends World {\n` +
+      `class NoisySystem extends World {\n` +
       `  constructor(options: IWorldOptions) {\n` +
       `    super(options);\n` +
-      `    process.stdout.write("WORLD_CTOR");\n` +
+      `    process.stdout.write("SYSTEM_CTOR");\n` +
       `  }\n` +
       `}\n\n` +
-      `setWorldConstructor(NoisyWorld);\n` +
+      `setWorldConstructor(NoisySystem);\n` +
       `BeforeAll(function () { process.stdout.write("BEFORE_ALL"); });\n` +
       `AfterAll(function () { process.stdout.write("AFTER_ALL"); });\n` +
       `Before(function () { process.stdout.write("BEFORE_HOOK"); });\n` +

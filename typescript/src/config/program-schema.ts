@@ -9,7 +9,7 @@ import { LIST_KINDS, type ListKind } from "../execution-events/lists.js";
 // and the named environments that override any of it. Boundary: shape
 // only. Layering an environment over the top level is
 // src/environment/resolve-environment.ts's job, and running a recipe is
-// src/program/world.ts's.
+// src/program/system.ts's.
 //
 // The program lives in a file of its own, apart from nukadoko.config.ts,
 // because the config holds the criteria (features, steps, fixtures) and a
@@ -18,10 +18,10 @@ import { LIST_KINDS, type ListKind } from "../execution-events/lists.js";
 // and a run that read an older tree's config found no recipe at all.
 
 // Same character set as a config name that is written on the command line
-// and into every record (`--env <name>`, a world's directory).
+// and into every record (`--env <name>`, a system's directory).
 const ENVIRONMENT_NAME_PATTERN = /^[a-z0-9_-]+$/;
 /** A service's name, written into every record and into its directory
- * (`worlds/<environment>/<service>/`), so the same characters. */
+ * (`systems/<environment>/<service>/`), so the same characters. */
 export const SERVICE_NAME_PATTERN = /^[a-z0-9_-]+$/;
 
 /** A command: an argv array, or a string split on whitespace. Neither goes
@@ -48,7 +48,7 @@ const commandSchema = z
 export const DEFAULT_COMMAND_TIMEOUT_MS = 600_000;
 export const DEFAULT_SETUP_TIMEOUT_MS = 60_000;
 export const DEFAULT_URL_TIMEOUT_MS = 60_000;
-/** How long a `lists` command may run: a list is read while the world
+/** How long a `lists` command may run: a list is read while the system
  * waits to run its first scenario. */
 export const DEFAULT_LIST_TIMEOUT_MS = 60_000;
 
@@ -65,7 +65,7 @@ const timeoutSchema = z
  * `timeout_ms` of its own. */
 const stepCommandSchema = z.union([commandSchema, z.object({ command: commandSchema, timeout_ms: timeoutSchema.optional() }).strict()]);
 
-/** A command with its limit, as a world runs it. */
+/** A command with its limit, as a system runs it. */
 export interface TimedCommand {
   readonly command: Command;
   readonly timeout_ms: number;
@@ -82,14 +82,14 @@ const listsSchema = z
   .object({ routes: stepCommandSchema.optional(), flags: stepCommandSchema.optional(), tables: stepCommandSchema.optional() } satisfies Record<ListKind, unknown>)
   .strict();
 
-/** A list a world reads, with its command and limit. */
+/** A list a system reads, with its command and limit. */
 export interface ProgramList extends TimedCommand {
   readonly kind: ListKind;
 }
 
 /** What a `url` function knows before the program is reached. */
-export interface ProgramWorldPlace {
-  /** The environment this world runs: `default` without `--env`. */
+export interface ProgramSystemPlace {
+  /** The environment this system runs: `default` without `--env`. */
   readonly name: string;
   /** The service the function answers for: `main` for a program that
    * writes no `services`. `setup` gets the primary's name. */
@@ -98,26 +98,26 @@ export interface ProgramWorldPlace {
    * program is built from, unless the service names a `root`. */
   readonly root: string;
   /** The service's own directory, for its state:
-   * `.nukadoko/runs/<run_id>/worlds/<name>/<service>/`. */
+   * `.nukadoko/runs/<run_id>/systems/<name>/<service>/`. */
   readonly dir: string;
   /** Aborted when nukadoko abandons the function: at its `timeout_ms`, or
    * when a signal stops the start. nukadoko cannot stop a function from
    * outside, so one that does not honour this signal goes on running. */
   readonly signal: AbortSignal;
-  /** Whose code the world runs: `"base"` for the base world of `nuka run
-   * --base`, built from the ref, and `"head"` for every other world. A
+  /** Whose code the system runs: `"base"` for the base system of `nuka run
+   * --base`, built from the ref, and `"head"` for every other system. A
    * `url` function that has no URL for the base gives nothing back, and
-   * the base world then runs no cell (docs/spec.md "Verdicts"). */
+   * the base system then runs no cell (docs/spec.md "Verdicts"). */
   readonly tree: "head" | "base";
 }
 
-/** The world `setup` receives, once its program answers. */
-export interface ProgramWorld extends ProgramWorldPlace {
-  /** The world's base URL, `undefined` for a world with neither `serve` nor `url`. */
+/** The system `setup` receives, once its program answers. */
+export interface ProgramSystem extends ProgramSystemPlace {
+  /** The system's base URL, `undefined` for a system with neither `serve` nor `url`. */
   readonly url: string | undefined;
-  /** The world's port, the value of `{port}`: the one nukadoko gave
+  /** The system's port, the value of `{port}`: the one nukadoko gave
    * `serve`, or the port of `url` (written, or 443 for `https:` and 80 for
-   * `http:`); `undefined` for a world with neither. */
+   * `http:`); `undefined` for a system with neither. */
   readonly port: number | undefined;
   /** What the steps' `env` fixture holds: the environment's env files,
    * then the primary service's `env` with its placeholders filled, minus
@@ -125,11 +125,11 @@ export interface ProgramWorld extends ProgramWorldPlace {
    * first client, so it reads what a step reads, down to a test API token
    * an env file keeps for a shared environment. */
   readonly env: Readonly<Record<string, string>>;
-  /** Every service of the world by name, the primary among them. */
+  /** Every service of the system by name, the primary among them. */
   readonly services: Readonly<Record<string, ProgramService>>;
   /** The environment's `conditions`, the facts a scenario's `@with:` and
    * `@without:` tags name (src/condition/condition.ts). `setup` switches
-   * each one for the world it is making, so a scenario names a switch
+   * each one for the system it is making, so a scenario names a switch
    * with a tag and no step branches on the environment. Empty for an
    * environment that declares none. */
   readonly conditions: Readonly<Record<string, boolean | string>>;
@@ -140,19 +140,19 @@ export interface ProgramWorld extends ProgramWorldPlace {
 export type { ProgramService };
 
 /** What a `url` function gives back: a URL, or nothing, which only a base
- * world may be given. */
+ * system may be given. */
 export type ProgramUrlAnswer = string | undefined | null;
-export type ProgramUrl = string | ((world: ProgramWorldPlace) => ProgramUrlAnswer | Promise<ProgramUrlAnswer>);
+export type ProgramUrl = string | ((system: ProgramSystemPlace) => ProgramUrlAnswer | Promise<ProgramUrlAnswer>);
 
 /** What `setup` gives back, declared with the step contract that reads
  * it (src/step/context.ts), and re-exported here so one import names the
  * program's own shapes. */
 export type { SetupResult };
 
-export type ProgramSetup = (world: ProgramWorld) => SetupResult | void | Promise<SetupResult | void>;
+export type ProgramSetup = (system: ProgramSystem) => SetupResult | void | Promise<SetupResult | void>;
 
 /** How far the code that runs with the scenarios may reach into the
- * program: `"url"` for a world where a service URL is the only way, so
+ * program: `"url"` for a system where a service URL is the only way, so
  * `runCommand` is refused (src/context/steps-reach.ts); `"any"`, the
  * default, where a step may also run the program's command line. */
 export type StepsReach = "url" | "any";
@@ -165,11 +165,11 @@ const stepsReachSchema = z.enum(["url", "any"], {
 
 const HTTP_URL = 'must be an http: or https: URL, such as "http://localhost:3000"';
 
-/** Why `url` cannot be a world's URL, or `undefined` when it can be. Only
+/** Why `url` cannot be a system's URL, or `undefined` when it can be. Only
  * an `http:` or `https:` URL is one: a request to anything else is never
- * a request to the world, so nothing would carry a `traceparent` and no
+ * a request to the system, so nothing would carry a `traceparent` and no
  * step would say why. A user or a password in it is refused too: `fetch`
- * refuses such a URL, and every record that names the world's URL would
+ * refuses such a URL, and every record that names the system's URL would
  * show the password. The reason never quotes the URL, for that password.
  * Pure. */
 export function programUrlProblem(url: string): string | undefined {
@@ -181,7 +181,7 @@ export function programUrlProblem(url: string): string | undefined {
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return HTTP_URL;
   if (parsed.username !== "" || parsed.password !== "") {
-    return "must not hold a user or a password: fetch refuses such a URL, and every record names the world's URL; a step sends credentials itself, from an env file";
+    return "must not hold a user or a password: fetch refuses such a URL, and every record names the system's URL; a step sends credentials itself, from an env file";
   }
   return undefined;
 }
@@ -195,13 +195,13 @@ export function urlPort(url: string): number {
   return parsed.protocol === "https:" ? 443 : 80;
 }
 
-// Any origin serves as the world's here: `ready` is checked before the
-// world has a port.
-const SOME_WORLD = new URL("http://localhost:1");
+// Any origin serves as the system's here: `ready` is checked before the
+// system has a port.
+const SOME_SYSTEM = new URL("http://localhost:1");
 
 /** Why `ready` cannot be the path nukadoko polls, or `undefined` when it
- * can be. It has to stay on the world's server once resolved against the
- * world's URL: `//example.com/up`, or `/\example.com/up`, whose
+ * can be. It has to stay on the system's server once resolved against the
+ * system's URL: `//example.com/up`, or `/\example.com/up`, whose
  * backslash a URL parser reads as a slash, would send the ready check to
  * another host, which could answer for a program that never started.
  * Pure. */
@@ -209,12 +209,12 @@ export function readyPathProblem(ready: string): string | undefined {
   if (!ready.startsWith("/")) return 'must be a path starting with "/"';
   let resolved: URL;
   try {
-    resolved = new URL(ready, SOME_WORLD);
+    resolved = new URL(ready, SOME_SYSTEM);
   } catch {
     return 'must be a path starting with "/"';
   }
-  if (resolved.origin !== SOME_WORLD.origin) {
-    return 'must be a path on the world\'s own server, starting with one "/": a second "/" or a "\\" after it names another host';
+  if (resolved.origin !== SOME_SYSTEM.origin) {
+    return 'must be a path on the system\'s own server, starting with one "/": a second "/" or a "\\" after it names another host';
   }
   return undefined;
 }
@@ -233,7 +233,7 @@ export const DEFAULT_SERVE_TIMEOUT_MS = 60_000;
 const serveSchema = z
   .object({
     command: commandSchema,
-    /** `"auto"` takes a free port for each world. A number is checked
+    /** `"auto"` takes a free port for each system. A number is checked
      * before the program starts: a port something already answers on would
      * send every request to a server nukadoko did not start. */
     port: z.union([z.literal("auto"), z.number().int().min(1).max(65_535)]).default("auto"),
@@ -245,16 +245,16 @@ const serveSchema = z
 
 const functionSchema = <T>(message: string) => z.custom<T>((value) => typeof value === "function", { message });
 
-const urlFunctionSchema = functionSchema<(world: ProgramWorldPlace) => ProgramUrlAnswer | Promise<ProgramUrlAnswer>>("must be a URL or a function returning one");
+const urlFunctionSchema = functionSchema<(system: ProgramSystemPlace) => ProgramUrlAnswer | Promise<ProgramUrlAnswer>>("must be a URL or a function returning one");
 const setupFunctionSchema = functionSchema<ProgramSetup>("must be a function");
 
 /** What one service is: how nukadoko builds, prepares, and starts it, or
  * where it reaches it. A program that writes no `services` writes these at
  * its top level, for its one service. */
 const serviceFields = {
-  /** Run once per tree per run, in the service's root, before any world. */
+  /** Run once per tree per run, in the service's root, before any system. */
   build: z.array(stepCommandSchema).optional(),
-  /** Run once per world, in the service's root, with the service's env. */
+  /** Run once per system, in the service's root, with the service's env. */
   prepare: z.array(stepCommandSchema).optional(),
   serve: serveSchema.optional(),
   /** A program nukadoko does not start: a remote server, a deployed
@@ -267,8 +267,8 @@ const serviceFields = {
     ])
     .optional(),
   env: z.record(z.string(), z.string()).optional(),
-  /** Run once per served world with an events file, after `setup`, with
-   * the world's env: each prints the program's places of one kind
+  /** Run once per served system with an events file, after `setup`, with
+   * the system's env: each prints the program's places of one kind
    * (docs/spec.md "Lists"). */
   lists: listsSchema.optional(),
 };
@@ -401,10 +401,10 @@ type ServiceInput = z.infer<typeof serviceSchema>;
 type EnvironmentServiceInput = z.infer<typeof environmentServiceSchema>;
 
 /** `services` replaces the top level's service fields, never sits beside
- * them, so one world has one way to be written; with more than one
+ * them, so one system has one way to be written; with more than one
  * service, `primary` names the one the steps reach; an environment
  * changes only services the top level names; and no two services of one
- * world take the same fixed port. */
+ * system take the same fixed port. */
 function servicesShaped(
   value: {
     services?: Record<string, ServiceInput> | undefined;
@@ -472,11 +472,11 @@ function servicesShaped(
       }
     }
   }
-  // The top level's ports are checked once, for the default world; an
+  // The top level's ports are checked once, for the default system; an
   // environment's only where it writes a port of its own, so a clash the
   // top level makes is named once.
-  const worlds: [string, Record<string, EnvironmentServiceInput> | undefined][] = [["default", undefined], ...environments.map(([name, environment]): [string, Record<string, EnvironmentServiceInput> | undefined] => [name, environment.services ?? {}])];
-  for (const [worldName, overlays] of worlds) {
+  const systems: [string, Record<string, EnvironmentServiceInput> | undefined][] = [["default", undefined], ...environments.map(([name, environment]): [string, Record<string, EnvironmentServiceInput> | undefined] => [name, environment.services ?? {}])];
+  for (const [systemName, overlays] of systems) {
     const taken = new Map<number, string>();
     for (const name of names) {
       const overlay = overlays !== undefined && Object.hasOwn(overlays, name) ? overlays[name] : undefined;
@@ -487,8 +487,8 @@ function servicesShaped(
       if (other !== undefined && (overlays === undefined || own)) {
         ctx.addIssue({
           code: "custom",
-          path: overlays === undefined || !own ? ["services", name, "serve", "port"] : ["environments", worldName, "services", name, "serve", "port"],
-          message: `is ${port}, which service ${other} takes too in world ${worldName}: two services cannot answer on one port; write port: "auto" for one of them`,
+          path: overlays === undefined || !own ? ["services", name, "serve", "port"] : ["environments", systemName, "services", name, "serve", "port"],
+          message: `is ${port}, which service ${other} takes too in system ${systemName}: two services cannot answer on one port; write port: "auto" for one of them`,
         });
       }
       if (other === undefined) taken.set(port, name);
@@ -499,7 +499,7 @@ function servicesShaped(
 export const programSchema = z
   .object({
     ...programFields,
-    /** The program's services by name, in the order a world builds and
+    /** The program's services by name, in the order a system builds and
      * prepares them. Written instead of the top level's service fields. */
     services: z.record(z.string(), serviceSchema).optional(),
     /** The service the steps reach. Required with more than one service. */
@@ -522,9 +522,9 @@ export type ProgramInput = z.input<typeof programSchema>;
 /** `serve`, defaults applied. */
 export type ProgramServe = z.infer<typeof serveSchema>;
 
-/** How a world reaches its program: nukadoko starts it, it is already
+/** How a system reaches its program: nukadoko starts it, it is already
  * somewhere, or there is no program to reach (a CLI tool whose steps run
- * commands, with a build to run first). One field, so a world cannot hold
+ * commands, with a build to run first). One field, so a system cannot hold
  * both a server to start and a URL that ignores it. */
 export type ProgramReach =
   | { readonly kind: "serve"; readonly serve: ProgramServe }
@@ -540,7 +540,7 @@ export type ServiceCode =
   | { readonly kind: "checkout"; readonly path: string }
   | { readonly kind: "external" };
 
-/** One service of a world, its environment's layer applied, each limit
+/** One service of a system, its environment's layer applied, each limit
  * filled. */
 export interface ServiceRecipe {
   /** Lowercase letters, digits, `_`, and `-`: `main` for a program
@@ -578,7 +578,7 @@ export interface ProgramRecipe {
    * (src/program/placeholders.ts); `undefined` when it declares none. */
   readonly conditions: Conditions | undefined;
   /** How far the code that runs with the scenarios may reach into this
-   * world's program: the environment's `stepsReach`, else the top
+   * system's program: the environment's `stepsReach`, else the top
    * level's, else `"any"`. */
   readonly stepsReach: StepsReach;
 }
@@ -648,7 +648,7 @@ function layerService(name: string, top: ServiceLayer, overlay: ServiceLayer | u
  * replaces the top level's whole, so `lists: {}` reads none there. A
  * program that writes no `services` is one service, `main`, which its
  * top level and each environment write the fields of. `stepsReach` is the
- * world's, not a service's: an environment that writes it replaces the
+ * system's, not a service's: an environment that writes it replaces the
  * top level's. Pure. */
 export function layerProgram(program: Program, environment: ProgramEnvironment | undefined): ProgramRecipe {
   const env = { ...(program.env ?? {}), ...(environment?.env ?? {}) };

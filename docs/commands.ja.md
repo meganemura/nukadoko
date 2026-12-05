@@ -468,7 +468,7 @@ environment の宣言の仕方は、[Environment](spec.ja.md#environment) にあ
 ### 書き込むもの
 
 - `.nukadoko/runs/<run_id>/`: `run.json`、`summary.md`、`sources.json`、そして各 step が取り込んだファイルを伴う `steps/<step id>/record.json`。
-- Ruby: run ディレクトリの `worlds/<environment>/` に、各 environment のファイル。
+- Ruby: run ディレクトリの `systems/<environment>/` に、各 environment のファイル。
 - `--step` のとき、run ディレクトリの `pauses/<n>/` に、開いている各ページのスクリーンショットと ARIA スナップショット。
   また、`nuka step` の各答えを `answers/<n>.json` に書きます。
 - TypeScript: 変数 `$GITHUB_STEP_SUMMARY` が設定されていると、サマリをそこにも追記します。
@@ -1120,7 +1120,7 @@ Ruby エンジンは同じ record を出力しますが、違いが 2 つあり�
   "result": {},
   "status": "passed",
   "environment": "default",
-  "world_name": null,
+  "system_name": null,
   "scenario_record_id": null,
   "run_id": null,
   "started_at": "2026-12-03T23:09:48.825Z",
@@ -1190,7 +1190,7 @@ nuka step stop <pause> --walk <n> [--timeout <s>] [--json]
 ### 何をするか
 
 `nuka run <feature>:<line> --step` は walk を始めます。
-1 つの scenario を実行し、world、ブラウザ、fixture を開いたまま、各 step のあとで一時停止します。
+1 つの scenario を実行し、system、ブラウザ、fixture を開いたまま、各 step のあとで一時停止します。
 walk は、1 つの scenario の 1 回の run で、各 step のあとであなたを待つものです。
 `nuka step` は、別のシェルからその walk を追いかけ、答えます。
 `nuka step wait` は、walk が一時停止するか終わるまで待ち、今どこにいるかを出力します。

@@ -38,7 +38,7 @@ import { deepEqual, type ExpectedOrigin, type JudgedClaim } from "../step/evalua
 // A claim on a count of execution events needs no search: nukadoko made
 // the count, so its channel is the claim step's own `events_read.<key>`
 // by construction, whatever the claim's outcome, which is how the run
-// finds the reading to count again once the world stops. Nor does a claim
+// finds the reading to count again once the system stops. Nor does a claim
 // on the files an earlier step changed: nukadoko read the list from that
 // step's `observed.processes`, so that is its channel.
 

@@ -133,7 +133,7 @@ export interface DiscoveryResult {
    * to the *exact* module instance this discovery run's namespace loaded
    * src/compat/world.ts through (see that file's header for
    * why identity matters here) — callers (src/run/run-scenario.ts) never
-   * import world.js directly themselves. */
+   * import system.js directly themselves. */
   readonly instantiateCompatWorld: (
     ctx: StepContext,
     declaredCollector: DeclaredCollector,
@@ -335,7 +335,7 @@ export async function discoverSteps(
   const compatParameterTypes: CompatParameterTypeEntry[] = [];
   // At most one file's worth of `defineWorld` schemas ever wins — a second
   // registration, anywhere, is always an error, detected here rather than
-  // inside define-world.ts itself so both offending files can be named
+  // inside define-system.ts itself so both offending files can be named
   // (DuplicateWorldDefinitionError), the same reasoning
   // DuplicateCompatStepError already applies to a colliding compat step.
   let declaredWorldSchemas: Readonly<Record<string, z.ZodTypeAny>> = {};

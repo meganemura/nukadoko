@@ -58,7 +58,7 @@ import { isProcessOutputFileName } from "./process-output.js";
 // writes `trace.<name>.zip` and `final.<name>.png` beside them, so those
 // shapes are refused for every valid context name, opened or not: whether
 // a later step opens one is not known when this step attaches. A caller
-// can reserve more: `nuka do` keeps its world's directory, `world`, in
+// can reserve more: `nuka do` keeps its system's directory, `system`, in
 // the same directory.
 //
 // A name is refused, never sanitized, when it contains a path separator or

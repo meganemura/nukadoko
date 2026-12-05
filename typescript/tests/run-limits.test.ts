@@ -1,7 +1,7 @@
 import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
 import { describe, expect, it } from "vitest";
-import type { RunDocument, RunLimit, RunScenario, RunService, RunStep, RunTableCell, RunTableRow, RunWorld } from "../src/record/run-result.js";
+import type { RunDocument, RunLimit, RunScenario, RunService, RunStep, RunTableCell, RunTableRow, RunSystem } from "../src/record/run-result.js";
 import { writeLimitCounts } from "../src/run/progress-log.js";
 import { LIMIT_KINDS, limitsOf } from "../src/run/run-limits.js";
 import { renderRunSummary } from "../src/run/run-summary.js";
@@ -13,7 +13,7 @@ import { createCaptureSink } from "./helpers/fixtures.js";
 // before its Then or passed, a scenario no claim judged that has a
 // control, and the stderr line. The properties are over any run document
 // the record types allow: the list never throws, every entry names a
-// criterion, a step, or a world the document holds, the kinds come in the
+// criterion, a step, or a system the document holds, the kinds come in the
 // summary's order, and the summary lists every entry the list holds,
 // whatever a stored `limits` says.
 
@@ -31,11 +31,11 @@ const base: RunDocument = {
   selection: "full",
   counts: { scenarios: 0, passed: 0, failed: 0, not_run: 0, controls: 0, controls_not_run: 0 },
   scenarios: [],
-  table: { base: null, mapping_changed: null, mapping_changes: null, worlds: [{ world: "head", environment: "default" }], rows: [], left_out: 0, proof_runs: 2 },
+  table: { base: null, mapping_changed: null, mapping_changes: null, systems: [{ system: "head", environment: "default" }], rows: [], left_out: 0, proof_runs: 2 },
 };
 
 function cell(environment: string, role: RunTableCell["role"], outcome: RunTableCell["outcome"], line?: number): RunTableCell {
-  return { world: "head", environment, role, conditions: {}, outcome, runs: 1, ...(line === undefined ? {} : { line }) };
+  return { system: "head", environment, role, conditions: {}, outcome, runs: 1, ...(line === undefined ? {} : { line }) };
 }
 
 function row(line: number, verdict: RunTableRow["verdict"], cells: readonly RunTableCell[]): RunTableRow {
@@ -188,7 +188,7 @@ describe("limitsOf and the summary's What this run does not show", () => {
 // Any run document the record types allow, as far as limitsOf reads it:
 // rows of every verdict with head, base, and old cells of either role;
 // executions of any status, judged or not, with steps that carry any of
-// the per-step gaps; worlds of any tree with any program log and events.
+// the per-step gaps; systems of any tree with any program log and events.
 // A Gherkin line holds no line break, so names and texts are drawn from
 // one line's characters, among them the ones the Markdown escaping
 // handles.
@@ -204,7 +204,7 @@ function drawDocument(tc: hegel.TestCase): RunDocument {
     change: tc.draw(gs.sampledFrom([null, "unchanged", "changed", "new"] as const)),
     conditions: [],
     cells: environments.flatMap((environment) =>
-      tc.draw(gs.booleans()) ? [] : [{ ...cell(environment, tc.draw(gs.sampledFrom(["required", "control"] as const)), outcome(), line), world: tc.draw(gs.sampledFrom(["head", "head", "base", "old"] as const)) }],
+      tc.draw(gs.booleans()) ? [] : [{ ...cell(environment, tc.draw(gs.sampledFrom(["required", "control"] as const)), outcome(), line), system: tc.draw(gs.sampledFrom(["head", "head", "base", "old"] as const)) }],
     ),
     verdict: tc.draw(gs.sampledFrom(["held", "proven", "failed", "unproven", "moved", "removed"] as const)),
     reason: "a reason",
@@ -241,7 +241,7 @@ function drawDocument(tc: hegel.TestCase): RunDocument {
     scenario: "a scenario",
     environment: tc.draw(gs.sampledFrom(environments)),
     ...(tc.draw(gs.booleans()) ? { role: tc.draw(gs.sampledFrom(["required", "control"] as const)) } : {}),
-    ...(tc.draw(gs.integers({ minValue: 0, maxValue: 3 })) === 0 ? { world: tc.draw(gs.sampledFrom(["base", "old"] as const)) } : {}),
+    ...(tc.draw(gs.integers({ minValue: 0, maxValue: 3 })) === 0 ? { system: tc.draw(gs.sampledFrom(["base", "old"] as const)) } : {}),
     status: tc.draw(gs.sampledFrom(["passed", "failed", "stopped"] as const)),
     started_at: base.started_at,
     finished_at: base.finished_at,
@@ -265,11 +265,11 @@ function drawDocument(tc: hegel.TestCase): RunDocument {
       ? {
           events: tc.draw(gs.booleans())
             ? null
-            : { file: tc.draw(gs.sampledFrom([null, "worlds/x/events.jsonl"])), lines: count(), owned: count(), late: count(), unowned: count(), unreadable: count(), undefined_kinds: tc.draw(gs.booleans()) ? ({} as Record<string, number>) : { queue: 2 } },
+            : { file: tc.draw(gs.sampledFrom([null, "systems/x/events.jsonl"])), lines: count(), owned: count(), late: count(), unowned: count(), unreadable: count(), undefined_kinds: tc.draw(gs.booleans()) ? ({} as Record<string, number>) : { queue: 2 } },
         }
       : {}),
   });
-  const worlds: RunWorld[] = environments.flatMap((name) => {
+  const systems: RunSystem[] = environments.flatMap((name) => {
     if (tc.draw(gs.booleans())) return [];
     const services = (tc.draw(gs.booleans()) ? ["main"] : ["shop", "billing"]).map(drawService);
     return [
@@ -288,28 +288,28 @@ function drawDocument(tc: hegel.TestCase): RunDocument {
     ...base,
     environments: environments.map((name) => ({ name, target_version: null })),
     ...(tc.draw(gs.booleans()) ? { check: tc.draw(gs.sampledFrom(["ran", "skipped"] as const)) } : {}),
-    ...(tc.draw(gs.booleans()) ? { worlds } : {}),
+    ...(tc.draw(gs.booleans()) ? { systems } : {}),
     scenarios,
-    table: { ...base.table, worlds: environments.map((environment) => ({ world: "head" as const, environment })), rows, left_out: count() },
+    table: { ...base.table, systems: environments.map((environment) => ({ system: "head" as const, environment })), rows, left_out: count() },
   };
 }
 
 // Whether `limit` names something `document` holds: a row or a head
-// execution with its steps' lines, or a world.
+// execution with its steps' lines, or a system.
 function namesSomethingIn(limit: RunLimit, document: RunDocument): boolean {
   if (limit.feature !== undefined) {
-    const head = document.scenarios.filter((scenario) => scenario.world === undefined && scenario.feature === limit.feature);
+    const head = document.scenarios.filter((scenario) => scenario.system === undefined && scenario.feature === limit.feature);
     if (limit.kind === "control-not-proving") return document.table.rows.some((entry) => entry.feature === limit.feature && entry.line === limit.line && entry.verdict === "held");
     if (limit.kind === "no-claim") return head.some((scenario) => scenario.line === limit.line && scenario.role !== "control" && scenario.judged_by !== undefined);
     return head.some((scenario) => scenario.environment === limit.environment && scenario.steps.some((entry) => (entry.line ?? scenario.line) === limit.line && entry.text === limit.text));
   }
-  if (limit.world !== undefined) {
-    // An entry names the service only in a world of more than one.
-    return (document.worlds ?? []).some(
-      (world) =>
-        world.name === limit.environment &&
-        world.tree === limit.world &&
-        (world.services.length > 1 ? world.services.some((service) => service.name === limit.service) : limit.service === undefined),
+  if (limit.system !== undefined) {
+    // An entry names the service only in a system of more than one.
+    return (document.systems ?? []).some(
+      (system) =>
+        system.name === limit.environment &&
+        system.tree === limit.system &&
+        (system.services.length > 1 ? system.services.some((service) => service.name === limit.service) : limit.service === undefined),
     );
   }
   return limit.kind === "left-out" ? document.table.left_out > 0 : document.check === "skipped";
@@ -337,7 +337,7 @@ describe("limitsOf over any run document", () => {
         const rows = document.table.rows.filter((entry) => entry.feature === limit.feature && entry.line === limit.line);
         expect(rows.some((entry) => red.has(entry.verdict))).toBe(false);
         if (limit.kind === "control-not-proving") {
-          expect(rows.some((entry) => entry.verdict === "held" && entry.cells.some((cell) => cell.world === "head" && cell.role === "control"))).toBe(true);
+          expect(rows.some((entry) => entry.verdict === "held" && entry.cells.some((cell) => cell.system === "head" && cell.role === "control"))).toBe(true);
         }
       }
     }));

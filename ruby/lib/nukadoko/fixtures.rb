@@ -28,7 +28,7 @@ module Nukadoko
     class Request
       attr_reader :log #: Array[Hash[Symbol, untyped]]
 
-      # `base_url` is the world's URL, which a path joins onto; a project with
+      # `base_url` is the system's URL, which a path joins onto; a project with
       # no program has none. An absolute URL, http or https, goes where it
       # names, so a step can call a third-party API and still have its
       # requests recorded.
@@ -42,7 +42,7 @@ module Nukadoko
       def target(path)
         named = URI(path.to_s)
         return named if named.absolute?
-        raise ArgumentError, %(The request fixture needs an absolute URL for "#{path}": this world has no program, so there is no base URL to join a path onto) unless @base
+        raise ArgumentError, %(The request fixture needs an absolute URL for "#{path}": this system has no program, so there is no base URL to join a path onto) unless @base
 
         URI.join(@base.to_s, path.to_s)
       end
@@ -79,7 +79,7 @@ module Nukadoko
             req.body = JSON.generate(data)
           end
           req.body = body if body
-          # The world's origin gets the step's traceparent, so the program's
+          # The system's origin gets the step's traceparent, so the program's
           # log says which step a request came from.
           traceparent = req["traceparent"] ? nil : Trace.current&.stamp(uri)
           req["traceparent"] = traceparent if traceparent
@@ -106,8 +106,8 @@ module Nukadoko
     class Browser
       # `secrets` gives the run's loaded secrets when a screenshot is taken,
       # since an environment's env files are read after the browser is made.
-      # `stamped` are the URLs of the world's services a page's request to
-      # gets the step's traceparent (World#trace_origins); the primary's by
+      # `stamped` are the URLs of the system's services a page's request to
+      # gets the step's traceparent (System#trace_origins); the primary's by
       # default.
       #: (String?, ?Hash[Symbol, untyped], ?secrets: ^() -> Secrets, ?stamped: Array[String]?) -> void
       def initialize(base_url, launch_options = {}, secrets: -> { Secrets.new }, stamped: nil)
@@ -199,7 +199,7 @@ module Nukadoko
       # that step's.
       attr_writer :step #: Hash[Symbol, untyped]?
 
-      # Which requests to the world the page had finished receiving the
+      # Which requests to the system the page had finished receiving the
       # response of, and which were in flight, around a claim step's
       # reading: an order of the events this process received, never a
       # claim that the page drew from a response. Only a document, a
@@ -342,7 +342,7 @@ module Nukadoko
         before = @requests.select { _1[:finished] && _1[:finished] < started }.max_by { _1[:finished] }
         open = @requests.select { _1[:sent] <= ended && !(_1[:finished] && _1[:finished] < started) && !(_1[:ended] && _1[:ended] < started) }
         page = { as: nil, page: 1, url: @page.url, last_response: before && index.(before), in_flight: open.map { index.(_1) } }
-        # What the pages had received is of requests to a world, so a run
+        # What the pages had received is of requests to a system, so a run
         # with none keeps the view alone.
         received = @base_url ? { pages: [page], page_requests: listed.map { request_record(_1, step_record_id) } } : {}
         { **received, judged_view: view(dir, ended, aria_in_claims) }
@@ -406,14 +406,14 @@ module Nukadoko
 
 
       # A page's documents, fetches, and XMLHttpRequests to a stamped
-      # service of the world get
+      # service of the system get
       # the running step's traceparent through the Chrome DevTools
       # Protocol's Fetch domain, on a session of the page's own: a header set
       # on the whole context would reach other origins too, and a route
       # turns the browser's cache off. Images, scripts, and stylesheets are
       # left out, since each paused request costs a round trip. A session
       # that cannot be opened leaves the page's requests unstamped, and so
-      # does a world with no service to stamp.
+      # does a system with no service to stamp.
       #: (untyped, untyped) -> void
       def stamp(page, context)
         return if @stamped.empty?
@@ -532,7 +532,7 @@ module Nukadoko
       # The page of a browser context of its own, named `name`, so a second
       # person in the scenario has cookies and storage of their own. The
       # context opens on the first call for the name in the scenario, with
-      # `options` over the world's base URL, and a later call gets the same
+      # `options` over the system's base URL, and a later call gets the same
       # page. Each step that calls it gets a trace chunk, trace.<name>.zip,
       # and the page's requests go to the step's log with `as`.
       #: (String, Hash[untyped, untyped]?, String, Array[Hash[Symbol, untyped]]) -> untyped

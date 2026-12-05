@@ -5,15 +5,15 @@ import { runCli } from "../src/cli/run-cli.js";
 import { bySeverity } from "./helpers/envelope.js";
 import { createCaptureSink, createEmptyTempDir, ensureNukadokoShim, latestRunJson, removeTempDir, writeProgram } from "./helpers/fixtures.js";
 
-// Responsibility: what a world declares with `stepsReach` and what its
+// Responsibility: what a system declares with `stepsReach` and what its
 // `setup` gives back, end to end (docs/spec.md "Steps reach"): the
-// `setupResult` fixture, `runCommand` refused where the world says a
+// `setupResult` fixture, `runCommand` refused where the system says a
 // service URL is the only way in, the cell that refusal makes broke, and
 // the two `nuka check` findings that reach the same mistakes before
 // anything runs.
 //
 // The program of each project here is reached at a `url` nothing listens
-// at, so no world starts a server: a step reads `setupResult` and the
+// at, so no system starts a server: a step reads `setupResult` and the
 // refusal is judged without a request.
 
 const dirs: string[] = [];
@@ -50,7 +50,7 @@ import { defineStep } from "nukadoko";
 
 export default defineStep({
   pattern: "the tenant is named",
-  description: "Reads the tenant the world's setup made",
+  description: "Reads the tenant the system's setup made",
   args: z.object({}),
   returns: z.object({ tenant: z.string().describe("the tenant name") }),
   mutates: false,
@@ -112,7 +112,7 @@ const PROGRAM = `{
 }`;
 
 describe("the setupResult fixture", () => {
-  it("hands a step what the world's setup gave back, and run.json keeps it per world", async () => {
+  it("hands a step what the system's setup gave back, and run.json keeps it per system", async () => {
     const root = await project(
       { "features/one.feature": FEATURE, "features/steps/the-tenant-is-named.ts": TENANT_STEP, "features/steps/the-tenant-is.ts": TENANT_CLAIM },
       PROGRAM,
@@ -120,13 +120,13 @@ describe("the setupResult fixture", () => {
     const run = await cli(root, ["run", "--env", "staging", "--json"]);
     expect(run.exitCode).toBe(0);
     const record = latestRunJson(root);
-    expect(record.worlds[0].setup_result).toEqual({ tenant: "t-staging" });
+    expect(record.systems[0].setup_result).toEqual({ tenant: "t-staging" });
     // The claim read the value through the step that destructured the
     // fixture, so the tenant the setup made is the one the steps saw.
     expect(record.scenarios[0].steps[1].claims[0].actual).toBe("t-staging");
   });
 
-  it("is reported before anything runs when a world declares no setup", async () => {
+  it("is reported before anything runs when a system declares no setup", async () => {
     const root = await project(
       { "features/one.feature": FEATURE, "features/steps/the-tenant-is-named.ts": TENANT_STEP, "features/steps/the-tenant-is.ts": TENANT_CLAIM },
       `{ url: "http://127.0.0.1:9" }`,
@@ -136,7 +136,7 @@ describe("the setupResult fixture", () => {
     const report = bySeverity(checked.stdout);
     const found = report.errors.find((error: { code: string }) => error.code === "setup-result-missing");
     expect(found.message).toBe(
-      'step "the-tenant-is-named", or a fixture it needs, destructures setupResult, and world default declares no setup, ' +
+      'step "the-tenant-is-named", or a fixture it needs, destructures setupResult, and system default declares no setup, ' +
         "so nothing makes a value for it: reading it throws there, every time",
     );
     expect(found.file).toBe("features/one.feature");
@@ -152,13 +152,13 @@ describe("the setupResult fixture", () => {
     expect(run.exitCode).toBe(1);
     const record = latestRunJson(root);
     expect(record.scenarios[0].steps[0].error.message).toBe(
-      "setupResult: nothing made a value for it in this world: the program declares no setup, or its setup returned nothing. " +
+      "setupResult: nothing made a value for it in this system: the program declares no setup, or its setup returned nothing. " +
         "Write setup in the program in nukadoko.config.ts and return what the steps read, such as { tenant }.",
     );
   });
 });
 
-describe('a world that declares stepsReach: "url"', () => {
+describe('a system that declares stepsReach: "url"', () => {
   it("refuses runCommand, records the refused command with no exit code, and makes the cell broke", async () => {
     const root = await project(
       {
@@ -193,7 +193,7 @@ describe('a world that declares stepsReach: "url"', () => {
     );
   });
 
-  it("is a note from nuka check, naming the world, before anything runs", async () => {
+  it("is a note from nuka check, naming the system, before anything runs", async () => {
     const root = await project(
       {
         "features/one.feature": COMMAND_FEATURE,
@@ -208,14 +208,14 @@ describe('a world that declares stepsReach: "url"', () => {
     const report = bySeverity(checked.stdout);
     const note = report.notes.find((entry: { code: string }) => entry.code === "steps-reach-command");
     expect(note.message).toBe(
-      'the body of step "the-data-is-loaded" calls runCommand, which starts a process, and world staging declares stepsReach: "url", ' +
-        "so that world refuses the call and the cell is broke (command-refused)",
+      'the body of step "the-data-is-loaded" calls runCommand, which starts a process, and system staging declares stepsReach: "url", ' +
+        "so that system refuses the call and the cell is broke (command-refused)",
     );
     const gated = await cli(root, ["check", "--fail-on", "steps-reach-command", "--json"]);
     expect(gated.exitCode).toBe(1);
   });
 
-  it("leaves runCommand alone in a world that declares stepsReach: any", async () => {
+  it("leaves runCommand alone in a system that declares stepsReach: any", async () => {
     const root = await project(
       {
         "features/one.feature": COMMAND_FEATURE,

@@ -91,7 +91,7 @@ A `next:` block on stderr gives each stub's own scaffold with `--replace`; add
    `RbConfig.ruby`: put the program's interpreter there for another language,
    and add `unbundled: true` for a program in another Ruby project. Add
    `--request "<METHOD> <path>"` for a When step that calls an HTTP API: one
-   request on the `request` fixture, against the world's URL, returning
+   request on the `request` fixture, against the system's URL, returning
    `status` and `body` (the text). A `{key}` in the path is that args key's
    value (`"GET /items/{id}"`), `--body <key>` sends one as the data (`--body
    docstring`), and any other value throws by name until you pass it. Quote a

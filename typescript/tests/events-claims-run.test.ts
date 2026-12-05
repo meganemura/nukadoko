@@ -14,7 +14,7 @@ import { copyFixtureToTempDir, createCaptureSink, latestRunDir, latestRunJson, r
 // returned: an absence holds only on a reading that is whole, a reading
 // that is not whole leaves the claim unjudged with the gap word, a write
 // that rolled back does not count, and a line that arrives after the
-// claim was judged makes the cell `broke` once the world stops.
+// claim was judged makes the cell `broke` once the system stops.
 
 async function cli(rootDir: string, args: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   const stdout = createCaptureSink();
@@ -31,7 +31,7 @@ interface ClaimFacts {
   readonly outcome: string;
   readonly reason?: string;
   readonly measured: { readonly step_record_id: string; readonly channel: string } | null;
-  readonly after_world_stop?: { readonly lines: number; readonly range: unknown; readonly outcome: string; readonly reason: string };
+  readonly after_system_stop?: { readonly lines: number; readonly range: unknown; readonly outcome: string; readonly reason: string };
 }
 
 interface StepFacts {
@@ -127,7 +127,7 @@ describe("a claim on a count of execution events, under nuka run", () => {
       expected_text: "nothing",
       outcome: "unjudged",
       reason:
-        "the events of nothing@18 are not whole (no-requests): the step sent the world no request with a traceparent, ran no process, and sent no MCP call, so the count is at least 0, with no upper bound, and equal 0 is not known",
+        "the events of nothing@18 are not whole (no-requests): the step sent the system no request with a traceparent, ran no process, and sent no MCP call, so the count is at least 0, with no upper bound, and equal 0 is not known",
       measured: { step_record_id: sentNothing.steps[1]!.step_record_id, channel: "events_read.writes" },
     });
 
@@ -179,7 +179,7 @@ describe("a claim on a count of execution events, under nuka run", () => {
     );
   });
 
-  it("makes the cell broke once the world stops, when a line of the producer's trace arrived after the claim held", async () => {
+  it("makes the cell broke once the system stops, when a line of the producer's trace arrived after the claim held", async () => {
     await writeFile(
       path.join(rootDir, "features", "events.feature"),
       // The read before it reports a db line, so the program is one that
@@ -201,7 +201,7 @@ describe("a claim on a count of execution events, under nuka run", () => {
     expect(scenario!.steps[2]!.claims![0]).toMatchObject({
       actual: 0,
       outcome: "held",
-      after_world_stop: {
+      after_system_stop: {
         lines: 2,
         range: { at_least: 1, at_most: 1 },
         outcome: "broken",
@@ -219,11 +219,11 @@ describe("a claim on a count of execution events, under nuka run", () => {
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8").split("\n");
     expect(summary).toContain("| failed | `features/events.feature:3` a slow writer | broke@6 |");
     expect(summary).toContain(
-      `  - 0 (events:get@5 ${WRITES}) equal 0 (literal:nothing) held; after the world stopped, ${late}, and the cell is broke; measured: events_read.writes`,
+      `  - 0 (events:get@5 ${WRITES}) equal 0 (literal:nothing) held; after the system stopped, ${late}, and the cell is broke; measured: events_read.writes`,
     );
   });
 
-  it("refuses a scenario that cannot supply a producer before a world starts, and leaves its claims unjudged under --no-check", async () => {
+  it("refuses a scenario that cannot supply a producer before a system starts, and leaves its claims unjudged under --no-check", async () => {
     await writeFile(
       path.join(rootDir, "features", "events.feature"),
       feature([
@@ -255,7 +255,7 @@ describe("a claim on a count of execution events, under nuka run", () => {
   });
 });
 
-describe("a claim on a count of execution events in a world at a URL", () => {
+describe("a claim on a count of execution events in a system at a URL", () => {
   let rootDir: string;
   let server: Server;
 
@@ -279,8 +279,8 @@ describe("a claim on a count of execution events in a world at a URL", () => {
     expect(scenario!.steps[1]!.claims![0]).toMatchObject({
       actual_range: { at_least: 0, at_most: null },
       outcome: "unjudged",
-      reason: expect.stringMatching(/^the events of get@4 were not read \(world-unread\): /),
+      reason: expect.stringMatching(/^the events of get@4 were not read \(system-unread\): /),
     });
-    expect(scenario!.steps[1]!.events_read!.writes).toMatchObject({ whole: false, open: [{ gap: "world-unread" }], file: null });
+    expect(scenario!.steps[1]!.events_read!.writes).toMatchObject({ whole: false, open: [{ gap: "system-unread" }], file: null });
   });
 });

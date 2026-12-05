@@ -5,8 +5,8 @@
 # op, a job by name and phase, a served request by route and status), and
 # the range a count of one entry lies in on a path, by the gaps the trace
 # leaves open. Pure. Which lines are the trace's, and reading them, are
-# the caller's (Reader#collect folds every line of a world's file when
-# the world stops).
+# the caller's (Reader#collect folds every line of a system's file when
+# the system stops).
 #
 # PATH_KINDS is the one table of what a path keeps. Its order is the
 # order a reader ranks a difference by: what persists outside the process

@@ -44,7 +44,7 @@ Feature: env files fill the env fixture, and what a secret source holds is redac
     And no file under ".nukadoko" holds "sekrit123"
     And one file named "program.log" under ".nukadoko" holds "GET /todos?api_key={{secret.API_KEY}}"
     And one file named "program-log.main.txt" under ".nukadoko" holds "served GET /todos?api_key={{secret.API_KEY}}"
-    And one file named "program.log" under ".nukadoko" holds "seeded the admin with {{secret.WORLD_TOKEN}}"
+    And one file named "program.log" under ".nukadoko" holds "seeded the admin with {{secret.SYSTEM_TOKEN}}"
 
   Scenario: nuka do writes the program's output with the secret redacted too
     Given the project "secret-log"
@@ -53,32 +53,32 @@ Feature: env files fill the env fixture, and what a secret source holds is redac
     And no file under ".nukadoko" holds "sekrit123"
     And one file named "program-log.main.txt" under ".nukadoko" holds "GET /todos?api_key={{secret.API_KEY}}"
 
-  Scenario: a world whose prepare fails names its command with the world's token redacted
+  Scenario: a system whose prepare fails names its command with the system's token redacted
     Given the project "secret-log"
     When nuka runs "run --env broken --json"
     Then it exits with 1
-    And the run.json at "worlds[0].services[0].commands[0].argv[2]" is
+    And the run.json at "systems[0].services[0].commands[0].argv[2]" is
       """
-      "echo seeding with {{secret.WORLD_TOKEN}}; exit 1"
+      "echo seeding with {{secret.SYSTEM_TOKEN}}; exit 1"
       """
-    And the run.json at "worlds[0].error" is
+    And the run.json at "systems[0].error" is
       """
-      "prepare command sh -c 'echo seeding with {{secret.WORLD_TOKEN}}; exit 1' exited with code 1"
+      "prepare command sh -c 'echo seeding with {{secret.SYSTEM_TOKEN}}; exit 1' exited with code 1"
       """
 
-  Scenario: a world at a url that holds a secret records the url with the secret redacted
+  Scenario: a system at a url that holds a secret records the url with the secret redacted
     Given the project "secret-log"
-    When nuka runs "run features/world.feature --env remote --json"
+    When nuka runs "run features/system.feature --env remote --json"
     Then it exits with 0
     And no file under ".nukadoko" holds "sekrit123"
-    And the run.json at "worlds[0].url" is
+    And the run.json at "systems[0].url" is
       """
       "http://localhost:9/{{secret.API_KEY}}"
       """
 
-  Scenario: what setup prints reaches stderr and the program's log with the world's token redacted
+  Scenario: what setup prints reaches stderr and the program's log with the system's token redacted
     Given the project "secret-setup"
     When nuka runs "run"
     Then it exits with 0
-    And stderr holds "seeded the admin with {{secret.WORLD_TOKEN}}"
-    And one file named "program.log" under ".nukadoko" holds "seeded the admin with {{secret.WORLD_TOKEN}}"
+    And stderr holds "seeded the admin with {{secret.SYSTEM_TOKEN}}"
+    And one file named "program.log" under ".nukadoko" holds "seeded the admin with {{secret.SYSTEM_TOKEN}}"

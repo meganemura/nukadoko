@@ -4,7 +4,7 @@ require "nukadoko"
 require "stringio"
 require "tmpdir"
 
-# What reaches a world's program.log: a real command's output, a secret
+# What reaches a system's program.log: a real command's output, a secret
 # in it redacted even when the command printed it in two writes, and what
 # a url function prints, which also goes to the progress, redacted, and
 # never to nukadoko's own stdout.
@@ -25,16 +25,16 @@ class ProgramLogTest < Minitest::Test
 
   def test_what_a_url_function_prints_goes_redacted_to_the_log_and_the_progress
     Dir.mktmpdir do |project|
-      program = E::Program.new(E::ProgramShape.read({ url: ->(_world) { puts "asked with sekrit123"; "http://localhost:9" } }, "nukadoko.config.rb"))
+      program = E::Program.new(E::ProgramShape.read({ url: ->(_system) { puts "asked with sekrit123"; "http://localhost:9" } }, "nukadoko.config.rb"))
       progress = StringIO.new
-      world = nil
+      system = nil
       out, = capture_io do
-        world = program.start(program.environments.first, Dir.mktmpdir, project, secrets: E::Secrets.new({ "API_KEY" => "sekrit123" }), progress: progress)
+        system = program.start(program.environments.first, Dir.mktmpdir, project, secrets: E::Secrets.new({ "API_KEY" => "sekrit123" }), progress: progress)
       end
-      world&.stop
+      system&.stop
       assert_equal "", out
       assert_includes progress.string.lines(chomp: true), "asked with {{secret.API_KEY}}"
-      assert_equal ["asked with {{secret.API_KEY}}"], File.read(world&.primary_service&.log_path.to_s).lines(chomp: true)
+      assert_equal ["asked with {{secret.API_KEY}}"], File.read(system&.primary_service&.log_path.to_s).lines(chomp: true)
     end
   end
 end

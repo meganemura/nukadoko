@@ -97,9 +97,9 @@ describe("nuka run: which criteria a run selects", () => {
       writeProgram(rootDir, `staging: { envFiles: [".env.flag-on"], conditions: { banner: true } }, ${FLAG_OFF}, ${FLAG_ON}`, '  defaultEnvironments: ["flag-off", "flag-on"],');
       const { exitCode } = await cli(rootDir, ["run"]);
       expect(exitCode).toBe(0);
-      expect(latestRunJson(rootDir).table.worlds).toEqual([
-        { world: "head", environment: "flag-off" },
-        { world: "head", environment: "flag-on" },
+      expect(latestRunJson(rootDir).table.systems).toEqual([
+        { system: "head", environment: "flag-off" },
+        { system: "head", environment: "flag-on" },
       ]);
       expect(latestRunJson(rootDir).table.left_out).toBe(0);
     }));

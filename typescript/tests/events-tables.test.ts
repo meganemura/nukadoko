@@ -72,7 +72,7 @@ interface Claim {
   readonly left_out?: unknown;
   readonly outcome: string;
   readonly reason?: string;
-  readonly after_world_stop?: unknown;
+  readonly after_system_stop?: unknown;
 }
 
 interface Step {
@@ -81,8 +81,8 @@ interface Step {
   readonly events_read?: Record<string, { readonly counted: unknown; readonly left_out?: unknown; readonly maybe: Record<string, number> }>;
 }
 
-function stepsOf(rootDir: string, world = "head", name = "a dashboard is read"): readonly Step[] {
-  const scenario = (latestRunJson(rootDir).scenarios as { scenario: string; world?: string; steps: Step[] }[]).find((entry) => (entry.world ?? "head") === world && entry.scenario === name)!;
+function stepsOf(rootDir: string, system = "head", name = "a dashboard is read"): readonly Step[] {
+  const scenario = (latestRunJson(rootDir).scenarios as { scenario: string; system?: string; steps: Step[] }[]).find((entry) => (entry.system ?? "head") === system && entry.scenario === name)!;
   return scenario.steps;
 }
 
@@ -105,7 +105,7 @@ describe("a count under the program's tables list", () => {
     expect(exitCode, stderr).toBe(0);
     const [, nothing, events] = stepsOf(rootDir);
     expect(nothing!.claims![0]).toMatchObject({ actual: 0, counted: [], left_out: LEFT_OUT, outcome: "held" });
-    expect(nothing!.claims![0]).not.toHaveProperty("after_world_stop");
+    expect(nothing!.claims![0]).not.toHaveProperty("after_system_stop");
     expect(nothing!.events_read!.writes).toMatchObject({ counted: [], left_out: LEFT_OUT });
     // Naming the table means the table, whatever it holds.
     expect(events!.claims![0]).toMatchObject({ actual: 1, counted: [{ kind: "db", fields: { op: "insert", table: "events" }, lines: 1 }], outcome: "held" });
@@ -115,7 +115,7 @@ describe("a count under the program's tables list", () => {
     expect(summary).toContain(
       `  - 0 (events:get@4 ${WRITES}) equal 0 (literal:nothing) held; left out 2 lines: 1 db insert into events (bookkeeping), 1 db insert into solid_cache_entries (infrastructure); measured: events_read.writes`,
     );
-    // A worker under --concurrency reads the list from the world it is
+    // A worker under --concurrency reads the list from the system it is
     // given, and two feature files give it two workers to start.
     await writeFile(path.join(rootDir, "features", "second.feature"), FEATURE.replace("a dashboard is read", "a dashboard is read again"));
     const concurrent = await cli(rootDir, ["run", "--concurrency", "2"]);
@@ -162,7 +162,7 @@ describe("a count under the program's tables list", () => {
     const get = await cli(rootDir, ["do", "get", "--args", JSON.stringify({ path: "/dashboard" })]);
     expect(get.exitCode, get.stderr).toBe(0);
     const id = (JSON.parse(get.stdout) as { step_record_id: string }).step_record_id;
-    // The GET counts nothing, so its world read no tables list.
+    // The GET counts nothing, so its system read no tables list.
     expect(get.stderr).not.toContain("lists started");
     const written = await cli(rootDir, ["do", "nothing-was-written", "--args", "{}", "--use", id]);
     expect(written.exitCode, written.stderr).toBe(0);
@@ -177,7 +177,7 @@ describe("a count under the program's tables list", () => {
     const id = (JSON.parse(get.stdout) as { step_record_id: string }).step_record_id;
     const written = await cli(rootDir, ["do", "nothing-was-written", "--args", "{}", "--use", id]);
     expect(written.exitCode).toBe(1);
-    expect(written.stderr).toMatch(/warning\tprogram-list-unread\t-\tworld default: the tables list was not read: lists\.tables command node app\/list\.mjs tables http:\/\/localhost:\d+ exited with code 3; see \.nukadoko\/do\/step-[\w-]+\/world\/main\/program\.log\n/);
+    expect(written.stderr).toMatch(/warning\tprogram-list-unread\t-\tsystem default: the tables list was not read: lists\.tables command node app\/list\.mjs tables http:\/\/localhost:\d+ exited with code 3; see \.nukadoko\/do\/step-[\w-]+\/system\/main\/program\.log\n/);
     expect((JSON.parse(written.stdout) as Step).claims![0]).toMatchObject({ outcome: "unjudged", actual_range: { at_least: 0, at_most: 2 } });
   });
 });
@@ -201,7 +201,7 @@ describe("a count at the base under the base's own tables list", () => {
     git("add", "-A");
     git("commit", "-q", "-m", "base");
     git("branch", "base-branch");
-    // The change under review adds the criterion, so the base world runs
+    // The change under review adds the criterion, so the base system runs
     // it as a cell, under the base tree's own program.
     writeFileSync(path.join(rootDir, "features", "events.feature"), FEATURE);
     git("commit", "-q", "-am", "head");
@@ -211,10 +211,10 @@ describe("a count at the base under the base's own tables list", () => {
     await removeTempDir(rootDir);
   });
 
-  it("leaves out at the base what head leaves out, from the list the base's world read", async () => {
+  it("leaves out at the base what head leaves out, from the list the base's system read", async () => {
     const { stderr } = await cli(rootDir, ["run", "--base", "base-branch"]);
-    const worlds = latestRunJson(rootDir).worlds as { name: string; tree: string; services: { lists?: unknown }[] }[];
-    expect(worlds.find((world) => world.tree === "base")!.services[0]!.lists, stderr).toEqual({ tables: { entries: 5, error: null } });
+    const systems = latestRunJson(rootDir).systems as { name: string; tree: string; services: { lists?: unknown }[] }[];
+    expect(systems.find((system) => system.tree === "base")!.services[0]!.lists, stderr).toEqual({ tables: { entries: 5, error: null } });
     const [, nothing] = stepsOf(rootDir, "base");
     expect(nothing!.claims![0]).toMatchObject({ actual: 0, left_out: LEFT_OUT, outcome: "held" });
   });

@@ -17,7 +17,7 @@ const CONFIG = 'import { defineConfig } from "nukadoko";\nexport default defineC
 const VOID = [
   'import { defineStep, z } from "nukadoko";',
   "export default defineStep({",
-  '  description: "A Given that only changes the world, under a stub returns.",',
+  '  description: "A Given that only changes the system, under a stub returns.",',
   "  args: z.object({}),",
   "  returns: z.object({}),",
   "  // @ts-expect-error run returns nothing although returns is declared",

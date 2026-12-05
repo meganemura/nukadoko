@@ -22,7 +22,7 @@ module Nukadoko
 
         # The gaps that say nothing was read, rather than that what was
         # read may lack lines.
-        UNREAD_GAPS = %w[inlet-unnamed world-unread producer-not-run].freeze
+        UNREAD_GAPS = %w[inlet-unnamed system-unread producer-not-run].freeze
 
         CAUSE_WORDS = {
           "unreadable" => ["could not be read", "could not be read"],
@@ -70,22 +70,22 @@ module Nukadoko
         def self.describe_gap(gap)
           case gap[:gap]
           when "inlet-unnamed" then "the program names no {events}, so the program has no events file"
-          when "world-unread" then "nukadoko did not start the world's program, so it reads no events there"
+          when "system-unread" then "nukadoko did not start the system's program, so it reads no events there"
           when "producer-not-run" then "no earlier line of the scenario ran the step whose events are read"
-          when "no-requests" then "the step sent the world no request with a traceparent, ran no process, and sent no MCP call"
+          when "no-requests" then "the step sent the system no request with a traceparent, ran no process, and sent no MCP call"
           when "mcp-unbounded"
             if gap[:calls] == 1
-              "1 MCP call of the step went to its server by a way no line reports the end of (stdio, or another origin than the world's), and the server may still work for it"
+              "1 MCP call of the step went to its server by a way no line reports the end of (stdio, or another origin than the system's), and the server may still work for it"
             else
-              "#{gap[:calls]} MCP calls of the step went to their server by a way no line reports the end of (stdio, or another origin than the world's), and the server may still work for them"
+              "#{gap[:calls]} MCP calls of the step went to their server by a way no line reports the end of (stdio, or another origin than the system's), and the server may still work for them"
             end
-          when "processes-unbounded" then "a process the step ran may still send the world requests, and no line can say that every one reported"
+          when "processes-unbounded" then "a process the step ran may still send the system requests, and no line can say that every one reported"
           when "no-lines" then "no line carries the step's trace id"
           when "request-unreported" then gap[:requests] == 1 ? "1 of the step's requests has no request line" : "#{gap[:requests]} of the step's requests have no request line"
           when "jobs-pending"
             ids = gap[:job_ids]
             ids.size == 1 ? "job #{ids[0]} was enqueued and has not performed" : "jobs #{ids.join(", ")} were enqueued and have not performed"
-          when "kind-unreported" then "the program has reported no #{gap[:kind]} line in this world"
+          when "kind-unreported" then "the program has reported no #{gap[:kind]} line in this system"
           when "unreadable" then "#{lines(gap[:lines])} of the trace could not be read"
           when "truncated" then "the lines came to more than the record's file holds"
           else "the events file was replaced or made shorter while it was read"

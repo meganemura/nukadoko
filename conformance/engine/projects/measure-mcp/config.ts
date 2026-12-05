@@ -21,7 +21,7 @@ function notesTransport(url: string) {
 }
 
 // A transport that answers in the process, as a stdio server's would:
-// nothing goes to the world.
+// nothing goes to the system.
 function localTransport() {
   return {
     onmessage: undefined as ((message: unknown) => void) | undefined,

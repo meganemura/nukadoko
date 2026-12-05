@@ -3,7 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { defineStep } from "../../nukadoko-shim.js";
 
-// Writes a file of its own in the world's directory, where the program
+// Writes a file of its own in the system's directory, where the program
 // keeps its database, and asks the program to write one there too.
 export default defineStep({
   pattern: "the step and the program each write a file beside the database",

@@ -218,7 +218,7 @@ module Nukadoko
       #: Array[[String, String]]
       attr_reader :pairs
 
-      # The trace id prefixes of the worlds whose ids redaction leaves as
+      # The trace id prefixes of the systems whose ids redaction leaves as
       # they are. nukadoko made those ids at random, so they hold no secret,
       # and a short secret that happens to occur in one would otherwise
       # change the id a line of program.log carries, and the step it
@@ -238,7 +238,7 @@ module Nukadoko
         @pattern = @replacements.empty? ? nil : Regexp.union((@replacements.keys + @replacements.values.uniq).sort_by { -_1.length })
       end
 
-      # A world's trace ids, a prefix and then hexadecimal characters to 32
+      # A system's trace ids, a prefix and then hexadecimal characters to 32
       # in all, and the traceparent values that hold them, in either case,
       # as a line's trace id is read.
       #: (Array[String]) -> Regexp?

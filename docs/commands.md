@@ -354,7 +354,7 @@ The positional targets are feature files, `file:line` for one scenario, or direc
 ### Writes
 
 - `.nukadoko/runs/<run_id>/`: `run.json`, `summary.md`, `sources.json`, and `steps/<step id>/record.json` with the files that each step captured.
-- Ruby: `worlds/<environment>/` in the run directory, the files of each environment.
+- Ruby: `systems/<environment>/` in the run directory, the files of each environment.
 - With `--step`, a screenshot and an ARIA snapshot of each open page under `pauses/<n>/` of the run directory, and each answer of `nuka step` in `answers/<n>.json`.
 - TypeScript: the summary is also appended to `$GITHUB_STEP_SUMMARY` when that variable is set.
 
@@ -929,7 +929,7 @@ The TypeScript engine prints this record. The Ruby engine prints the same record
   "result": {},
   "status": "passed",
   "environment": "default",
-  "world_name": null,
+  "system_name": null,
   "scenario_record_id": null,
   "run_id": null,
   "started_at": "2026-12-03T23:09:48.825Z",
@@ -992,7 +992,7 @@ nuka step stop <pause> --walk <n> [--timeout <s>] [--json]
 
 ### What it does
 
-`nuka run <feature>:<line> --step` starts a walk: it runs one scenario and pauses after each step, with the world, the browser, and the fixtures still open.
+`nuka run <feature>:<line> --step` starts a walk: it runs one scenario and pauses after each step, with the system, the browser, and the fixtures still open.
 A walk is one run of one scenario that waits for you after each step.
 `nuka step` follows and answers that walk from another shell.
 `nuka step wait` waits until the walk pauses or ends, and prints where it stands: the step, its record, the views of the open pages, and the next commands.

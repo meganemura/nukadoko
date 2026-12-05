@@ -1,21 +1,21 @@
 # Generated from lib/nukadoko/run.rb with RBS::Inline
 
-# One run: for each environment, start its world, play every scenario's steps
+# One run: for each environment, start its system, play every scenario's steps
 # in order, and write a record per step. A scenario stops at its first step
 # that does not pass and skips the rest. A control that fails at a Then runs
 # again for proof. The table and the summary come last.
 module Nukadoko
   module Engine
     class Run
-      # `world` is head for a run, or base or old for a tree's pass, which
+      # `system` is head for a run, or base or old for a tree's pass, which
       # writes into the head run's directory `dir`, and reads its env files
       # from `head`'s root, with head's secrets as well as its own. `base` is the
       # comparison a `--base` run judges its rows by. `scenarios` are in the
       # run's order, which every round of every pass keeps; `records`, when
       # given, gets each scenario's run.json entry as one line as it ends,
       # and `rerun` is what a shuffled run's rerun lines name.
-      # : (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: untyped, ?world: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: IO?, ?rerun: untyped, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?) -> void
-      def initialize: (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: untyped, ?world: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: IO?, ?rerun: untyped, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?) -> void
+      # : (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: untyped, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: IO?, ?rerun: untyped, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?) -> void
+      def initialize: (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: untyped, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: IO?, ?rerun: untyped, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?) -> void
 
       # : () -> Hash[Symbol, untyped]
       def call: () -> Hash[Symbol, untyped]
@@ -25,8 +25,8 @@ module Nukadoko
       # : () -> Array[Hash[Symbol, untyped]]
       def tree_pass: () -> Array[Hash[Symbol, untyped]]
 
-      # Each world this run started, as run.json's worlds holds it.
-      attr_reader world_entries: Array[Hash[Symbol, untyped]]
+      # Each system this run started, as run.json's systems holds it.
+      attr_reader system_entries: Array[Hash[Symbol, untyped]]
 
       # The builds this run's program ran or was handed, for the next tree
       # pass (Program#builds).
@@ -39,8 +39,8 @@ module Nukadoko
       private
 
       # The intent the change declares (docs/intent.md), read before any
-      # world starts, since a step's path counts a writer's own kinds by
-      # the fields it names, and the base's world and head's must count
+      # system starts, since a step's path counts a writer's own kinds by
+      # the fields it names, and the base's system and head's must count
       # them alike.
       # : () -> void
       def read_intent: () -> void
@@ -65,57 +65,57 @@ module Nukadoko
       # : (Symbol, Environment) -> bool
       def run_hooks: (Symbol, Environment) -> bool
 
-      # A list a started world did not read, as a warning: head's routes and
-      # flags, and the tables list of a world of any tree. A world of more
+      # A list a started system did not read, as a warning: head's routes and
+      # flags, and the tables list of a system of any tree. A system of more
       # than one service names the service.
-      # : (Environment, World, String) -> void
-      def warn_lists_unread: (Environment, World, String) -> void
+      # : (Environment, System, String) -> void
+      def warn_lists_unread: (Environment, System, String) -> void
 
-      # Under `nuka do`, a tables list the world did not read leaves the
+      # Under `nuka do`, a tables list the system did not read leaves the
       # step's counts unjudged, and the warning says why, as a run's does.
-      # : (World) -> void
-      def warn_do_lists_unread: (World) -> void
+      # : (System) -> void
+      def warn_do_lists_unread: (System) -> void
 
-      # A stopped world as run.json names it. The lines of each service's
+      # A stopped system as run.json names it. The lines of each service's
       # log that came after their step's record was read go beside that
       # record, and its run.json entry names them by service: a request one
       # service passed on to another carries the step's one trace.
-      # : (Environment, World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-      def world_entry: (Environment, World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+      # : (Environment, System, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+      def system_entry: (Environment, System, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
 
-      # The browser of a world's pass: its pages resolve against the
+      # The browser of a system's pass: its pages resolve against the
       # primary, and a page's request to any stamped service carries the
       # step's traceparent.
-      # : (World) -> Browser
-      def browser_of: (World) -> Browser
+      # : (System) -> Browser
+      def browser_of: (System) -> Browser
 
-      # One service of a world as run.json names it, before its stop reads
+      # One service of a system as run.json names it, before its stop reads
       # its log: a service at a URL has a log and events nukadoko does not
       # read, so both are null.
       # : (Service, String) -> Hash[Symbol, untyped]
       def service_entry: (Service, String) -> Hash[Symbol, untyped]
 
-      # The stopped world's events as run.json names them: its redacted
+      # The stopped system's events as run.json names them: its redacted
       # copy beside program.log, and each step's lines that came after its
       # record beside that record, which its run.json entry names.
-      # : (World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-      def world_events: (World, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+      # : (System, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+      def system_events: (System, String, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
 
       # The claims of `executions` measured on a reading whose producer is
-      # a step of the same pass, each with the recount its world's stop
+      # a step of the same pass, each with the recount its system's stop
       # makes. A reading of a finished record (`nuka do --use`) has its
-      # producer in another world, and a reading of nothing has none.
+      # producer in another system, and a reading of nothing has none.
       # : (Array[Hash[Symbol, untyped]]) -> [Array[[Hash[Symbol, untyped], Hash[Symbol, untyped], Hash[Symbol, untyped]]], Array[Hash[Symbol, untyped]]]
       def readings_to_recount: (Array[Hash[Symbol, untyped]]) -> [ Array[[ Hash[Symbol, untyped], Hash[Symbol, untyped], Hash[Symbol, untyped] ]], Array[Hash[Symbol, untyped]] ]
 
       # A claim on a count, judged again over every line of the producer's
-      # trace once its world stopped: `after_world_stop` on the claim when
+      # trace once its system stopped: `after_system_stop` on the claim when
       # a line arrived after it was judged. A claim the whole count would
       # have judged otherwise was judged on lines still on their way.
       # : (Hash[Symbol, untyped], Hash[Symbol, untyped], Hash[Symbol, untyped], Hash[Symbol, untyped]) -> void
-      def after_world_stop: (Hash[Symbol, untyped], Hash[Symbol, untyped], Hash[Symbol, untyped], Hash[Symbol, untyped]) -> void
+      def after_system_stop: (Hash[Symbol, untyped], Hash[Symbol, untyped], Hash[Symbol, untyped], Hash[Symbol, untyped]) -> void
 
-      # An execution with a claim the world's stop judged otherwise was
+      # An execution with a claim the system's stop judged otherwise was
       # judged on lines still on their way: its cell is broke, and a
       # claim-judged-early finding names the first such claim.
       # : (Hash[Symbol, untyped]) -> void
@@ -125,10 +125,10 @@ module Nukadoko
       # order, round-robin, and each worker plays its own files --repeat
       # times. A file whose Feature line is @nukadoko:serial runs after
       # them, alone, and each round of proof runs is one worker of its own.
-      # The parent keeps the world each worker reaches, and takes each
+      # The parent keeps the system each worker reaches, and takes each
       # execution as it arrives.
-      # : (Environment, Hash[Scenario, String], World, ^() -> Array[Scenario], ^(Scenario, Hash[Symbol, untyped]) -> void, Hash[Scenario, Array[Hash[Symbol, untyped]]]) -> void
-      def play_in_workers: (Environment, Hash[Scenario, String], World, ^() -> Array[Scenario], ^(Scenario, Hash[Symbol, untyped]) -> void, Hash[Scenario, Array[Hash[Symbol, untyped]]]) -> void
+      # : (Environment, Hash[Scenario, String], System, ^() -> Array[Scenario], ^(Scenario, Hash[Symbol, untyped]) -> void, Hash[Scenario, Array[Hash[Symbol, untyped]]]) -> void
+      def play_in_workers: (Environment, Hash[Scenario, String], System, ^() -> Array[Scenario], ^(Scenario, Hash[Symbol, untyped]) -> void, Hash[Scenario, Array[Hash[Symbol, untyped]]]) -> void
 
       # A process fixture's teardown errors, from this process or a worker:
       # printed as warnings, and kept for the envelope's findings.
@@ -140,11 +140,11 @@ module Nukadoko
       # its own, one Marshal frame at a time, so no line or record is ever
       # spliced from two workers. Returns the files a worker that failed
       # left without any execution.
-      # : (Array[Array[Scenario]], Environment, Hash[Scenario, String], World, ^(Scenario, Hash[Symbol, untyped]) -> void, ^(Scenario) -> String) -> Array[String]
-      def workers: (Array[Array[Scenario]], Environment, Hash[Scenario, String], World, ^(Scenario, Hash[Symbol, untyped]) -> void, ^(Scenario) -> String) -> Array[String]
+      # : (Array[Array[Scenario]], Environment, Hash[Scenario, String], System, ^(Scenario, Hash[Symbol, untyped]) -> void, ^(Scenario) -> String) -> Array[String]
+      def workers: (Array[Array[Scenario]], Environment, Hash[Scenario, String], System, ^(Scenario, Hash[Symbol, untyped]) -> void, ^(Scenario) -> String) -> Array[String]
 
-      # : (Integer, Array[Scenario], Environment, Hash[Scenario, String], World, IO) -> Integer
-      def play_as_worker: (Integer, Array[Scenario], Environment, Hash[Scenario, String], World, IO) -> Integer
+      # : (Integer, Array[Scenario], Environment, Hash[Scenario, String], System, IO) -> Integer
+      def play_as_worker: (Integer, Array[Scenario], Environment, Hash[Scenario, String], System, IO) -> Integer
 
       # A worker's progress: the line that a scenario starts goes to the
       # parent at once, and the scenario's other lines go with its
@@ -172,7 +172,7 @@ module Nukadoko
       # : (Array[Hash[Symbol, untyped]], Environment, String, Scenario) -> Hash[Symbol, untyped]
       def cell: (Array[Hash[Symbol, untyped]], Environment, String, Scenario) -> Hash[Symbol, untyped]
 
-      # run.json is the --json envelope as a file: the commit and worlds the
+      # run.json is the --json envelope as a file: the commit and systems the
       # run judged, the counts, each execution, and the verdict table.
       # `tree_cells` holds each row's base and old cells, by its scenario,
       # under `--base`; each row is judged with what changed since the base.
@@ -192,7 +192,7 @@ module Nukadoko
       # : (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def undeclared_writes: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
 
-      # A world that declares stepsReach: "url" refused a command: one
+      # A system that declares stepsReach: "url" refused a command: one
       # finding per scenario and environment, naming every refused place of
       # it, since a suite that reaches for the command line in several steps
       # reads one line per scenario rather than one per call. It reads the
@@ -270,12 +270,12 @@ module Nukadoko
       # : (Scenario, Environment) -> String
       def again: (Scenario, Environment) -> String
 
-      # : (Scenario, Environment, String, World) -> Hash[Symbol, untyped]
-      def play: (Scenario, Environment, String, World) -> Hash[Symbol, untyped]
+      # : (Scenario, Environment, String, System) -> Hash[Symbol, untyped]
+      def play: (Scenario, Environment, String, System) -> Hash[Symbol, untyped]
 
-      # A world that declares stepsReach: "url" refused a command the
+      # A system that declares stepsReach: "url" refused a command the
       # execution tried to run. Whatever the execution came to, nothing it
-      # did reached the program the way the world says it must, and a step
+      # did reached the program the way the system says it must, and a step
       # that rescued the refusal would otherwise pass, so its cell is broke.
       # : (Hash[Symbol, untyped]) -> Array[untyped]?
       def refused_command: (Hash[Symbol, untyped]) -> Array[untyped]?
@@ -310,8 +310,8 @@ module Nukadoko
       # : (PickleStep) -> Hash[Symbol, untyped]
       def skipped: (PickleStep) -> Hash[Symbol, untyped]
 
-      # : (PickleStep, Array[untyped], World) -> Hash[Symbol, untyped]
-      def play_step: (PickleStep, Array[untyped], World) -> Hash[Symbol, untyped]
+      # : (PickleStep, Array[untyped], System) -> Hash[Symbol, untyped]
+      def play_step: (PickleStep, Array[untyped], System) -> Hash[Symbol, untyped]
 
       # The step a files key reads the changed paths of: the one of its
       # `of` steps that passed on an earlier line, as nuka check reports a
@@ -355,7 +355,7 @@ module Nukadoko
       public
 
       # One step alone, as `nuka do` runs it: its args given on the command
-      # line or by earlier records (`origins` says which), in a world
+      # line or by earlier records (`origins` says which), in a system
       # started for this one execution, its evidence in this run's
       # directory, which is the record's own.
       # : (singleton(Step), Hash[String, untyped], Hash[String, String], Hash[String, String], Environment, ?(^(String, untyped) -> Hash[Symbol, untyped])?, ?(^(String, untyped) -> Hash[Symbol, untyped])?, ?Hash[String, Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
@@ -390,8 +390,8 @@ module Nukadoko
 
       # Runs one step whose args the block binds, and writes its record and
       # HTTP log into `dir`.
-      # : (singleton(Step), Hash[Symbol, untyped], String, World, then_line: bool, at_line: Integer?, results: Array[untyped], origins: Hash[String, String], ?drops: Hash[String, Hash[Symbol, untyped]]) { () -> [Hash[String, untyped], Hash[String, String]] } -> Hash[Symbol, untyped]
-      def execute: (singleton(Step), Hash[Symbol, untyped], String, World, then_line: bool, at_line: Integer?, results: Array[untyped], origins: Hash[String, String], ?drops: Hash[String, Hash[Symbol, untyped]]) { () -> [ Hash[String, untyped], Hash[String, String] ] } -> Hash[Symbol, untyped]
+      # : (singleton(Step), Hash[Symbol, untyped], String, System, then_line: bool, at_line: Integer?, results: Array[untyped], origins: Hash[String, String], ?drops: Hash[String, Hash[Symbol, untyped]]) { () -> [Hash[String, untyped], Hash[String, String]] } -> Hash[Symbol, untyped]
+      def execute: (singleton(Step), Hash[Symbol, untyped], String, System, then_line: bool, at_line: Integer?, results: Array[untyped], origins: Hash[String, String], ?drops: Hash[String, Hash[Symbol, untyped]]) { () -> [ Hash[String, untyped], Hash[String, String] ] } -> Hash[Symbol, untyped]
 
       # The args keys the line fills through a parameter type with a
       # transformer, each with why a claim does not compare with it: code
@@ -429,8 +429,8 @@ module Nukadoko
 
       # A project fixture is built the first time a step of its scope names
       # it, directly or through another fixture, and kept until the scope ends.
-      # : (Symbol, World, Array[Symbol], ?(^(Symbol) -> untyped)?) -> untyped
-      def project_fixture: (Symbol, World, Array[Symbol], ?(^(Symbol) -> untyped)?) -> untyped
+      # : (Symbol, System, Array[Symbol], ?(^(Symbol) -> untyped)?) -> untyped
+      def project_fixture: (Symbol, System, Array[Symbol], ?(^(Symbol) -> untyped)?) -> untyped
 
       # Each project fixture a step's bag touched, once, as the step record
       # lists it: built here with its setup time, or reused from its scope.
@@ -442,20 +442,20 @@ module Nukadoko
       # : () -> Secrets
       def secrets: () -> Secrets
 
-      # What the env fixture holds: the env files, then the world's own env,
+      # What the env fixture holds: the env files, then the system's own env,
       # minus a variable that names the events file, which only the program
-      # may write. The world's `setup` reads the same thing.
-      # : (World) -> Hash[String, String]
-      def step_env: (World) -> Hash[String, String]
+      # may write. The system's `setup` reads the same thing.
+      # : (System) -> Hash[String, String]
+      def step_env: (System) -> Hash[String, String]
 
-      # The `setup_result` fixture of `world`: what the world's setup gave
-      # back, read from the world the pass was handed, so a worker reads the
+      # The `setup_result` fixture of `system`: what the system's setup gave
+      # back, read from the system the pass was handed, so a worker reads the
       # same value the parent made. Its keys are strings, as every value the
       # project hands the engine is, because the value crosses to a worker
       # as JSON. Nothing made a value for it is a mistake in the step or the
       # program, not an empty value: a step that reads it needs a tenant.
-      # : (World) -> untyped
-      def setup_result_of: (World) -> untyped
+      # : (System) -> untyped
+      def setup_result_of: (System) -> untyped
 
       # Names which of the two mistakes it is: a run with no program at all
       # cannot have a setup, and one with a program may have no setup or a
@@ -463,12 +463,12 @@ module Nukadoko
       # : () -> String
       def setup_result_missing_message: () -> String
 
-      # The `services` fixture of `world`: none without a program file, as
+      # The `services` fixture of `system`: none without a program file, as
       # in the TypeScript engine, and each service's env leaves out a
       # variable that names its events file, which only the program may
       # write.
-      # : (World) -> Services
-      def services_of: (World) -> Services
+      # : (System) -> Services
+      def services_of: (System) -> Services
 
       # Head's project root: a tree's pass reads a service's root and names
       # a checkout from there, as head's pass does.
@@ -486,15 +486,15 @@ module Nukadoko
       # so a body passes RuboCop's naming cops. Both reach the same fixture.
       ALIASES: untyped
 
-      # : (singleton(Step), String, Array[Hash[Symbol, untyped]], World, Hash[Symbol, untyped], Array[untyped]) -> [Hash[Symbol, untyped], (^() -> void)?]
-      def build_fixtures: (singleton(Step), String, Array[Hash[Symbol, untyped]], World, Hash[Symbol, untyped], Array[untyped]) -> [ Hash[Symbol, untyped], (^() -> void)? ]
+      # : (singleton(Step), String, Array[Hash[Symbol, untyped]], System, Hash[Symbol, untyped], Array[untyped]) -> [Hash[Symbol, untyped], (^() -> void)?]
+      def build_fixtures: (singleton(Step), String, Array[Hash[Symbol, untyped]], System, Hash[Symbol, untyped], Array[untyped]) -> [ Hash[Symbol, untyped], (^() -> void)? ]
 
       # requireEnv: the env fixture's value for a key, or a raise that names
       # only the key. An empty value counts as missing, since a step that
       # requires it is broken either way. Every name asked for is kept, in
       # the order asked, whether the read found a value or not.
-      # : (World, Hash[Symbol, untyped]) -> ^(String | Symbol) -> String
-      def require_env: (World, Hash[Symbol, untyped]) -> ^(String | Symbol) -> String
+      # : (System, Hash[Symbol, untyped]) -> ^(String | Symbol) -> String
+      def require_env: (System, Hash[Symbol, untyped]) -> ^(String | Symbol) -> String
 
       # resultOf: the result an earlier step of the scenario last gave when
       # it passed, or nil when it has not. A claim step takes an earlier

@@ -145,7 +145,7 @@ export async function resolveFixtures(
 
     const timeoutMs = node.timeoutMs ?? defaultTimeoutMs;
     const cache = node.scope === "process" ? processCache : scenarioCache;
-    // A fixture that reaches for the program's command line in a world
+    // A fixture that reaches for the program's command line in a system
     // that declares `stepsReach: "url"` is refused where it is written,
     // not somewhere inside the step that needed it
     // (src/context/steps-reach.ts).

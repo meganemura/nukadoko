@@ -6,7 +6,7 @@ require "net/http"
 # Requests a step sends through Net::HTTP itself, without the `request`
 # fixture, measured as the TypeScript engine measures a step's own `fetch`:
 # each lands in the step's http.jsonl with `via: "net/http"`, and one to
-# the world's origin carries the step's traceparent. It records only while
+# the system's origin carries the step's traceparent. It records only while
 # a step runs, on the thread that runs it, so a fixture's setup, the
 # engine's own readiness check, and the `request` fixture (which records
 # its requests itself) go through Net::HTTP untouched.

@@ -433,7 +433,7 @@ export default defineStep({
 The notes do not ask about `mutates`. `run-greet` only runs the program,
 so you can set it to `false` (`mutates false` in Ruby), and
 [A step's contract](writing-scenarios.md#a-steps-contract) explains when
-a step that changes the world a later scenario reads must keep `true`.
+a step that changes the system a later scenario reads must keep `true`.
 Then run `nuka check` again:
 
 ```text

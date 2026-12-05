@@ -15,23 +15,23 @@ import { redact, redactString } from "../src/secrets/redact.js";
 import type { SecretEntry, SecretSet } from "../src/secrets/types.js";
 import { createEmptyTempDir, removeTempDir } from "./helpers/fixtures.js";
 
-// Responsibility: a world's trace ids survive redaction (src/secrets/redact.ts,
-// the `keep: "trace-ids"` entry a world adds to its secrets): a short
+// Responsibility: a system's trace ids survive redaction (src/secrets/redact.ts,
+// the `keep: "trace-ids"` entry a system adds to its secrets): a short
 // secret that occurs inside one never changes the id a line of program.log
 // carries, the value http.jsonl names, or the trace id a step record
 // holds, and a secret outside them is still redacted.
 
-// The prefix holds the secret below, so every trace id of this world does.
+// The prefix holds the secret below, so every trace id of this system does.
 const PREFIX = "4bf91234";
 const PIN: SecretEntry = { name: "PIN", value: "1234" };
-const KEEP: SecretEntry = { name: "WORLD_TRACE_IDS", value: PREFIX, keep: "trace-ids" };
+const KEEP: SecretEntry = { name: "SYSTEM_TRACE_IDS", value: PREFIX, keep: "trace-ids" };
 const TRACE_ID = `${PREFIX}77b34da6a3ce929d0e0e4736`;
 const SPAN = "00f067aa0ba91234";
 
-describe("redaction with a world's trace ids", () => {
+describe("redaction with a system's trace ids", () => {
   const hex = "0123456789abcdef";
 
-  it("changes nothing in text that holds no trace id of the world", () =>
+  it("changes nothing in text that holds no trace id of the system", () =>
     hegel.test((tc) => {
       const values = tc.draw(gs.arrays(gs.text({ alphabet: "wxyz", minSize: 4, maxSize: 8 }), { minSize: 1, maxSize: 3 }));
       const secrets: SecretSet = values.map((value, index) => ({ name: `S${index}`, value }));
@@ -40,7 +40,7 @@ describe("redaction with a world's trace ids", () => {
       expect(redactString(input, [...secrets, KEEP])).toBe(redactString(input, secrets));
     }));
 
-  it("keeps every trace id of the world as it was, redacts each secret outside them, and is stable", () =>
+  it("keeps every trace id of the system as it was, redacts each secret outside them, and is stable", () =>
     hegel.test((tc) => {
       const values = tc.draw(gs.arrays(gs.text({ alphabet: hex, minSize: 4, maxSize: 6 }), { minSize: 1, maxSize: 3 }));
       const secrets: SecretSet = [...values.map((value, index) => ({ name: `S${index}`, value })), KEEP];

@@ -39,7 +39,7 @@ import { type ProcessRecorder, withProcessRecording } from "./run-command.js";
 // unanswered too.
 //
 // Over HTTP, the transport sends each message as a request. The send runs
-// under a recorder whose `traceparent` for a request to the world is the
+// under a recorder whose `traceparent` for a request to the system is the
 // call's own, so the header and `params._meta` carry one value, and the
 // program's `request` line for that HTTP request closes the call the way
 // it closes any stamped request (src/execution-events/tally.ts). Over
@@ -61,10 +61,10 @@ export interface McpTransport {
 /** One call the recorder holds until its line is written. */
 export interface McpCallStart {
   /** nukadoko's `traceparent` for the call, `undefined` when the run has
-   * no world or the call keeps the step's own. */
+   * no system or the call keeps the step's own. */
   readonly traceparent: string | undefined;
   /** The recorder the transport's send runs under, so an HTTP request it
-   * sends to the world carries `traceparent` as its header. */
+   * sends to the system carries `traceparent` as its header. */
   readonly sending: ProcessRecorder | undefined;
   /** Writes the call's line, once. */
   write(seen: McpCallSeen): void;

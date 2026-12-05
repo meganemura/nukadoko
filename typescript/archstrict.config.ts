@@ -304,7 +304,7 @@ export default {
     {
       name: "program",
       glob: "src/program/**",
-      surface: ["placeholders.ts", "world.ts", "world-view.ts"],
+      surface: ["placeholders.ts", "system.ts", "system-view.ts"],
     },
     {
       name: "report",

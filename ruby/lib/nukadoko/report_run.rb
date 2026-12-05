@@ -128,13 +128,13 @@ module Nukadoko
         end
       end
 
-      # An execution of the base or the old world is a cell of the table,
+      # An execution of the base or the old system is a cell of the table,
       # not a test result, so the formats render head's executions alone.
       #: () -> Array[Scenario]
       def read_scenarios
         pickles = @features.flat_map { |feature| feature.pickles.map { [[feature.path, _1.dig("location", "line")], [feature, _1]] } }.to_h
         @document[:scenarios].filter_map do |scenario|
-          next if scenario[:world]
+          next if scenario[:system]
 
           feature, pickle = pickles[[scenario[:feature], scenario[:line]]]
           unless feature && pickle
@@ -161,7 +161,7 @@ module Nukadoko
       #: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
       def verdict_of(scenario)
         row = @document.dig(:table, :rows)&.find { _1[:feature] == scenario[:feature] && _1[:line] == scenario[:line] }
-        cell = row && row[:cells].find { _1[:world] == "head" && _1[:environment] == scenario[:environment] }
+        cell = row && row[:cells].find { _1[:system] == "head" && _1[:environment] == scenario[:environment] }
         row && cell ? { verdict: row[:verdict], reason: row[:reason], role: cell[:role] } : nil
       end
     end

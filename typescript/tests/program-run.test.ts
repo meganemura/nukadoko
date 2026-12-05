@@ -20,7 +20,7 @@ import {
 import { writeProgram } from "./helpers/fixtures.js";
 
 // Responsibility: the program end to end through `nuka run`, `nuka
-// run --concurrency`, `nuka do`, and `nuka check`: the world each starts,
+// run --concurrency`, `nuka do`, and `nuka check`: the system each starts,
 // what run.json and each step record say about it, the env and the base
 // URL the steps get, and a program that does not start.
 
@@ -67,16 +67,16 @@ describe("a program nukadoko serves", () => {
     await removeTempDir(rootDir);
   });
 
-  it("nuka run starts one world, gives the steps its URL and env, records it, and stops it", async () => {
+  it("nuka run starts one system, gives the steps its URL and env, records it, and stops it", async () => {
     const { exitCode, stderr } = await cli(rootDir, ["run"]);
 
     expect(stripRunProgressLines(stderr)).toBe("");
-    expect(stderr).toMatch(/^world default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/[^/]+\/worlds\/default\/main\/program\.log\)$/m);
+    expect(stderr).toMatch(/^system default: serve \d+\.\ds, http:\/\/localhost:\d+ {2}\(log \.nukadoko\/runs\/[^/]+\/systems\/default\/main\/program\.log\)$/m);
     expect(exitCode).toBe(0);
     const run = latestRunJson(rootDir);
-    const worldDir = path.join(latestRunDir(rootDir), "worlds", "default", "main");
-    const url = run.worlds[0].url as string;
-    expect(run.worlds).toEqual([
+    const systemDir = path.join(latestRunDir(rootDir), "systems", "default", "main");
+    const url = run.systems[0].url as string;
+    expect(run.systems).toEqual([
       {
         name: "default",
         tree: "head",
@@ -92,7 +92,7 @@ describe("a program nukadoko serves", () => {
             url: expect.stringMatching(/^http:\/\/localhost:\d+$/),
             commands: [{ phase: "serve", argv: ["node", "app/server.mjs"] }],
             timings: { serve_ms: expect.any(Number) },
-            log: "worlds/default/main/program.log",
+            log: "systems/default/main/program.log",
             error: null,
             // One request reached the program, whose log carries no trace id.
             program_log: { stamped: 1, lines: 0, late: 0, tagged: 0 },
@@ -104,57 +104,57 @@ describe("a program nukadoko serves", () => {
 
     const [askId] = stepRecordIds(rootDir).filter((id) => stepResult(rootDir, id).step === "ask-program");
     const record = stepResult(rootDir, askId!);
-    expect(record.world_name).toBe("default");
+    expect(record.system_name).toBe("default");
     expect(record.result).toEqual({
-      db: `${worldDir}/db.sqlite3`,
-      token: "{{secret.WORLD_TOKEN}}",
-      stepDb: `${worldDir}/db.sqlite3`,
-      processDb: `${worldDir}/db.sqlite3`,
+      db: `${systemDir}/db.sqlite3`,
+      token: "{{secret.SYSTEM_TOKEN}}",
+      stepDb: `${systemDir}/db.sqlite3`,
+      processDb: `${systemDir}/db.sqlite3`,
     });
-    expect(readFileSync(path.join(worldDir, "program.log"), "utf8")).toBe("$ node app/server.mjs\nlistening with token {{secret.WORLD_TOKEN}}\n");
+    expect(readFileSync(path.join(systemDir, "program.log"), "utf8")).toBe("$ node app/server.mjs\nlistening with token {{secret.SYSTEM_TOKEN}}\n");
     expect(await answers(Number(new URL(url).port))).toBe(false);
     expect(process.env.DB).toBeUndefined();
   });
 
-  it("nuka run --concurrency 2 starts one world in the parent, and every worker sends its requests there", async () => {
-    await copyFile(path.join(rootDir, "features", "world.feature"), path.join(rootDir, "features", "world-again.feature"));
+  it("nuka run --concurrency 2 starts one system in the parent, and every worker sends its requests there", async () => {
+    await copyFile(path.join(rootDir, "features", "system.feature"), path.join(rootDir, "features", "system-again.feature"));
     const { exitCode, stderr } = await cli(rootDir, ["run", "--concurrency", "2"]);
 
     // Each worker names the scenario it starts.
     expect(stripRunProgressLines(stderr).replace(/^scenario start {2}worker \d .*\n/gm, "")).toBe("");
     expect(exitCode).toBe(0);
     const run = latestRunJson(rootDir);
-    expect(run.worlds).toHaveLength(1);
+    expect(run.systems).toHaveLength(1);
     const asks = stepRecordIds(rootDir)
       .map((id) => stepResult(rootDir, id))
       .filter((record) => record.step === "ask-program");
     expect(asks).toHaveLength(2);
-    const worldDir = path.join(latestRunDir(rootDir), "worlds", "default", "main");
+    const systemDir = path.join(latestRunDir(rootDir), "systems", "default", "main");
     for (const record of asks) {
-      expect(record.world_name).toBe("default");
-      expect(record.result).toMatchObject({ db: `${worldDir}/db.sqlite3`, processDb: `${worldDir}/db.sqlite3` });
+      expect(record.system_name).toBe("default");
+      expect(record.result).toMatchObject({ db: `${systemDir}/db.sqlite3`, processDb: `${systemDir}/db.sqlite3` });
     }
   });
 
-  it("starts a world for each environment, each with a directory of its own", async () => {
+  it("starts a system for each environment, each with a directory of its own", async () => {
     writeProgram(rootDir, ["{", '  serve: { command: "node app/server.mjs", ready: "/whoami" },', '  env: { PORT: "{port}", DB: "{dir}/db.sqlite3", TOKEN: "{token}" },', '  environments: { other: { env: { DB: "{dir}/other.sqlite3" } } },', "}"].join("\n"));
     const { exitCode } = await cli(rootDir, ["run", "--env", "default", "--env", "other"]);
 
     expect(exitCode).toBe(0);
     const run = latestRunJson(rootDir);
-    expect(run.worlds.map((world: { name: string; services: { log: string }[] }) => [world.name, world.services[0]!.log])).toEqual([
-      ["default", "worlds/default/main/program.log"],
-      ["other", "worlds/other/main/program.log"],
+    expect(run.systems.map((system: { name: string; services: { log: string }[] }) => [system.name, system.services[0]!.log])).toEqual([
+      ["default", "systems/default/main/program.log"],
+      ["other", "systems/other/main/program.log"],
     ]);
-    expect(run.worlds[0].url).not.toBe(run.worlds[1].url);
+    expect(run.systems[0].url).not.toBe(run.systems[1].url);
     const dbs = stepRecordIds(rootDir)
       .map((id) => stepResult(rootDir, id))
       .filter((record) => record.step === "ask-program")
-      .map((record) => [record.world_name, (record.result as { db: string }).db]);
+      .map((record) => [record.system_name, (record.result as { db: string }).db]);
     const runDir = latestRunDir(rootDir);
     expect(dbs.sort()).toEqual([
-      ["default", path.join(runDir, "worlds", "default", "main", "db.sqlite3")],
-      ["other", path.join(runDir, "worlds", "other", "main", "other.sqlite3")],
+      ["default", path.join(runDir, "systems", "default", "main", "db.sqlite3")],
+      ["other", path.join(runDir, "systems", "other", "main", "other.sqlite3")],
     ]);
   });
 
@@ -164,22 +164,22 @@ describe("a program nukadoko serves", () => {
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain(
-      "failed\tprogram-start-failed\t-\tthe program did not start for world default: serve command node -e 'console.log('\\''no database'\\''); process.exit(4)' exited with code 4 before http://localhost:",
+      "failed\tprogram-start-failed\t-\tthe program did not start for system default: serve command node -e 'console.log('\\''no database'\\''); process.exit(4)' exited with code 4 before http://localhost:",
     );
     expect(stderr).toContain("no database\n");
     expect(stepRecordIds(rootDir)).toEqual([]);
     const run = latestRunJson(rootDir);
     // The terminal and the summary name the log from the project root.
-    const log = `${run.run_dir}/worlds/default/main/program.log`;
+    const log = `${run.run_dir}/systems/default/main/program.log`;
     expect(stderr).toContain(`. The end of ${log}: $ node -e`);
     expect(readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8")).toContain(
-      `No scenario that ran failed, but the run did. The program did not start for world default (\`program-start-failed\`), so no scenario ran there; its log is \`${log}\`.`,
+      `No scenario that ran failed, but the run did. The program did not start for system default (\`program-start-failed\`), so no scenario ran there; its log is \`${log}\`.`,
     );
-    expect(run.worlds).toEqual([
+    expect(run.systems).toEqual([
       expect.objectContaining({
         name: "default",
         error: expect.stringContaining("exited with code 4"),
-        services: [expect.objectContaining({ name: "main", error: expect.stringContaining("exited with code 4"), log: "worlds/default/main/program.log" })],
+        services: [expect.objectContaining({ name: "main", error: expect.stringContaining("exited with code 4"), log: "systems/default/main/program.log" })],
       }),
     ]);
     expect(run.counts.passed).toBe(0);
@@ -194,31 +194,31 @@ describe("a program nukadoko serves", () => {
     // The default limit is 600 s; this one stops in well under a minute.
     expect(Date.now() - startedAt).toBeLessThan(60_000);
     const run = latestRunJson(rootDir);
-    expect(stderr).toContain("world default: build started: node -e 'console.log('\\''building'\\''); setInterval(() => {}, 1000)'\n");
+    expect(stderr).toContain("system default: build started: node -e 'console.log('\\''building'\\''); setInterval(() => {}, 1000)'\n");
     expect(stderr).toContain(
-      "failed\tprogram-start-failed\t-\tthe program did not start for world default: build command node -e 'console.log('\\''building'\\''); setInterval(() => {}, 1000)' " +
-        `did not finish within 500 ms (timeout_ms). The end of ${run.run_dir}/worlds/default/main/program.log: `,
+      "failed\tprogram-start-failed\t-\tthe program did not start for system default: build command node -e 'console.log('\\''building'\\''); setInterval(() => {}, 1000)' " +
+        `did not finish within 500 ms (timeout_ms). The end of ${run.run_dir}/systems/default/main/program.log: `,
     );
     expect(stderr).not.toContain("serve started");
     expect(stepRecordIds(rootDir)).toEqual([]);
   });
 
   it("shows what setup prints once each, redacted, on the terminal and in the log", async () => {
-    writeProgram(rootDir, ["{", '  serve: { command: "node app/server.mjs", ready: "/whoami" },', '  env: { PORT: "{port}", DB: "{dir}/db.sqlite3", TOKEN: "{token}", ADMIN_PASSWORD: "{token}" },', "  setup(world) {", "    console.log(`seeding admin with ${world.env.ADMIN_PASSWORD}`);", "    process.stderr.write(`and with ${world.env.ADMIN_PASSWORD} again\\n`);", "  },", "}"].join("\n"));
+    writeProgram(rootDir, ["{", '  serve: { command: "node app/server.mjs", ready: "/whoami" },', '  env: { PORT: "{port}", DB: "{dir}/db.sqlite3", TOKEN: "{token}", ADMIN_PASSWORD: "{token}" },', "  setup(system) {", "    console.log(`seeding admin with ${system.env.ADMIN_PASSWORD}`);", "    process.stderr.write(`and with ${system.env.ADMIN_PASSWORD} again\\n`);", "  },", "}"].join("\n"));
     const { exitCode, stderr } = await spawnedCli(rootDir, ["run", "--no-check"]);
 
     expect(exitCode, stderr).toBe(0);
     const lines = stderr.split("\n");
-    expect(lines.filter((line) => line.startsWith("seeding admin"))).toEqual(["seeding admin with {{secret.WORLD_TOKEN}}"]);
-    expect(lines.filter((line) => line.startsWith("and with"))).toEqual(["and with {{secret.WORLD_TOKEN}} again"]);
-    expect(lines.filter((line) => line.startsWith("world default: setup"))).toEqual(["world default: setup started"]);
+    expect(lines.filter((line) => line.startsWith("seeding admin"))).toEqual(["seeding admin with {{secret.SYSTEM_TOKEN}}"]);
+    expect(lines.filter((line) => line.startsWith("and with"))).toEqual(["and with {{secret.SYSTEM_TOKEN}} again"]);
+    expect(lines.filter((line) => line.startsWith("system default: setup"))).toEqual(["system default: setup started"]);
     expect(stderr).not.toMatch(/[0-9a-f]{32}/);
-    const log = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "program.log"), "utf8");
-    expect(log).toContain("# setup\nseeding admin with {{secret.WORLD_TOKEN}}\nand with {{secret.WORLD_TOKEN}} again\n");
+    const log = readFileSync(path.join(latestRunDir(rootDir), "systems", "default", "main", "program.log"), "utf8");
+    expect(log).toContain("# setup\nseeding admin with {{secret.SYSTEM_TOKEN}}\nand with {{secret.SYSTEM_TOKEN}} again\n");
   });
 
-  it("imports the step files before the world's env is set, at --concurrency 1 and 2 alike, and gives it to the step when it runs", async () => {
-    writeProgram(rootDir, '{ env: { IMPORT_MARK: "from-the-world" } }');
+  it("imports the step files before the system's env is set, at --concurrency 1 and 2 alike, and gives it to the step when it runs", async () => {
+    writeProgram(rootDir, '{ env: { IMPORT_MARK: "from-the-system" } }');
     await writeFile(
       path.join(rootDir, "features", "steps", "read-at-import.ts"),
       [
@@ -240,8 +240,8 @@ describe("a program nukadoko serves", () => {
         "",
       ].join("\n"),
     );
-    await writeFile(path.join(rootDir, "features", "world.feature"), "Feature: A\n\n  Scenario: reads at import\n    When the step returns what it read at import\n");
-    await copyFile(path.join(rootDir, "features", "world.feature"), path.join(rootDir, "features", "world-again.feature"));
+    await writeFile(path.join(rootDir, "features", "system.feature"), "Feature: A\n\n  Scenario: reads at import\n    When the step returns what it read at import\n");
+    await copyFile(path.join(rootDir, "features", "system.feature"), path.join(rootDir, "features", "system-again.feature"));
 
     for (const concurrency of ["1", "2"]) {
       const { exitCode, stderr } = await cli(rootDir, ["run", "--no-check", "--concurrency", concurrency]);
@@ -251,8 +251,8 @@ describe("a program nukadoko serves", () => {
         .filter((record) => (record.run_id as string) === latestRunJson(rootDir).run_id)
         .map((record) => record.result);
       expect(results, `--concurrency ${concurrency}`).toEqual([
-        { atImport: "unset", atStep: "from-the-world" },
-        { atImport: "unset", atStep: "from-the-world" },
+        { atImport: "unset", atStep: "from-the-system" },
+        { atImport: "unset", atStep: "from-the-system" },
       ]);
     }
   });
@@ -270,28 +270,28 @@ describe("a program nukadoko serves", () => {
 
     const run = latestRunJson(rootDir);
     expect(stderr).toContain(
-      `warning\tprogram-exited\t-\tworld default: the program exited with code 3 during the pass; see ${run.run_dir}/worlds/default/main/program.log\n`,
+      `warning\tprogram-exited\t-\tsystem default: the program exited with code 3 during the pass; see ${run.run_dir}/systems/default/main/program.log\n`,
     );
   });
 
-  it("nuka do starts the head world for its one step, and stops it after", async () => {
+  it("nuka do starts the head system for its one step, and stops it after", async () => {
     const { exitCode, stdout, stderr } = await cli(rootDir, ["do", "ask-program", "--args", "{}"]);
 
     expect(exitCode).toBe(0);
     // One line when serve starts, and the ready line.
     expect(stderr).toMatch(
-      /^world default: serve started: node app\/server\.mjs, waiting for http:\/\/localhost:(\d+)\/whoami\nworld default: serve \d+\.\ds, http:\/\/localhost:\1 {2}\(log \.nukadoko\/do\/[^/]+\/world\/main\/program\.log\)\n$/,
+      /^system default: serve started: node app\/server\.mjs, waiting for http:\/\/localhost:(\d+)\/whoami\nsystem default: serve \d+\.\ds, http:\/\/localhost:\1 {2}\(log \.nukadoko\/do\/[^/]+\/system\/main\/program\.log\)\n$/,
     );
-    const record = JSON.parse(stdout) as { step_record_id: string; world_name: string; result: { db: string; token: string } };
-    const worldDir = path.join(stepRecordDir(rootDir, record.step_record_id), "world", "main");
-    expect(record.world_name).toBe("default");
-    expect(record.result).toMatchObject({ db: `${worldDir}/db.sqlite3`, token: "{{secret.WORLD_TOKEN}}" });
-    expect(existsSync(path.join(worldDir, "program.log"))).toBe(true);
+    const record = JSON.parse(stdout) as { step_record_id: string; system_name: string; result: { db: string; token: string } };
+    const systemDir = path.join(stepRecordDir(rootDir, record.step_record_id), "system", "main");
+    expect(record.system_name).toBe("default");
+    expect(record.result).toMatchObject({ db: `${systemDir}/db.sqlite3`, token: "{{secret.SYSTEM_TOKEN}}" });
+    expect(existsSync(path.join(systemDir, "program.log"))).toBe(true);
     const port = Number(/localhost:(\d+)/.exec(stderr)![1]);
     expect(await answers(port)).toBe(false);
   });
 
-  it("records a step's own write in the world's directory, and leaves the program's writes there to its log", async () => {
+  it("records a step's own write in the system's directory, and leaves the program's writes there to its log", async () => {
     await writeFile(
       path.join(rootDir, "features", "write.feature"),
       "Feature: Writes beside the database\n\n  Scenario: two writers\n    When the step and the program each write a file beside the database\n",
@@ -300,17 +300,17 @@ describe("a program nukadoko serves", () => {
       (record.observed as { files: { path: string; change: string }[] | null }).files?.map((file) => [file.path, file.change]);
 
     expect((await cli(rootDir, ["run", "features/write.feature"])).exitCode).toBe(0);
-    const worldDir = path.join(latestRunDir(rootDir), "worlds", "default", "main");
+    const systemDir = path.join(latestRunDir(rootDir), "systems", "default", "main");
     const [id] = stepRecordIds(rootDir);
-    expect(filesOf(stepResult(rootDir, id!))).toEqual([[path.join(worldDir, "step-wrote.txt"), "added"]]);
-    expect(existsSync(path.join(worldDir, "program-wrote.txt"))).toBe(true);
+    expect(filesOf(stepResult(rootDir, id!))).toEqual([[path.join(systemDir, "step-wrote.txt"), "added"]]);
+    expect(existsSync(path.join(systemDir, "program-wrote.txt"))).toBe(true);
 
     const done = await cli(rootDir, ["do", "write-beside-database", "--args", "{}"]);
     expect(done.exitCode).toBe(0);
     const record = JSON.parse(done.stdout) as Record<string, unknown> & { step_record_id: string };
-    const doWorldDir = path.join(stepRecordDir(rootDir, record.step_record_id), "world", "main");
-    expect(filesOf(record)).toEqual([[path.join(doWorldDir, "step-wrote.txt"), "added"]]);
-    expect(existsSync(path.join(doWorldDir, "program-wrote.txt"))).toBe(true);
+    const doSystemDir = path.join(stepRecordDir(rootDir, record.step_record_id), "system", "main");
+    expect(filesOf(record)).toEqual([[path.join(doSystemDir, "step-wrote.txt"), "added"]]);
+    expect(existsSync(path.join(doSystemDir, "program-wrote.txt"))).toBe(true);
   });
 
   it("nuka do writes no step record when the program does not start", async () => {
@@ -321,23 +321,23 @@ describe("a program nukadoko serves", () => {
     expect(stdout).toBe("");
     expect(stderr).toMatch(
       // A finding is one line, so the log's lines are joined with spaces.
-      /^world default: prepare started: node -e 'process\.exit\(5\)'\nfailed\tprogram-start-failed\t-\tthe program did not start for world default: prepare command node -e 'process\.exit\(5\)' exited with code 5\. The end of \.nukadoko\/do\/[^/]+\/world\/main\/program\.log: \$ node -e 'process\.exit\(5\)'\n {2}fix: /,
+      /^system default: prepare started: node -e 'process\.exit\(5\)'\nfailed\tprogram-start-failed\t-\tthe program did not start for system default: prepare command node -e 'process\.exit\(5\)' exited with code 5\. The end of \.nukadoko\/do\/[^/]+\/system\/main\/program\.log: \$ node -e 'process\.exit\(5\)'\n {2}fix: /,
     );
-    // The record's directory holds the world's log, and no record.
+    // The record's directory holds the system's log, and no record.
     const [id] = stepRecordIds(rootDir);
-    expect(existsSync(path.join(stepRecordDir(rootDir, id!), "world", "main", "program.log"))).toBe(true);
+    expect(existsSync(path.join(stepRecordDir(rootDir, id!), "system", "main", "program.log"))).toBe(true);
     expect(existsSync(path.join(stepRecordDir(rootDir, id!), "record.json"))).toBe(false);
   });
 
-  it("refuses a placeholder a world it starts has no value for before any command runs, in check, run, run --no-check, and do", async () => {
+  it("refuses a placeholder a system it starts has no value for before any command runs, in check, run, run --no-check, and do", async () => {
     writeProgram(rootDir, ["{", '  build: [["node", "-e", "require(\'fs\').writeFileSync(\'build-ran\', \'\')"]],', '  prepare: ["echo {port}"],', '  environments: { local: { serve: { command: "node app/server.mjs" }, env: { PORT: "{port}" } } },', "}"].join("\n"));
-    const gap = "world default: prepare[0] names {port}, which has no value here: this world has neither serve nor url";
-    const fix = "  fix: Remove {port} from prepare[0] of nukadoko.config.ts, or give world default serve or url.\n";
+    const gap = "system default: prepare[0] names {port}, which has no value here: this system has neither serve nor url";
+    const fix = "  fix: Remove {port} from prepare[0] of nukadoko.config.ts, or give system default serve or url.\n";
 
     const check = await cli(rootDir, ["check"]);
     expect(check.exitCode).toBe(1);
     expect(check.stdout).toContain(`error\tprogram-placeholder-unfilled\tnukadoko.config.ts\t${gap}\n${fix}`);
-    expect(check.stdout).not.toContain("world local");
+    expect(check.stdout).not.toContain("system local");
 
     for (const args of [["run", "--no-check"], ["do", "ask-program", "--args", "{}"]]) {
       const refused = await cli(rootDir, args);
@@ -346,17 +346,17 @@ describe("a program nukadoko serves", () => {
     }
     expect((await cli(rootDir, ["run"])).stderr).toContain("program-placeholder-unfilled");
     expect(existsSync(path.join(rootDir, "build-ran"))).toBe(false);
-    // The check and the run cover only the worlds the invocation starts:
-    // the world that serves has every value, so naming it alone neither
-    // reports nor refuses the default world's gap.
+    // The check and the run cover only the systems the invocation starts:
+    // the system that serves has every value, so naming it alone neither
+    // reports nor refuses the default system's gap.
     const checkLocal = await cli(rootDir, ["check", "--env", "local"]);
     expect(checkLocal.stdout).not.toContain("program-placeholder-unfilled");
     expect((await cli(rootDir, ["check", "--env", "local", "--env", "default"])).stdout).toContain(`${gap}\n${fix}`);
     const local = await cli(rootDir, ["run", "--env", "local"]);
-    // Not refused (2): the scenarios ran in the world that serves.
+    // Not refused (2): the scenarios ran in the system that serves.
     expect(local.exitCode).not.toBe(2);
     expect(local.stderr).not.toContain("program-placeholder-unfilled");
-    expect(local.stderr).toMatch(/^world local: build \S+, prepare \S+, serve \S+, http:\/\/localhost:\d+ /m);
+    expect(local.stderr).toMatch(/^system local: build \S+, prepare \S+, serve \S+, http:\/\/localhost:\d+ /m);
     const unknown = await cli(rootDir, ["check", "--env", "nope"]);
     expect(unknown.exitCode).toBe(2);
     expect(unknown.stderr).toMatch(/^refused\tunknown-environment\t-\tUnknown environment "nope"/);
@@ -373,7 +373,7 @@ describe("a program nukadoko serves", () => {
   });
 
   it.each([
-    ["serve: { command: \"node app/server.mjs\", ready: \"//example.com/up\" }", "serve.ready: must be a path on the world's own server"],
+    ["serve: { command: \"node app/server.mjs\", ready: \"//example.com/up\" }", "serve.ready: must be a path on the system's own server"],
     ["url: \"localhost:4123\"", 'url: must be an http: or https: URL, such as "http://localhost:3000"'],
     ["url: \"http://user:hunter2@127.0.0.1:1\"", "url: must not hold a user or a password"],
   ])("nuka check and nuka run refuse %s before anything runs", async (field, reason) => {

@@ -31,7 +31,7 @@ module Nukadoko
     class Request
       attr_reader log: Array[Hash[Symbol, untyped]]
 
-      # `base_url` is the world's URL, which a path joins onto; a project with
+      # `base_url` is the system's URL, which a path joins onto; a project with
       # no program has none. An absolute URL, http or https, goes where it
       # names, so a step can call a third-party API and still have its
       # requests recorded.
@@ -58,8 +58,8 @@ module Nukadoko
     class Browser
       # `secrets` gives the run's loaded secrets when a screenshot is taken,
       # since an environment's env files are read after the browser is made.
-      # `stamped` are the URLs of the world's services a page's request to
-      # gets the step's traceparent (World#trace_origins); the primary's by
+      # `stamped` are the URLs of the system's services a page's request to
+      # gets the step's traceparent (System#trace_origins); the primary's by
       # default.
       # : (String?, ?Hash[Symbol, untyped], ?secrets: ^() -> Secrets, ?stamped: Array[String]?) -> void
       def initialize: (String?, ?Hash[Symbol, untyped], ?secrets: ^() -> Secrets, ?stamped: Array[String]?) -> void
@@ -100,7 +100,7 @@ module Nukadoko
       # that step's.
       attr_writer step: Hash[Symbol, untyped]?
 
-      # Which requests to the world the page had finished receiving the
+      # Which requests to the system the page had finished receiving the
       # response of, and which were in flight, around a claim step's
       # reading: an order of the events this process received, never a
       # claim that the page drew from a response. Only a document, a
@@ -182,14 +182,14 @@ module Nukadoko
       def monotonic: () -> Float
 
       # A page's documents, fetches, and XMLHttpRequests to a stamped
-      # service of the world get
+      # service of the system get
       # the running step's traceparent through the Chrome DevTools
       # Protocol's Fetch domain, on a session of the page's own: a header set
       # on the whole context would reach other origins too, and a route
       # turns the browser's cache off. Images, scripts, and stylesheets are
       # left out, since each paused request costs a round trip. A session
       # that cannot be opened leaves the page's requests unstamped, and so
-      # does a world with no service to stamp.
+      # does a system with no service to stamp.
       # : (untyped, untyped) -> void
       def stamp: (untyped, untyped) -> void
 
@@ -229,7 +229,7 @@ module Nukadoko
       # The page of a browser context of its own, named `name`, so a second
       # person in the scenario has cookies and storage of their own. The
       # context opens on the first call for the name in the scenario, with
-      # `options` over the world's base URL, and a later call gets the same
+      # `options` over the system's base URL, and a later call gets the same
       # page. Each step that calls it gets a trace chunk, trace.<name>.zip,
       # and the page's requests go to the step's log with `as`.
       # : (String, Hash[untyped, untyped]?, String, Array[Hash[Symbol, untyped]]) -> untyped

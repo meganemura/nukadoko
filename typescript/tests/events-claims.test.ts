@@ -273,11 +273,11 @@ describe("judging a count", () => {
     });
     const [unread] = await evaluateClaims(
       [onWrites("equal", { literal: 0 })],
-      inputsWith({ label: LABEL, of: "post@4", reading: { range: { at_least: 0, at_most: null }, whole: false, open: [{ gap: "world-unread" }], maybe: NO_MAYBE }, counted: [] }, pattern),
+      inputsWith({ label: LABEL, of: "post@4", reading: { range: { at_least: 0, at_most: null }, whole: false, open: [{ gap: "system-unread" }], maybe: NO_MAYBE }, counted: [] }, pattern),
     );
     expect(unread!.record).toMatchObject({
       outcome: "unjudged",
-      reason: expect.stringMatching(/^the events of post@4 were not read \(world-unread\): /),
+      reason: expect.stringMatching(/^the events of post@4 were not read \(system-unread\): /),
     });
   });
 

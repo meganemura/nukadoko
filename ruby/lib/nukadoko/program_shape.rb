@@ -5,7 +5,7 @@
 # the TypeScript engine's program schema reads it: every key is one this
 # engine reads, every value is one it can use, and `serve` gets its
 # defaults. A key the program does not know is refused, never skipped: a
-# misspelt `ready` left the world ready on any answer from "/", which no
+# misspelt `ready` left the system ready on any answer from "/", which no
 # record would show. A key the TypeScript engine reads and this one does
 # not yet is refused too, naming it, so a program never describes a step
 # that silently does not happen. Boundary: shape only; starting the
@@ -135,10 +135,10 @@ module Nukadoko
       end
 
       # services replaces the top level's service fields, never sits beside
-      # them, so one world has one way to be written; with more than one
+      # them, so one system has one way to be written; with more than one
       # service, primary names the one the steps reach; an environment
       # changes only services the top level names; and no two services of
-      # one world take the same fixed port.
+      # one system take the same fixed port.
       #: (Hash[Symbol, untyped], Array[String]) -> void
       def self.services_shaped(program, issues)
         services = program[:services]
@@ -185,14 +185,14 @@ module Nukadoko
         ports_shared(services, environments, issues)
       end
 
-      # No two services of one world take the same fixed port. The top
-      # level's ports are checked once, for the default world; an
+      # No two services of one system take the same fixed port. The top
+      # level's ports are checked once, for the default system; an
       # environment's only where it writes a port of its own, so a clash
       # the top level makes is named once.
       #: (Hash[untyped, untyped], Hash[String, Hash[Symbol, untyped]], Array[String]) -> void
       def self.ports_shared(services, environments, issues)
-        worlds = [["default", nil], *environments.map { |name, environment| [name, environment[:services].is_a?(Hash) ? environment[:services].transform_keys(&:to_s) : {}] }] #: Array[[String, Hash[String, untyped]?]]
-        worlds.each do |world, overlays|
+        systems = [["default", nil], *environments.map { |name, environment| [name, environment[:services].is_a?(Hash) ? environment[:services].transform_keys(&:to_s) : {}] }] #: Array[[String, Hash[String, untyped]?]]
+        systems.each do |system, overlays|
           taken = {} #: Hash[Integer, String]
           services.each do |key, service|
             name = key.to_s
@@ -204,8 +204,8 @@ module Nukadoko
 
             other = taken[port]
             if other && (overlays.nil? || own)
-              at = overlays.nil? || !own ? "services.#{name}.serve.port" : "environments.#{world}.services.#{name}.serve.port"
-              issues << %(#{at}: is #{port}, which service #{other} takes too in world #{world}: two services cannot answer on one port; write port: "auto" for one of them)
+              at = overlays.nil? || !own ? "services.#{name}.serve.port" : "environments.#{system}.services.#{name}.serve.port"
+              issues << %(#{at}: is #{port}, which service #{other} takes too in system #{system}: two services cannot answer on one port; write port: "auto" for one of them)
             end
             taken[port] ||= name
           end
@@ -310,7 +310,7 @@ module Nukadoko
         issues << "#{at}.timeout_ms: #{problem}" if problem
       end
 
-      # Why `ready` cannot be the path polled on the world's own server: a
+      # Why `ready` cannot be the path polled on the system's own server: a
       # second "/" or a "\" after the first names another host, which could
       # answer for a program that never started.
       #: (String) -> String?
@@ -318,7 +318,7 @@ module Nukadoko
         return 'must be a path starting with "/"' unless ready.start_with?("/")
 
         if ready.start_with?("//") || ready.start_with?("/\\")
-          'must be a path on the world\'s own server, starting with one "/": a second "/" or a "\\" after it names another host'
+          'must be a path on the system\'s own server, starting with one "/": a second "/" or a "\\" after it names another host'
         end
       end
 

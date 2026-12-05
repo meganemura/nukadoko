@@ -3,7 +3,7 @@ import type { EventsProducerRecord, PageRequestRecord } from "../record/types.js
 import { sentTraceparent } from "./browser-trace.js";
 import { stampsUrl, traceparentIds } from "./trace-context.js";
 
-// Responsibility: which requests to the world each page of a browser
+// Responsibility: which requests to the system each page of a browser
 // context had finished receiving the response of, and which were still in
 // flight, around one reading of a claim step (docs/spec.md "What the pages
 // had received"). Boundary: the order nukadoko received Playwright's
@@ -112,7 +112,7 @@ export interface PageBoundary {
   readonly sender: BoundarySender | undefined;
 }
 
-/** One request a page sent to the world, as the order holds it. */
+/** One request a page sent to the system, as the order holds it. */
 export interface PageRequest {
   readonly request: PlaywrightRequest;
   readonly method: string;
@@ -140,7 +140,7 @@ export interface PageOrderHandle {
 
 const COUNTED_KINDS: ReadonlySet<string> = new Set(["document", "fetch", "xhr"]);
 
-/** Subscribes `context` so each page's requests to the world, at any of
+/** Subscribes `context` so each page's requests to the system, at any of
  * `origins`, are kept in its order. `boundary` is read when a request is sent, so a
  * response that arrives after the next step began still belongs to the
  * step that sent it, as its http.jsonl line does (page-http-log.ts).

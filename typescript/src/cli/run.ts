@@ -12,8 +12,8 @@ import { CONFIG_FILE_NAME, loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
 import type { Program, ProgramRecipe } from "../config/program-schema.js";
 import { namesPlaceholder, placeholderRefusal } from "../program/placeholders.js";
-import { createWorldStarter, serviceRootRefusal, type StartedWorld, type WorldBuilds, type WorldStep } from "../program/world.js";
-import { applyWorldEnv, primaryOf } from "../program/world-view.js";
+import { createSystemStarter, serviceRootRefusal, type StartedSystem, type SystemBuilds, type SystemStep } from "../program/system.js";
+import { applySystemEnv, primaryOf } from "../program/system-view.js";
 import { loadEnvFiles } from "../context/env.js";
 import { parseHttpLog } from "../context/http-log-read.js";
 import { createRequestScreenWarner, createTraceVersionWarner } from "../context/trace-actions.js";
@@ -51,7 +51,7 @@ import {
   type CriteriaCounts,
   type RunConditions,
 } from "../run/progress-log.js";
-import { buildTable, executionOutcome, foldCell, foldHeadCell, hasRequiredCell, judgedRowFindings, leftOutText, needsProofRun, plannedWorldCells, rolesOf, rowsWithoutRequiredCell, type ExecutionOutcome, type TableEnvironment } from "../run/verdict-table.js";
+import { buildTable, executionOutcome, foldCell, foldHeadCell, hasRequiredCell, judgedRowFindings, leftOutText, needsProofRun, plannedSystemCells, rolesOf, rowsWithoutRequiredCell, type ExecutionOutcome, type TableEnvironment } from "../run/verdict-table.js";
 import { expectsTagsOf, readCriterionTags, roleIn, type CellRole } from "../condition/condition.js";
 import type { CountedGroup } from "../execution-events/counted.js";
 import type { FlagEvaluation, ServedRequest } from "../execution-events/format.js";
@@ -74,7 +74,7 @@ import { limitsOf, renderRunSummary, writeRunSummaryFiles } from "../run/run-sum
 import { judgmentFindings, judgmentsOpen, withBaseJudgments, withJudgments, type JudgmentEntry } from "../run/judgments.js";
 import { changedJudgmentFiles, judgmentEntriesAtCommit, judgmentFileOf, readJudgmentFile } from "../run/judgment-file.js";
 import { buildRunScenario, gherkinStepLines, pickleStepLines } from "../run/run-document.js";
-import { judgedEarlyFindings, readingsToRecount, withAfterWorldStop } from "../run/events-after-stop.js";
+import { judgedEarlyFindings, readingsToRecount, withAfterSystemStop } from "../run/events-after-stop.js";
 import { demotingFailure, unexpectedFailureFindings, unseenExpectationNotes } from "../run/underneath.js";
 import { commandRefusedFindings } from "../run/command-refused.js";
 import { undeclaredWriteFindings } from "../run/undeclared-writes.js";
@@ -91,8 +91,8 @@ import {
   type RunFields,
   type RunLimit,
   type RunScenario,
-  type RunWorld,
-  type RunWorldName,
+  type RunSystem,
+  type RunSystemName,
 } from "../record/run-result.js";
 import type { ScenarioRecord } from "../record/scenario-record.js";
 import { applyRetention, formatRetention } from "../record/retention.js";
@@ -225,14 +225,14 @@ import { finalizeOpenRequests, installChannelPatches } from "../context/create-c
 // run.json that could not be written is in the summary as the failure it
 // is.
 //
-// Each environment's pass runs against one world (src/program/world.ts):
-// when the tree has a program, the world is built, prepared, and
+// Each environment's pass runs against one system (src/program/system.ts):
+// when the tree has a program, the system is built, prepared, and
 // served before the pass's BeforeAll, and stopped after its process
 // fixtures are torn down, since a fixture's teardown may still talk to
-// it. A world that does not start fails the pass, and its scenarios are
-// cells that did not run. The world's env is set on this process for the
+// it. A system that does not start fails the pass, and its scenarios are
+// cells that did not run. The system's env is set on this process for the
 // pass, so a step and every child it starts read it as the program does,
-// and run.json names each world (`worlds`).
+// and run.json names each system (`systems`).
 //
 // `--concurrency` above 1 diverts to src/run/run-concurrent.ts, in one
 // branch after every setup-phase check (bindings, from, fixtures, tag
@@ -243,19 +243,19 @@ import { finalizeOpenRequests, installChannelPatches } from "../context/create-c
 // (the comment above that branch says why). From there, the execution-phase code below is what a concurrency-1
 // run always takes.
 //
-// `--base <ref>` adds the base and the old world (docs/spec.md "Verdicts").
+// `--base <ref>` adds the base and the old system (docs/spec.md "Verdicts").
 // The ref is resolved before the config loads, so a ref that names nothing,
 // or a shallow clone that lacks it, is refused before anything runs. The
 // comparison and the trees are made once the run has an id and before
 // head's pass (src/run/base-run.ts), so the trees hold head's working tree
 // as the run found it. After head's pass, its proof runs included, each
 // row's head cells decide which base and old cells it needs
-// (src/run/verdict-table.ts's `plannedWorldCells`), and each tree runs
-// them, one environment at a time, against a world built from that tree
+// (src/run/verdict-table.ts's `plannedSystemCells`), and each tree runs
+// them, one environment at a time, against a system built from that tree
 // (src/run/tree-pass.ts). Their records are run.json entries with
-// `world`, keyed to the head row they are a cell of, and the trees are
+// `system`, keyed to the head row they are a cell of, and the trees are
 // removed before run.json is written. Where both programs name
-// `{events}`, the base world also runs, once and for run.json's `paths`
+// `{events}`, the base system also runs, once and for run.json's `paths`
 // alone, each row whose head cell is required and ran and that no base
 // cell runs, so a criterion that did not change still shows what the code
 // change did to its path. Such an entry carries `for_paths` and is no
@@ -314,7 +314,7 @@ export interface RunRunOptions {
   tags: readonly string[];
   /** `--records`: write each scenario's run.json entry to stdout, one per
    * line, as the scenario finishes. The line is not held back for a
-   * step's `program_log_late`, which the world's stop adds to run.json
+   * step's `program_log_late`, which the system's stop adds to run.json
    * later: a consumer of the stream gets each scenario when it ends.
    * Without it stdout stays empty, terminal or not. */
   records: boolean;
@@ -341,7 +341,7 @@ export interface RunRunOptions {
    * this many times, or a run disagrees (src/run/verdict-table.ts). */
   proofRuns: number | string;
   /** `--base <ref>`: compare each criterion with the commit `ref` names,
-   * and run the base and the old world for the rows that need them.
+   * and run the base and the old system for the rows that need them.
    * `undefined` without it. */
   base?: string;
   /** `--step`: walk one execution of one scenario, pausing after each
@@ -361,8 +361,8 @@ export interface RunRunOptions {
   redactProjectOutput?: (secrets: SecretSet) => void;
 }
 
-/** Whether a world of this recipe writes execution events: nukadoko
- * serves it, and its program names {events} (src/program/world.ts). */
+/** Whether a system of this recipe writes execution events: nukadoko
+ * serves it, and its program names {events} (src/program/system.ts). */
 function writesEvents(recipe: ProgramRecipe | null): boolean {
   return recipe !== null && recipe.services.some((service) => service.reach.kind === "serve" && namesPlaceholder(service, "events"));
 }
@@ -386,7 +386,7 @@ function stepsLocation(
   return [...(scenariosWritten > 0 ? [{ label: "steps", relativePath, kind: "dir" as const, count: stepRecordsIn(path.join(rootDir, relativePath)) }] : [])];
 }
 
-// The step records the directory holds, read from it: a tree world's
+// The step records the directory holds, read from it: a tree system's
 // worker writes its records there too, so a tally of head's passes alone
 // would print a count of a directory that holds more.
 function stepRecordsIn(dir: string): number {
@@ -555,9 +555,9 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     }
     baseRef = { ref: options.base, commit: resolved.commit };
   }
-  // The intent the change declares (docs/intent.md), read before any world
+  // The intent the change declares (docs/intent.md), read before any system
   // starts, since a step's path counts a writer's own kinds by the fields
-  // it names, and the base's world and head's must count them alike.
+  // it names, and the base's system and head's must count them alike.
   let changeIntent: ChangeIntent | undefined;
   let intentUnread: string | undefined;
   if (baseRef !== undefined) {
@@ -651,7 +651,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       processSignal.setExitRecord((signal, exitCode) => recorded.end({ how: "interrupted", exit_code: exitCode, signal }));
       if (repeat > 1 || options.base !== undefined) {
         return refused(
-          `nuka run --step walks one execution of one scenario, and ${repeat > 1 ? `--repeat ${repeat} runs it ${repeat} times` : "--base runs it in more than one world"}`,
+          `nuka run --step walks one execution of one scenario, and ${repeat > 1 ? `--repeat ${repeat} runs it ${repeat} times` : "--base runs it in more than one system"}`,
           "step-needs-one-scenario",
           { do: restartCommand(walkTarget) },
         );
@@ -776,7 +776,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     // each file's lines: a rerun names such a file whole once all of it ran.
     const wholeFiles = new Set(selected.features.filter((feature) => feature.selectedLines === null).map((feature) => feature.relativePath));
     // In the run's order from here on, so every pass, every worker, each
-    // proof round, and the base and the old world, whose targets are read
+    // proof round, and the base and the old system, whose targets are read
     // from `flatPickles` below, run what they run in this one order. A base
     // or an old cell is a row's comparison with its head cell, and one that
     // ran after other scenarios than head's did could differ for that
@@ -966,8 +966,8 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       return refused(formatFixtureDefinitionIssues(fixtureDefinitionIssues));
     }
 
-    // A placeholder a world has no value for is refused before any world
-    // runs a command, the build a later world shares included, and before
+    // A placeholder a system has no value for is refused before any system
+    // runs a command, the build a later system shares included, and before
     // an environment's version probe: `nuka check` reports the same gap,
     // and this is the same refusal under `--no-check`.
     const unfilled = placeholderRefusal(
@@ -985,7 +985,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
 
     // Nothing checked is no pass: an exit 0 here would read as criteria
     // that hold. It follows every refusal of the setup, which says what to
-    // fix first, and precedes the env files, the probes, and the worlds:
+    // fix first, and precedes the env files, the probes, and the systems:
     // nothing runs, so there is no evidence to write.
     if (flatPickles.length === 0) {
       if (targetedPickles.length === 0 && leftOutByTags > 0) {
@@ -1044,7 +1044,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     }
 
     // Each environment is a pass of its own: its env files, the
-    // secrets they hold, its version probe, and the world its pass starts
+    // secrets they hold, its version probe, and the system its pass starts
     // (in the execution phase, below).
     const passes: EnvironmentPass[] = [];
     const readEnvFiles = async (envFiles: readonly string[]): Promise<Pick<EnvironmentPass, "envVars" | "secrets">> => {
@@ -1095,16 +1095,16 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     // run.json, still says which order to run again.
     if (order.kind === "shuffled") progress.write(`order ${orderText(order)}\n`);
     // One starter for the run, so a tree builds once however many
-    // environments it serves. A world's directory sits in the run's own,
+    // environments it serves. A system's directory sits in the run's own,
     // and its record names paths relative to it, as every path in run.json.
     const runDirAbsolute = path.join(rootDir, runRelativeDir(config.stateDir, runId));
     // Every tree's starter shares the builds, so a checkout outside the
     // repository, the same directory in every tree, builds once a run.
-    const builds: WorldBuilds = new Map();
-    const worldStarter = createWorldStarter({
+    const builds: SystemBuilds = new Map();
+    const systemStarter = createSystemStarter({
       rootDir,
       builds,
-      worldDir: (name) => path.join(runDirAbsolute, "worlds", name),
+      systemDir: (name) => path.join(runDirAbsolute, "systems", name),
       recordPath: (absolutePath) => path.relative(runDirAbsolute, absolutePath).split(path.sep).join("/"),
       displayPath: (absolutePath) => path.relative(rootDir, absolutePath).split(path.sep).join("/"),
       // A command is filled with absolute paths (`{root}`, `{dir}`), and
@@ -1113,28 +1113,28 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       lists: true,
       ...(ownFields === undefined ? {} : { ownFields }),
     });
-    const worlds: RunWorld[] = [];
-    // The URL each of head's worlds reached, unredacted, so the base world
+    const systems: RunSystem[] = [];
+    // The URL each of head's systems reached, unredacted, so the base system
     // can tell a `url` function that answers the same for both trees
-    // (src/program/world.ts).
+    // (src/program/system.ts).
     const headUrls = new Map<string, Map<string, string>>();
-    // What each of head's worlds read of the program's lists, by
+    // What each of head's systems read of the program's lists, by
     // environment, for run.json's `flags` and `routes`.
     const listedPlaces = new Map<string, Partial<ListedPlaces>>();
     // Each step's writes that persisted to a table that holds state, by
-    // events trace id, from every world's stop.
+    // events trace id, from every system's stop.
     const stateWrites = new Map<string, readonly CountedGroup[]>();
-    // Starts the pass's world, or reports why it did not start. `null`
-    // when the tree has no program: the pass runs with no world.
+    // Starts the pass's system, or reports why it did not start. `null`
+    // when the tree has no program: the pass runs with no system.
     // A start a signal aborted is no failure of the program's, and the
     // run that follows is incomplete, so it reports nothing here.
-    // A list a started world did not read, as a warning: head's routes
-    // and flags, and the tables list of a world of any tree.
-    const warnListsUnread = (started: StartedWorld): void => {
+    // A list a started system did not read, as a warning: head's routes
+    // and flags, and the tables list of a system of any tree.
+    const warnListsUnread = (started: StartedSystem): void => {
       const record = started.record();
       const named = record.tree === "head" ? record.name : `${record.name} (${record.tree})`;
       for (const service of record.services) {
-        const where = record.services.length > 1 ? `world ${named}, service ${service.name}` : `world ${named}`;
+        const where = record.services.length > 1 ? `system ${named}, service ${service.name}` : `system ${named}`;
         for (const [kind, list] of Object.entries(service.lists ?? {})) {
           if (list.error === null) continue;
           const log = service.log === null ? "" : `; see ${projectRelativeText(path.join(runDirAbsolute, service.log), rootDir)}`;
@@ -1142,9 +1142,9 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         }
       }
     };
-    const startWorld = async (pass: EnvironmentPass, abort?: AbortSignal): Promise<StartedWorld | "failed" | null> => {
+    const startSystem = async (pass: EnvironmentPass, abort?: AbortSignal): Promise<StartedSystem | "failed" | null> => {
       if (pass.resolvedEnv.program === null) return null;
-      const started = await worldStarter.start(pass.resolvedEnv.name, pass.resolvedEnv.program, pass.secrets, abort, pass.envVars);
+      const started = await systemStarter.start(pass.resolvedEnv.name, pass.resolvedEnv.program, pass.secrets, abort, pass.envVars);
       if (started.ok) {
         redactOutput(started.view.secrets);
         headUrls.set(pass.resolvedEnv.name, new Map(started.view.services.flatMap((service) => (service.url === undefined ? [] : [[service.name, service.url] as const]))));
@@ -1152,24 +1152,24 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         warnListsUnread(started);
         return started;
       }
-      worlds.push(started.record());
+      systems.push(started.record());
       if (!started.aborted) warn({ severity: "failed", code: "program-start-failed", message: started.message });
       return "failed";
     };
-    // Stops the pass's world. Every scenario of the pass has its entry by
+    // Stops the pass's system. Every scenario of the pass has its entry by
     // now, so the stop can find each step's lines of the program's log and
     // events that arrived after its record was written, and those entries
     // say so. A claim on a count of execution events is judged again over
     // every line of the producer's trace, and an execution whose claim the
     // whole count judges otherwise is `broke` in its cell
     // (src/run/events-after-stop.ts).
-    const stopWorld = async (world: StartedWorld, tree: RunWorldName = "head"): Promise<void> => {
-      const name = world.view.name;
-      const inWorld = (scenario: RunScenario): boolean => scenario.environment === name && (scenario.world ?? "head") === tree;
-      const passIndexes = runScenarios.flatMap((scenario, index) => (inWorld(scenario) ? [index] : []));
+    const stopSystem = async (system: StartedSystem, tree: RunSystemName = "head"): Promise<void> => {
+      const name = system.view.name;
+      const inSystem = (scenario: RunScenario): boolean => scenario.environment === name && (scenario.system ?? "head") === tree;
+      const passIndexes = runScenarios.flatMap((scenario, index) => (inSystem(scenario) ? [index] : []));
       const { places, recounts } = readingsToRecount(passIndexes.map((index) => runScenarios[index]!));
-      const steps: WorldStep[] = runScenarios
-        .filter(inWorld)
+      const steps: SystemStep[] = runScenarios
+        .filter(inSystem)
         .flatMap((scenario) =>
           scenario.steps.flatMap((step) => {
             const slice = step.observed?.program_log;
@@ -1185,15 +1185,15 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             ];
           }),
         );
-      const { exitedEarly, late, eventsLate, paths, stateWrites: written, recounted } = await world.stop(steps, recounts);
+      const { exitedEarly, late, eventsLate, paths, stateWrites: written, recounted } = await system.stop(steps, recounts);
       for (const [traceId, groups] of written) stateWrites.set(traceId, groups);
-      worlds.push(world.record());
-      // Read here, where every line of the world has its owner, so a flag
+      systems.push(system.record());
+      // Read here, where every line of the system has its owner, so a flag
       // or request line that came after its step's record counts too. Both
       // come from the step's path, the one fold of its trace.
       if (paths.size > 0) {
         for (const scenario of runScenarios) {
-          if (!inWorld(scenario)) continue;
+          if (!inSystem(scenario)) continue;
           const found = scenario.steps.flatMap((step) => {
             const traceId = step.observed?.events?.trace_id;
             const stepPath = traceId === undefined ? undefined : paths.get(traceId);
@@ -1209,7 +1209,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       }
       if (late.size > 0 || eventsLate.size > 0 || paths.size > 0) {
         for (const [index, scenario] of runScenarios.entries()) {
-          if (!inWorld(scenario)) continue;
+          if (!inSystem(scenario)) continue;
           runScenarios[index] = {
             ...scenario,
             steps: scenario.steps.map((step) => {
@@ -1234,7 +1234,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       const placeKey = (scenario: number, step: number, key: string): string => `${scenario}\u0000${step}\u0000${key}`;
       const recountedAt = new Map(places.flatMap((place, index) => (recounted[index] === undefined ? [] : [[placeKey(place.scenario, place.step, place.key), recounted[index]!] as const])));
       passIndexes.forEach((index, position) => {
-        const judged = recounted.length === 0 ? runScenarios[index]! : withAfterWorldStop(runScenarios[index]!, (step, key) => recountedAt.get(placeKey(position, step, key)));
+        const judged = recounted.length === 0 ? runScenarios[index]! : withAfterSystemStop(runScenarios[index]!, (step, key) => recountedAt.get(placeKey(position, step, key)));
         const cell = cellOf[index]!;
         if (cell.key === null) {
           runScenarios[index] = { ...judged, for_paths: forPathsOf(judged, cell.inThen) };
@@ -1245,7 +1245,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         outcomes[cell.at] = executionOutcome(judged, cell.inThen);
         cellOutcomes.set(cell.key, outcomes);
       });
-      if (exitedEarly !== null) warn({ severity: "warning", code: "program-exited", message: `world ${tree === "head" ? name : `${name} (${tree})`}: ${exitedEarly}` });
+      if (exitedEarly !== null) warn({ severity: "warning", code: "program-exited", message: `system ${tree === "head" ? name : `${name} (${tree})`}: ${exitedEarly}` });
     };
     const [git, workingTree] = await Promise.all([probeGitState(rootDir), probeWorkingTree(rootDir, config.stateDir)]);
     // Under `--base`, the criteria and the mapping are compared with the
@@ -1313,7 +1313,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     }
     const base = prepared;
     const old = base === undefined ? undefined : oldPlaces(base.criteria.changes);
-    // The old world's environments are the ref's (src/run/base-run.ts),
+    // The old system's environments are the ref's (src/run/base-run.ts),
     // head's when the ref has no program; when the ref's did not
     // load, its cells stand in head's environments and say why.
     const oldEnvironments: readonly TableEnvironment[] =
@@ -1345,9 +1345,9 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     // cell's executions so far, read for the table: the proof runs below
     // are decided from them, so a control is run again while it keeps
     // breaking the same claim at the same Then line. A base or an old cell
-    // is keyed by its row's head feature and line, and its world.
-    const cellKey = (feature: string, line: number, environment: string, world: RunWorldName = "head"): string =>
-      `${feature}\u0000${line}\u0000${environment}\u0000${world}`;
+    // is keyed by its row's head feature and line, and its system.
+    const cellKey = (feature: string, line: number, environment: string, system: RunSystemName = "head"): string =>
+      `${feature}\u0000${line}\u0000${environment}\u0000${system}`;
     const roleByCell = new Map<string, CellRole>();
     for (const { feature, pickle } of flatPickles) {
       const line = pickle.location?.line ?? 0;
@@ -1359,14 +1359,14 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     // Why a proof round could not record a control's run, under
     // --concurrency (src/run/run-concurrent.ts).
     const proofProblems = new Map<string, string>();
-    const needsProof = (feature: string, line: number, environment: string, world: RunWorldName = "head"): boolean =>
-      needsProofRun(roleOf(feature, line, environment), cellOutcomes.get(cellKey(feature, line, environment, world)) ?? [], proofRuns, world);
+    const needsProof = (feature: string, line: number, environment: string, system: RunSystemName = "head"): boolean =>
+      needsProofRun(roleOf(feature, line, environment), cellOutcomes.get(cellKey(feature, line, environment, system)) ?? [], proofRuns, system);
     // Why a pass ran no scenario, for its cells that did not run.
     const beforeAllFailedIn = new Set<string>();
-    // Why a pass of a tree left cells that did not run, by world and
+    // Why a pass of a tree left cells that did not run, by system and
     // environment.
     const treeNotRun = new Map<string, string>();
-    const treeKey = (world: RunWorldName, environment: string): string => `${world}\u0000${environment}`;
+    const treeKey = (system: RunSystemName, environment: string): string => `${system}\u0000${environment}`;
     // Each selected row by its key, for an old record, which names the
     // ref's file and line.
     const rowByKey = new Map<string, { feature: string; line: number }>();
@@ -1381,11 +1381,11 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     };
     const runScenarios: RunScenario[] = [];
     // The flags each execution's steps evaluated, by scenario record id,
-    // filled as each world stops, for run.json's `flags`.
+    // filled as each system stops, for run.json's `flags`.
     const flagEvaluations = new Map<string, readonly FlagEvaluation[]>();
     // Each entry's cell, and its execution's place among the cell's
-    // outcomes, by the entry's index: the world's stop can judge an entry
-    // again (stopWorld). An execution the base ran for paths alone has no
+    // outcomes, by the entry's index: the system's stop can judge an entry
+    // again (stopSystem). An execution the base ran for paths alone has no
     // cell (`key: null`).
     const cellOf: { readonly key: string | null; readonly at: number; readonly inThen: (index: number) => boolean }[] = [];
     // The requests each execution's steps sent that a `request` line
@@ -1396,19 +1396,19 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     // empty. Those are removed once the run is over, not when the scenario
     // ends: a later scenario of the same run must not draw the same id.
     const emptyEvidenceDirs: string[] = [];
-    // A record of the base or the old world (`tree`): a cell of the row
+    // A record of the base or the old system (`tree`): a cell of the row
     // `row` names, whose lines are where it ran in its tree, or, with
     // `forPaths`, an execution of that row the base ran for run.json's
     // `paths` alone, which no cell holds. Its step names are head's only in
-    // the base world, whose mapping is head's; it gets no rerun line, since
+    // the base system, whose mapping is head's; it gets no rerun line, since
     // a rerun runs head.
     interface TreeRecord {
-      readonly world: "base" | "old";
+      readonly system: "base" | "old";
       readonly forPaths?: true;
       readonly row: { readonly feature: string; readonly line: number };
       readonly stepLine: (index: number) => number | null;
       readonly inThen: (index: number) => boolean;
-      /** The old world's: the `@expects:` tags of the ref's scenario,
+      /** The old system's: the `@expects:` tags of the ref's scenario,
        * which its execution ran under. */
       readonly expects?: readonly string[];
     }
@@ -1428,7 +1428,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         stepRecords,
         stepLine: tree?.stepLine ?? pickleLines.get(criterionKey(record.feature, record.line)) ?? (() => null),
         stepName: (text) => {
-          if (tree?.world === "old") return null;
+          if (tree?.system === "old") return null;
           const { stepNames } = matchPickleStepText(text, patterns);
           return stepNames.length === 1 ? stepNames[0]! : null;
         },
@@ -1454,13 +1454,13 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       const placed: RunScenario =
         tree === undefined
           ? { ...(role === "control" || rerun === undefined ? withoutRerun : built), role }
-          : { ...withoutRerun, role, world: tree.world, row: { feature: row.feature, line: row.line } };
+          : { ...withoutRerun, role, system: tree.system, row: { feature: row.feature, line: row.line } };
       const entry = tree?.forPaths === true ? { ...placed, for_paths: forPathsOf(placed, inThen) } : placed;
       runScenarios.push(entry);
       if (tree?.forPaths === true) {
         cellOf.push({ key: null, at: -1, inThen });
       } else {
-        const key = cellKey(row.feature, row.line, record.environment, tree?.world ?? "head");
+        const key = cellKey(row.feature, row.line, record.environment, tree?.system ?? "head");
         const outcomes = cellOutcomes.get(key) ?? [];
         cellOf.push({ key, at: outcomes.length, inThen });
         cellOutcomes.set(key, [...outcomes, executionOutcome(entry, inThen)]);
@@ -1517,7 +1517,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       // Head's executions only: the trees ran other code or other steps.
       const notes = findRepeatedScenarioPrefixes(
         path.join(rootDir, runRelativeDir(config.stateDir, runId)),
-        runScenarios.filter((scenario) => scenario.world === undefined),
+        runScenarios.filter((scenario) => scenario.system === undefined),
         selected.features,
       );
       runFindings.push(...failedScenarioFindings(failedScenarios, conditionsOf), ...notes);
@@ -1550,10 +1550,10 @@ export async function runRun(options: RunRunOptions): Promise<number> {
           tags: pickle.tags.map((tag) => tag.name),
         })),
         environments: tableEnvironments,
-        outcomes: (feature, line, environment, world = "head") => cellOutcomes.get(cellKey(feature, line, environment, world)) ?? [],
-        notRunReason: (environment, world = "head") => {
-          if (world !== "head") return treeNotRun.get(treeKey(world, environment));
-          if (worlds.some((entry) => entry.tree === "head" && entry.name === environment && entry.error !== null)) return "the program did not start for its world";
+        outcomes: (feature, line, environment, system = "head") => cellOutcomes.get(cellKey(feature, line, environment, system)) ?? [],
+        notRunReason: (environment, system = "head") => {
+          if (system !== "head") return treeNotRun.get(treeKey(system, environment));
+          if (systems.some((entry) => entry.tree === "head" && entry.name === environment && entry.error !== null)) return "the program did not start for its system";
           if (beforeAllFailedIn.has(environment)) return "a BeforeAll hook failed";
           return undefined;
         },
@@ -1659,7 +1659,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       // So may a cell a failure underneath made broke, and a tag that
       // accepted nothing is set beside the scenario that carries it.
       rows.push(...unexpectedFailureFindings(runScenarios, conditionsOf), ...unseenExpectationNotes(runScenarios, conditionsOf));
-      // A command a world that declares stepsReach: "url" refused makes
+      // A command a system that declares stepsReach: "url" refused makes
       // its cell broke too, whether or not the step raised the refusal.
       rows.push(...commandRefusedFindings(runScenarios, conditionsOf));
       // A step that declares it changes nothing and whose trace holds a
@@ -1688,10 +1688,10 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         // Unlike a scenario record, run.json is not redacted as a whole,
         // and a version probe can answer with a secret value.
         target_version: pass.targetVersion === undefined ? null : redactString(pass.targetVersion, pass.secrets),
-        base_url: worlds.find((world) => world.tree === "head" && world.name === pass.resolvedEnv.name)?.url ?? null,
+        base_url: systems.find((system) => system.tree === "head" && system.name === pass.resolvedEnv.name)?.url ?? null,
         ...(pass.resolvedEnv.conditions === undefined ? {} : { conditions: pass.resolvedEnv.conditions }),
       }));
-      const compared = comparePaths({ scenarios: runScenarios, table, environments, worlds });
+      const compared = comparePaths({ scenarios: runScenarios, table, environments, systems });
       // Each criterion's tags as head's feature file has them: what an
       // intent row's target names.
       const tagsByPlace = new Map(flatPickles.map(({ feature, pickle }) => [criterionKey(feature.relativePath, pickle.location?.line ?? 0), pickle.tags.map((tag) => tag.name)]));
@@ -1723,8 +1723,8 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         finished_at: new Date().toISOString(),
         commit: git === undefined ? null : { sha: git.commit, dirty: !git.clean, ...(workingTree === undefined ? {} : { working_tree: workingTree }) },
         environments,
-        // Each world's record is redacted with its own values already.
-        worlds,
+        // Each system's record is redacted with its own values already.
+        systems,
         selection,
         ...(options.tags.length > 0 ? { tag_selection: { expressions: options.tags, left_out: leftOutByTags } } : {}),
         order,
@@ -1820,7 +1820,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       // the kinds whose verdicts the scenario count above it cannot tell.
       const countHidesVerdicts =
         table.rows.some((row) => row.cells.some((cell) => cell.role === "control")) ||
-        runScenarios.some((scenario) => scenario.world === undefined && demotingFailure(scenario) !== undefined);
+        runScenarios.some((scenario) => scenario.system === undefined && demotingFailure(scenario) !== undefined);
       const count = (word: (typeof table.rows)[number]["verdict"]): number => table.rows.filter((row) => row.verdict === word).length;
       const criteria =
         base !== undefined
@@ -1944,22 +1944,22 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       }
     };
 
-    // The base and the old world of `--base`, after head's pass (this
+    // The base and the old system of `--base`, after head's pass (this
     // file's header): each row's head cells decide which of their cells it
     // needs, and each tree runs those, one environment at a time, against
-    // a world built from that tree. The base world builds and starts the
+    // a system built from that tree. The base system builds and starts the
     // base tree's program, from which it reads its environments and
-    // their conditions; the old world runs head's code, so it starts
+    // their conditions; the old system runs head's code, so it starts
     // head's recipe in the old tree. A signal stops the workers first
-    // (SIGTERM, a world's grace period, then SIGKILL), then aborts a
-    // tree world's start or stops the tree world, as head's pass does with
+    // (SIGTERM, a system's grace period, then SIGKILL), then aborts a
+    // tree system's start or stops the tree system, as head's pass does with
     // its own, and then removes the trees: a program left running in a
     // removed tree would outlive nukadoko.
-    const runOtherWorlds = async (): Promise<void> => {
+    const runOtherSystems = async (): Promise<void> => {
       if (base === undefined || old === undefined) return;
       const live = new Set<ChildProcess>();
       let treeStart: { readonly abort: AbortController; readonly starting: Promise<unknown> } | null = null;
-      let treeWorld: StartedWorld | null = null;
+      let treeSystem: StartedSystem | null = null;
       processSignal ??= installProcessSignalHandlers();
       const signals = processSignal;
       signals.setProcessCleanup(async () => {
@@ -1968,12 +1968,12 @@ export async function runRun(options: RunRunOptions): Promise<number> {
           treeStart.abort.abort();
           await treeStart.starting.catch(() => {});
         }
-        await treeWorld?.stop();
+        await treeSystem?.stop();
         await base.cleanup();
       });
       const serialOf = (document: { readonly feature?: { readonly tags: readonly { readonly name: string }[] } }): boolean =>
         document.feature?.tags.some((tag) => tag.name === "@nukadoko:serial") ?? false;
-      const planned = new Map<string, ReturnType<typeof plannedWorldCells>>();
+      const planned = new Map<string, ReturnType<typeof plannedSystemCells>>();
       for (const { feature, pickle } of flatPickles) {
         const line = pickle.location?.line ?? 0;
         const key = criterionKey(feature.relativePath, line);
@@ -1991,15 +1991,15 @@ export async function runRun(options: RunRunOptions): Promise<number> {
           retagged: compared?.change === "unchanged" && compared.retagged === true,
           renamed: compared?.change === "unchanged" && compared.renamedFrom !== undefined,
         };
-        planned.set(key, plannedWorldCells(headCells, proofRuns, context, oldRolesOf(pickle.tags.map((tag) => tag.name))));
+        planned.set(key, plannedSystemCells(headCells, proofRuns, context, oldRolesOf(pickle.tags.map((tag) => tag.name))));
       }
       // A tree's cells that will not run say why on stderr too, beside the
       // count line that shows the rows they turn red.
-      const leaveNotRun = (world: "base" | "old", environment: string, reason: string): void => {
-        treeNotRun.set(treeKey(world, environment), reason);
-        progress.write(`${world} ${environment}  not run: ${reason}\n`);
+      const leaveNotRun = (system: "base" | "old", environment: string, reason: string): void => {
+        treeNotRun.set(treeKey(system, environment), reason);
+        progress.write(`${system} ${environment}  not run: ${reason}\n`);
       };
-      // The old world's pass in an environment the ref's mapping requires:
+      // The old system's pass in an environment the ref's mapping requires:
       // head's, or one for head's recipe of that name when head's run did
       // not select it. An environment head no longer has cannot run the
       // ref's mapping on head's code, so its cells say so.
@@ -2020,59 +2020,59 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         }
       };
       const trees = [
-        { world: "base" as const, tree: base.base, environments: tableEnvironments },
-        { world: "old" as const, tree: base.old, environments: oldEnvironments },
+        { system: "base" as const, tree: base.base, environments: tableEnvironments },
+        { system: "old" as const, tree: base.old, environments: oldEnvironments },
       ];
-      for (const { world, tree, environments } of trees) {
-        // A world with an obstacle was not built (src/run/base-run.ts):
+      for (const { system, tree, environments } of trees) {
+        // A system with an obstacle was not built (src/run/base-run.ts):
         // each environment with a cell planned in it says why.
-        const obstacle = base.obstacles.find((entry) => entry.world === world);
+        const obstacle = base.obstacles.find((entry) => entry.system === system);
         if (obstacle !== undefined) {
           for (const { name } of environments) {
-            if ([...planned.values()].some((cells) => cells[world].includes(name))) leaveNotRun(world, name, obstacle.reason);
+            if ([...planned.values()].some((cells) => cells[system].includes(name))) leaveNotRun(system, name, obstacle.reason);
           }
           continue;
         }
         if (tree === null) continue;
-        const starter = createWorldStarter({
+        const starter = createSystemStarter({
           rootDir: tree.root,
           // A service's root is read from head's project, so a checkout
           // is head's in every tree (src/program/service-code.ts).
           headRoot: rootDir,
           builds,
-          // `@` is in no environment name, so a tree's world directory
+          // `@` is in no environment name, so a tree's system directory
           // never meets head's.
-          worldDir: (name) => path.join(runDirAbsolute, "worlds", `${name}@${world}`),
+          systemDir: (name) => path.join(runDirAbsolute, "systems", `${name}@${system}`),
           recordPath: (absolutePath) => path.relative(runDirAbsolute, absolutePath).split(path.sep).join("/"),
           displayPath: (absolutePath) => path.relative(rootDir, absolutePath).split(path.sep).join("/"),
           // A tree's commands are filled with the tree's absolute paths
           // (`{root}`, `{dir}`), and every path nukadoko prints is
           // relative to the project, so its lines name them from there.
           progress: { write: (chunk: string) => progress.write(projectRelativeText(chunk, rootDir)) },
-          tree: world,
-          programFromHead: world === "base" && base.base?.programFromHead === true,
+          tree: system,
+          programFromHead: system === "base" && base.base?.programFromHead === true,
           headUrls,
           ...(ownFields === undefined ? {} : { ownFields }),
         });
         for (const { name: environment } of environments) {
-          // A signal ends the run, so no tree world starts after it.
+          // A signal ends the run, so no tree system starts after it.
           if (signals.interrupted) break;
           const targets: TreeTarget[] = [];
-          // The rows the base world would run for paths alone: every one
+          // The rows the base system would run for paths alone: every one
           // whose head cell here is required and ran, and that no cell of
           // the base already runs.
           const forPaths: TreeTarget[] = [];
           for (const { feature, pickle } of flatPickles) {
             const line = pickle.location?.line ?? 0;
             const key = criterionKey(feature.relativePath, line);
-            if (!(planned.get(key)?.[world] ?? []).includes(environment)) {
+            if (!(planned.get(key)?.[system] ?? []).includes(environment)) {
               const ran = (cellOutcomes.get(cellKey(feature.relativePath, line, environment))?.length ?? 0) > 0;
-              if (world === "base" && ran && roleOf(feature.relativePath, line, environment) === "required") {
+              if (system === "base" && ran && roleOf(feature.relativePath, line, environment) === "required") {
                 forPaths.push({ feature: feature.relativePath, line, serial: serialOf(feature.gherkinDocument), forPaths: true });
               }
               continue;
             }
-            if (world === "base") {
+            if (system === "base") {
               targets.push({ feature: feature.relativePath, line: pickle.location?.line ?? 0, serial: serialOf(feature.gherkinDocument) });
             } else {
               const at = old.at.get(key);
@@ -2082,13 +2082,13 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             }
           }
           if (targets.length === 0 && forPaths.length === 0) continue;
-          const pass = world === "base" ? passes.find((entry) => entry.resolvedEnv.name === environment)! : await oldPassOf(environment);
+          const pass = system === "base" ? passes.find((entry) => entry.resolvedEnv.name === environment)! : await oldPassOf(environment);
           if (typeof pass === "string") {
-            leaveNotRun(world, environment, pass);
+            leaveNotRun(system, environment, pass);
             continue;
           }
           let recipe = pass.resolvedEnv.program;
-          if (world === "base") {
+          if (system === "base") {
             try {
               const baseProgram = (await loadProgram(tree.root))?.program ?? null;
               recipe = resolveEnvironment(config, baseProgram, environment, !implicitDefault).program;
@@ -2097,7 +2097,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
               // only a planned cell needs the reason.
               if (targets.length > 0) {
                 leaveNotRun(
-                  world,
+                  system,
                   environment,
                   projectRelativeText(`the base tree's program does not give this environment: ${error instanceof Error ? error.message : String(error)}`, rootDir),
                 );
@@ -2111,7 +2111,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
           if (writesEvents(pass.resolvedEnv.program) && writesEvents(recipe)) targets.push(...forPaths);
           if (targets.length === 0) continue;
           const pathRows = new Set(forPaths.map((target) => criterionKey(target.feature, target.line)));
-          let started: StartedWorld | null = null;
+          let started: StartedSystem | null = null;
           if (recipe !== null) {
             const abort = new AbortController();
             const starting = starter.start(environment, recipe, pass.secrets, abort.signal, pass.envVars);
@@ -2121,20 +2121,20 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             if (signals.interrupted) await signals.untilExit();
             if (!result.ok) {
               if (result.unavailable === true) {
-                leaveNotRun(world, environment, `the ${world} world has no URL to reach: ${result.message}`);
+                leaveNotRun(system, environment, `the ${system} system has no URL to reach: ${result.message}`);
               } else {
-                worlds.push(result.record());
-                leaveNotRun(world, environment, result.aborted ? `a signal stopped the start of the ${world} world` : `the program did not start for the ${world} world`);
+                systems.push(result.record());
+                leaveNotRun(system, environment, result.aborted ? `a signal stopped the start of the ${system} system` : `the program did not start for the ${system} system`);
                 if (!result.aborted) warn({ severity: "warning", code: "program-start-failed", message: result.message });
               }
               continue;
             }
             started = result;
-            treeWorld = result;
+            treeSystem = result;
             warnListsUnread(result);
           }
           const result = await runTreePass({
-            world,
+            system,
             treeRoot: tree.root,
             headRoot: rootDir,
             headStateDir: config.stateDir,
@@ -2146,13 +2146,13 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             concurrency,
             targets,
             view: started?.view ?? null,
-            needsProof: (feature, line) => world === "base" && needsProof(feature, line, environment, "base"),
-            runsOf: (feature, line) => cellOutcomes.get(cellKey(feature, line, environment, world))?.length ?? 0,
+            needsProof: (feature, line) => system === "base" && needsProof(feature, line, environment, "base"),
+            runsOf: (feature, line) => cellOutcomes.get(cellKey(feature, line, environment, system))?.length ?? 0,
             proofRuns,
             onRecord: (record) => {
-              if (world === "base") {
+              if (system === "base") {
                 noteRecord(record, {
-                  world,
+                  system,
                   ...(pathRows.has(criterionKey(record.feature, record.line)) ? { forPaths: true as const } : {}),
                   row: { feature: record.feature, line: record.line },
                   stepLine: pickleLines.get(criterionKey(record.feature, record.line)) ?? (() => null),
@@ -2165,11 +2165,11 @@ export async function runRun(options: RunRunOptions): Promise<number> {
               const refFeature = base.refFeatures.get(record.feature);
               const refPickle = refFeature?.pickles.find((pickle) => pickle.location?.line === record.line);
               if (row === undefined || refFeature === undefined || refPickle === undefined) {
-                warn({ severity: "warning", code: "record-unmatched", file: record.feature, line: record.line, message: "No row of the table matches the record the old world reported here" });
+                warn({ severity: "warning", code: "record-unmatched", file: record.feature, line: record.line, message: "No row of the table matches the record the old system reported here" });
                 return;
               }
               noteRecord(record, {
-                world,
+                system,
                 row,
                 stepLine: pickleStepLines(refPickle, gherkinStepLines(refFeature.gherkinDocument)),
                 inThen: (index) => refPickle.steps[index]?.type === PickleStepType.OUTCOME,
@@ -2186,9 +2186,9 @@ export async function runRun(options: RunRunOptions): Promise<number> {
           // they left is the signal's and not a worker's failure, and the
           // handler exits once the trees are gone, with no run.json.
           if (signals.interrupted) await signals.untilExit();
-          if (result.notRun !== null) leaveNotRun(world, environment, result.notRun);
-          if (started !== null) await stopWorld(started, world);
-          treeWorld = null;
+          if (result.notRun !== null) leaveNotRun(system, environment, result.notRun);
+          if (started !== null) await stopSystem(started, system);
+          treeSystem = null;
         }
       }
       processSignal.setProcessCleanup(null);
@@ -2227,10 +2227,10 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             environment: pass.resolvedEnv.name,
             targetVersion: pass.targetVersion,
             secrets: pass.secrets,
-            openWorld: async (abort) => {
-              const world = await startWorld(pass, abort);
-              if (world === null || world === "failed") return world;
-              return { view: world.view, close: () => stopWorld(world) };
+            openSystem: async (abort) => {
+              const system = await startSystem(pass, abort);
+              if (system === null || system === "failed") return system;
+              return { view: system.view, close: () => stopSystem(system) };
             },
           })),
           concurrency: effectiveConcurrency,
@@ -2256,7 +2256,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         writeRunEnd(stepsLocation(rootDir, config.stateDir, runId, scenariosWritten), { total: scenariosWritten, passed: scenariosPassed }, failedScenarios, repeatTallies, { summaryPath: null, retention: null, runResultWritten: false });
         return exitCodeForSignal(interruptedBy);
       }
-      await runOtherWorlds();
+      await runOtherSystems();
       const end = await finishRun(allPassed ? "passed" : "failed", failedScenarios);
       writeRunEnd(
         stepsLocation(rootDir, config.stateDir, runId, scenariosWritten),
@@ -2330,24 +2330,24 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             warnings("fixture-teardown-failed").write(fixtureTeardownWarning(teardownError.fixture, teardownError.message, pass.secrets) + "\n");
           }
         });
-        // The pass's world, before BeforeAll: a hook may already talk to
+        // The pass's system, before BeforeAll: a hook may already talk to
         // the program. A signal while it starts aborts the start, which
         // stops what the start spawned and gives a running setup or url
         // function its signal, before the fixtures' teardown. A signal from
-        // then on stops the world after the fixtures.
+        // then on stops the system after the fixtures.
         const startAbort = new AbortController();
-        const starting = hasPickles ? startWorld(pass, startAbort.signal) : Promise.resolve(null);
+        const starting = hasPickles ? startSystem(pass, startAbort.signal) : Promise.resolve(null);
         processSignal.setProcessCleanup(async () => {
           startAbort.abort();
           await starting.catch(() => {});
           await tearDownProcessFixtures();
         });
-        const world = await starting;
+        const system = await starting;
         processSignal.setProcessCleanup(tearDownProcessFixtures);
-        const started = world === null || world === "failed" ? null : world;
+        const started = system === null || system === "failed" ? null : system;
         const primary = started === null ? null : primaryOf(started.view);
-        const restoreEnv = primary === null ? () => {} : applyWorldEnv(primary.env);
-        // What the world declared with `stepsReach`, for every step,
+        const restoreEnv = primary === null ? () => {} : applySystemEnv(primary.env);
+        // What the system declared with `stepsReach`, for every step,
         // fixture, and hook of this pass (src/context/steps-reach.ts).
         // Each `--concurrency` worker declares it again for itself
         // (src/run/run-worker-entry.ts).
@@ -2360,7 +2360,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         }
         const passEnv = primary === null ? pass.envVars : { ...pass.envVars, ...primary.env };
         const passSecrets = started === null ? pass.secrets : [...pass.secrets, ...started.view.secrets];
-        let beforeAllFailed = world === "failed";
+        let beforeAllFailed = system === "failed";
         if (beforeAllFailed) passPassed = false;
         if (hasPickles && !beforeAllFailed) {
           for (const hook of beforeAllHooks) {
@@ -2385,12 +2385,12 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             run_id: runId,
             run_dir: runRelativeDir(config.stateDir, runId).split(path.sep).join("/"),
             scenario: { feature: feature.relativePath, line: pickle.location?.line ?? 0, name: pickle.name, environment: pass.resolvedEnv.name },
-            world: primary?.url === undefined ? null : { url: primary.url },
+            system: primary?.url === undefined ? null : { url: primary.url },
           });
           const record = await runScenario({
             rootDir,
             config,
-            programWorld: started?.view ?? null,
+            programSystem: started?.view ?? null,
             pickle,
             relativeFeaturePath: feature.relativePath,
             gherkinDocument: feature.gherkinDocument,
@@ -2469,7 +2469,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
           }
           }
           // A control whose Then failed runs again, in the same pass and the
-          // same world, until it has broken the same claim at the same line
+          // same system, until it has broken the same claim at the same line
           // `--proof-runs` times or a run disagrees. One round at a time, so a cell
           // stops at the first run that disagrees.
           for (;;) {
@@ -2496,7 +2496,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         // attempted regardless of an earlier one's own failure (unlike
         // BeforeAll) — same "teardown always runs, in full" convention as
         // src/run/run-scenario.ts's own After-hook loop.
-        if (hasPickles && world !== "failed") {
+        if (hasPickles && system !== "failed") {
           for (const hook of afterAllHooks) {
             const ok = await runOneRunHook(hook, "AfterAll", pass.resolvedEnv.name);
             if (!ok) {
@@ -2521,14 +2521,14 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         await tearDownProcessFixtures();
         if (started !== null) {
           processSignal.setProcessCleanup(null);
-          await stopWorld(started);
+          await stopSystem(started);
         }
         restoreEnv();
         restoreReach();
         if (!passPassed) allPassed = false;
       }
 
-      await runOtherWorlds();
+      await runOtherSystems();
       const end = await finishRun(allPassed ? "passed" : "failed", failedScenarios);
       writeRunEnd(
         stepsLocation(rootDir, config.stateDir, runId, scenariosWritten),

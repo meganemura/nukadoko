@@ -18,7 +18,7 @@ jq -r --argjson sensitive '["payments", "/admin/:id"]' \
 ```
 
 Every answer below except Verification is a difference between the base
-world and head, so a run without `--base` gives no answer. The script says
+system and head, so a run without `--base` gives no answer. The script says
 so and stops.
 
 `sensitive` lists the tables and routes this project treats as sensitive:

@@ -3,7 +3,7 @@ import * as gs from "@hegeldev/hegel/generators";
 import { describe, expect, it } from "vitest";
 import type { PathKey, StepPath } from "../src/execution-events/path.js";
 import type { TraceGap } from "../src/execution-events/tally.js";
-import type { RunDocument, RunEnvironment, RunPathComparison, RunScenario, RunStep, RunWorld } from "../src/record/run-result.js";
+import type { RunDocument, RunEnvironment, RunPathComparison, RunScenario, RunStep, RunSystem } from "../src/record/run-result.js";
 import { comparePaths } from "../src/run/path-view.js";
 import { renderRunSummary } from "../src/run/run-summary.js";
 import { buildTable, executionOutcome, foldCell } from "../src/run/verdict-table.js";
@@ -35,9 +35,9 @@ interface Criterion {
 const OFF: RunEnvironment = { name: "reorder-off", target_version: null, conditions: { quick_reorder: false } };
 const ON: RunEnvironment = { name: "reorder-on", target_version: null, conditions: { quick_reorder: true } };
 
-/** A world that read its events file, or one at a `url` (`null`), or
+/** A system that read its events file, or one at a `url` (`null`), or
  * one whose program names no `{events}` (`"unnamed"`). */
-function world(name: string, events: null | "unnamed" | "read" = "read", tree: "head" | "base" = "head"): RunWorld {
+function system(name: string, events: null | "unnamed" | "read" = "read", tree: "head" | "base" = "head"): RunSystem {
   const read = { file: null, lines: 0, owned: 0, late: 0, unowned: 0, unreadable: 0, undefined_kinds: {} };
   const service = { name: "main", code: "tree" as const, root: ".", url: "http://127.0.0.1:4100", commands: [], timings: {}, log: null, error: null, ...(events === "unnamed" ? {} : { events: events === "read" ? read : null }) };
   return { name, tree, primary: "main", url: "http://127.0.0.1:4100", error: null, timings: {}, services: [service] };
@@ -74,7 +74,7 @@ function scenarioOf(criterion: Criterion, environment: string, side: Side): RunS
   };
 }
 
-function documentOf(criteria: readonly Criterion[], environments: readonly RunEnvironment[] = [OFF, ON], worlds: readonly RunWorld[] = environments.map((environment) => world(environment.name))): RunDocument {
+function documentOf(criteria: readonly Criterion[], environments: readonly RunEnvironment[] = [OFF, ON], systems: readonly RunSystem[] = environments.map((environment) => system(environment.name))): RunDocument {
   const scenarios = criteria.flatMap((criterion) => environments.flatMap((environment) => (criterion.sides[environment.name] === undefined ? [] : [scenarioOf(criterion, environment.name, criterion.sides[environment.name]!)])));
   const table = buildTable({
     criteria: criteria.map((criterion) => ({ feature: FEATURE, line: criterion.line, name: criterion.name, tags: [] })),
@@ -95,7 +95,7 @@ function documentOf(criteria: readonly Criterion[], environments: readonly RunEn
     finished_at: "2026-10-29T12:01:00.000Z",
     commit: null,
     environments,
-    worlds,
+    systems,
     selection: "full",
     counts: { scenarios: 0, passed: 0, failed: 0, not_run: 0, controls: 0, controls_not_run: 0 },
     scenarios,
@@ -142,7 +142,7 @@ function compare(off: Side, on: Side, steps = Math.max(off.paths.length, on.path
 }
 
 /** A criterion under `--base`: its change, and what each environment's
- * base world ran of it. */
+ * base system ran of it. */
 interface BaseCriterion extends Criterion {
   readonly change: "unchanged" | "changed" | "new";
   readonly base: Readonly<Record<string, Side>>;
@@ -154,9 +154,9 @@ interface BaseCriterion extends Criterion {
 function baseDocumentOf(
   criteria: readonly BaseCriterion[],
   environments: readonly RunEnvironment[] = [OFF, ON],
-  worlds: readonly RunWorld[] = environments.flatMap((environment) => [world(environment.name), world(environment.name, "read", "base")]),
+  systems: readonly RunSystem[] = environments.flatMap((environment) => [system(environment.name), system(environment.name, "read", "base")]),
 ): RunDocument {
-  const head = documentOf(criteria, environments, worlds);
+  const head = documentOf(criteria, environments, systems);
   const atBase = criteria.flatMap((criterion) =>
     environments.flatMap((environment): RunScenario[] => {
       const side = criterion.base[environment.name];
@@ -164,7 +164,7 @@ function baseDocumentOf(
       const scenario = scenarioOf(criterion, environment.name, side);
       const { outcome, line } = foldCell([executionOutcome(scenario, () => true)]);
       const forPaths = criterion.change === "unchanged" ? { for_paths: { outcome, ...(line === undefined ? {} : { line }) } } : {};
-      return [{ ...scenario, scenario_record_id: `scn-base-${environment.name}-${criterion.line}`, world: "base", row: { feature: FEATURE, line: criterion.line }, ...forPaths }];
+      return [{ ...scenario, scenario_record_id: `scn-base-${environment.name}-${criterion.line}`, system: "base", row: { feature: FEATURE, line: criterion.line }, ...forPaths }];
     }),
   );
   const scenarios = [...head.scenarios, ...atBase];
@@ -172,7 +172,7 @@ function baseDocumentOf(
     criteria: criteria.map((criterion) => ({ feature: FEATURE, line: criterion.line, name: criterion.name, tags: [] })),
     environments: environments.map((environment) => ({ name: environment.name, conditions: environment.conditions })),
     outcomes: (feature, line, environment, at = "head") =>
-      scenarios.filter((entry) => (entry.world ?? "head") === at && entry.feature === feature && entry.line === line && entry.environment === environment).map((entry) => executionOutcome(entry, () => true)),
+      scenarios.filter((entry) => (entry.system ?? "head") === at && entry.feature === feature && entry.line === line && entry.environment === environment).map((entry) => executionOutcome(entry, () => true)),
     notRunReason: () => undefined,
     proofRuns: 1,
     leftOut: 0,
@@ -271,8 +271,8 @@ describe("comparePaths", () => {
     ];
     expect(compare({ paths: off }, { paths: on })).toEqual({
       between: { kind: "condition", name: "quick_reorder", a: false, b: true },
-      a: { world: "head", environment: "reorder-off" },
-      b: { world: "head", environment: "reorder-on" },
+      a: { system: "head", environment: "reorder-off" },
+      b: { system: "head", environment: "reorder-on" },
       unread: null,
       counts: { changed: 1, open: 0, same_so_far: 0, marked_only: 0, same: 0, not_compared: 0 },
       criteria: [
@@ -347,19 +347,19 @@ describe("comparePaths", () => {
 
   it("says once why a pair was not read, and gives no pair when neither side read events", () => {
     const criterion = { line: 3, name: "a reorder goes through", steps: 1, sides: { "reorder-off": { paths: [whole()] }, "reorder-on": { paths: [undefined] } } };
-    const atUrl = comparePaths(documentOf([criterion], [OFF, ON], [world("reorder-off"), world("reorder-on", null)]));
+    const atUrl = comparePaths(documentOf([criterion], [OFF, ON], [system("reorder-off"), system("reorder-on", null)]));
     expect(atUrl).toEqual([
       {
         between: { kind: "condition", name: "quick_reorder", a: false, b: true },
-        a: { world: "head", environment: "reorder-off" },
-        b: { world: "head", environment: "reorder-on" },
-        unread: "world reorder-on runs at http://127.0.0.1:4100, which nukadoko did not start, so it read no execution events there",
+        a: { system: "head", environment: "reorder-off" },
+        b: { system: "head", environment: "reorder-on" },
+        unread: "system reorder-on runs at http://127.0.0.1:4100, which nukadoko did not start, so it read no execution events there",
         counts: { changed: 0, open: 0, same_so_far: 0, marked_only: 0, same: 0, not_compared: 0 },
         criteria: [],
         not_compared: [],
       },
     ]);
-    expect(comparePaths(documentOf([criterion], [OFF, ON], [world("reorder-off", "unnamed"), world("reorder-on", "unnamed")]))).toEqual([]);
+    expect(comparePaths(documentOf([criterion], [OFF, ON], [system("reorder-off", "unnamed"), system("reorder-on", "unnamed")]))).toEqual([]);
   });
 
   it("names a criterion that did not run on a side as not compared", () => {
@@ -386,14 +386,14 @@ describe("comparePaths against the base", () => {
   it("pairs each environment's base with its head, compares a flag's side, and names a criterion the base did not run", () => {
     const comparisons = comparePaths(baseDocumentOf([placed(), opened()]));
     expect(comparisons.map((comparison) => [comparison.between, comparison.a, comparison.b])).toEqual([
-      [{ kind: "base" }, { world: "base", environment: "reorder-off" }, { world: "head", environment: "reorder-off" }],
-      [{ kind: "base" }, { world: "base", environment: "reorder-on" }, { world: "head", environment: "reorder-on" }],
-      [{ kind: "condition", name: "quick_reorder", a: false, b: true }, { world: "head", environment: "reorder-off" }, { world: "head", environment: "reorder-on" }],
+      [{ kind: "base" }, { system: "base", environment: "reorder-off" }, { system: "head", environment: "reorder-off" }],
+      [{ kind: "base" }, { system: "base", environment: "reorder-on" }, { system: "head", environment: "reorder-on" }],
+      [{ kind: "condition", name: "quick_reorder", a: false, b: true }, { system: "head", environment: "reorder-off" }, { system: "head", environment: "reorder-on" }],
     ]);
     expect(comparisons[0]).toEqual({
       between: { kind: "base" },
-      a: { world: "base", environment: "reorder-off" },
-      b: { world: "head", environment: "reorder-off" },
+      a: { system: "base", environment: "reorder-off" },
+      b: { system: "head", environment: "reorder-off" },
       unread: null,
       counts: { changed: 1, open: 0, same_so_far: 0, marked_only: 0, same: 0, not_compared: 1 },
       criteria: [
@@ -429,26 +429,26 @@ describe("comparePaths against the base", () => {
     const tagged = baseDocumentOf([placed()]);
     const document: RunDocument = {
       ...tagged,
-      table: { ...tagged.table, rows: tagged.table.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => (cell.world === "head" && cell.environment === "reorder-off" ? { ...cell, role: "control" as const } : cell)) })) },
+      table: { ...tagged.table, rows: tagged.table.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => (cell.system === "head" && cell.environment === "reorder-off" ? { ...cell, role: "control" as const } : cell)) })) },
     };
     const [off] = comparePaths(document);
     expect(off).toMatchObject({ a: { environment: "reorder-off" }, counts: { changed: 0, open: 0, same_so_far: 0, marked_only: 0, same: 0, not_compared: 0 }, criteria: [], not_compared: [] });
   });
 
   it("says why a base whose program names no {events} was not compared, and gives no base pair when neither side read events", () => {
-    const unnamed = [OFF, ON].flatMap((environment) => [world(environment.name), world(environment.name, "unnamed", "base")]);
+    const unnamed = [OFF, ON].flatMap((environment) => [system(environment.name), system(environment.name, "unnamed", "base")]);
     expect(comparePaths(baseDocumentOf([placed()], [OFF, ON], unnamed)).filter((comparison) => comparison.between.kind === "base")).toEqual(
       ["reorder-off", "reorder-on"].map((environment) => ({
         between: { kind: "base" },
-        a: { world: "base", environment },
-        b: { world: "head", environment },
-        unread: "the base's program names no {events}, so the base world wrote no execution events",
+        a: { system: "base", environment },
+        b: { system: "head", environment },
+        unread: "the base's program names no {events}, so the base system wrote no execution events",
         counts: { changed: 0, open: 0, same_so_far: 0, marked_only: 0, same: 0, not_compared: 0 },
         criteria: [],
         not_compared: [],
       })),
     );
-    const none = [OFF, ON].flatMap((environment) => [world(environment.name, "unnamed"), world(environment.name, "unnamed", "base")]);
+    const none = [OFF, ON].flatMap((environment) => [system(environment.name, "unnamed"), system(environment.name, "unnamed", "base")]);
     expect(comparePaths(baseDocumentOf([placed()], [OFF, ON], none))).toEqual([]);
   });
 
@@ -460,7 +460,7 @@ describe("comparePaths against the base", () => {
       base: { "reorder-off": { paths: [whole()] }, "reorder-on": { paths: [whole(), whole()] } },
     };
     const document = baseDocumentOf([room]);
-    expect(document.table.rows[0]!.cells.map((cell) => cell.world)).toEqual(["head", "head"]);
+    expect(document.table.rows[0]!.cells.map((cell) => cell.system)).toEqual(["head", "head"]);
     const [off, on] = comparePaths(document);
     expect(off!.criteria).toEqual([
       {
@@ -505,8 +505,8 @@ describe("comparePaths against the base", () => {
       }
     }));
 
-  it("reads a base world that did not start in an environment as each of its criteria not run at the base", () => {
-    const [off] = comparePaths(baseDocumentOf([opened()], [OFF, ON], [world("reorder-off"), world("reorder-on")]));
+  it("reads a base system that did not start in an environment as each of its criteria not run at the base", () => {
+    const [off] = comparePaths(baseDocumentOf([opened()], [OFF, ON], [system("reorder-off"), system("reorder-on")]));
     expect(off).toMatchObject({ unread: null, criteria: [], not_compared: [{ feature: FEATURE, line: 7, reason: "did not run at the base" }] });
   });
 });
@@ -594,11 +594,11 @@ describe("the Changed paths section of the summary", () => {
   });
 
   it("says why a pair was not compared, and why a criterion was not", () => {
-    const unread = documentOf([{ line: 3, name: "a reorder goes through", steps: 1, sides: { "reorder-off": { paths: [whole()] }, "reorder-on": { paths: [undefined] } } }], [OFF, ON], [world("reorder-off"), world("reorder-on", null)]);
+    const unread = documentOf([{ line: 3, name: "a reorder goes through", steps: 1, sides: { "reorder-off": { paths: [whole()] }, "reorder-on": { paths: [undefined] } } }], [OFF, ON], [system("reorder-off"), system("reorder-on", null)]);
     expect(section(unread).slice(4)).toEqual([
       "### `reorder-off` → `reorder-on` (`quick_reorder` false → true)",
       "",
-      "Not compared: world reorder-on runs at http://127.0.0.1:4100, which nukadoko did not start, so it read no execution events there.",
+      "Not compared: system reorder-on runs at http://127.0.0.1:4100, which nukadoko did not start, so it read no execution events there.",
       "",
     ]);
     const missing = documentOf([
@@ -772,8 +772,8 @@ describe("the Changed paths section of the summary", () => {
     }));
 
   it("says once that the base's program names no {events}", () => {
-    const unnamed = [OFF, ON].flatMap((environment) => [world(environment.name), world(environment.name, "unnamed", "base")]);
+    const unnamed = [OFF, ON].flatMap((environment) => [system(environment.name), system(environment.name, "unnamed", "base")]);
     const lines = section(baseDocumentOf([placed()], [OFF, ON], unnamed));
-    expect(lines.slice(4, 8)).toEqual(["### base → head", "", "Not compared: the base's program names no {events}, so the base world wrote no execution events.", ""]);
+    expect(lines.slice(4, 8)).toEqual(["### base → head", "", "Not compared: the base's program names no {events}, so the base system wrote no execution events.", ""]);
   });
 });

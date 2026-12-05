@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCli } from "../src/cli/run-cli.js";
 import { copyFixtureToTempDir, createCaptureSink, removeTempDir, stepRecordDir, writeUrlProgram } from "./helpers/fixtures.js";
 
-// The slice of a world at a URL: one trace, and the one service, main,
+// The slice of a system at a URL: one trace, and the one service, main,
 // whose log nukadoko does not read.
 function logAtUrl(stamped: number): unknown {
   return { trace_id: expect.stringMatching(/^[0-9a-f]{32}$/), stamped, services: { main: null } };

@@ -62,7 +62,7 @@ describe("nuka run --concurrency 2: a failed run hook", () => {
       expect(document.findings.filter((finding) => finding.severity === "failed")).toEqual([]);
       const reason = `the worker of its proof run failed: ${hook} failed in environment "flag-off": ${hook} call 3 fails`;
       expect(bannerOn(document).cells[0]).toEqual({
-        world: "head",
+        system: "head",
         environment: "flag-off",
         role: "control",
         conditions: { banner: false },

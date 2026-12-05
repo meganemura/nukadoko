@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { layerProgram, programSchema, type ProgramInput } from "../src/config/program-schema.js";
-import { createWorldStarter, type StartedWorld } from "../src/program/world.js";
-import { primaryOf } from "../src/program/world-view.js";
+import { createSystemStarter, type StartedSystem } from "../src/program/system.js";
+import { primaryOf } from "../src/program/system-view.js";
 import { createCaptureSink } from "./helpers/fixtures.js";
 
-// Responsibility: src/program/world.ts against real processes: a program
+// Responsibility: src/program/system.ts against real processes: a program
 // nukadoko builds, prepares, serves on a port of its own, and stops, the
-// log it writes, the record it gives, and each way a world fails to start.
+// log it writes, the record it gives, and each way a system fails to start.
 
 // A server that answers with what its process got, and says its token on
 // stdout so the log's redaction is visible.
@@ -26,23 +26,23 @@ const SERVER = [
 
 let rootDir: string;
 let runDir: string;
-const started: StartedWorld[] = [];
+const started: StartedSystem[] = [];
 
 beforeEach(() => {
-  rootDir = mkdtempSync(path.join(tmpdir(), "nukadoko-world-"));
+  rootDir = mkdtempSync(path.join(tmpdir(), "nukadoko-system-"));
   runDir = path.join(rootDir, ".nukadoko", "runs", "r1");
   writeFileSync(path.join(rootDir, "server.mjs"), SERVER);
 });
 
 afterEach(async () => {
-  for (const world of started.splice(0)) await world.stop();
+  for (const system of started.splice(0)) await system.stop();
   rmSync(rootDir, { recursive: true, force: true });
 });
 
 function starter(progress = createCaptureSink()) {
-  return createWorldStarter({
+  return createSystemStarter({
     rootDir,
-    worldDir: (name) => path.join(runDir, "worlds", name),
+    systemDir: (name) => path.join(runDir, "systems", name),
     recordPath: (absolutePath) => path.relative(runDir, absolutePath).split(path.sep).join("/"),
     displayPath: (absolutePath) => `project/${path.relative(runDir, absolutePath).split(path.sep).join("/")}`,
     progress,
@@ -54,15 +54,15 @@ function recipe(input: ProgramInput, environment?: string) {
   return layerProgram(program, environment === undefined ? undefined : program.environments?.[environment]);
 }
 
-async function startOk(world: Awaited<ReturnType<ReturnType<typeof starter>["start"]>>): Promise<StartedWorld> {
-  if (!world.ok) throw new Error(world.message);
-  started.push(world);
-  return world;
+async function startOk(system: Awaited<ReturnType<ReturnType<typeof starter>["start"]>>): Promise<StartedSystem> {
+  if (!system.ok) throw new Error(system.message);
+  started.push(system);
+  return system;
 }
 
-/** The world's one service, which the steps reach. */
-function main(world: StartedWorld) {
-  return primaryOf(world.view);
+/** The system's one service, which the steps reach. */
+function main(system: StartedSystem) {
+  return primaryOf(system.view);
 }
 
 function answers(port: number): Promise<boolean> {
@@ -78,32 +78,32 @@ function answers(port: number): Promise<boolean> {
 
 const SERVE = { serve: { command: "node server.mjs", ready: "/" }, env: { PORT: "{port}", DB: "{dir}/db.sqlite3", TOKEN: "{token}" } } as const;
 
-describe("a world nukadoko serves", () => {
-  it("starts the program on its own port with the world's env, writes a redacted log, and stops it", async () => {
+describe("a system nukadoko serves", () => {
+  it("starts the program on its own port with the system's env, writes a redacted log, and stops it", async () => {
     const progress = createCaptureSink();
-    const world = await startOk(await starter(progress).start("default", recipe(SERVE), []));
-    const dir = path.join(runDir, "worlds", "default", "main");
+    const system = await startOk(await starter(progress).start("default", recipe(SERVE), []));
+    const dir = path.join(runDir, "systems", "default", "main");
 
-    expect(main(world).url).toMatch(/^http:\/\/localhost:\d+$/);
-    const port = Number(new URL(main(world).url!).port);
-    expect(main(world).env).toEqual({ PORT: String(port), DB: `${dir}/db.sqlite3`, TOKEN: expect.stringMatching(/^[0-9a-f]{32}$/) });
-    expect(world.view.secrets).toEqual([
-      { name: "WORLD_TOKEN", value: main(world).env.TOKEN },
-      { name: "WORLD_TRACE_IDS", value: world.view.tracePrefix, keep: "trace-ids" },
+    expect(main(system).url).toMatch(/^http:\/\/localhost:\d+$/);
+    const port = Number(new URL(main(system).url!).port);
+    expect(main(system).env).toEqual({ PORT: String(port), DB: `${dir}/db.sqlite3`, TOKEN: expect.stringMatching(/^[0-9a-f]{32}$/) });
+    expect(system.view.secrets).toEqual([
+      { name: "SYSTEM_TOKEN", value: main(system).env.TOKEN },
+      { name: "SYSTEM_TRACE_IDS", value: system.view.tracePrefix, keep: "trace-ids" },
     ]);
-    expect(main(world).log).toBe(path.join(dir, "program.log"));
-    expect(await (await fetch(`${main(world).url}/hello`)).json()).toEqual({ path: "/hello", db: `${dir}/db.sqlite3`, token: main(world).env.TOKEN });
+    expect(main(system).log).toBe(path.join(dir, "program.log"));
+    expect(await (await fetch(`${main(system).url}/hello`)).json()).toEqual({ path: "/hello", db: `${dir}/db.sqlite3`, token: main(system).env.TOKEN });
     expect(progress.text()).toMatch(
       new RegExp(
-        `^world default: serve started: node server\\.mjs, waiting for http://localhost:${port}/\\n` +
-          `world default: serve \\d+\\.\\ds, http://localhost:${port} {2}\\(log project/worlds/default/main/program\\.log\\)\\n$`,
+        `^system default: serve started: node server\\.mjs, waiting for http://localhost:${port}/\\n` +
+          `system default: serve \\d+\\.\\ds, http://localhost:${port} {2}\\(log project/systems/default/main/program\\.log\\)\\n$`,
       ),
     );
 
-    expect(await world.stop()).toEqual({ exitedEarly: null, late: new Map(), eventsLate: new Map(), paths: new Map(), stateWrites: new Map(), recounted: [] });
+    expect(await system.stop()).toEqual({ exitedEarly: null, late: new Map(), eventsLate: new Map(), paths: new Map(), stateWrites: new Map(), recounted: [] });
     expect(await answers(port)).toBe(false);
-    expect(readFileSync(path.join(dir, "program.log"), "utf8")).toBe("$ node server.mjs\nlistening with token {{secret.WORLD_TOKEN}}\n");
-    expect(world.record()).toEqual({
+    expect(readFileSync(path.join(dir, "program.log"), "utf8")).toBe("$ node server.mjs\nlistening with token {{secret.SYSTEM_TOKEN}}\n");
+    expect(system.record()).toEqual({
       name: "default",
       tree: "head",
       primary: "main",
@@ -118,14 +118,14 @@ describe("a world nukadoko serves", () => {
           url: `http://localhost:${port}`,
           commands: [{ phase: "serve", argv: ["node", "server.mjs"] }],
           timings: { serve_ms: expect.any(Number) },
-          log: "worlds/default/main/program.log",
+          log: "systems/default/main/program.log",
           error: null,
         },
       ],
     });
   });
 
-  it("builds once for every world of the tree, and prepares each world with its own env", async () => {
+  it("builds once for every system of the tree, and prepares each system with its own env", async () => {
     writeFileSync(path.join(rootDir, "count.mjs"), 'import { appendFileSync } from "node:fs"; appendFileSync(process.argv[2], "x");\n');
     const program: ProgramInput = {
       ...SERVE,
@@ -137,40 +137,40 @@ describe("a world nukadoko serves", () => {
     const two = await startOk(await shared.start("two", recipe(program), []));
 
     expect(readFileSync(path.join(rootDir, "builds"), "utf8")).toBe("x");
-    expect(readFileSync(path.join(runDir, "worlds", "two", "main", "db.sqlite3"), "utf8")).toBe(main(two).env.PORT);
+    expect(readFileSync(path.join(runDir, "systems", "two", "main", "db.sqlite3"), "utf8")).toBe(main(two).env.PORT);
     expect(main(one).url).not.toBe(main(two).url);
     expect(one.record().services[0]!.commands.map((command) => command.phase)).toEqual(["build", "prepare", "serve"]);
     expect(two.record().services[0]!.commands.map((command) => command.phase)).toEqual(["prepare", "serve"]);
-    expect(readFileSync(path.join(runDir, "worlds", "two", "main", "program.log"), "utf8")).toContain("# build: the same commands already ran for world one\n");
+    expect(readFileSync(path.join(runDir, "systems", "two", "main", "program.log"), "utf8")).toContain("# build: the same commands already ran for system one\n");
   });
 
-  it("stops the program a shell started, so nothing of the world keeps its port", async () => {
+  it("stops the program a shell started, so nothing of the system keeps its port", async () => {
     if (process.platform === "win32") return;
-    const world = await startOk(await starter().start("default", recipe({ ...SERVE, serve: { command: ["sh", "-c", "node server.mjs"] } }), []));
-    const port = Number(new URL(main(world).url!).port);
-    await world.stop();
+    const system = await startOk(await starter().start("default", recipe({ ...SERVE, serve: { command: ["sh", "-c", "node server.mjs"] } }), []));
+    const port = Number(new URL(main(system).url!).port);
+    await system.stop();
     expect(await answers(port)).toBe(false);
   });
 
   it("says the program exited during the pass when it is gone at stop", async () => {
     writeFileSync(path.join(rootDir, "brief.mjs"), `${SERVER}setTimeout(() => process.exit(7), 300);\n`);
-    const world = await startOk(await starter().start("default", recipe({ ...SERVE, serve: { command: "node brief.mjs" } }), []));
+    const system = await startOk(await starter().start("default", recipe({ ...SERVE, serve: { command: "node brief.mjs" } }), []));
     await new Promise((resolve) => setTimeout(resolve, 600));
-    expect((await world.stop()).exitedEarly).toBe("the program exited with code 7 during the pass; see project/worlds/default/main/program.log");
+    expect((await system.stop()).exitedEarly).toBe("the program exited with code 7 during the pass; see project/systems/default/main/program.log");
   });
 });
 
-describe("a world that does not start", () => {
+describe("a system that does not start", () => {
   it("fails at a prepare command that exits non-zero, with the end of the log, and runs nothing after it", async () => {
     writeFileSync(path.join(rootDir, "migrate.mjs"), "console.log(`migrating ${process.env.TOKEN}`);\nprocess.exit(3);\n");
-    const world = await starter().start("default", recipe({ ...SERVE, prepare: ["node migrate.mjs"] }), []);
-    expect(world.ok).toBe(false);
-    if (world.ok) return;
-    expect(world.message).toBe(
-      "the program did not start for world default: prepare command node migrate.mjs exited with code 3. " +
-        "The end of project/worlds/default/main/program.log:\n$ node migrate.mjs\nmigrating {{secret.WORLD_TOKEN}}",
+    const system = await starter().start("default", recipe({ ...SERVE, prepare: ["node migrate.mjs"] }), []);
+    expect(system.ok).toBe(false);
+    if (system.ok) return;
+    expect(system.message).toBe(
+      "the program did not start for system default: prepare command node migrate.mjs exited with code 3. " +
+        "The end of project/systems/default/main/program.log:\n$ node migrate.mjs\nmigrating {{secret.SYSTEM_TOKEN}}",
     );
-    expect(world.record()).toMatchObject({
+    expect(system.record()).toMatchObject({
       url: expect.stringMatching(/^http:\/\/localhost:\d+$/),
       error: expect.stringContaining("exited with code 3"),
       services: [{ commands: [{ phase: "prepare" }], error: expect.stringContaining("exited with code 3") }],
@@ -178,18 +178,18 @@ describe("a world that does not start", () => {
   });
 
   it("fails when the server exits before its ready path answers", async () => {
-    const world = await starter().start("default", recipe({ ...SERVE, serve: { command: ["node", "-e", "process.exit(2)"] } }), []);
-    expect(world.ok).toBe(false);
-    if (world.ok) return;
-    expect(world.message).toMatch(/^the program did not start for world default: serve command node -e 'process\.exit\(2\)' exited with code 2 before http:\/\/localhost:\d+\/ answered\./);
+    const system = await starter().start("default", recipe({ ...SERVE, serve: { command: ["node", "-e", "process.exit(2)"] } }), []);
+    expect(system.ok).toBe(false);
+    if (system.ok) return;
+    expect(system.message).toMatch(/^the program did not start for system default: serve command node -e 'process\.exit\(2\)' exited with code 2 before http:\/\/localhost:\d+\/ answered\./);
   });
 
   it("fails when the ready path does not answer 2xx in time, and stops the server it started", async () => {
     writeFileSync(path.join(rootDir, "pid.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync("pid", String(process.pid));\n${SERVER}`);
-    const world = await starter().start("default", recipe({ ...SERVE, serve: { command: "node pid.mjs", ready: "/fail", timeout_ms: 800 } }), []);
-    expect(world.ok).toBe(false);
-    if (world.ok) return;
-    expect(world.message).toMatch(/serve command node pid\.mjs did not answer http:\/\/localhost:\d+\/fail with a 2xx status within 800 ms \(timeout_ms\); the last answer was 500\./);
+    const system = await starter().start("default", recipe({ ...SERVE, serve: { command: "node pid.mjs", ready: "/fail", timeout_ms: 800 } }), []);
+    expect(system.ok).toBe(false);
+    if (system.ok) return;
+    expect(system.message).toMatch(/serve command node pid\.mjs did not answer http:\/\/localhost:\d+\/fail with a 2xx status within 800 ms \(timeout_ms\); the last answer was 500\./);
     const pid = Number(readFileSync(path.join(rootDir, "pid"), "utf8"));
     expect(() => process.kill(pid, 0)).toThrow();
   });
@@ -206,12 +206,12 @@ describe("a world that does not start", () => {
         "}).listen(Number(process.env.PORT));",
       ].join("\n"),
     );
-    const world = await starter().start("default", recipe({ serve: { command: "node redirect.mjs", ready: "/up", timeout_ms: 800 }, env: { PORT: "{port}" } }), []);
-    expect(world.ok ? null : world.message).toMatch(
+    const system = await starter().start("default", recipe({ serve: { command: "node redirect.mjs", ready: "/up", timeout_ms: 800 }, env: { PORT: "{port}" } }), []);
+    expect(system.ok ? null : system.message).toMatch(
       /did not answer http:\/\/localhost:\d+\/up with a 2xx status within 800 ms \(timeout_ms\); the last answer was 302, a redirect to \/login, which the ready check does not follow\./,
     );
     // The program's log has the one path it was asked, never /login.
-    expect(readFileSync(path.join(runDir, "worlds", "default", "main", "program.log"), "utf8")).not.toContain("/login");
+    expect(readFileSync(path.join(runDir, "systems", "default", "main", "program.log"), "utf8")).not.toContain("/login");
   });
 
   it("refuses a fixed port something already answers on", async () => {
@@ -219,40 +219,40 @@ describe("a world that does not start", () => {
     await new Promise((resolve) => holder.once("listening", resolve));
     const port = (holder.address() as net.AddressInfo).port;
     try {
-      const world = await starter().start("default", recipe({ ...SERVE, serve: { command: "node server.mjs", port } }), []);
-      expect(world.ok).toBe(false);
-      if (world.ok) return;
-      expect(world.message).toBe(
-        `the program did not start for world default: something already answers on port ${port}, so every request would reach a server nukadoko did not start; stop it, or write port: "auto"`,
+      const system = await starter().start("default", recipe({ ...SERVE, serve: { command: "node server.mjs", port } }), []);
+      expect(system.ok).toBe(false);
+      if (system.ok) return;
+      expect(system.message).toBe(
+        `the program did not start for system default: something already answers on port ${port}, so every request would reach a server nukadoko did not start; stop it, or write port: "auto"`,
       );
     } finally {
       holder.close();
     }
   });
 
-  it("refuses a placeholder the world has no value for, by name", async () => {
+  it("refuses a placeholder the system has no value for, by name", async () => {
     const build = await starter().start("default", recipe({ build: ["make PORT={port}"] }), []);
     expect(build.ok ? null : build.message).toBe(
-      "the program did not start for world default: build[0] names {port}, which has no value here: build runs once per tree, before any world exists",
+      "the program did not start for system default: build[0] names {port}, which has no value here: build runs once per tree, before any system exists",
     );
     const env = await starter().start("default", recipe({ env: { PORT: "{port}" } }), []);
-    expect(env.ok ? null : env.message).toBe("the program did not start for world default: env.PORT names {port}, which has no value here: this world has neither serve nor url");
+    expect(env.ok ? null : env.message).toBe("the program did not start for system default: env.PORT names {port}, which has no value here: this system has neither serve nor url");
   });
 
   it("fails when setup throws, after stopping the server", async () => {
     let port = 0;
-    const world = await starter().start(
+    const system = await starter().start(
       "default",
       recipe({
         ...SERVE,
-        setup: (world) => {
-          port = world.port!;
+        setup: (system) => {
+          port = system.port!;
           throw new Error("no admin user");
         },
       }),
       [],
     );
-    expect(world.ok ? null : world.message).toBe("the program did not start for world default: setup threw: no admin user. The end of project/worlds/default/main/program.log:\n$ node server.mjs\nlistening with token {{secret.WORLD_TOKEN}}\n# setup");
+    expect(system.ok ? null : system.message).toBe("the program did not start for system default: setup threw: no admin user. The end of project/systems/default/main/program.log:\n$ node server.mjs\nlistening with token {{secret.SYSTEM_TOKEN}}\n# setup");
     expect(await answers(port)).toBe(false);
   });
 });
@@ -274,18 +274,18 @@ async function alive(pid: number): Promise<boolean> {
 }
 
 describe("the limit and the process group of each phase", () => {
-  it("stops a build command past its timeout_ms and fails the world, naming the phase and the log", async () => {
+  it("stops a build command past its timeout_ms and fails the system, naming the phase and the log", async () => {
     writeFileSync(path.join(rootDir, "hang.mjs"), 'import { writeFileSync } from "node:fs"; writeFileSync("pid", String(process.pid)); console.log("building"); setInterval(() => {}, 1000);\n');
     const progress = createCaptureSink();
     const begun = Date.now();
-    const world = await starter(progress).start("default", recipe({ build: [{ command: "node hang.mjs", timeout_ms: 300 }] }), []);
-    expect(world.ok ? null : world.message).toBe(
-      "the program did not start for world default: build command node hang.mjs did not finish within 300 ms (timeout_ms). " +
-        "The end of project/worlds/default/main/program.log:\n$ node hang.mjs\nbuilding",
+    const system = await starter(progress).start("default", recipe({ build: [{ command: "node hang.mjs", timeout_ms: 300 }] }), []);
+    expect(system.ok ? null : system.message).toBe(
+      "the program did not start for system default: build command node hang.mjs did not finish within 300 ms (timeout_ms). " +
+        "The end of project/systems/default/main/program.log:\n$ node hang.mjs\nbuilding",
     );
     expect(Date.now() - begun).toBeLessThan(6_000);
     expect(await alive(Number(readFileSync(path.join(rootDir, "pid"), "utf8")))).toBe(false);
-    expect(progress.text()).toBe("world default: build started: node hang.mjs\n");
+    expect(progress.text()).toBe("system default: build started: node hang.mjs\n");
   });
 
   it.runIf(process.platform !== "win32")("ends a prepare command whose child holds its output, and stops that child", async () => {
@@ -301,48 +301,48 @@ describe("the limit and the process group of each phase", () => {
         "",
       ].join("\n"),
     );
-    const world = await startOk(await starter().start("default", recipe({ ...SERVE, prepare: ["node leave.mjs"] }), []));
-    expect(world.record().services[0]!.commands.map((command) => command.phase)).toEqual(["prepare", "serve"]);
+    const system = await startOk(await starter().start("default", recipe({ ...SERVE, prepare: ["node leave.mjs"] }), []));
+    expect(system.record().services[0]!.commands.map((command) => command.phase)).toEqual(["prepare", "serve"]);
     expect(await alive(Number(readFileSync(path.join(rootDir, "pid"), "utf8")))).toBe(false);
   });
 
   it("fails a setup and a url function past their timeout_ms", async () => {
     const setup = await starter().start("default", recipe({ ...SERVE, setup: { run: () => new Promise(() => {}), timeout_ms: 200 } }), []);
-    expect(setup.ok ? null : setup.message).toMatch(/^the program did not start for world default: setup did not finish within 200 ms \(timeout_ms\)\. The end of /);
+    expect(setup.ok ? null : setup.message).toMatch(/^the program did not start for system default: setup did not finish within 200 ms \(timeout_ms\)\. The end of /);
     const url = await starter().start("at-url", recipe({ url: { resolve: () => new Promise<string>(() => {}), timeout_ms: 200 } }), []);
     expect(url.ok ? null : url.message).toBe(
-      "the program did not start for world at-url: the url function did not finish within 200 ms (timeout_ms). The end of project/worlds/at-url/main/program.log:\n# the url function was abandoned at its limit (200 ms); it stops only if it honours its signal",
+      "the program did not start for system at-url: the url function did not finish within 200 ms (timeout_ms). The end of project/systems/at-url/main/program.log:\n# the url function was abandoned at its limit (200 ms); it stops only if it honours its signal",
     );
   });
 
   it("prints a line as each phase starts, and what setup prints, redacted, on the progress sink and in the log", async () => {
     const progress = createCaptureSink();
-    const world = await startOk(
+    const system = await startOk(
       await starter(progress).start(
         "default",
         recipe({
           ...SERVE,
           build: [["node", "-e", "0"]],
           prepare: [["node", "-e", "0"], ["node", "-e", "1", "{token}"]],
-          setup: (world) => {
-            console.log(`seeding admin with ${world.env.TOKEN}`);
+          setup: (system) => {
+            console.log(`seeding admin with ${system.env.TOKEN}`);
           },
         }),
         [],
       ),
     );
-    const token = main(world).env.TOKEN!;
+    const token = main(system).env.TOKEN!;
     const lines = progress.text().split("\n");
     expect(lines.slice(0, 5)).toEqual([
-      "world default: build started: node -e 0",
-      "world default: prepare started: node -e 0; node -e 1 {{secret.WORLD_TOKEN}}",
-      `world default: serve started: node server.mjs, waiting for ${main(world).url}/`,
-      "world default: setup started",
-      "seeding admin with {{secret.WORLD_TOKEN}}",
+      "system default: build started: node -e 0",
+      "system default: prepare started: node -e 0; node -e 1 {{secret.SYSTEM_TOKEN}}",
+      `system default: serve started: node server.mjs, waiting for ${main(system).url}/`,
+      "system default: setup started",
+      "seeding admin with {{secret.SYSTEM_TOKEN}}",
     ]);
-    expect(lines[5]).toMatch(/^world default: build \d+\.\ds, prepare \d+\.\ds, serve \d+\.\ds, setup \d+\.\ds, http:\/\/localhost:\d+ {2}\(log /);
+    expect(lines[5]).toMatch(/^system default: build \d+\.\ds, prepare \d+\.\ds, serve \d+\.\ds, setup \d+\.\ds, http:\/\/localhost:\d+ {2}\(log /);
     expect(progress.text()).not.toContain(token);
-    expect(readFileSync(path.join(runDir, "worlds", "default", "main", "program.log"), "utf8")).toContain("# setup\nseeding admin with {{secret.WORLD_TOKEN}}\n");
+    expect(readFileSync(path.join(runDir, "systems", "default", "main", "program.log"), "utf8")).toContain("# setup\nseeding admin with {{secret.SYSTEM_TOKEN}}\n");
   });
 
   it("stops a start that is waiting for ready at once when it is aborted, and reports it as aborted", async () => {
@@ -350,26 +350,26 @@ describe("the limit and the process group of each phase", () => {
     const abort = new AbortController();
     setTimeout(() => abort.abort(), 300);
     const begun = Date.now();
-    const world = await starter().start("default", recipe({ ...SERVE, serve: { command: "node slow.mjs", timeout_ms: 60_000 } }), [], abort.signal);
-    expect(world.ok).toBe(false);
-    if (world.ok) return;
-    expect(world.aborted).toBe(true);
+    const system = await starter().start("default", recipe({ ...SERVE, serve: { command: "node slow.mjs", timeout_ms: 60_000 } }), [], abort.signal);
+    expect(system.ok).toBe(false);
+    if (system.ok) return;
+    expect(system.aborted).toBe(true);
     expect(Date.now() - begun).toBeLessThan(3_000);
     expect(await alive(Number(readFileSync(path.join(rootDir, "pid"), "utf8")))).toBe(false);
   });
 });
 
-describe("a world nukadoko does not serve", () => {
+describe("a system nukadoko does not serve", () => {
   it.each([
     ["localhost:4123", 'must be an http: or https: URL, such as "http://localhost:3000"'],
     [
       "http://user:hunter2@127.0.0.1:1",
-      "must not hold a user or a password: fetch refuses such a URL, and every record names the world's URL; a step sends credentials itself, from an env file",
+      "must not hold a user or a password: fetch refuses such a URL, and every record names the system's URL; a step sends credentials itself, from an env file",
     ],
   ])("refuses a url function that answers %s, without quoting it", async (answer, reason) => {
-    const world = await starter().start("default", recipe({ url: () => answer }), []);
-    expect(world.ok ? null : world.message).toBe(`the program did not start for world default: the url function's answer ${reason}`);
-    expect(world.ok ? null : world.message).not.toContain("hunter2");
+    const system = await starter().start("default", recipe({ url: () => answer }), []);
+    expect(system.ok ? null : system.message).toBe(`the program did not start for system default: the url function's answer ${reason}`);
+    expect(system.ok ? null : system.message).not.toContain("hunter2");
   });
 
 
@@ -382,7 +382,7 @@ describe("a world nukadoko does not serve", () => {
       ["https://a.example:8443", "8443"],
     ] as const;
     for (const [url, port] of cases) {
-      const world = await startOk(
+      const system = await startOk(
         await starter().start(
           "default",
           recipe({
@@ -396,25 +396,25 @@ describe("a world nukadoko does not serve", () => {
           [],
         ),
       );
-      expect(main(world).env).toEqual({ PORT: port });
-      expect(readFileSync(path.join(runDir, "worlds", "default", "main", "program.log"), "utf8")).toContain(`prepared on ${port}\n`);
-      await world.stop();
-      rmSync(path.join(runDir, "worlds", "default", "main"), { recursive: true, force: true });
+      expect(main(system).env).toEqual({ PORT: port });
+      expect(readFileSync(path.join(runDir, "systems", "default", "main", "program.log"), "utf8")).toContain(`prepared on ${port}\n`);
+      await system.stop();
+      rmSync(path.join(runDir, "systems", "default", "main"), { recursive: true, force: true });
     }
     expect(seen).toEqual(cases.map(([, port]) => Number(port)));
   });
 
-  it("reaches a url, a function of the world, and starts nothing", async () => {
+  it("reaches a url, a function of the system, and starts nothing", async () => {
     const progress = createCaptureSink();
-    const world = await startOk(
+    const system = await startOk(
       await starter(progress).start("pr-12", recipe({ environments: { "pr-12": { url: ({ name }) => `https://${name}.preview.example` } } }, "pr-12"), []),
     );
-    expect(world.view).toEqual({
+    expect(system.view).toEqual({
       name: "pr-12",
       primary: "main",
       secrets: [
-        { name: "WORLD_TOKEN", value: expect.any(String) },
-        { name: "WORLD_TRACE_IDS", value: expect.stringMatching(/^[0-9a-f]{8}$/), keep: "trace-ids" },
+        { name: "SYSTEM_TOKEN", value: expect.any(String) },
+        { name: "SYSTEM_TRACE_IDS", value: expect.stringMatching(/^[0-9a-f]{8}$/), keep: "trace-ids" },
       ],
       tracePrefix: expect.stringMatching(/^[0-9a-f]{8}$/),
       services: [
@@ -425,7 +425,7 @@ describe("a world nukadoko does not serve", () => {
           root: rootDir,
           env: {},
           log: null,
-          dir: path.join(runDir, "worlds", "pr-12", "main"),
+          dir: path.join(runDir, "systems", "pr-12", "main"),
           events: null,
           // A program with no tables list marks no table.
           tables: { marked: {} },
@@ -438,8 +438,8 @@ describe("a world nukadoko does not serve", () => {
       stepsReach: "any",
     });
     expect(progress.text()).toBe("");
-    await world.stop();
-    expect(world.record()).toEqual({
+    await system.stop();
+    expect(system.record()).toEqual({
       name: "pr-12",
       tree: "head",
       primary: "main",
@@ -463,7 +463,7 @@ describe("a world nukadoko does not serve", () => {
         },
       ],
     });
-    expect(existsSync(path.join(runDir, "worlds", "pr-12", "main", "program.log"))).toBe(false);
+    expect(existsSync(path.join(runDir, "systems", "pr-12", "main", "program.log"))).toBe(false);
   });
 });
 
@@ -494,7 +494,7 @@ const TWO = {
   },
 } as const;
 
-describe("a world of more than one service", () => {
+describe("a system of more than one service", () => {
   beforeEach(() => {
     writeFileSync(path.join(rootDir, "relay.mjs"), RELAY);
     mkdirSync(path.join(rootDir, "billing"));
@@ -502,47 +502,47 @@ describe("a world of more than one service", () => {
 
   it("knows every service's address before any starts, so each names the others, and records each service apart", async () => {
     const progress = createCaptureSink();
-    const world = await startOk(await starter(progress).start("default", recipe(TWO), []));
-    const [shop, billing] = world.view.services;
-    const shopDir = path.join(runDir, "worlds", "default", "shop");
-    const billingDir = path.join(runDir, "worlds", "default", "billing");
+    const system = await startOk(await starter(progress).start("default", recipe(TWO), []));
+    const [shop, billing] = system.view.services;
+    const shopDir = path.join(runDir, "systems", "default", "shop");
+    const billingDir = path.join(runDir, "systems", "default", "billing");
 
-    expect(world.view.primary).toBe("shop");
-    expect(main(world)).toBe(shop);
+    expect(system.view.primary).toBe("shop");
+    expect(main(system)).toBe(shop);
     expect(shop!.env.PEER_URL).toBe(billing!.url);
     expect(billing!.env.PEER_URL).toBe(shop!.url);
     expect(billing!.env.SHOP_PORT).toBe(String(shop!.port));
-    // `{token}` is the world's, one for both; `{dir}` is each service's own.
+    // `{token}` is the system's, one for both; `{dir}` is each service's own.
     expect(billing!.env.TOKEN).toBe(shop!.env.TOKEN);
     expect([shop!.env.DIR, billing!.env.DIR]).toEqual([shopDir, billingDir]);
     expect(billing!.root).toBe(path.join(rootDir, "billing"));
     expect(await (await fetch(`${shop!.url}/relay`)).json()).toEqual({ name: "shop", peer: { name: "billing", dir: billingDir, token: shop!.env.TOKEN } });
     const lines = progress.text().split("\n");
     expect(lines.filter((line) => line.includes("serve started")).sort()).toEqual([
-      `world default: billing: serve started: node ../relay.mjs, waiting for ${billing!.url}/`,
-      `world default: shop: serve started: node relay.mjs, waiting for ${shop!.url}/`,
+      `system default: billing: serve started: node ../relay.mjs, waiting for ${billing!.url}/`,
+      `system default: shop: serve started: node relay.mjs, waiting for ${shop!.url}/`,
     ]);
-    expect(lines).toContain(`world default: shop ${shop!.url}, billing ${billing!.url}  (project/worlds/default)`);
+    expect(lines).toContain(`system default: shop ${shop!.url}, billing ${billing!.url}  (project/systems/default)`);
 
-    await world.stop();
+    await system.stop();
     expect(readFileSync(path.join(shopDir, "program.log"), "utf8")).toBe("$ node relay.mjs\nshop listening\n");
     expect(readFileSync(path.join(billingDir, "program.log"), "utf8")).toBe("$ node ../relay.mjs\nbilling listening\n");
-    const record = world.record();
+    const record = system.record();
     expect(record).toMatchObject({ name: "default", primary: "shop", url: shop!.url, error: null });
     expect(record.services.map((service) => [service.name, service.code, service.root, service.url, service.log])).toEqual([
-      ["shop", "tree", ".", shop!.url, "worlds/default/shop/program.log"],
-      ["billing", "tree", "billing", billing!.url, "worlds/default/billing/program.log"],
+      ["shop", "tree", ".", shop!.url, "systems/default/shop/program.log"],
+      ["billing", "tree", "billing", billing!.url, "systems/default/billing/program.log"],
     ]);
   });
 
   it("stops every service when one does not start, and names that one", async () => {
     const broken = { ...TWO, services: { ...TWO.services, billing: { ...TWO.services.billing, serve: { command: ["node", "-e", "process.exit(4)"] } } } };
-    const world = await starter().start("default", recipe(broken), []);
+    const system = await starter().start("default", recipe(broken), []);
 
-    expect(world.ok).toBe(false);
-    if (world.ok) return;
-    expect(world.message).toMatch(/^the program did not start for world default: service billing: serve command node -e 'process\.exit\(4\)' exited with code 4 before /);
-    const record = world.record();
+    expect(system.ok).toBe(false);
+    if (system.ok) return;
+    expect(system.message).toMatch(/^the program did not start for system default: service billing: serve command node -e 'process\.exit\(4\)' exited with code 4 before /);
+    const record = system.record();
     expect(record.error).toMatch(/^service billing: serve command/);
     expect(record.services.find((service) => service.name === "billing")!.error).toMatch(/^serve command/);
     expect(record.services.find((service) => service.name === "shop")!.error).toBeNull();
@@ -551,16 +551,16 @@ describe("a world of more than one service", () => {
   });
 
   it("reaches a service with external: true at its url, and runs nothing of it", async () => {
-    const world = await startOk(
+    const system = await startOk(
       await starter().start(
         "default",
         recipe({ ...TWO, services: { shop: TWO.services.shop, billing: { external: true, url: "https://billing.example" } } }),
         [],
       ),
     );
-    expect(world.view.services[0]!.env.PEER_URL).toBe("https://billing.example");
-    await world.stop();
-    expect(world.record().services[1]).toEqual({
+    expect(system.view.services[0]!.env.PEER_URL).toBe("https://billing.example");
+    await system.stop();
+    expect(system.record().services[1]).toEqual({
       name: "billing",
       code: "external",
       url: "https://billing.example",
@@ -576,14 +576,14 @@ describe("a world of more than one service", () => {
   it("gives a url function the service it answers for, and setup every service", async () => {
     const seen: string[] = [];
     let services: Record<string, unknown> = {};
-    const world = await startOk(
+    const system = await startOk(
       await starter().start(
         "default",
         recipe({
           ...TWO,
           services: { shop: TWO.services.shop, billing: { url: ({ service }: { service: string }) => (seen.push(service), "https://billing.example") } },
-          setup: (setupWorld: { services: Record<string, unknown> }) => {
-            services = setupWorld.services;
+          setup: (setupSystem: { services: Record<string, unknown> }) => {
+            services = setupSystem.services;
           },
         }),
         [],
@@ -591,17 +591,17 @@ describe("a world of more than one service", () => {
     );
     expect(seen).toEqual(["billing"]);
     expect(Object.keys(services)).toEqual(["shop", "billing"]);
-    expect(services.billing).toMatchObject({ url: "https://billing.example", port: 443, root: rootDir, dir: path.join(runDir, "worlds", "default", "billing") });
-    expect(services.shop).toMatchObject({ url: main(world).url, env: main(world).env });
+    expect(services.billing).toMatchObject({ url: "https://billing.example", port: 443, root: rootDir, dir: path.join(runDir, "systems", "default", "billing") });
+    expect(services.shop).toMatchObject({ url: main(system).url, env: main(system).env });
   });
 });
 
-describe.runIf(process.platform === "win32")("a world on Windows", () => {
-  it("serves through a .cmd file, and stopping the world ends the server the batch file started", async () => {
+describe.runIf(process.platform === "win32")("a system on Windows", () => {
+  it("serves through a .cmd file, and stopping the system ends the server the batch file started", async () => {
     writeFileSync(path.join(rootDir, "serve.cmd"), '@node "%~dp0server.mjs"\r\n');
-    const world = await startOk(await starter().start("default", recipe({ ...SERVE, serve: { command: "serve.cmd" } }), []));
-    const port = Number(new URL(main(world).url!).port);
-    await world.stop();
+    const system = await startOk(await starter().start("default", recipe({ ...SERVE, serve: { command: "serve.cmd" } }), []));
+    const port = Number(new URL(main(system).url!).port);
+    await system.stop();
     expect(await answers(port)).toBe(false);
   });
 });

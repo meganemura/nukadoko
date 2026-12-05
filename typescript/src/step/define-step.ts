@@ -484,7 +484,7 @@ export type ClaimExpectedKeys<C> =
       : never);
 
 /** What `observe` receives: every args key except the ones a claim names
- * as its expected value, so the code that reads the world cannot pick what
+ * as its expected value, so the code that reads the system cannot pick what
  * to read, or what to return, by the value it will be compared with. */
 export type ObserveInputs<TArgs extends z.ZodTypeAny, TClaims extends readonly Claim[]> = Readonly<
   Omit<z.infer<TArgs>, ClaimExpectedKeys<TClaims[number]>>
@@ -502,7 +502,7 @@ export interface ClaimStepDefinition<
   description?: string;
   /** What the step checks, judged in order; at least one. */
   claims: TClaims;
-  /** Reads the world when no earlier step returned the value a claim
+  /** Reads the system when no earlier step returned the value a claim
    * compares. Fixtures are named by destructuring, as for `run`. It
    * returns an object whose keys a claim's `actual` names: the thing
    * measured (a count, a text, a list), never a verdict. */

@@ -25,15 +25,15 @@ import type {
 // adds no verdict.
 //
 // A pair is two sides of one criterion. Under `nuka run --base`, each
-// environment's base world is paired with its head world, for the rows
-// whose head cell there is required and ran: the base world runs each of
+// environment's base system is paired with its head system, for the rows
+// whose head cell there is required and ran: the base system runs each of
 // them, as a cell or, when it is no cell, for paths alone. Otherwise it is two head
 // environments whose declared `conditions` differ in exactly one
 // condition: the fixture's `reorder-off` and `reorder-on` make one. The
-// base world runs head's pickle too, since its tree holds head's features
+// base system runs head's pickle too, since its tree holds head's features
 // directory, so on either kind of pair steps align by their line in head's
 // feature file, and a criterion whose two step lists differ is not
-// compared. The old world runs the ref's feature file, so it is never a
+// compared. The old system runs the ref's feature file, so it is never a
 // side. A side is read from its cell's first execution, since repeats and
 // proof runs add more.
 //
@@ -67,7 +67,7 @@ import type {
 // still read the same, and one whose differences are all on marked tables
 // is bookkeeping no sentence is about.
 
-type ComparedDocument = Pick<RunDocument, "scenarios" | "table" | "environments" | "worlds">;
+type ComparedDocument = Pick<RunDocument, "scenarios" | "table" | "environments" | "systems">;
 
 interface Pair {
   readonly between: RunPathComparison["between"];
@@ -75,11 +75,11 @@ interface Pair {
   readonly b: RunPathSide;
 }
 
-/** Under `--base`, each environment's base world against its head
- * world, in the run's order of environments. */
+/** Under `--base`, each environment's base system against its head
+ * system, in the run's order of environments. */
 function basePairs(document: ComparedDocument): Pair[] {
   if (document.table.base === null) return [];
-  return document.environments.map(({ name }) => ({ between: { kind: "base" }, a: { world: "base", environment: name }, b: { world: "head", environment: name } }));
+  return document.environments.map(({ name }) => ({ between: { kind: "base" }, a: { system: "base", environment: name }, b: { system: "head", environment: name } }));
 }
 
 /** Every two environments whose declared conditions differ in exactly
@@ -98,41 +98,41 @@ function conditionPairs(environments: ComparedDocument["environments"]): Pair[] 
       const [a, b] = flipped ? [second, first] : [first, second];
       pairs.push({
         between: { kind: "condition", name, a: a.conditions?.[name] ?? null, b: b.conditions?.[name] ?? null },
-        a: { world: "head", environment: a.name },
-        b: { world: "head", environment: b.name },
+        a: { system: "head", environment: a.name },
+        b: { system: "head", environment: b.name },
       });
     }
   });
   return pairs;
 }
 
-/** Whether a side's world read its events, or why it gave no paths.
- * `none`: no base world started in the environment, since no row ran
+/** Whether a side's system read its events, or why it gave no paths.
+ * `none`: no base system started in the environment, since no row ran
  * there, which each criterion's `not_compared` says. A base side's
  * reason names no environment, so the summary says it once for all. */
 function readingOf(document: ComparedDocument, side: RunPathSide): "read" | "none" | { readonly unread: string } {
-  const world = (document.worlds ?? []).find((entry) => (entry.tree ?? "head") === side.world && entry.name === side.environment);
-  const base = side.world === "base";
-  if (world === undefined && base) return "none";
-  const named = base ? "the base world" : `world ${side.environment}`;
-  if (world === undefined || world.error !== null) return { unread: `the program did not start for ${named}` };
+  const system = (document.systems ?? []).find((entry) => (entry.tree ?? "head") === side.system && entry.name === side.environment);
+  const base = side.system === "base";
+  if (system === undefined && base) return "none";
+  const named = base ? "the base system" : `system ${side.environment}`;
+  if (system === undefined || system.error !== null) return { unread: `the program did not start for ${named}` };
   // The steps read the primary service's events.
-  const events = world.services.find((service) => service.name === world.primary)?.events;
-  if (events === null) return { unread: `${named} runs at ${world.url ?? "a url"}, which nukadoko did not start, so it read no execution events there` };
-  if (events === undefined) return { unread: base ? "the base's program names no {events}, so the base world wrote no execution events" : `the program of ${named} names no {events}, so it wrote no execution events` };
+  const events = system.services.find((service) => service.name === system.primary)?.events;
+  if (events === null) return { unread: `${named} runs at ${system.url ?? "a url"}, which nukadoko did not start, so it read no execution events there` };
+  if (events === undefined) return { unread: base ? "the base's program names no {events}, so the base system wrote no execution events" : `the program of ${named} names no {events}, so it wrote no execution events` };
   return "read";
 }
 
 /** Where a side ran, as a reason names it: `at the base`, `at head`, or
  * in its environment. */
 function sideWhere(pair: Pair, side: RunPathSide): string {
-  if (pair.between.kind === "base") return side.world === "base" ? "at the base" : "at head";
+  if (pair.between.kind === "base") return side.system === "base" ? "at the base" : "at head";
   return `in ${side.environment}`;
 }
 
 function sameRow(scenario: RunScenario, row: RunTableRow, side: RunPathSide): boolean {
   const at = scenario.row ?? scenario;
-  return (scenario.world ?? "head") === side.world && scenario.environment === side.environment && at.feature === row.feature && at.line === row.line;
+  return (scenario.system ?? "head") === side.system && scenario.environment === side.environment && at.feature === row.feature && at.line === row.line;
 }
 
 /** A side's first execution of a row, with what its cell came to, or
@@ -140,7 +140,7 @@ function sameRow(scenario: RunScenario, row: RunTableRow, side: RunPathSide): bo
  * holds it; `undefined` when the side did not run the row. */
 function sideOf(document: ComparedDocument, row: RunTableRow, side: RunPathSide): { readonly scenario: RunScenario; readonly execution: RunPathExecution } | undefined {
   const scenario = document.scenarios.find((entry) => sameRow(entry, row, side));
-  const came = row.cells.find((entry) => entry.world === side.world && entry.environment === side.environment) ?? scenario?.for_paths;
+  const came = row.cells.find((entry) => entry.system === side.system && entry.environment === side.environment) ?? scenario?.for_paths;
   if (scenario === undefined || came === undefined) return undefined;
   return { scenario, execution: { scenario_record_id: scenario.scenario_record_id, outcome: came.outcome, ...(came.line === undefined ? {} : { line: came.line }) } };
 }
@@ -150,7 +150,7 @@ function sideOf(document: ComparedDocument, row: RunTableRow, side: RunPathSide)
  * environments, every row. */
 function pairCompares(pair: Pair, row: RunTableRow): boolean {
   if (pair.between.kind === "condition") return true;
-  const head = row.cells.find((cell) => cell.world === "head" && cell.environment === pair.b.environment);
+  const head = row.cells.find((cell) => cell.system === "head" && cell.environment === pair.b.environment);
   return head !== undefined && head.role === "required" && head.outcome !== "not-run";
 }
 

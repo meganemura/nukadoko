@@ -46,9 +46,9 @@ module Nukadoko
       # what the feature loader found that runs nothing.
       # `config` holds what was found in the config and its program before
       # any step loaded, such as an env file that is missing.
-      #: (Array[singleton(Step)], Array[Scenario], ?features: bool, ?full: bool, ?conditions: Array[String]?, ?environments: Array[Environment]?, ?problems: Array[FeatureProblem], ?config: Array[Finding], ?worlds: (Array[Hash[Symbol, untyped]] | false | nil)) -> void
-      def initialize(steps, scenarios, features: true, full: false, conditions: nil, environments: nil, problems: [], config: [], worlds: false)
-        @worlds = worlds
+      #: (Array[singleton(Step)], Array[Scenario], ?features: bool, ?full: bool, ?conditions: Array[String]?, ?environments: Array[Environment]?, ?problems: Array[FeatureProblem], ?config: Array[Finding], ?systems: (Array[Hash[Symbol, untyped]] | false | nil)) -> void
+      def initialize(steps, scenarios, features: true, full: false, conditions: nil, environments: nil, problems: [], config: [], systems: false)
+        @systems = systems
         @full = full
         @steps = steps
         @scenarios = scenarios
@@ -486,61 +486,61 @@ module Nukadoko
       end
 
       # `events-inlet-missing` (errors) and `events-unread` (warnings) for
-      # the worlds a run starts, when a bound step declares events: a world
-      # nukadoko serves whose program names no `{events}`, and a world it
+      # the systems a run starts, when a bound step declares events: a system
+      # nukadoko serves whose program names no `{events}`, and a system it
       # does not serve, or a project with no program to start one. The fix
-      # is the program's, so one finding per world says it once.
+      # is the program's, so one finding per system says it once.
       #: (Array[singleton(Step)]) -> void
-      def check_events_worlds(bound)
+      def check_events_systems(bound)
         names = bound.select { _1.claims && _1.events.is_a?(Hash) && _1.events.any? }.map(&:step_name)
         return if names.empty?
 
         counting = "#{names.size == 1 ? "step" : "steps"} #{producer_names(names)} #{names.size == 1 ? "counts" : "count"} execution events"
-        if @worlds.nil?
+        if @systems.nil?
           findings << Finding.new("warning", "events-unread", CONFIG, nil, nil,
-                                  "#{counting}, and #{CONFIG} has no program, so no world starts and nukadoko reads no execution events: each claim on a count is unjudged (world-unread)",
+                                  "#{counting}, and #{CONFIG} has no program, so no system starts and nukadoko reads no execution events: each claim on a count is unjudged (system-unread)",
                                   %(Add program: to #{CONFIG} with serve, the command that starts the program, and {events} in env, such as program: -> { { serve: { command: "bin/rails server -p {port}" }, env: { "EXECUTION_EVENTS" => "{events}" } } }.), nil)
           return
         end
-        @worlds.each do |world|
-          if world[:kind] == "serve"
-            next if world[:events]
+        @systems.each do |system|
+          if system[:kind] == "serve"
+            next if system[:events]
 
             findings << Finding.new("error", "events-inlet-missing", CONFIG, nil, nil,
-                                    "world #{world[:name]}: #{counting}, and the program names no {events}, so the program has no file to write them to: each claim on a count is unjudged (inlet-unnamed)",
-                                    %(Name {events} in env of #{CONFIG} for world #{world[:name]}, such as env: { "EXECUTION_EVENTS" => "{events}" }, and have the program append its execution events to that file (docs/execution-events.md).), nil)
+                                    "system #{system[:name]}: #{counting}, and the program names no {events}, so the program has no file to write them to: each claim on a count is unjudged (inlet-unnamed)",
+                                    %(Name {events} in env of #{CONFIG} for system #{system[:name]}, such as env: { "EXECUTION_EVENTS" => "{events}" }, and have the program append its execution events to that file (docs/execution-events.md).), nil)
             next
           end
-          why = world[:kind] == "url" ? "the program runs at a url, which nukadoko does not start" : "it has neither serve nor url, so no program runs"
+          why = system[:kind] == "url" ? "the program runs at a url, which nukadoko does not start" : "it has neither serve nor url, so no program runs"
           findings << Finding.new("warning", "events-unread", CONFIG, nil, nil,
-                                  "world #{world[:name]}: #{counting}, and #{why}, so nukadoko reads no execution events there: each claim on a count is unjudged (world-unread)",
-                                  "Run these scenarios in a world nukadoko serves: give world #{world[:name]} serve in #{CONFIG}, with {events} in env, or select one that has it with --env.", nil)
+                                  "system #{system[:name]}: #{counting}, and #{why}, so nukadoko reads no execution events there: each claim on a count is unjudged (system-unread)",
+                                  "Run these scenarios in a system nukadoko serves: give system #{system[:name]} serve in #{CONFIG}, with {events} in env, or select one that has it with --env.", nil)
         end
       end
 
       # `setup-result-missing` (errors) and `steps-reach-command` (notes)
-      # for the worlds a run starts, judged only for steps a selected line
+      # for the systems a run starts, judged only for steps a selected line
       # binds: a step nothing runs stops no run.
       #
       # setup-result-missing is an error because a bag is a declaration
       # rather than a branch: a step whose bag names setup_result builds it
-      # every time it runs, so in a world whose program declares no setup it
+      # every time it runs, so in a system whose program declares no setup it
       # can only raise. The bag is closed over the project's fixtures, so a
       # fixture that reads setup_result for its step is judged with it.
       #
       # steps-reach-command is a note because the text says only that the
-      # call is written, never that it is reached: a branch, or a world the
+      # call is written, never that it is reached: a branch, or a system the
       # project does not select, may leave it alone. The run refuses the
       # call itself (command-refused), which is what catches a call made
       # through a helper. A job that must not ship such a call runs
       # nuka check --fail-on steps-reach-command.
       #: (Array[[singleton(Step), String, Integer]]) -> void
       def check_steps_reach(bound_at)
-        worlds = @worlds || []
-        without_setup = worlds.reject { _1[:setup] }.map { _1[:name].to_s }
+        systems = @systems || []
+        without_setup = systems.reject { _1[:setup] }.map { _1[:name].to_s }
         # A note of a whole-project check only: a check of one target reads
         # the lines it was given, and the body's text is the project's.
-        url_only = @full ? worlds.select { _1[:steps_reach] == "url" }.map { _1[:name].to_s } : []
+        url_only = @full ? systems.select { _1[:steps_reach] == "url" }.map { _1[:name].to_s } : []
         return if without_setup.empty? && url_only.empty?
 
         missing = [] #: Array[String]
@@ -550,9 +550,9 @@ module Nukadoko
           if without_setup.any? && !missing.include?(name) && reads_setup_result?(step)
             missing << name
             findings << Finding.new("error", "setup-result-missing", uri, line, name,
-                                    %(step "#{name}", or a fixture it needs, requires setup_result, and #{Check.named_worlds(without_setup)} declares no setup, ) +
+                                    %(step "#{name}", or a fixture it needs, requires setup_result, and #{Check.named_systems(without_setup)} declares no setup, ) +
                                     "so nothing makes a value for it: reading it raises there, every time",
-                                    "Write setup in the program in #{CONFIG} for #{Check.named_worlds(without_setup)} and return what the steps read, such as { tenant: tenant }, " \
+                                    "Write setup in the program in #{CONFIG} for #{Check.named_systems(without_setup)} and return what the steps read, such as { tenant: tenant }, " \
                                     "or stop the step and its fixtures requiring setup_result.", nil)
           end
           next if url_only.empty? || called.include?(name)
@@ -581,17 +581,17 @@ module Nukadoko
       end
 
       #: (String, Array[String]) -> String
-      def self.command_message(subject, worlds)
-        "the body of #{subject} calls Nukadoko.run_command, which starts a process, and #{named_worlds(worlds)} declares stepsReach: \"url\", " \
-          "so that world refuses the call and the cell is broke (command-refused)"
+      def self.command_message(subject, systems)
+        "the body of #{subject} calls Nukadoko.run_command, which starts a process, and #{named_systems(systems)} declares stepsReach: \"url\", " \
+          "so that system refuses the call and the cell is broke (command-refused)"
       end
 
-      # The worlds a finding names: world staging-on, or every one of them.
+      # The systems a finding names: system staging-on, or every one of them.
       #: (Array[String]) -> String
-      def self.named_worlds(names) = names.size == 1 ? "world #{names.first}" : "worlds #{names.join(", ")}"
+      def self.named_systems(names) = names.size == 1 ? "system #{names.first}" : "systems #{names.join(", ")}"
 
       # A project fixture a bound step needs, whose own lines call the
-      # helper: the fixture's text says nothing about which worlds would
+      # helper: the fixture's text says nothing about which systems would
       # build it, so a step that needs it is what brings it into the check.
       #: (Array[singleton(Step)], Array[String]) -> void
       def check_fixtures_reach(steps, url_only)
@@ -998,8 +998,8 @@ module Nukadoko
           check_claim_sources(scenario)
           judging_nothing(scenario)
         end
-        check_events_worlds(bound.uniq) unless @worlds == false
-        check_steps_reach(bound_at) unless @worlds == false || @worlds.nil?
+        check_events_systems(bound.uniq) unless @systems == false
+        check_steps_reach(bound_at) unless @systems == false || @systems.nil?
         bound.uniq.each { check_transformed(_1) }
         check_state_order
         suppress_undefined(undefined)

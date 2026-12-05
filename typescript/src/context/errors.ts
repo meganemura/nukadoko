@@ -42,7 +42,7 @@ export class MissingEnvError extends Error {
 /** Thrown when a step reads `services.<name>` for a name the program does
  * not write: `undefined` there would fail later, at a request to
  * "undefined/orders", far from the mistake. The message names the
- * services the world has. */
+ * services the system has. */
 export class UnknownServiceError extends Error {
   readonly service: string;
 
@@ -57,17 +57,17 @@ export class UnknownServiceError extends Error {
   }
 }
 
-/** Thrown when a step or a fixture destructures `setupResult` in a world
+/** Thrown when a step or a fixture destructures `setupResult` in a system
  * whose program declares no `setup`, or whose `setup` gave nothing back:
  * there is no value to hand over, and `undefined` would break later, at
  * the first field read, far from the mistake. `nuka check`'s
  * `setup-result-missing` names the same thing before anything runs, for a
  * destructuring the vocabulary already shows. */
 export class SetupResultMissingError extends Error {
-  constructor(hasWorld: boolean) {
+  constructor(hasSystem: boolean) {
     super(
-      hasWorld
-        ? "setupResult: nothing made a value for it in this world: the program declares no setup, or its setup returned nothing. " +
+      hasSystem
+        ? "setupResult: nothing made a value for it in this system: the program declares no setup, or its setup returned nothing. " +
           "Write setup in the program in nukadoko.config.ts and return what the steps read, such as { tenant }."
         : "setupResult: this run has no program, so no setup made a value for it",
     );
@@ -115,7 +115,7 @@ export class UnregisteredStepError extends Error {
 }
 
 /** Thrown by `ctx.resultOf()` while a claim step reads its values
- * (docs/spec.md "Claims"). `observe` reads the world; a value from an
+ * (docs/spec.md "Claims"). `observe` reads the system; a value from an
  * earlier step reaches a claim step only through `from`, where the record
  * names where it came from. Read in code, an earlier result could tell
  * `observe` the value the claim will compare, and the record would not
@@ -123,7 +123,7 @@ export class UnregisteredStepError extends Error {
 export class ResultsWithheldError extends Error {
   constructor(stepName: string) {
     super(
-      `resultOf is not available to step "${stepName}", a claim step: observe reads the world, ` +
+      `resultOf is not available to step "${stepName}", a claim step: observe reads the system, ` +
         "and a value from an earlier step reaches a claim step only through from, where the record names its origin. " +
         "Declare the value in the step's from instead",
     );
@@ -228,7 +228,7 @@ export class ReservedEvidenceNameError extends Error {
         "in program-log.<service>.txt and program-log-late.<service>.txt, the trace.<name>.zip and " +
         "final.<name>.png files of a pageAs() context, the process-<n>.stdout.txt, " +
         "process-<n>.stderr.txt, process-<n>.stdin.txt, and process-<n>.json files that keep what a runCommand " +
-        "process printed and was given, or, under nuka do, the world directory, world). A name that differs only " +
+        "process printed and was given, or, under nuka do, the system directory, system). A name that differs only " +
         "by case is the same file on a case-insensitive volume, so it is reserved too. " +
         "Choose a different name.",
     );

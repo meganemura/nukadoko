@@ -1,7 +1,7 @@
 # Generated from lib/nukadoko/tree_passes.rb with RBS::Inline
 
-# The base and the old world's passes of a `--base` run. Each row plans the
-# cells its verdict needs from its head cells (RunRecord.planned_world_cells),
+# The base and the old system's passes of a `--base` run. Each row plans the
+# cells its verdict needs from its head cells (RunRecord.planned_system_cells),
 # and each tree runs its planned rows one environment at a time, in a
 # process of its own started in the tree: a step file is loaded into the
 # process that runs it, and head's steps are already loaded in this one.
@@ -9,7 +9,7 @@
 # executions and cells come back as JSON. A cell whose pass did not run
 # says why.
 #
-# Where both programs name {events}, the base world also runs, once and
+# Where both programs name {events}, the base system also runs, once and
 # for run.json's `paths` alone, each row whose head cell is required and
 # ran and that no base cell runs, so a criterion that did not change still
 # shows what the code change did to its path. Such an execution carries
@@ -24,7 +24,7 @@ module Nukadoko
 
       # `judged_by` says why head's passing executions of a row judged no
       # claim in Then position (Run.then_judged_by).
-      # `writes_events` says whether head's world of an environment writes
+      # `writes_events` says whether head's system of an environment writes
       # execution events.
       # `builds` are the builds head's pass ran (Program#builds): each pass
       # gets them with those of the passes before it, so a checkout outside
@@ -32,8 +32,8 @@ module Nukadoko
       # : (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [String, String?]]) -> void
       def initialize: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [ String, String? ]]) -> void
 
-      # The worlds each tree's passes started, as run.json names them.
-      attr_reader worlds: untyped
+      # The systems each tree's passes started, as run.json names them.
+      attr_reader systems: untyped
 
       # Appends each tree execution to `executions`, and returns each row's
       # base and old cells by its scenario.

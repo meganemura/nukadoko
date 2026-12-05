@@ -303,7 +303,7 @@ export const configSchema = z
      * intersection type instead of deferring to Playwright, the same
      * problem `browser`'s doc comment above already argues against.
      * `baseURL` is rejected below even though `BrowserContextOptions`
-     * allows it: the world's URL (the program in this config) is the only place a
+     * allows it: the system's URL (the program in this config) is the only place a
      * project states its base URL, and accepting it here would let a config
      * value silently disagree with the one nukadoko already injects. Rejecting it
      * outright (rather than silently dropping it) is deliberate: a dropped
@@ -314,7 +314,7 @@ export const configSchema = z
       .superRefine((value, ctx) => {
         if (value.baseURL !== undefined) {
           ctx.addIssue(
-            "browserContext.baseURL is not accepted: the world's URL, from serve or url in the program in nukadoko.config.ts, is the only source for baseURL; setting it again here would give two disagreeing answers for the same question.",
+            "browserContext.baseURL is not accepted: the system's URL, from serve or url in the program in nukadoko.config.ts, is the only source for baseURL; setting it again here would give two disagreeing answers for the same question.",
           );
         }
       })
@@ -331,7 +331,7 @@ export const configSchema = z
       .superRefine((value, ctx) => {
         if (value.baseURL !== undefined) {
           ctx.addIssue(
-            "requestContext.baseURL is not accepted: the world's URL, from serve or url in the program in nukadoko.config.ts, is the only source for baseURL; setting it again here would give two disagreeing answers for the same question.",
+            "requestContext.baseURL is not accepted: the system's URL, from serve or url in the program in nukadoko.config.ts, is the only source for baseURL; setting it again here would give two disagreeing answers for the same question.",
           );
         }
       })

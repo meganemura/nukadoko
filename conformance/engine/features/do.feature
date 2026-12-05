@@ -1,6 +1,6 @@
 Feature: nuka do runs one typed step alone
 
-  nuka do takes the step's args as a JSON object, starts the world for that one execution, and prints the step record on stdout.
+  nuka do takes the step's args as a JSON object, starts the system for that one execution, and prints the step record on stdout.
   --use names an earlier step record whose result fills the step's from keys; --args still wins for a key it also sets.
   The record says where each arg came from, and exits 1 when the step failed.
   A command line nuka do cannot carry out is refused on stderr with exit 2.

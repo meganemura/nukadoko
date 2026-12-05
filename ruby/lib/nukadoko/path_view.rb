@@ -13,7 +13,7 @@ require "json"
 # table's; this module adds no verdict.
 #
 # A pair is two sides of one criterion. Under `nuka run --base`, each
-# environment's base world is paired with its head world, for the rows
+# environment's base system is paired with its head system, for the rows
 # whose head cell there is required and ran. Otherwise it is two head
 # environments whose declared `conditions` differ in exactly one
 # condition. Steps align by their line in head's feature file, and a
@@ -57,7 +57,7 @@ module Nukadoko
       def base_pairs(doc)
         return [] if doc.dig(:table, :base).nil?
 
-        doc[:environments].map { |e| { between: { kind: "base" }, a: { world: "base", environment: e[:name] }, b: { world: "head", environment: e[:name] } } }
+        doc[:environments].map { |e| { between: { kind: "base" }, a: { system: "base", environment: e[:name] }, b: { system: "head", environment: e[:name] } } }
       end
 
       # Every two environments whose declared conditions differ in exactly
@@ -77,27 +77,27 @@ module Nukadoko
             flipped = one[name] == true && (other[name] == false || !other.key?(name))
             a, b = flipped ? [[second, other], [first, one]] : [[first, one], [second, other]]
             pairs << { between: { kind: "condition", name: name, a: a.last.fetch(name, nil), b: b.last.fetch(name, nil) },
-                       a: { world: "head", environment: a.first[:name] }, b: { world: "head", environment: b.first[:name] } }
+                       a: { system: "head", environment: a.first[:name] }, b: { system: "head", environment: b.first[:name] } }
           end
         end
         pairs
       end
 
-      # Whether a side's world read its events: "read", "none" when no
-      # base world started in the environment, or why it gave no paths.
+      # Whether a side's system read its events: "read", "none" when no
+      # base system started in the environment, or why it gave no paths.
       #: (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> (String | Hash[Symbol, String])
       def reading_of(doc, side)
-        world = (doc[:worlds] || []).find { (_1[:tree] || "head") == side[:world] && _1[:name] == side[:environment] }
-        base = side[:world] == "base"
-        return "none" if world.nil? && base
+        system = (doc[:systems] || []).find { (_1[:tree] || "head") == side[:system] && _1[:name] == side[:environment] }
+        base = side[:system] == "base"
+        return "none" if system.nil? && base
 
-        named = base ? "the base world" : "world #{side[:environment]}"
-        return { unread: "the program did not start for #{named}" } if world.nil? || !world[:error].nil?
+        named = base ? "the base system" : "system #{side[:environment]}"
+        return { unread: "the program did not start for #{named}" } if system.nil? || !system[:error].nil?
         # The steps read the primary service's events.
-        primary = (world[:services] || []).find { _1[:name] == world[:primary] } || {}
-        return { unread: "#{named} runs at #{world[:url] || "a url"}, which nukadoko did not start, so it read no execution events there" } if primary.key?(:events) && primary[:events].nil?
+        primary = (system[:services] || []).find { _1[:name] == system[:primary] } || {}
+        return { unread: "#{named} runs at #{system[:url] || "a url"}, which nukadoko did not start, so it read no execution events there" } if primary.key?(:events) && primary[:events].nil?
         unless primary.key?(:events)
-          return { unread: base ? "the base's program names no {events}, so the base world wrote no execution events" : "the program of #{named} names no {events}, so it wrote no execution events" }
+          return { unread: base ? "the base's program names no {events}, so the base system wrote no execution events" : "the program of #{named} names no {events}, so it wrote no execution events" }
         end
 
         "read"
@@ -105,7 +105,7 @@ module Nukadoko
 
       #: (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String
       def side_where(pair, side)
-        return side[:world] == "base" ? "at the base" : "at head" if pair.dig(:between, :kind) == "base"
+        return side[:system] == "base" ? "at the base" : "at head" if pair.dig(:between, :kind) == "base"
 
         "in #{side[:environment]}"
       end
@@ -116,9 +116,9 @@ module Nukadoko
       def side_of(doc, row, side)
         scenario = doc[:scenarios].find do |entry|
           at = entry[:row] || entry
-          (entry[:world] || "head") == side[:world] && entry[:environment] == side[:environment] && at[:feature] == row[:feature] && at[:line] == row[:line]
+          (entry[:system] || "head") == side[:system] && entry[:environment] == side[:environment] && at[:feature] == row[:feature] && at[:line] == row[:line]
         end
-        came = row[:cells].find { _1[:world] == side[:world] && _1[:environment] == side[:environment] } || scenario&.dig(:for_paths)
+        came = row[:cells].find { _1[:system] == side[:system] && _1[:environment] == side[:environment] } || scenario&.dig(:for_paths)
         return nil if scenario.nil? || came.nil?
 
         { scenario: scenario, execution: { scenario_record_id: scenario[:scenario_record_id], outcome: came[:outcome], line: came[:line] }.compact }
@@ -128,7 +128,7 @@ module Nukadoko
       def pair_compares?(pair, row)
         return true if pair.dig(:between, :kind) == "condition"
 
-        head = row[:cells].find { _1[:world] == "head" && _1[:environment] == pair.dig(:b, :environment) }
+        head = row[:cells].find { _1[:system] == "head" && _1[:environment] == pair.dig(:b, :environment) }
         !head.nil? && head[:role] == "required" && head[:outcome] != "not-run"
       end
 

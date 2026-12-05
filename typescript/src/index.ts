@@ -5,10 +5,10 @@
 
 export type { NukadokoConfig, NukadokoConfigInput } from "./config/schema.js";
 export { defineConfig } from "./config/define-config.js";
-export type { ProgramInput, ProgramService, ProgramWorld, ProgramWorldPlace, StepsReach } from "./config/program-schema.js";
-// The shape of what a world's `setup` gives back: empty here, and a
+export type { ProgramInput, ProgramService, ProgramSystem, ProgramSystemPlace, StepsReach } from "./config/program-schema.js";
+// The shape of what a system's `setup` gives back: empty here, and a
 // project declares its own fields with `declare module "nukadoko"`, so one
-// place says what the world made and every step that reads it is checked
+// place says what the system made and every step that reads it is checked
 // against that. `JsonValue` is the whole of what such a value may be.
 export type { SetupResult } from "./step/context.js";
 export type { JsonValue } from "./record/types.js";
@@ -22,7 +22,7 @@ export {
   SetupResultMissingError,
   UnknownServiceError,
 } from "./context/errors.js";
-// Thrown instead of starting a process, in a world whose program declares
+// Thrown instead of starting a process, in a system whose program declares
 // `stepsReach: "url"` (docs/spec.md "Steps reach").
 export { CommandRefusedError } from "./context/steps-reach.js";
 export { defineFixtures } from "./fixture/define-fixtures.js";

@@ -7,11 +7,11 @@ import { removeTempDir, repoRoot, sourceNodeArgs } from "./helpers/fixtures.js";
 
 // Responsibility: a signal during a tree pass of `nuka run --base` stops
 // the pass's workers before nukadoko exits: SIGTERM, the grace period a
-// world gets, then SIGKILL, so a worker busy in a step cannot outlive the
+// system gets, then SIGKILL, so a worker busy in a step cannot outlive the
 // run and its removed tree. A worker's files are in the run directory.
 //
 // The base's program code spins for a minute on four items, after writing
-// the worker's pid, so the base world's worker is busy in a step when the
+// the worker's pid, so the base system's worker is busy in a step when the
 // signal arrives and cannot run its own handler. The child is `src/cli.ts`
 // under nukadoko's own loader: a signal to this vitest process would end
 // the runner. POSIX only.

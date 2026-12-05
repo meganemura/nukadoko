@@ -2,8 +2,8 @@ import type { ChildProcess } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseFindings, type Finding } from "../finding/finding.js";
-import { STOP_GRACE_MS } from "../program/world.js";
-import { serializeWorldView, type WorldView } from "../program/world-view.js";
+import { STOP_GRACE_MS } from "../program/system.js";
+import { serializeSystemView, type SystemView } from "../program/system-view.js";
 import type { ScenarioRecord } from "../record/scenario-record.js";
 import { createLineBuffer } from "../sink/line-buffer.js";
 import type { WritableSink } from "../sink/writable-sink.js";
@@ -15,10 +15,10 @@ import { parseWorkerEnvelope, type HeadSecretSources, type WorkerEnvelope, type 
 export type { HeadSecretSources } from "./worker-protocol.js";
 
 // Responsibility: one pass of `nuka run --base` in the base or the old tree
-// (docs/spec.md "Verdicts"): the cells of one world and environment, and
-// the base world's rows for paths alone, run in worker processes started
+// (docs/spec.md "Verdicts"): the cells of one system and environment, and
+// the base system's rows for paths alone, run in worker processes started
 // in the tree, then the cells' proof runs. Boundary:
-// which cells a pass runs, the world it runs against, and what the records
+// which cells a pass runs, the system it runs against, and what the records
 // mean are the caller's (src/cli/run.ts, src/run/verdict-table.ts); this
 // module runs the targets it is given and hands each record on.
 //
@@ -35,10 +35,10 @@ export type { HeadSecretSources } from "./worker-protocol.js";
 // the reason its cells did not run, and the rows decide whether that turns
 // the gate red.
 //
-// A worker's files (its target list, its world, its tree) are written in
-// the run directory, not the system's temporary directory, so nothing a
+// A worker's files (its target list, its system, its tree) are written in
+// the run directory, not the machine's temporary directory, so nothing a
 // pass writes is outside the run. On a signal the caller stops the
-// workers with `stopTreeWorkers` before it stops the tree's world and
+// workers with `stopTreeWorkers` before it stops the tree's system and
 // removes the trees: a worker busy in a step cannot run its own signal
 // handler, and one left running would outlive nukadoko and its tree. So a worker's findings are relayed as warnings that name
 // the tree, and a worker that exits without a record leaves cells that did
@@ -52,13 +52,13 @@ export interface TreeTarget {
   readonly line: number;
   /** The feature file carries `@nukadoko:serial`, so it runs alone. */
   readonly serial: boolean;
-  /** The base world runs it for run.json's `paths` alone: no cell, no
+  /** The base system runs it for run.json's `paths` alone: no cell, no
    * proof runs, and a scenario line that says so. */
   readonly forPaths?: true;
 }
 
 export interface TreePassOptions {
-  readonly world: "base" | "old";
+  readonly system: "base" | "old";
   /** The tree's project root. */
   readonly treeRoot: string;
   readonly headRoot: string;
@@ -73,9 +73,9 @@ export interface TreePassOptions {
   readonly check: boolean;
   readonly concurrency: number;
   readonly targets: readonly TreeTarget[];
-  /** The world the pass runs against, or `null` for a tree with no
+  /** The system the pass runs against, or `null` for a tree with no
    * program. */
-  readonly view: WorldView | null;
+  readonly view: SystemView | null;
   /** Whether a target runs once more for proof (src/run/verdict-table.ts's
    * `needsProofRun`), from the records `onRecord` heard. */
   readonly needsProof: (feature: string, line: number) => boolean;
@@ -108,7 +108,7 @@ function signalWorker(child: ChildProcess, signal: NodeJS.Signals): void {
   }
 }
 
-/** Stops every worker in `live`: SIGTERM, the grace period a world's
+/** Stops every worker in `live`: SIGTERM, the grace period a system's
  * group gets, then SIGKILL to whatever is left. Resolves once that is
  * done. */
 export async function stopTreeWorkers(live: ReadonlySet<ChildProcess>): Promise<void> {
@@ -127,18 +127,18 @@ export interface TreePassResult {
   readonly notRun: string | null;
 }
 
-function label(world: "base" | "old", environment: string): string {
-  return `${world} ${environment}`;
+function label(system: "base" | "old", environment: string): string {
+  return `${system} ${environment}`;
 }
 
 /** Runs `options.targets` in the tree, then their proof rounds. Never
  * throws for what a worker does; the result says what did not run. */
 export async function runTreePass(options: TreePassOptions): Promise<TreePassResult> {
-  const { world, environment, progress } = options;
+  const { system, environment, progress } = options;
   // Held in an object: the handlers below set it, and a plain `let` would
   // read as never set after them.
   const state: { notRun: string | null } = { notRun: null };
-  const where = `the ${world} tree in ${environment}`;
+  const where = `the ${system} tree in ${environment}`;
 
   // A tree's worker names its files by their absolute paths, under the
   // run directory; what nukadoko prints names them from the project root.
@@ -168,7 +168,7 @@ export async function runTreePass(options: TreePassOptions): Promise<TreePassRes
       return;
     }
     if (envelope.kind === "scenario-started") {
-      if (!proofRound) progress.write(`${label(world, environment)}  ${envelope.feature}:${envelope.line}  ${envelope.name}${forPaths.has(`${envelope.feature}:${envelope.line}`) ? "  (for paths)" : ""}\n`);
+      if (!proofRound) progress.write(`${label(system, environment)}  ${envelope.feature}:${envelope.line}  ${envelope.name}${forPaths.has(`${envelope.feature}:${envelope.line}`) ? "  (for paths)" : ""}\n`);
       return;
     }
     const { record, stepLines, notes } = envelope;
@@ -182,7 +182,7 @@ export async function runTreePass(options: TreePassOptions): Promise<TreePassRes
         environment,
         run: options.runsOf(record.feature, record.line),
         of: options.proofRuns,
-        where: world,
+        where: system,
       });
     }
     for (const line of stepLines) progress.write(`${line}\n`);
@@ -196,17 +196,17 @@ export async function runTreePass(options: TreePassOptions): Promise<TreePassRes
       const featureListPath = path.join(tmpDir, "features.txt");
       await writeFile(featureListPath, `${targets.map((target) => `${target.feature}:${target.line}`).join("\n")}\n`, "utf8");
       const treePath = path.join(tmpDir, "tree.json");
-      const tree: WorkerTree = { world, headRoot: options.headRoot, headStateDir: options.headStateDir, check: options.check, headSecrets: options.headSecrets };
+      const tree: WorkerTree = { system, headRoot: options.headRoot, headStateDir: options.headStateDir, check: options.check, headSecrets: options.headSecrets };
       await writeFile(treePath, JSON.stringify(tree), "utf8");
-      const worldPath = options.view === null ? null : path.join(tmpDir, "world.json");
-      if (worldPath !== null && options.view !== null) await writeFile(worldPath, serializeWorldView(options.view), "utf8");
+      const systemPath = options.view === null ? null : path.join(tmpDir, "system.json");
+      if (systemPath !== null && options.view !== null) await writeFile(systemPath, serializeSystemView(options.view), "utf8");
       const child = spawnRunWorker({
         rootDir: options.treeRoot,
         runId: options.runId,
         env: options.envArg,
         featureListPath,
         repeat: 1,
-        worldPath,
+        systemPath,
         treePath,
         cwd: options.treeRoot,
       });

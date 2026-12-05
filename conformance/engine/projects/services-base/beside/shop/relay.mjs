@@ -1,4 +1,4 @@
-// One service of a world of two. It logs each request it takes with the
+// One service of a system of two. It logs each request it takes with the
 // trace id its traceparent carries, and on GET /relay asks the service at
 // PEER_URL in turn, passing the traceparent on, so one request a step
 // sends reaches both services under one trace.

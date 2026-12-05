@@ -7,7 +7,7 @@ export { ReadOnlyEnvironmentError } from "./errors.js";
 // Responsibility: turn a `--env` name, the loaded config, and the loaded
 // program into the *effective* settings one environment's pass uses,
 // and never anything else's job (cli/run.ts and cli/do.ts wire the result
-// into the read-only check, the version probe, env files, and the world
+// into the read-only check, the version probe, env files, and the system
 // they start; neither re-derives any of this layering itself).
 //
 // Environments live in the program in nukadoko.config.ts, beside the program they
@@ -55,14 +55,14 @@ export function defaultEnvironmentNames(program: Program | null): string[] {
   return conditioned.length > 0 ? conditioned : [DEFAULT_ENVIRONMENT_NAME];
 }
 
-/** The worlds a `nuka run` with these `--env` names starts, each with its
+/** The systems a `nuka run` with these `--env` names starts, each with its
  * recipe, once per name: the `defaultEnvironmentNames` when `envs` is
  * empty, as `nuka run` selects them. A name the program does not
  * define, other than `default`, is left out: `resolveEnvironment`
  * refuses it by name for the command that named it.
- * `nuka check` checks these worlds and no others, so a world no command
+ * `nuka check` checks these systems and no others, so a system no command
  * of this invocation starts never refuses a program for a placeholder. */
-export function worldsToStart(program: Program, envs: readonly string[]): { readonly name: string; readonly recipe: ProgramRecipe }[] {
+export function systemsToStart(program: Program, envs: readonly string[]): { readonly name: string; readonly recipe: ProgramRecipe }[] {
   const environments = program.environments ?? {};
   const names = envs.length === 0 ? defaultEnvironmentNames(program) : [...new Set(envs)];
   return names.flatMap((name) => {
@@ -81,8 +81,8 @@ export interface ResolvedEnvironment {
    * declares nothing, which src/condition/condition.ts reads as every
    * condition off. */
   readonly conditions: Conditions | undefined;
-  /** The program this environment's world builds and reaches, or `null`
-   * when the tree has no program and the run starts no world. */
+  /** The program this environment's system builds and reaches, or `null`
+   * when the tree has no program and the run starts no system. */
   readonly program: ProgramRecipe | null;
 }
 

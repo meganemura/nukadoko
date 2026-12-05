@@ -13,11 +13,11 @@ require "open3"
 require "pathname"
 
 # How the program under test starts, once per environment: an environment
-# is a world of its own, with its own port, directory, and process, so one
-# environment's state never reaches another's scenarios. A world goes
+# is a system of its own, with its own port, directory, and process, so one
+# environment's state never reaches another's scenarios. A system goes
 # through the TypeScript engine's phases in its order: build (once per
 # tree per run), prepare, serve or url, then setup. Each phase has a limit,
-# and a phase past it, or one that fails, stops the world and names itself.
+# and a phase past it, or one that fails, stops the system and names itself.
 module Nukadoko
   module Engine
     Environment = Data.define(
@@ -27,12 +27,12 @@ module Nukadoko
       :env_files, #: Array[String]
     )
 
-    # One service of a world, its environment's layer applied and each
+    # One service of a system, its environment's layer applied and each
     # limit filled. `root` is the directory its commands run in, as the
     # program writes it: relative to the tree's root (`.` when it writes
     # none), or absolute; nil for a service with `external: true`. Whether
     # it is a directory of the tree or a checkout outside it is known
-    # where the tree is (Program.service_code). `reach` is how the world
+    # where the tree is (Program.service_code). `reach` is how the system
     # reaches it: `{ kind: "serve", serve: }`, `{ kind: "url", url:,
     # timeout_ms: }`, or `{ kind: "none" }`. `env` is the program's env with
     # the service's own over it, its placeholders not yet filled.
@@ -48,15 +48,15 @@ module Nukadoko
 
     # One environment's program, its layer over the top level applied:
     # its services in the program's order, the one the steps reach, and
-    # what the world runs once.
+    # what the system runs once.
     Recipe = Data.define(
       :services, #: Array[ServiceRecipe]
       :primary, #: String
       :setup, #: Hash[Symbol, untyped]?
       :conditions, #: Hash[String, untyped]
       # How far the code that runs with the scenarios may reach into this
-      # world's program: "url" refuses Nukadoko.run_command for every
-      # process of the world's pass, "any" allows it. The environment's
+      # system's program: "url" refuses Nukadoko.run_command for every
+      # process of the system's pass, "any" allows it. The environment's
       # stepsReach, else the top level's, else "any".
       :steps_reach, #: String
     )
@@ -74,7 +74,7 @@ module Nukadoko
       DEFAULT_COMMAND_TIMEOUT_MS = 600_000
       DEFAULT_SETUP_TIMEOUT_MS = 60_000
       DEFAULT_URL_TIMEOUT_MS = 60_000
-      # How long a `lists` command may run: a list is read while the world
+      # How long a `lists` command may run: a list is read while the system
       # waits to run its first scenario.
       DEFAULT_LIST_TIMEOUT_MS = 60_000
       # The most a list command may print; past it the list is not read.
@@ -83,26 +83,26 @@ module Nukadoko
       # `{service.<name>.url}` and `{service.<name>.port}` are another
       # service's address, which every service knows before any of them
       # runs a command, so two that call each other need no order.
-      PLACEHOLDER = /\{(port|url|dir|root|world|token|events|condition\.[A-Za-z0-9_.-]+|service\.[a-z0-9_-]+\.(?:url|port))\}/
+      PLACEHOLDER = /\{(port|url|dir|root|system|token|events|condition\.[A-Za-z0-9_.-]+|service\.[a-z0-9_-]+\.(?:url|port))\}/
       # The name of the one service of a program that writes no services.
       MAIN_SERVICE = "main"
 
       #: (Hash[Symbol, untyped]) -> void
       def initialize(options)
         @options = options
-        # Each tree's build runs once however many worlds it serves.
+        # Each tree's build runs once however many systems it serves.
         @builds = {} #: Hash[String, [String, String?]]
       end
 
       # The builds this program already ran, by the directory and the
-      # commands: the world that ran each one, as its lines name it, and
+      # commands: the system that ran each one, as its lines name it, and
       # "failed" when it failed. A `--base` tree's pass runs in a process
       # of its own, so the run hands each pass what ran before it and takes
       # back what the pass ran: a checkout is the same directory in every
       # tree, and builds once a run.
       attr_reader :builds #: Hash[String, [String, String?]]
 
-      # The worlds a run starts: each --env in the order given; without one,
+      # The systems a run starts: each --env in the order given; without one,
       # defaultEnvironments in its order, else every environment that
       # declares conditions, else the top level under the name default.
       # default is always a name, whether or not the file defines it.
@@ -122,7 +122,7 @@ module Nukadoko
         end
       end
 
-      # Whether the config gave a program, so each step names its world.
+      # Whether the config gave a program, so each step names its system.
       #: () -> bool
       def file? = !@options.empty?
 
@@ -157,7 +157,7 @@ module Nukadoko
         e = declared[environment.name] || {}
         env = (@options[:env] || {}).merge(environment.env)
         setup = Program.setup_of(e.key?(:setup) ? e[:setup] : @options[:setup])
-        # stepsReach is the world's, not a service's: an environment that
+        # stepsReach is the system's, not a service's: an environment that
         # writes it replaces the top level's.
         steps_reach = (e[:stepsReach] || @options[:stepsReach] || "any").to_s
         services = @options[:services]
@@ -246,11 +246,11 @@ module Nukadoko
         end
       end
 
-      # Each placeholder a world's program names that has no value there,
+      # Each placeholder a system's program names that has no value there,
       # as `<where> names {<name>}, which has no value here: <why>`: build
-      # runs before any world exists, a world with neither serve nor url has
+      # runs before any system exists, a system with neither serve nor url has
       # no port or URL, and a condition must be one the environment declares.
-      # `{events}` is the file nukadoko makes only for a world it serves.
+      # `{events}` is the file nukadoko makes only for a system it serves.
       #: (Recipe) -> Array[String]
       def self.placeholder_gaps(recipe) = placeholder_gap_list(recipe).map { "#{_1[:where]} names {#{_1[:name]}}, which has no value here: #{_1[:why]}" }
 
@@ -267,8 +267,8 @@ module Nukadoko
         end
       end
 
-      # One service's gaps, in the order the world reaches its fields.
-      # `peers` is every service of the world, this one among them, by
+      # One service's gaps, in the order the system reaches its fields.
+      # `peers` is every service of the system, this one among them, by
       # name, with its reach: what `{service.<name>.url}` can name.
       #: (ServiceRecipe, Hash[String, untyped], ?Hash[String, String]) -> Array[Hash[Symbol, String]]
       def self.service_gaps(service, conditions, peers = {})
@@ -277,7 +277,7 @@ module Nukadoko
           *service.build.each_with_index.map { |entry, i| ["build[#{i}]", entry[:command], "build"] },
           *service.prepare.each_with_index.map { |entry, i| ["prepare[#{i}]", entry[:command], kind] },
           *(kind == "serve" ? [["serve.command", words(service.reach[:serve][:command]), kind]] : []),
-          # A lists command runs only in a world nukadoko serves.
+          # A lists command runs only in a system nukadoko serves.
           *(kind == "serve" ? service.lists.map { ["lists.#{_1[:kind]}", _1[:command], kind] } : []),
           *service.env.map { |key, value| ["env.#{key}", [value], kind] }
         ] #: Array[[String, Array[String], String]]
@@ -289,47 +289,47 @@ module Nukadoko
         end
       end
 
-      URL_EVENTS_WHY = "nukadoko does not start this world's program, so it reads no file the program writes"
+      URL_EVENTS_WHY = "nukadoko does not start this system's program, so it reads no file the program writes"
 
-      # The edit that closes `gap` in world `world` of `file`: it names only
-      # what the world lacks. Outside a build, only a world with neither
-      # serve nor url lacks a value, so the edit offers either one; a world
+      # The edit that closes `gap` in system `system` of `file`: it names only
+      # what the system lacks. Outside a build, only a system with neither
+      # serve nor url lacks a value, so the edit offers either one; a system
       # that has one of them is never told to add the other, which the file
-      # refuses beside it. A condition is declared on the world's
-      # environment, and a world that is no entry of `environments` is sent
+      # refuses beside it. A condition is declared on the system's
+      # environment, and a system that is no entry of `environments` is sent
       # to one that declares it.
       #: (Hash[Symbol, String], String, String, Hash[untyped, untyped]) -> String
-      def self.placeholder_gap_fix(gap, world, file, environments)
+      def self.placeholder_gap_fix(gap, system, file, environments)
         where = gap[:where]
         name = gap[:name]
         condition = name.delete_prefix("condition.")
         named = environments.transform_keys(&:to_s)
         # A build field of any service, whose where names the service when
-        # the world has more than one.
+        # the system has more than one.
         in_build = where.match?(/(^|\.)build\[/)
         if name.start_with?("condition.") && !in_build
-          unless named.key?(world)
+          unless named.key?(system)
             declaring = named.select { |_, environment| (environment[:conditions] || environment["conditions"] || {}).transform_keys(&:to_s).key?(condition) }.keys
-            outside = "The default world declares no conditions, and only an environment can"
+            outside = "The default system declares no conditions, and only an environment can"
             return "#{outside}; none in #{file} declares #{condition}. Declare it under conditions of an environment, or remove {#{name}} from #{where}." if declaring.empty?
 
             return "#{outside}: #{declaring.join(", ")} #{declaring.size == 1 ? "declares" : "declare"} #{condition}. Name one with --env, or remove {#{name}} from #{where}."
           end
-          return "Declare #{condition} under conditions of world #{world} in #{file}, or remove {#{name}} from #{where}."
+          return "Declare #{condition} under conditions of system #{system} in #{file}, or remove {#{name}} from #{where}."
         end
-        return "Write only {root} in #{where} of #{file}, or move the command to prepare, which runs once per world." if in_build
-        return "Remove {#{name}} from #{where} of #{file}, or name a service of world #{world} that has serve or url." if name.start_with?("service.")
+        return "Write only {root} in #{where} of #{file}, or move the command to prepare, which runs once per system." if in_build
+        return "Remove {#{name}} from #{where} of #{file}, or name a service of system #{system} that has serve or url." if name.start_with?("service.")
         if name == "events"
-          # A url world is told to serve in place of its url, never beside it.
-          edit = gap[:why] == URL_EVENTS_WHY ? "serve world #{world} in place of its url" : "give world #{world} serve"
+          # A url system is told to serve in place of its url, never beside it.
+          edit = gap[:why] == URL_EVENTS_WHY ? "serve system #{system} in place of its url" : "give system #{system} serve"
           return "Remove {events} from #{where} of #{file}, or #{edit}: nukadoko makes the events file only for a program it starts."
         end
-        "Remove {#{name}} from #{where} of #{file}, or give world #{world} serve or url."
+        "Remove {#{name}} from #{where} of #{file}, or give system #{system} serve or url."
       end
 
       #: (String, String, Hash[String, untyped], ?Hash[String, String]) -> String?
       def self.absence(name, reach, conditions, peers = {})
-        return name == "root" ? nil : "build runs once per tree, before any world exists" if reach == "build"
+        return name == "root" ? nil : "build runs once per tree, before any system exists" if reach == "build"
         if name.start_with?("condition.")
           condition = name.delete_prefix("condition.")
           return conditions.key?(condition) ? nil : %(its environment declares no condition "#{condition}" under conditions)
@@ -342,13 +342,13 @@ module Nukadoko
 
           return nil
         end
-        return "this world has neither serve nor url" if %w[port url events].include?(name) && reach == "none"
+        return "this system has neither serve nor url" if %w[port url events].include?(name) && reach == "none"
         return URL_EVENTS_WHY if name == "events" && reach == "url"
 
         nil
       end
 
-      # Whether a world of the environment writes execution events:
+      # Whether a system of the environment writes execution events:
       # nukadoko serves a service of it, and that service names {events}.
       #: (Environment) -> bool
       def writes_events?(environment)
@@ -362,11 +362,11 @@ module Nukadoko
         texts.any? { _1.to_s.include?("{#{name}}") }
       end
 
-      # The file a served world's program appends its execution events to,
+      # The file a served system's program appends its execution events to,
       # made before its first command runs. The program writes it directly,
       # so it holds whatever the program wrote, secrets included, until
       # nukadoko reads and redacts it: it lives in a directory of its own
-      # in the system's temporary directory, made with mode 0700, and the
+      # in the machine's temporary directory, made with mode 0700, and the
       # file with mode 0600, never in the run directory, which CI uploads.
       # Only the redacted copies reach the run directory. The file exists
       # before the program starts, so every reader opens the same file, and
@@ -392,7 +392,7 @@ module Nukadoko
 
       # The path of the first part of `value` that JSON cannot carry, or nil
       # when every part of it can. A setup's answer crosses a process
-      # boundary as JSON (a `--concurrency` worker reads it from the world
+      # boundary as JSON (a `--concurrency` worker reads it from the system
       # it was handed), so a value that cannot make the crossing is named
       # where it sits, not at the top level.
       #: (untyped, ?String, ?Array[untyped]) -> String?
@@ -446,17 +446,17 @@ module Nukadoko
       EVENTS_DIRS = [] #: Array[String]
       at_exit { EVENTS_DIRS.each { FileUtils.rm_rf(_1) } }
 
-      # Started, or StartFailed with the world as far as it got, and the
-      # message the run reports as program-start-failed. A base world that
+      # Started, or StartFailed with the system as far as it got, and the
+      # message the run reports as program-start-failed. A base system that
       # has no URL of its own raises Unavailable.
-      # `lists` reads the program's routes and flags lists in head's worlds,
-      # as `nuka run` does; `tables` reads its tables list in a world of any
+      # `lists` reads the program's routes and flags lists in head's systems,
+      # as `nuka run` does; `tables` reads its tables list in a system of any
       # tree, which `nuka do` leaves out when its step reads no events.
       # `progress` gets one line per phase as it starts, and one when the
-      # world is ready, redacted, since a `{token}` can be in a command.
+      # system is ready, redacted, since a `{token}` can be in a command.
       # `secrets` are the environment's: each service's program.log, and
       # what setup and a url function print, are redacted with them and
-      # with the world's own.
+      # with the system's own.
       # Each service keeps its state and its log in a directory of its own
       # under `dir`. Every service's port and URL are known before any of
       # them runs a command, so each can name the others in its env; every
@@ -470,7 +470,7 @@ module Nukadoko
       # or a checkout (Program.service_code): found with git when absent.
       # `env_vars` is what the environment's env files define, which setup
       # reads under the program's own env, so setup and a step read one env.
-      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> World
+      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String]) -> System
       def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil, head_root: nil, repository_root: nil, env_vars: {})
         recipe = self.recipe(environment)
         head_root ||= project
@@ -478,30 +478,30 @@ module Nukadoko
         label = tree == "head" ? environment.name : "#{environment.name} (#{tree})"
         token = SecureRandom.hex(16)
         prefix = Trace.new_prefix
-        own = Secrets.new({ "WORLD_TOKEN" => token }, [prefix])
+        own = Secrets.new({ "SYSTEM_TOKEN" => token }, [prefix])
         shown = secrets.with(own)
-        # A world of one service reads as a world: its lines and its errors
+        # A system of one service reads as a system: its lines and its errors
         # name no service.
         named = recipe.services.size > 1
         announce = lambda do |service, text|
-          line = "world #{label}: #{"#{service.name}: " if named && service}#{text}"
+          line = "system #{label}: #{"#{service.name}: " if named && service}#{text}"
           progress&.puts shown.redact_string(line).gsub("#{project}/", "")
         end
         runs = recipe.services.map do |service|
           service_dir = File.join(dir, service.name)
           FileUtils.mkdir_p(service_dir)
           # Read in head's terms whatever the tree, so a service is the
-          # same kind in every world, and a checkout the same directory.
+          # same kind in every system, and a checkout the same directory.
           code = Program.service_code(service.root, head_root, repository_root)
-          # A checkout's commit, read as the world starts, before its
-          # build: the code the world ran, which the run's own commit does
+          # A checkout's commit, read as the system starts, before its
+          # build: the code the system ran, which the run's own commit does
           # not name.
           code = code.merge(Program.checkout_state(code[:path].to_s)) if code[:kind] == "checkout"
           Service.new(name: service.name, code: code, root: Program.service_directory(code, project), dir: service_dir, base_url: nil, port: nil, pid: nil,
                       log: ProgramLog.new(File.join(service_dir, "program.log"), shown), env: {}, events_path: nil, commands: [], timings: {}, places: {}, listed: {},
                       tables: Events::NO_MARKED_TABLES, error: nil)
         end
-        world = World.new(trace_prefix: prefix, timings: {}, secrets: own, primary: recipe.primary, services: runs, setup_result: nil, steps_reach: recipe.steps_reach)
+        system = System.new(trace_prefix: prefix, timings: {}, secrets: own, primary: recipe.primary, services: runs, setup_result: nil, steps_reach: recipe.steps_reach)
         failing = nil #: Service?
         # A phase of one service: what fails names the service.
         # @type var in_service: ^(Service) { () -> untyped } -> untyped
@@ -547,7 +547,7 @@ module Nukadoko
             next unless service.reach[:kind] == "url"
 
             run = runs[index]
-            place = SetupWorld.new(name: environment.name, service: run.name, root: run.root, dir: run.dir, tree: tree, url: nil, port: nil, env: {}, services: {}, conditions: recipe.conditions.dup)
+            place = SetupSystem.new(name: environment.name, service: run.name, root: run.root, dir: run.dir, tree: tree, url: nil, port: nil, env: {}, services: {}, conditions: recipe.conditions.dup)
             in_service.(run) do
               url = reach_url(service.reach, place, tree, run.log, progress)
               runs[index] = run.with(base_url: url, port: Program.url_port(url))
@@ -568,12 +568,12 @@ module Nukadoko
           end
           fills = recipe.services.each_with_index.map do |service, index|
             run = runs[index]
-            values = addresses.merge({ "root" => run.root, "dir" => run.dir, "world" => environment.name, "token" => token, "port" => run.port&.to_s, "url" => run.base_url, "events" => run.events_path }.compact)
+            values = addresses.merge({ "root" => run.root, "dir" => run.dir, "system" => environment.name, "token" => token, "port" => run.port&.to_s, "url" => run.base_url, "events" => run.events_path }.compact)
             fill = ->(text) { Program.filled(text.to_s, values, recipe.conditions) }
             runs[index] = run.with(env: service.env.transform_values { fill.(_1) }.freeze)
             fill
           end
-          world = world.with(services: runs.dup)
+          system = system.with(services: runs.dup)
 
           recipe.services.each_with_index do |service, index|
             next if service.prepare.empty?
@@ -604,7 +604,7 @@ module Nukadoko
             run.commands << { phase: "serve", argv: argv }
             run.log.note "$ #{Program.display(argv)}"
             announce.(run, "serve started: #{Program.display(argv)}, waiting for #{URI.join(run.base_url.to_s, serve[:ready].to_s)}")
-            # The program's streams stay open until the world stops, which
+            # The program's streams stay open until the system stops, which
             # waits for them.
             out, = run.log.pipe
             err, = run.log.pipe
@@ -617,7 +617,7 @@ module Nukadoko
               err.close
             end
             runs[index] = run.with(pid: pid)
-            world = world.with(services: runs.dup)
+            system = system.with(services: runs.dup)
           end
           # Each served service waits for its own ready at once; the first
           # that fails stops the start, and the rest with it.
@@ -643,11 +643,11 @@ module Nukadoko
           end
 
           if (setup = recipe.setup)
-            primary = world.primary_service
+            primary = system.primary_service
             started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             announce.(nil, "setup started")
             primary.log.note "# setup"
-            # The rule holds from the start of setup, the world's first
+            # The rule holds from the start of setup, the system's first
             # client, so a setup that reaches for the program's command
             # line is refused where a step would be. The pass that follows
             # declares it again, for the process that runs the steps.
@@ -656,9 +656,9 @@ module Nukadoko
             begin
               within("setup", setup[:timeout_ms]) do
                 printing_to(primary.log, progress) do
-                  services = world.services.to_h { [_1.name, Address.new(url: _1.base_url, port: _1.port, root: _1.root, dir: _1.dir, env: _1.env.dup)] }
+                  services = system.services.to_h { [_1.name, Address.new(url: _1.base_url, port: _1.port, root: _1.root, dir: _1.dir, env: _1.env.dup)] }
                   answer = Reach.at("in setup") do
-                    setup[:run].call(SetupWorld.new(name: environment.name, service: primary.name, root: primary.root, dir: primary.dir, tree: tree, url: primary.base_url,
+                    setup[:run].call(SetupSystem.new(name: environment.name, service: primary.name, root: primary.root, dir: primary.dir, tree: tree, url: primary.base_url,
                                                     port: primary.port, env: env_vars.merge(Program.step_env(primary)), services: services,
                                                     conditions: recipe.conditions.dup))
                   end
@@ -677,12 +677,12 @@ module Nukadoko
             ensure
               release_reach.call
             end
-            world = world.with(setup_result: setup_result)
-            world.timings[:setup_ms] = Request.since(started)
+            system = system.with(setup_result: setup_result)
+            system.timings[:setup_ms] = Request.since(started)
           end
 
           # A list command that fails, passes its limit, or prints what is
-          # not a list fails no world: the record names why its list was not
+          # not a list fails no system: the record names why its list was not
           # read, and nothing of it counts.
           recipe.services.each_with_index do |service, index|
             run = runs[index]
@@ -705,7 +705,7 @@ module Nukadoko
               end
             end
             run.timings[:lists_ms] = Request.since(started)
-            # A tables list the world did not read leaves every table's
+            # A tables list the system did not read leaves every table's
             # holding unknown, never state.
             marked = if places["tables"] then Events::Lists.tables_of(places["tables"])
                      elsif listed["tables"] then { unread: true }
@@ -713,53 +713,53 @@ module Nukadoko
                      end
             runs[index] = run.with(places: places, listed: listed, tables: marked)
           end
-          world = world.with(services: runs.dup)
+          system = system.with(services: runs.dup)
           if runs.any? { _1.commands.any? } || recipe.setup
             if named
               announce.(nil, "#{runs.map { "#{_1.name} #{_1.base_url || "with no url"}" }.join(", ")}  (#{dir.delete_prefix("#{project}/")})")
             else
               main = runs.first
-              timings = main.timings.merge(world.timings)
+              timings = main.timings.merge(system.timings)
               phases = %w[build prepare serve setup lists].filter_map { |phase| (ms = timings[:"#{phase}_ms"]) && format("%s %.1fs", phase, ms / 1000.0) }
               log_shown = ("  (log #{main.log.path.delete_prefix("#{project}/")})" if main.log.written?)
               announce.(nil, "#{[*phases, *main.base_url].join(", ")}#{log_shown}")
             end
           end
-          world
+          system
         rescue Unavailable => e
-          world = world.with(services: runs.dup)
-          world.stop
-          world.remove_events
+          system = system.with(services: runs.dup)
+          system.stop
+          system.remove_events
           raise Unavailable, "#{"service #{failing.name}: " if named && failing}#{e.message}"
         rescue StartError, Timeout::Error => e
-          world = world.with(services: runs.dup)
-          world.stop
-          # A world that did not start keeps no events: no step read any.
-          world.remove_events
+          system = system.with(services: runs.dup)
+          system.stop
+          # A system that did not start keeps no events: no step read any.
+          system.remove_events
           # The log of the service that failed, or the primary's, which
           # holds what setup printed.
-          log = (failing || world.primary_service).log
+          log = (failing || system.primary_service).log
           tail = log.written? ? File.readlines(log.path).last(20).join.chomp : ""
-          # A command the message names can hold the world's {token}.
+          # A command the message names can hold the system's {token}.
           cause = shown.redact_string(e.message)
           if failing
             index = runs.index { _1.name == failing.name }.to_i
             runs[index] = runs[index].with(error: cause)
-            world = world.with(services: runs.dup)
+            system = system.with(services: runs.dup)
           end
           cause = "service #{failing.name}: #{cause}" if named && failing
-          message = "the program did not start for world #{environment.name}: #{cause}#{". The end of #{log.path.delete_prefix("#{project}/")}:\n#{tail}" unless tail.empty?}"
-          raise StartFailed.new(message, world, cause)
+          message = "the program did not start for system #{environment.name}: #{cause}#{". The end of #{log.path.delete_prefix("#{project}/")}:\n#{tail}" unless tail.empty?}"
+          raise StartFailed.new(message, system, cause)
         end
       end
 
       # Where `root` puts a service's code, as the TypeScript engine says
       # it: a directory inside the repository is part of the tree, which
       # `nuka run --base` builds again from the base's tree, and one
-      # outside it is a checkout, the same directory whichever tree a world
+      # outside it is a checkout, the same directory whichever tree a system
       # runs. Where the code is decides, rather than how the config is
       # written. `root` is as the program writes it, relative to
-      # `tree_root` (head's project root, whichever tree a world runs, so
+      # `tree_root` (head's project root, whichever tree a system runs, so
       # a checkout is head's directory and a tree directory keeps its place
       # in the tree: Program.service_directory) or absolute; nil is a
       # service with `external: true`. `repository_root` is in the same
@@ -831,36 +831,36 @@ module Nukadoko
         tree_root
       end
 
-      # A service of a world whose root names no directory: a checkout a
+      # A service of a system whose root names no directory: a checkout a
       # run needs and does not have is named before anything builds, so a
       # missing clone reads as one rather than as a build that failed in a
       # directory that is not there.
       #: (Array[[String, Recipe]], String) -> Array[Hash[Symbol, String]]
-      def self.missing_service_roots(worlds, tree_root)
-        worlds.flat_map do |name, recipe|
+      def self.missing_service_roots(systems, tree_root)
+        systems.flat_map do |name, recipe|
           recipe.services.filter_map do |service|
             root = service.root
             next if root.nil? || root == "." || File.directory?(File.expand_path(root, tree_root))
 
-            { world: name, service: service.name, root: root }
+            { system: name, service: service.name, root: root }
           end
         end
       end
 
       #: (Hash[Symbol, String]) -> String
-      def self.describe_missing_service_root(missing) = "world #{missing[:world]}: service #{missing[:service]} runs in #{missing[:root]}, which is no directory"
+      def self.describe_missing_service_root(missing) = "system #{missing[:system]}: service #{missing[:service]} runs in #{missing[:root]}, which is no directory"
 
       #: (Hash[Symbol, String], String) -> String
       def self.missing_service_root_fix(missing, file)
         "Check out service #{missing[:service]}'s code at #{missing[:root]}, or point its root in #{file} at the directory that holds it."
       end
 
-      # The refusal for the worlds a command is about to start, before any
+      # The refusal for the systems a command is about to start, before any
       # of them builds: every missing root in one message, and the edit for
       # the first. nil when every root is there.
       #: (Array[[String, Recipe]], String, String) -> Refusal?
-      def self.service_root_refusal(worlds, tree_root, file)
-        missing = missing_service_roots(worlds, tree_root)
+      def self.service_root_refusal(systems, tree_root, file)
+        missing = missing_service_roots(systems, tree_root)
         return nil if missing.empty?
 
         Refusal.new("program-service-root-missing", "#{missing.map { describe_missing_service_root(_1) }.join("; ")}; nothing ran",
@@ -868,7 +868,7 @@ module Nukadoko
       end
 
       # One service as setup and a step's `services` read it, its entry in
-      # the world's address book: where it answers, the directory its
+      # the system's address book: where it answers, the directory its
       # commands run in, its own directory, and its env, placeholders
       # filled. The TypeScript engine names it ProgramService.
       Address = Data.define(
@@ -880,9 +880,9 @@ module Nukadoko
       )
 
       # What setup receives once its program answers, and a url function
-      # as it is asked, as the TypeScript engine's ProgramWorld names it.
+      # as it is asked, as the TypeScript engine's ProgramSystem names it.
       # `service` is the service it answers for: the primary for setup.
-      # `services` is every service of the world by name, empty for a url
+      # `services` is every service of the system by name, empty for a url
       # function, which runs before every address is known.
       # `env` is what the steps' env fixture holds: the environment's env
       # files, then the primary service's env with its placeholders filled,
@@ -890,10 +890,10 @@ module Nukadoko
       # program's first client, so it reads what a step reads, down to a
       # test API key an env file keeps for a shared environment.
       # `conditions` are the facts a scenario's @with: and @without: tags
-      # name, which setup switches for the world it is making, so a
+      # name, which setup switches for the system it is making, so a
       # scenario names a switch with a tag and no step branches on the
       # environment.
-      SetupWorld = Data.define(
+      SetupSystem = Data.define(
         :name, #: String
         :service, #: String
         :root, #: String
@@ -906,23 +906,23 @@ module Nukadoko
         :conditions, #: Hash[String, untyped]
       )
 
-      # Why a world did not start, in the TypeScript engine's words.
+      # Why a system did not start, in the TypeScript engine's words.
       class StartError < StandardError; end
 
-      # A base world with no URL to reach: it runs no cell, and nothing failed.
+      # A base system with no URL to reach: it runs no cell, and nothing failed.
       class Unavailable < StandardError; end
 
-      # A world that did not start: the message program-start-failed
-      # carries, and the world as far as it got, which run.json names with
+      # A system that did not start: the message program-start-failed
+      # carries, and the system as far as it got, which run.json names with
       # its cause.
       class StartFailed < StandardError
-        attr_reader :world #: World
+        attr_reader :system #: System
         attr_reader :cause_text #: String
 
-        #: (String, World, String) -> void
-        def initialize(message, world, cause_text)
+        #: (String, System, String) -> void
+        def initialize(message, system, cause_text)
           super(message)
-          @world = world
+          @system = system
           @cause_text = cause_text
         end
       end
@@ -947,7 +947,7 @@ module Nukadoko
 
       # Runs one list command to its end and reads what it printed: the
       # list's entries (`{ entries: }`), or why it was not read
-      # (`{ problem: }`). A failure is the list's and never the world's.
+      # (`{ problem: }`). A failure is the list's and never the system's.
       #: (String, Array[String], Integer, Hash[String, String], String, ProgramLog) -> Hash[Symbol, untyped]
       def self.read_list(kind, argv, timeout_ms, env, root, log)
         phase = "lists.#{kind}"
@@ -979,7 +979,7 @@ module Nukadoko
       end
 
       # Runs one build, prepare, or list command to its end in the tree's
-      # root, its stderr in the world's log and its stdout in `out` (the
+      # root, its stderr in the system's log and its stdout in `out` (the
       # log unless a list reads it), its process group stopped at its limit.
       # It returns once what it printed is in the log, so the next
       # command's line comes after it.
@@ -1027,8 +1027,8 @@ module Nukadoko
       #: (String) -> Integer
       def self.url_port(url) = URI(url).port || (url.start_with?("https:") ? 443 : 80)
 
-      # Why `url` cannot be a world's URL: only http: and https: reach the
-      # world, and a user or a password in it would print in every record.
+      # Why `url` cannot be a system's URL: only http: and https: reach the
+      # system, and a user or a password in it would print in every record.
       # The reason never quotes the URL, for that password.
       #: (String) -> String?
       def self.url_problem(url)
@@ -1037,7 +1037,7 @@ module Nukadoko
         return http unless %w[http https].include?(parsed.scheme) && parsed.host && !parsed.host.empty?
         return nil unless parsed.userinfo
 
-        "must not hold a user or a password: every record names the world's URL; a step sends credentials itself, from an env file"
+        "must not hold a user or a password: every record names the system's URL; a step sends credentials itself, from an env file"
       rescue URI::InvalidURIError
         http
       end
@@ -1065,8 +1065,8 @@ module Nukadoko
 
       private
 
-      # A service's build, once per run for its root and commands: a world
-      # whose build already ran for another world waits on nothing and
+      # A service's build, once per run for its root and commands: a system
+      # whose build already ran for another system waits on nothing and
       # notes it in the service's log.
       #: (ServiceRecipe, Service, String, ^(String) -> void) -> Integer?
       def build(service, run, name, announce)
@@ -1075,8 +1075,8 @@ module Nukadoko
         commands = service.build.map { |entry| [entry[:command].map { Program.filled(_1, { "root" => run.root }, {}) }, entry[:timeout_ms]] }
         key = JSON.generate([run.root, commands.map(&:first)])
         if (earlier = @builds[key])
-          run.log.note "# build: the same commands already ran for world #{earlier[0]}"
-          raise StartError, "the build failed in world #{earlier[0]}" if earlier[1]
+          run.log.note "# build: the same commands already ran for system #{earlier[0]}"
+          raise StartError, "the build failed in system #{earlier[0]}" if earlier[1]
 
           return
         end
@@ -1098,7 +1098,7 @@ module Nukadoko
       # A url function's answer, under its limit, checked by the rule a
       # written url is checked by when the file is read. What it prints
       # goes to the log and to `progress`.
-      #: (Hash[Symbol, untyped], SetupWorld, String, ProgramLog, untyped) -> String
+      #: (Hash[Symbol, untyped], SetupSystem, String, ProgramLog, untyped) -> String
       def reach_url(reach, place, tree, log, progress)
         url = reach[:url]
         return url.to_s unless url.respond_to?(:call)
@@ -1146,7 +1146,7 @@ module Nukadoko
       end
     end
 
-    # One started service of a world: where it answers, its env, its log,
+    # One started service of a system: where it answers, its env, its log,
     # and what it ran. `timings` gains each phase as it ends. `pid` is the
     # process group nukadoko serves; `events_path` the file it appends its
     # execution events to when it names {events}.
@@ -1177,7 +1177,7 @@ module Nukadoko
       # Ready once `path` answers 2xx, as in the TypeScript engine: a 404 or
       # a 503 from a server still starting is not a program that can take
       # requests. A program that exits first, or never answers 2xx within
-      # `timeout_ms`, stops the world.
+      # `timeout_ms`, stops the system.
       # A redirect is an answer, not ready: following one would let a ready
       # path that sends the check elsewhere answer for the program.
       #: (String, Integer, Array[String]) -> void
@@ -1245,27 +1245,27 @@ module Nukadoko
 
     # A started program: the prefix of every trace id its steps carry, its
     # services, and the one the steps reach. `timings` gains setup_ms, and
-    # stop_ms at its stop. `secrets` are the world's own, its {token} as
-    # WORLD_TOKEN and its trace ids kept, which every record redacts with.
-    World = Data.define(
+    # stop_ms at its stop. `secrets` are the system's own, its {token} as
+    # SYSTEM_TOKEN and its trace ids kept, which every record redacts with.
+    System = Data.define(
       :trace_prefix, #: String
       :timings, #: Hash[Symbol, Integer]
       :secrets, #: Secrets
       :primary, #: String
       :services, #: Array[Service]
-      # What the world's setup gave back, which the setup_result fixture
-      # hands a step; nil for a world whose program declares no setup, or
-      # whose setup gave nothing back. One value per world.
+      # What the system's setup gave back, which the setup_result fixture
+      # hands a step; nil for a system whose program declares no setup, or
+      # whose setup gave nothing back. One value per system.
       :setup_result, #: untyped
-      # What the world declares with stepsReach, which the pass holds every
+      # What the system declares with stepsReach, which the pass holds every
       # step, fixture, and hook to: "url" or "any".
       :steps_reach, #: String
     )
 
-    class World
+    class System
       # The service the steps reach.
       #: () -> Service
-      def primary_service = services.find { _1.name == primary } || raise("no service #{primary} in the world")
+      def primary_service = services.find { _1.name == primary } || raise("no service #{primary} in the system")
 
       # Each service with a URL as a step's trace reaches it, in the
       # program's order: a request to a stamped one gets the step's

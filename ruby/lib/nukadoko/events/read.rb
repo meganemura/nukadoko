@@ -73,7 +73,7 @@ module Nukadoko
       # longer become whole, or `until_at` (monotonic seconds) is near, and
       # writes the lines it counted to READ_FILE in `dir`. Returns each
       # key's reading, as a step record's `events_read` holds it.
-      # `tables` is what the claim step's world's tables list says, which
+      # `tables` is what the claim step's system's tables list says, which
       # decides the lines a count leaves out.
       #: (Array[Hash[Symbol, untyped]], Float, String, Secrets, ?Hash[Symbol, untyped]) -> Hash[String, Hash[Symbol, untyped]]
       def self.read(requests, until_at, dir, secrets, tables = NO_MARKED_TABLES)
@@ -127,7 +127,7 @@ module Nukadoko
         end
       end
 
-      # Reads the live groups' world file forward, feeding each group's
+      # Reads the live groups' system file forward, feeding each group's
       # tally, until every group is settled or `until_at` is near. The block
       # keeps a line some group counted, by its byte.
       #: (Array[Group], Reader, Float) { (Integer, String, Line) -> void } -> void
@@ -185,7 +185,7 @@ module Nukadoko
 
       # Waits until the step that `start` began is whole, can no longer
       # become whole, or `until_at` is near, and keeps nothing: `nuka do`
-      # waits so before it stops its world. A world whose program has
+      # waits so before it stops its system. A system whose program has
       # written no line yet is not waited for: a program that writes none
       # would cost every call the whole wait.
       #: (Reader, Hash[Symbol, untyped]?, Float) -> void
@@ -216,9 +216,9 @@ module Nukadoko
         rescue SystemCallError
           nil
         end
-        if producer[:world]
+        if producer[:system]
           begin
-            each_line(producer[:world], 0) { |text, _| kinds.note(parse_line(text)) }
+            each_line(producer[:system], 0) { |text, _| kinds.note(parse_line(text)) }
           rescue SystemCallError
             nil
           end

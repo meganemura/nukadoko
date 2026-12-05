@@ -134,7 +134,7 @@ nuka do add-todo --args '{"title":"Buy milk"}'
 }
 ```
 
-(`evidence`, `environment`, `world_name`, and the timestamps are trimmed above
+(`evidence`, `environment`, `system_name`, and the timestamps are trimmed above
 for space; the real step record on your terminal has them too.)
 `args_origin` says where each argument came from, here the command line.
 `observed.http` counts the one request the step made, and the step record's

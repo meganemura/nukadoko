@@ -143,7 +143,7 @@ there is not checked and not run, and the skip reports nothing.
    records and screenshots (`references/diagnosing.md`): the count says
    how often, never why.
 4. A green run proves only the order it ran in: an environment's
-   scenarios share one world, so one can pass on data an earlier one left.
+   scenarios share one system, so one can pass on data an earlier one left.
    Before reporting a feature of several scenarios, run it again with
    `--order shuffled`. A failed scenario's `do:` line replays what ran
    before it: red again there is an order dependence. Delete the line's
@@ -155,7 +155,7 @@ there is not checked and not run, and the skip reports nothing.
 Push the feature and its steps and open the pull request. CI runs the
 feature and posts the run summary on it (`docs/ci.md` in the nukadoko
 package has the workflow) from `nuka run --base <the base>`: its table
-says what changed in each criterion since the base and whether a world
+says what changed in each criterion since the base and whether a system
 where the behaviour is absent shows its Then failing
 (`references/verdicts.md`). In a shallow clone, fetch the base first;
 the refusal's `do:` line is the command.

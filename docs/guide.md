@@ -50,10 +50,10 @@ says. The command is split on whitespace and runs with no shell. The
 program is ready once `/` answers 2xx; `serve.ready` names another path.
 A line on stderr names the URL and `program.log`, which holds what the
 program printed, beside the run's records. `port: "auto"`, the default,
-picks a free port when the world starts. Two runs at once can still race
+picks a free port when the system starts. Two runs at once can still race
 for the same one: a server that then cannot listen and exits fails its
-world, or, when the other run's server already answered its ready check,
-is reported as `program-exited` when the world stops. In the TypeScript
+system, or, when the other run's server already answered its ready check,
+is reported as `program-exited` when the system stops. In the TypeScript
 engine the program also takes `build` and `prepare` commands, a directory
 of its own for each run's database (`{dir}`), and `url` for a server
 nukadoko does not start: "Program" in [docs/spec.md](spec.md#program)
@@ -773,20 +773,20 @@ it against the program: `{condition.banner}` hands the program the side
 its environment declares, so the two cannot disagree.
 
 `nuka run --base <git ref>` compares each criterion with the commit the
-ref names, such as `origin/main`, and adds two worlds where a row needs
+ref names, such as `origin/main`, and adds two systems where a row needs
 them. A criterion is its feature file and name, and its content is what a
 person approved (its steps, its Examples row, its condition tags), so a
 renamed or retagged scenario stays `unchanged`. A `new` or `changed`
-one also runs in the `base` world, the base's code under head's
+one also runs in the `base` system, the base's code under head's
 criteria and steps, and its Then has to fail there, in each of two runs,
 for the row to be `proven`; when nothing shows that, the row is
 `unproven`, and `@held` says the base already had the behaviour. When
 the mapping changed (a step file or helper under the features directory,
 the config's fixtures or parameter types, an environment's conditions),
-an `unchanged` one also runs in the `old` world, head's code under the
+an `unchanged` one also runs in the `old` system, head's code under the
 base's criteria and steps, and has to pass there; when it does not, the
 row is `moved`: the approved sentence no longer means what it meant.
-Each world runs in a tree under the run directory, built from that
+Each system runs in a tree under the run directory, built from that
 tree's program, and resolves packages from head's project. The exit
 code is 1 on a `failed`, `unproven`, or `moved` row, and a `removed`
 row quotes the criterion that went. In a shallow clone, fetch the base

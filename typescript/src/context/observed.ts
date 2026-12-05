@@ -62,8 +62,8 @@ import { newSpanId, newTraceId, originOf, originServiceOf, traceparentOf, type T
 // open after its boundary closed (no flush will ever wait for it) still
 // gets its line before run.json is written (`finalizeOpenRequests`).
 //
-// Each boundary also holds a trace id of its own when the run has a world
-// (trace-context.ts): a request the boundary's code sends to the world's
+// Each boundary also holds a trace id of its own when the run has a system
+// (trace-context.ts): a request the boundary's code sends to the system's
 // origin carries that trace id and a span id made for the request, and
 // the boundary counts it. A recorder held by a step that outlived its
 // boundary stamps with that boundary's trace id, for the same reason it
@@ -72,7 +72,7 @@ import { newSpanId, newTraceId, originOf, originServiceOf, traceparentOf, type T
 //
 // A write the step's own process makes through `node:fs` is a touch,
 // recorded unless it lands in a directory nukadoko writes itself: the state
-// directory and the boundary's evidence directory. The world's directory
+// directory and the boundary's evidence directory. The system's directory
 // lies inside one of those, and the program under test keeps its state
 // there, so a step's own write there is recorded like any other
 // (`watchedDirs`). No walk reads it: the program writes there while the
@@ -88,10 +88,10 @@ export type StepRecorder = ProcessRecorder & ChannelRecorder & McpRecorder;
  * log slice (program-log-slice.ts). */
 export interface BoundaryTrace {
   readonly traceId: string;
-  /** How many requests the boundary sent to the world with a
+  /** How many requests the boundary sent to the system with a
    * `traceparent`. */
   readonly stamped: number;
-  /** The same count for each service of the world, by name: only a
+  /** The same count for each service of the system, by name: only a
    * service the boundary sent a stamped request to. */
   readonly stampedBy: Readonly<Record<string, number>>;
   /** When the boundary last stamped a request or gave a process its
@@ -121,7 +121,7 @@ export interface StampedBoundaryTrace extends BoundaryTrace {
 }
 
 /** How many span ids a boundary keeps: a step that sends more requests
- * than this to the world is rare, and its events count the rest. */
+ * than this to the system is rare, and its events count the rest. */
 const MAX_KEPT_SPANS = 1000;
 
 /** How many requests and `runCommand` processes started after a step's
@@ -160,7 +160,7 @@ export interface ObservedCollector extends StepRecorder {
   /** Executor-only: starts a new step boundary. */
   reset(): void;
   /** Executor-only: the current boundary's trace, or `undefined` when the
-   * run has no world to stamp requests for. */
+   * run has no system to stamp requests for. */
   boundaryTrace(): StampedBoundaryTrace | undefined;
   /** The `traceparent` for a request to `url` sent now, in the current
    * boundary: a page's request, which runs in no step's scope. */
@@ -186,8 +186,8 @@ interface Boundary {
   /** Each socket the step connected or wrote to, by how it first saw it. */
   readonly sockets: Map<SocketUse, "connect" | "write">;
   scratchBefore: ScratchState | undefined;
-  /** The trace id requests to the world carry, `undefined` without a
-   * world. */
+  /** The trace id requests to the system carry, `undefined` without a
+   * system. */
   readonly traceId: string | undefined;
   stamped: number;
   readonly stampedBy: Record<string, number>;
@@ -265,7 +265,7 @@ export function createObservedCollector(
     readonly unwatchedDirs?: readonly string[];
     /** Directories inside an unwatched one, or inside the evidence
      * directory, where a write the step's own process makes is still
-     * recorded: the world's directory (this file's header). Never walked. */
+     * recorded: the system's directory (this file's header). Never walked. */
     readonly watchedDirs?: readonly string[];
     /** The current step boundary's evidence directory. Without it, process
      * output and request lines are not kept. */
@@ -273,10 +273,10 @@ export function createObservedCollector(
     readonly secrets?: SecretSet;
     /** Counts a request line that could not be appended to http.jsonl. */
     readonly httpLogFailed?: HttpLogFailedCollector;
-    /** The prefix of the world's trace ids and the origin of each of its
+    /** The prefix of the system's trace ids and the origin of each of its
      * services with a URL: a request to a stamped one gets a
      * `traceparent` (trace-context.ts). Absent when no service of the
-     * world is stamped. */
+     * system is stamped. */
     readonly trace?: { readonly prefix: string; readonly origins: readonly TraceOrigin[] };
     /** Hears each request line as it is written, redacted. */
     readonly onLine?: (entry: HttpLogEntry) => void;
@@ -313,7 +313,7 @@ export function createObservedCollector(
     readonly unwatchedDirs: readonly string[];
     traceparentFor(url: string, base?: string): string | undefined;
     draftTraceparent(url: string, base?: string): { readonly value: string; sent(): void } | undefined;
-    isWorldUrl(url: string, base?: string): boolean;
+    isSystemUrl(url: string, base?: string): boolean;
   } {
     // A request counts as stamped once nukadoko's value went out with it,
     // in the boundary the value was made for.
@@ -417,7 +417,7 @@ export function createObservedCollector(
         return draft?.value;
       },
       draftTraceparent,
-      isWorldUrl(url: string, base?: string): boolean {
+      isSystemUrl(url: string, base?: string): boolean {
         return stampedAt(url, base) !== undefined;
       },
       startMcpCall(stamp: boolean, atEnd: (end: WaitEnd) => McpCallSeen): McpCallStart {
@@ -429,7 +429,7 @@ export function createObservedCollector(
   // One MCP call (measure-mcp.ts): counted in the boundary it started in,
   // with a span of its own when nukadoko stamps it. The transport's send
   // runs under a recorder of the same boundary whose `traceparent` for a
-  // request to the world is the call's, so an HTTP transport's request
+  // request to the system is the call's, so an HTTP transport's request
   // carries the value `params._meta` does and is counted as a stamped
   // request with that span, once however many requests the send makes.
   function startMcpCall(

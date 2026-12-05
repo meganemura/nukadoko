@@ -9,7 +9,7 @@ import { formatVocabularyError } from "../discover/format-vocabulary-error.js";
 import type { WritableSink } from "../sink/writable-sink.js";
 import { loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
-import { applyWorldEnv, parseWorldView, primaryOf, type WorldView } from "../program/world-view.js";
+import { applySystemEnv, parseSystemView, primaryOf, type SystemView } from "../program/system-view.js";
 import { setStepsReach } from "../context/steps-reach.js";
 import { loadEnvFiles } from "../context/env.js";
 import { createRequestScreenWarner, createTraceVersionWarner } from "../context/trace-actions.js";
@@ -85,9 +85,9 @@ import { finalizeOpenRequests, installChannelPatches } from "../context/create-c
 // redacted before they are written. The parent parses each note back into
 // its finding and reports it as the serial path does.
 //
-// The world is the parent's (src/run/run-concurrent.ts): this worker reads
-// what the parent wrote about it, sets the world's env on itself for the
-// steps and their children, and sends every request to the world's URL.
+// The system is the parent's (src/run/run-concurrent.ts): this worker reads
+// what the parent wrote about it, sets the system's env on itself for the
+// steps and their children, and sends every request to the system's URL.
 // It starts no program of its own.
 //
 // In a tree of `nuka run --base` (src/run/tree-pass.ts) the worker runs
@@ -106,7 +106,7 @@ import { finalizeOpenRequests, installChannelPatches } from "../context/create-c
 // env files are read from head's root, since they hold the environment's
 // values and no tree holds them.
 
-const [rootDirArg, runIdArg, envArg0, featureListPathArg, repeatRawArg, worldPathArg, treePathArg] = process.argv.slice(2);
+const [rootDirArg, runIdArg, envArg0, featureListPathArg, repeatRawArg, systemPathArg, treePathArg] = process.argv.slice(2);
 
 if (
   rootDirArg === undefined ||
@@ -114,7 +114,7 @@ if (
   envArg0 === undefined ||
   featureListPathArg === undefined ||
   repeatRawArg === undefined ||
-  worldPathArg === undefined ||
+  systemPathArg === undefined ||
   treePathArg === undefined ||
   !/^[1-9][0-9]*$/.test(repeatRawArg)
 ) {
@@ -131,7 +131,7 @@ const runId: string = runIdArg;
 const featureListPath: string = featureListPathArg;
 const env = envArg0 === "" ? null : envArg0;
 const repeat: number = Number(repeatRawArg);
-const worldPath = worldPathArg === "" ? null : worldPathArg;
+const systemPath = systemPathArg === "" ? null : systemPathArg;
 const tree: WorkerTree | null = treePathArg === "" ? null : (JSON.parse(readFileSync(treePathArg, "utf8")) as WorkerTree);
 // Where the records go and the env files are read (this file's header).
 const envRoot: string = tree?.headRoot ?? rootDir;
@@ -150,7 +150,7 @@ async function inTree<T>(what: string, work: () => Promise<T> | T): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    throw new TreeNotRun(`${what} in the ${tree.world} tree: ${errorText(error)}`);
+    throw new TreeNotRun(`${what} in the ${tree.system} tree: ${errorText(error)}`);
   }
 }
 
@@ -201,7 +201,7 @@ async function main(): Promise<void> {
   const resolvedEnv = await inTree("the environment did not resolve", () =>
     resolveEnvironment(config, program, env ?? DEFAULT_ENVIRONMENT_NAME, env !== null),
   );
-  const world: WorldView | null = worldPath === null ? null : parseWorldView(readFileSync(worldPath, "utf8"));
+  const system: SystemView | null = systemPath === null ? null : parseSystemView(readFileSync(systemPath, "utf8"));
 
   const relativeFilePaths = readFeatureList();
   const features: SelectedFeature[] = await inTree("a feature file did not load", () =>
@@ -223,7 +223,7 @@ async function main(): Promise<void> {
           if (first !== undefined) {
             const where = first.file === undefined ? "" : ` at ${first.file}${first.line === undefined ? "" : `:${first.line}`}`;
             throw new TreeNotRun(
-              `nuka check reports ${errors.length} ${errors.length === 1 ? "error" : "errors"} in the ${tree.world} tree, the first ${first.code}${where}: ${first.message.replace(/[.\s]*$/, "")}`,
+              `nuka check reports ${errors.length} ${errors.length === 1 ? "error" : "errors"} in the ${tree.system} tree, the first ${first.code}${where}: ${first.message.replace(/[.\s]*$/, "")}`,
             );
           }
           return analysis.discovery;
@@ -231,13 +231,13 @@ async function main(): Promise<void> {
       : await inTree("the step files did not load", () => discoverSteps(rootDir, config.featuresDir));
   const { vocabulary, compatParameterTypes, instantiateCompatWorld, compatHooks, customWorld, compatRunHooks, defaultTimeoutMs } = discovery;
   // After the step files load, as at `--concurrency 1`, where the parent
-  // imports them before it starts the world: a module reads the same
-  // environment at import in both modes, and the world's env at step time.
-  if (world !== null) applyWorldEnv(primaryOf(world).env);
-  // The world's own rule, declared again in this process: a worker runs
-  // steps of the same world, so `runCommand` is refused there as in the
+  // imports them before it starts the system: a module reads the same
+  // environment at import in both modes, and the system's env at step time.
+  if (system !== null) applySystemEnv(primaryOf(system).env);
+  // The system's own rule, declared again in this process: a worker runs
+  // steps of the same system, so `runCommand` is refused there as in the
   // parent (src/context/steps-reach.ts).
-  if (world !== null) setStepsReach({ reach: world.stepsReach, environment: world.name });
+  if (system !== null) setStepsReach({ reach: system.stepsReach, environment: system.name });
 
   const bindings: readonly StepBinding[] = buildStepBindings(vocabulary, config.parameterTypes, compatParameterTypes);
   const { patterns } = checkBindings(vocabulary, config.parameterTypes, compatParameterTypes);
@@ -251,7 +251,7 @@ async function main(): Promise<void> {
   const hasPickles = flatPickles.length > 0;
 
   const envFiles = resolvedEnv.envFiles;
-  const envVars = { ...loadEnvFiles(envRoot, envFiles), ...(world === null ? {} : primaryOf(world).env) };
+  const envVars = { ...loadEnvFiles(envRoot, envFiles), ...(system === null ? {} : primaryOf(system).env) };
   const classification = await classifyEnvFiles(envRoot, envFiles);
   const envSecrets = buildSecretSet(envRoot, {
     secretSourceFiles: classification.secretSource,
@@ -260,7 +260,7 @@ async function main(): Promise<void> {
     redactKeys: config.secrets.redact,
   });
   // In a tree, head's secrets too (src/run/worker-protocol.ts's
-  // `HeadSecretSources`), and the world's token wherever the env files'
+  // `HeadSecretSources`), and the system's token wherever the env files'
   // secrets are.
   const headSecrets =
     tree === null
@@ -274,7 +274,7 @@ async function main(): Promise<void> {
             redactKeys: tree.headSecrets.redactKeys,
           });
         })();
-  const secrets = [...envSecrets, ...headSecrets, ...(world?.secrets ?? [])];
+  const secrets = [...envSecrets, ...headSecrets, ...(system?.secrets ?? [])];
   processOutput.redact(secrets);
 
   const probeResult = await probeVersion(resolvedEnv.version);
@@ -409,7 +409,7 @@ async function main(): Promise<void> {
           rootDir,
           config,
           ...(tree === null ? {} : { records: { root: tree.headRoot, stateDir: tree.headStateDir } }),
-          programWorld: world,
+          programSystem: system,
           pickle,
           relativeFeaturePath: feature.relativePath,
           gherkinDocument: feature.gherkinDocument,

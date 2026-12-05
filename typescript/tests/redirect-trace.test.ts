@@ -15,7 +15,7 @@ import { withProcessRecording } from "../src/context/run-command.js";
 
 // Responsibility: where the `traceparent` nukadoko adds goes when a
 // request is redirected (src/context/channels.ts, http-log.ts). `fetch`
-// gets it on each hop to the world, and never on a hop to another origin;
+// gets it on each hop to the system, and never on a hop to another origin;
 // the caller's arguments go untouched, so a Request and a non-plain init
 // are stamped too. A Playwright request context sends a call's headers on
 // to the redirect's origin, which nukadoko cannot stop, so the line names
@@ -26,7 +26,7 @@ const TRACEPARENT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-01$/;
 const OWN = "00-11111111111111111111111111111111-2222222222222222-01";
 
 interface Hit {
-  readonly server: "world" | "other";
+  readonly server: "system" | "other";
   readonly path: string;
   readonly traceparent: string | undefined;
 }
@@ -36,7 +36,7 @@ function listen(handler: RequestListener): Promise<{ server: Server; origin: str
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ server, origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })));
 }
 
-let world: { server: Server; origin: string };
+let system: { server: Server; origin: string };
 let other: { server: Server; origin: string };
 const hits: Hit[] = [];
 let dir: string;
@@ -52,8 +52,8 @@ beforeEach(async () => {
     hits.push({ server: "other", path: req.url ?? "", traceparent: req.headers.traceparent as string | undefined });
     res.end("other");
   });
-  world = await listen((req, res) => {
-    hits.push({ server: "world", path: req.url ?? "", traceparent: req.headers.traceparent as string | undefined });
+  system = await listen((req, res) => {
+    hits.push({ server: "system", path: req.url ?? "", traceparent: req.headers.traceparent as string | undefined });
     if (req.url === "/away") {
       res.writeHead(302, { location: `${other.origin}/landing` });
       res.end();
@@ -61,13 +61,13 @@ beforeEach(async () => {
       res.writeHead(302, { location: "/final" });
       res.end();
     } else {
-      res.end("world");
+      res.end("system");
     }
   });
 });
 
 afterEach(async () => {
-  for (const { server } of [world, other]) {
+  for (const { server } of [system, other]) {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
   }
@@ -85,51 +85,51 @@ describe("fetch across a redirect", () => {
   let observed: ObservedCollector;
 
   beforeEach(() => {
-    observed = createObservedCollector({ outputDir: () => path.join(dir, "record"), trace: { prefix: "4bf92f35", origins: [{ origin: world.origin, service: "main", stamped: true }] } });
+    observed = createObservedCollector({ outputDir: () => path.join(dir, "record"), trace: { prefix: "4bf92f35", origins: [{ origin: system.origin, service: "main", stamped: true }] } });
   });
 
-  it("stamps each hop to the world with one value per call, and no hop to another origin", async () => {
+  it("stamps each hop to the system with one value per call, and no hop to another origin", async () => {
     await withProcessRecording(observed.openRun([]), async () => {
-      await (await fetch(`${world.origin}/away`)).text();
-      await (await fetch(`${world.origin}/inner`)).text();
+      await (await fetch(`${system.origin}/away`)).text();
+      await (await fetch(`${system.origin}/inner`)).text();
     });
     await observed.flush();
 
     expect(hits.map((hit) => [hit.server, hit.path, hit.traceparent !== undefined])).toEqual([
-      ["world", "/away", true],
+      ["system", "/away", true],
       ["other", "/landing", false],
-      ["world", "/inner", true],
-      ["world", "/final", true],
+      ["system", "/inner", true],
+      ["system", "/final", true],
     ]);
     const [away, , inner, final] = hits;
     expect(inner!.traceparent).toBe(final!.traceparent);
     expect(TRACEPARENT.exec(away!.traceparent!)?.[1]).toBe(observed.boundaryTrace()!.traceId);
     expect(observed.boundaryTrace()!.stamped).toBe(2);
-    // The line names where the id went: the world's hops, never the final
+    // The line names where the id went: the system's hops, never the final
     // URL's origin when the id did not reach it.
     expect(linesIn(path.join(dir, "record", "http.jsonl")).map((line) => [new URL(line.url).pathname, line.traceparent, line.traceparent_sent_to])).toEqual([
-      ["/landing", away!.traceparent, [world.origin]],
-      ["/final", inner!.traceparent, [world.origin]],
+      ["/landing", away!.traceparent, [system.origin]],
+      ["/final", inner!.traceparent, [system.origin]],
     ]);
   });
 
   it("names the caller's own traceparent and every origin it reached on a redirect", async () => {
     await withProcessRecording(observed.openRun([]), async () => {
-      await (await fetch(`${world.origin}/away`, { headers: { traceparent: OWN } })).text();
+      await (await fetch(`${system.origin}/away`, { headers: { traceparent: OWN } })).text();
     });
     await observed.flush();
     expect(hits.map((hit) => [hit.server, hit.traceparent])).toEqual([
-      ["world", OWN],
+      ["system", OWN],
       ["other", OWN],
     ]);
     expect(observed.boundaryTrace()!.stamped).toBe(0);
     expect(linesIn(path.join(dir, "record", "http.jsonl")).map((line) => [line.traceparent, line.traceparent_sent_to])).toEqual([
-      [OWN, [world.origin, other.origin]],
+      [OWN, [system.origin, other.origin]],
     ]);
   });
 
   it("stamps a Request and a non-plain init without changing them, and keeps the caller's own traceparent on every hop", async () => {
-    const request = new Request(`${world.origin}/request`, { headers: { "x-from": "step" } });
+    const request = new Request(`${system.origin}/request`, { headers: { "x-from": "step" } });
     class Init {
       get method(): string {
         return "GET";
@@ -137,8 +137,8 @@ describe("fetch across a redirect", () => {
     }
     await withProcessRecording(observed.openRun([]), async () => {
       await (await fetch(request)).text();
-      await (await fetch(`${world.origin}/class`, new Init() as RequestInit)).text();
-      await (await fetch(`${world.origin}/inner`, { headers: { traceparent: OWN } })).text();
+      await (await fetch(`${system.origin}/class`, new Init() as RequestInit)).text();
+      await (await fetch(`${system.origin}/inner`, { headers: { traceparent: OWN } })).text();
     });
     await observed.flush();
 
@@ -153,7 +153,7 @@ describe("fetch across a redirect", () => {
   });
 
   it("stamps nothing outside a step", async () => {
-    await (await fetch(`${world.origin}/inner`)).text();
+    await (await fetch(`${system.origin}/inner`)).text();
     expect(hits.every((hit) => hit.traceparent === undefined)).toBe(true);
   });
 });
@@ -196,10 +196,10 @@ function config(over: Partial<NukadokoConfig> = {}): NukadokoConfig {
 
 describe("a Playwright request context across a redirect", () => {
   it("names the origin a redirect took the added traceparent to, and keeps one the context's extraHTTPHeaders set", async () => {
-    const stamped = createStepContext({ config: config(), baseURL: world.origin, evidenceDir: dir, env: {}, stepTitle: "request step" });
+    const stamped = createStepContext({ config: config(), baseURL: system.origin, evidenceDir: dir, env: {}, stepTitle: "request step" });
     const own = createStepContext({
       config: config({ requestContext: { extraHTTPHeaders: { traceparent: OWN } } }),
-      baseURL: world.origin,
+      baseURL: system.origin,
       evidenceDir: path.join(dir, "own"),
       env: {},
       stepTitle: "own step",
@@ -214,8 +214,8 @@ describe("a Playwright request context across a redirect", () => {
       await stamped.observedSnapshot();
       const lines = linesIn(path.join(dir, "one", "http.jsonl"));
       expect(lines.map((line) => [line.url, TRACEPARENT.test(line.traceparent ?? ""), line.traceparent_sent_to])).toEqual([
-        [`${other.origin}/landing`, true, [world.origin, other.origin]],
-        [`${world.origin}/plain`, true, [world.origin]],
+        [`${other.origin}/landing`, true, [system.origin, other.origin]],
+        [`${system.origin}/plain`, true, [system.origin]],
       ]);
       // Playwright sent the header on with the redirect; the line says so.
       expect(hits.find((hit) => hit.server === "other")?.traceparent).toBe(lines[0]!.traceparent);
@@ -226,7 +226,7 @@ describe("a Playwright request context across a redirect", () => {
       await own.observedSnapshot();
       expect(hits.map((hit) => hit.traceparent)).toEqual([OWN]);
       const [ownLine] = linesIn(path.join(dir, "two", "http.jsonl"));
-      expect([ownLine!.traceparent, ownLine!.traceparent_sent_to]).toEqual([OWN, [world.origin]]);
+      expect([ownLine!.traceparent, ownLine!.traceparent_sent_to]).toEqual([OWN, [system.origin]]);
     } finally {
       await stamped.dispose();
       await own.dispose();

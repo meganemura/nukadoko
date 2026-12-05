@@ -8,8 +8,8 @@ import { writeProgram } from "./helpers/fixtures.js";
 // Responsibility: the two `nuka check` findings about `@expects:` tags,
 // against tests/fixtures/underneath-project: a tag that does not read is an
 // error where the file writes it, and an `@expects:error=` tag where no
-// world the run starts reads execution events is a warning. A project whose
-// tags all read, with a world that reads events, gets neither.
+// system the run starts reads execution events is a warning. A project whose
+// tags all read, with a system that reads events, gets neither.
 
 interface Finding {
   readonly severity: string;
@@ -37,7 +37,7 @@ describe("nuka check: @expects tags", () => {
     await removeTempDir(rootDir);
   });
 
-  it("reports nothing when every tag reads and a world reads execution events", async () => {
+  it("reports nothing when every tag reads and a system reads execution events", async () => {
     expect(await check(rootDir, [])).toEqual({ exitCode: 0, findings: [] });
   });
 
@@ -72,7 +72,7 @@ describe("nuka check: @expects tags", () => {
     ]);
   });
 
-  it("warns on an @expects:error= tag when no world the run starts reads execution events", async () => {
+  it("warns on an @expects:error= tag when no system the run starts reads execution events", async () => {
     writeProgram(rootDir, ['{ serve: { command: "node app/server.mjs", ready: "/up" }, env: { PORT: "{port}" } }', ""].join("\n"));
     const { exitCode, findings } = await check(rootDir, []);
     expect(exitCode).toBe(0);
@@ -83,8 +83,8 @@ describe("nuka check: @expects tags", () => {
         file: "features/underneath.feature",
         line: 15,
         message:
-          "@expects:error=Boom::Exploded accepts an unhandled error the program reports in its execution events, and no world this run starts reads them " +
-          "(world default: the program names no {events}), so the tag can never match",
+          "@expects:error=Boom::Exploded accepts an unhandled error the program reports in its execution events, and no system this run starts reads them " +
+          "(system default: the program names no {events}), so the tag can never match",
       }),
     ]);
   });

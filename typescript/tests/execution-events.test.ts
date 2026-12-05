@@ -179,7 +179,7 @@ describe("readingGaps", () => {
     { gap: "file-replaced" },
   ]);
 
-  it("adds kind-unreported exactly when the world reported no line of the kind, and lists every gap in GAP_WORDS order", () =>
+  it("adds kind-unreported exactly when the system reported no line of the kind, and lists every gap in GAP_WORDS order", () =>
     hegel.test((tc) => {
       const open = tc.draw(gs.arrays(gap, { maxSize: 4 }));
       const kind = tc.draw(gs.sampledFrom(KINDS));

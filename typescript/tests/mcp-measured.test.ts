@@ -8,10 +8,10 @@ import { copyFixtureToTempDir, createCaptureSink, latestRunDir, latestRunJson, r
 // Responsibility: MCP calls measured end to end against
 // tests/fixtures/mcp-project. Its clients are connected in scenario
 // fixtures, outside every step, through measureMcp, and called from steps:
-// one to the world's MCP server over HTTP, one to a stdio server that
-// posts to the world. Each call is a line of the calling step's mcp.jsonl,
+// one to the system's MCP server over HTTP, one to a stdio server that
+// posts to the system. Each call is a line of the calling step's mcp.jsonl,
 // carries the step's trace context in `params._meta`, and, over HTTP, the
-// same value in its header, so the world's request line closes the call
+// same value in its header, so the system's request line closes the call
 // and a count of its writes is exact. A stdio call has no such line, so
 // only a lower bound holds, and an exact count is unjudged.
 
@@ -71,7 +71,7 @@ describe("MCP calls through measureMcp", () => {
     await removeTempDir(rootDir);
   });
 
-  it("records each call in the step that sent it and counts what the world wrote for it", async () => {
+  it("records each call in the step that sent it and counts what the system wrote for it", async () => {
     const result = await cli(rootDir, ["run", "features/mcp.feature"]);
     expect(result.exitCode, result.stderr).toBe(0);
     const steps = stepsOf(rootDir);
@@ -83,7 +83,7 @@ describe("MCP calls through measureMcp", () => {
 
     // Over HTTP: the connect in the fixture is no step's, so the step has
     // its one call; the header and `_meta` carry one value, and the
-    // world's request line for it closes the call.
+    // system's request line for it closes the call.
     const milk = step('the agent adds the note "milk" over HTTP');
     expect(milk.observed.mcp).toBe(1);
     expect(recordOf(rootDir, milk).evidence.mcp).toBe("mcp.jsonl");
@@ -103,7 +103,7 @@ describe("MCP calls through measureMcp", () => {
     expect(step("the HTTP call inserted 1 note").status).toBe("passed");
 
     // A tool that reports an error is an answer: the line says so, the
-    // world wrote nothing, and its request line makes that an absence.
+    // system wrote nothing, and its request line makes that an absence.
     const empty = step('the agent adds the note "" over HTTP');
     expect(jsonLines<McpCallLine>(rootDir, empty, "mcp.jsonl")).toEqual([expect.objectContaining({ tool: "add_note", is_error: true })]);
     expect(empty.observed.events).toMatchObject({ kinds: { request: 1 }, whole: true });
@@ -117,7 +117,7 @@ describe("MCP calls through measureMcp", () => {
     expect(step("the server wrote nothing for it").status).toBe("passed");
 
     // Over stdio the call carries the trace context only in `_meta`; the
-    // server posts to the world with it, so the world's lines are the
+    // server posts to the system with it, so the system's lines are the
     // step's, and no line closes the call itself.
     const eggs = step('the agent adds the note "eggs" over stdio');
     const [piped] = jsonLines<McpCallLine>(rootDir, eggs, "mcp.jsonl");

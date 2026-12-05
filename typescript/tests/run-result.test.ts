@@ -66,8 +66,8 @@ describe("nuka run: run.json", () => {
       // The fixture copy sits inside this repository's own working tree.
       commit: { sha: expect.stringMatching(/^[0-9a-f]{40}$/), dirty: expect.any(Boolean), working_tree: expect.stringMatching(/^[0-9a-f]{40}$/) },
       environments: [{ name: "default", target_version: null, base_url: null }],
-      // The fixture has no program, so the run started no world.
-      worlds: [],
+      // The fixture has no program, so the run started no system.
+      systems: [],
       selection: "full",
       order: { kind: "file" },
       counts: { scenarios: 2, passed: 1, failed: 1, stopped: 0, not_run: 0, controls: 0, controls_not_run: 0 },
@@ -129,7 +129,7 @@ describe("nuka run: run.json", () => {
         base: null,
         mapping_changed: null,
         mapping_changes: null,
-        worlds: [{ world: "head", environment: "default" }],
+        systems: [{ system: "head", environment: "default" }],
         rows: [
           {
             feature: "features/failure/a.feature",
@@ -137,7 +137,7 @@ describe("nuka run: run.json", () => {
             name: "named concurrent failure",
             change: null,
             conditions: [],
-            cells: [{ world: "head", environment: "default", role: "required", conditions: {}, outcome: "broke", line: 4, runs: 1 }],
+            cells: [{ system: "head", environment: "default", role: "required", conditions: {}, outcome: "broke", line: 4, runs: 1 }],
             verdict: "failed",
             reason: "stopped at line 4 in default before a claim there was judged",
           },
@@ -147,7 +147,7 @@ describe("nuka run: run.json", () => {
             name: "concurrent pass",
             change: null,
             conditions: [],
-            cells: [{ world: "head", environment: "default", role: "required", conditions: {}, outcome: "pass", runs: 1 }],
+            cells: [{ system: "head", environment: "default", role: "required", conditions: {}, outcome: "pass", runs: 1 }],
             verdict: "held",
             reason: "passes in default",
           },
@@ -234,7 +234,7 @@ describe("nuka run: run.json", () => {
     }
   });
 
-  it("counts head's required executions, a stopped walk apart from a failure, and cells that never ran, and the controls' apart, for any mix of outcomes and worlds", () =>
+  it("counts head's required executions, a stopped walk apart from a failure, and cells that never ran, and the controls' apart, for any mix of outcomes and systems", () =>
     hegel.test((tc) => {
       const executions = tc.draw(
         gs.arrays(
@@ -257,15 +257,15 @@ describe("nuka run: run.json", () => {
       );
       // A base or old execution, or cell, is evidence for a row, not one of
       // head's, so it never counts.
-      const notRun = (role: string) => rows.flat().filter(([outcome, cellRole, world]) => outcome === "not-run" && cellRole === role && world === "head").length;
-      const head = executions.filter(([, , world]) => world === undefined);
+      const notRun = (role: string) => rows.flat().filter(([outcome, cellRole, system]) => outcome === "not-run" && cellRole === role && system === "head").length;
+      const head = executions.filter(([, , system]) => system === undefined);
       const required = head.filter(([, role]) => role !== "control");
       const failed = required.filter(([status]) => status === "failed").length;
       const stopped = required.filter(([status]) => status === "stopped").length;
       expect(
         countScenarios(
-          executions.map(([status, role, world]) => ({ status, ...(role === undefined ? {} : { role }), ...(world === undefined ? {} : { world }) })),
-          { rows: rows.map((cells) => ({ cells: cells.map(([outcome, role, world]) => ({ outcome, role, world })) })) as never },
+          executions.map(([status, role, system]) => ({ status, ...(role === undefined ? {} : { role }), ...(system === undefined ? {} : { system }) })),
+          { rows: rows.map((cells) => ({ cells: cells.map(([outcome, role, system]) => ({ outcome, role, system })) })) as never },
         ),
       ).toEqual({
         scenarios: required.length,

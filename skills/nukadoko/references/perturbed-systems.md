@@ -1,17 +1,17 @@
-# Worlds that differ in what no criterion may depend on
+# Systems that differ in what no criterion may depend on
 
 A criterion such as "an order placed late in the UTC day keeps that day"
 should hold whatever time zone the server runs in and whatever day the
 run happens on. One run shows it in one zone on one day, so a defect of
 the zone or the clock is missing from the run and from its summary
-(docs/spec.md, "Out of scope"). Declare the worlds that would show it,
+(docs/spec.md, "Out of scope"). Declare the systems that would show it,
 and the verdict table turns the defect red.
 
 Four axes, and where each one lives:
 
 - **Order**: `nuka run <feature> --order shuffled`; a red rerun of the
   `do:` line is an order dependence (`references/running.md`).
-- **The same world again**: `nuka run <feature>:<line> --repeat <n>`;
+- **The same system again**: `nuka run <feature>:<line> --repeat <n>`;
   runs that disagree are `flaky@<line>`, which is red.
 - **Time zone and clock** (and a random seed): one environment per value,
   below. The program reads each value from its environment variables, so
@@ -76,7 +76,7 @@ export default defineConfig({
   tag would end. libfaketime's absolute form, `@2026-03-10 23:30:00`,
   cannot be one: use its relative form (`+14h`) or a seam that reads an
   ISO time.
-- **The world's `env` reaches the step's process too** (`process.env`
+- **The system's `env` reaches the step's process too** (`process.env`
   during the run), and Node switches zones when `process.env.TZ` changes.
   A step that computes its expected date from its own clock or zone moves
   the same way the program does, and hides the defect. Write the input
@@ -96,27 +96,27 @@ broke and where it held:
 ```
 
 The reason names no cause: the environments can differ in more than their
-conditions. Rerun one world with the finding's `do:` line, which names it
+conditions. Rerun one system with the finding's `do:` line, which names it
 with `--env`.
 
 ## Under `--base`
 
-A fix for a zone defect proves itself only in a world that shows the
-defect. A new criterion for a business-day fix, run with UTC worlds alone,
-was `unproven` (`base utc: pass`); with a Tokyo world beside it, the base
+A fix for a zone defect proves itself only in a system that shows the
+defect. A new criterion for a business-day fix, run with UTC systems alone,
+was `unproven` (`base utc: pass`); with a Tokyo system beside it, the base
 cell there was `fail@13 (2 runs)` and the row was `proven`. Keep these
 environments in the run CI posts with `--base`.
 
 ## The cost
 
-Every environment is a world: two zones by two clocks runs each scenario
-four times, and so does the base world under `--base`. With switch
+Every environment is a system: two zones by two clocks runs each scenario
+four times, and so does the base system under `--base`. With switch
 environments already there (`checkout-v1`, `checkout-v2`), write the
 cross product by hand, each entry declaring the switch and the zone; the
 switch's tags keep working, since each entry still declares its side.
 `defaultEnvironments` keeps a run without `--env` on a few of them; then
-say in the pull request which worlds CI runs, since a local green and a
-CI red can disagree, and the column headings say which world was which.
+say in the pull request which systems CI runs, since a local green and a
+CI red can disagree, and the column headings say which system was which.
 
 ## What stays out of reach
 

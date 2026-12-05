@@ -9,8 +9,8 @@ import type { NukadokoConfig } from "../src/config/schema.js";
 import { createStepContext } from "../src/context/create-context.js";
 
 // Responsibility: what each page of each browser context had received
-// from the world around a reading (src/context/page-order.ts), measured
-// through a step context with a world URL and a real Chromium: a page
+// from the system around a reading (src/context/page-order.ts), measured
+// through a step context with a system URL and a real Chromium: a page
 // per context, the boundary each request was sent in, and a response the
 // program holds back.
 

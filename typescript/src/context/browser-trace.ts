@@ -2,7 +2,7 @@ import type { BrowserContext, CDPSession, Page, Request } from "playwright";
 import { stampsUrl, TRACEPARENT } from "./trace-context.js";
 
 // Responsibility: put a `traceparent` header on each request a Chromium
-// page sends to the world's origin (docs/spec.md "Trace context and the
+// page sends to the system's origin (docs/spec.md "Trace context and the
 // program's log"), so the program's log can say which step a page request
 // came from. Boundary:
 // one browser context's pages; the value, and which URLs get one, are the
@@ -11,16 +11,16 @@ import { stampsUrl, TRACEPARENT } from "./trace-context.js";
 // and page-http-log.ts.
 //
 // It uses the Chrome DevTools Protocol's Fetch domain on a session of its
-// own for each page, with patterns that match only the world's origin: a
+// own for each page, with patterns that match only the system's origin: a
 // paused request continues at once with the header added. Playwright
 // offers two ways that do not fit. Measured on Chromium 149.0.7827.55
 // with Playwright 1.61.1, a page that loads an image with
 // `cache-control: max-age=3600`, navigated to twice, then a page on a
-// second origin that fetches from the world, which answers simple CORS
+// second origin that fetches from the system, which answers simple CORS
 // requests only:
 //
 // - `context.setExtraHTTPHeaders` sent the header to the second origin
-//   too, and the cross-origin fetch to the world became a preflight
+//   too, and the cross-origin fetch to the system became a preflight
 //   `OPTIONS` request, which failed, so the page's fetch failed.
 // - `context.route` made the second navigation load the image again:
 //   Playwright turns the browser's HTTP cache off while a route exists, so
@@ -43,7 +43,7 @@ import { stampsUrl, TRACEPARENT } from "./trace-context.js";
 // unstamped.
 //
 // A session that cannot be opened or registered is not silent: each step
-// whose page then sends a request of those kinds to the world gets one
+// whose page then sends a request of those kinds to the system gets one
 // unmeasured `page_request` entry with the reason. A page that closed in
 // between sends nothing more, so it never gets one.
 //
@@ -57,13 +57,13 @@ import { stampsUrl, TRACEPARENT } from "./trace-context.js";
 
 /** What the stamping asks of the recorder. */
 export interface PageStamp {
-  /** The origins of the world's stamped services, which the Fetch
+  /** The origins of the system's stamped services, which the Fetch
    * patterns match. */
   readonly origins: readonly string[];
   /** The `traceparent` for a request to `url`, counted as sent, or
-   * `undefined` when it is not the world's. */
+   * `undefined` when it is not the system's. */
   traceparentFor(url: string): string | undefined;
-  /** Records that a request a page sent to the world went without a
+  /** Records that a request a page sent to the system went without a
    * `traceparent`, for the reason `detail` names. */
   unstamped(detail: string): void;
 }
@@ -74,14 +74,14 @@ interface RequestPaused {
   readonly request: { readonly url: string; readonly headers: Readonly<Record<string, string>> };
 }
 
-/** The Fetch URL patterns for every URL of the world at `origin`: its
- * own, and, for a world at `localhost`, every name below it at the same
+/** The Fetch URL patterns for every URL of the system at `origin`: its
+ * own, and, for a system at `localhost`, every name below it at the same
  * port (trace-context.ts). `*` and `?` are wildcards there and `\`
  * escapes, so each is escaped in the origin. */
 export function fetchPatternsOf(origin: string): string[] {
   const escape = (text: string): string => text.replace(/[\\*?]/g, (character) => `\\${character}`);
-  const world = new URL(origin);
-  const below = world.hostname === "localhost" ? [`${world.protocol}//*.localhost${world.port === "" ? "" : `:${world.port}`}/*`] : [];
+  const system = new URL(origin);
+  const below = system.hostname === "localhost" ? [`${system.protocol}//*.localhost${system.port === "" ? "" : `:${system.port}`}/*`] : [];
   return [`${escape(origin)}/*`, ...below];
 }
 
@@ -104,7 +104,7 @@ export function stampPageRequests(context: BrowserContext, engine: string, stamp
     const known = attached.get(page);
     if (known !== undefined) return known;
     const done = attachPage(context, page, stamp).then((failure) => {
-      if (failure !== undefined) unstamped.set(page, `requests a page sends to the world go without a traceparent: ${failure}`);
+      if (failure !== undefined) unstamped.set(page, `requests a page sends to the system go without a traceparent: ${failure}`);
     });
     attached.set(page, done);
     return done;

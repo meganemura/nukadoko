@@ -20,7 +20,7 @@ function parseProgram(input: unknown): Program {
   return programSchema.parse(input);
 }
 
-/** The url an environment's world reaches, when it names one. */
+/** The url an environment's system reaches, when it names one. */
 function urlOf(resolved: ResolvedEnvironment): unknown {
   const reach = resolved.program?.services[0]?.reach;
   return reach?.kind === "url" ? reach.url : undefined;

@@ -1,10 +1,10 @@
 import { defineConfig } from "nukadoko";
 
-// One program, two worlds, reached at a URL nothing starts: no scenario
-// here sends a request, so what the steps read is the tenant the world's
+// One program, two systems, reached at a URL nothing starts: no scenario
+// here sends a request, so what the steps read is the tenant the system's
 // setup made from its environment's conditions. staging declares
 // stepsReach: "url", as a shared environment does, where a service URL is
-// the only way in; scratch declares "any", as a world a team starts
+// the only way in; scratch declares "any", as a system a team starts
 // itself, where a step may run the program's own command line.
 export default defineConfig({
   program: () => ({

@@ -70,7 +70,7 @@ const comparisonClaim = z.looseObject({
   outcome: claimOutcome,
   reason: z.string().optional(),
   measured: measuredChannel.nullable().optional(),
-  after_world_stop: z
+  after_system_stop: z
     .looseObject({ lines: z.number().int(), range: countRange, outcome: z.enum(["held", "broken", "unjudged"]), reason: z.string() })
     .optional(),
 });
@@ -116,7 +116,7 @@ const eachClaim = z.looseObject({
 const process = z.looseObject({
   command: z.array(z.string()),
   cwd: z.string(),
-  // Absent together for a process a world's `stepsReach: "url"` refused:
+  // Absent together for a process a system's `stepsReach: "url"` refused:
   // nothing ran to have either.
   exit_code: z.number().int().nullable().optional(),
   refused: z.literal("steps-reach-url").optional(),
@@ -354,7 +354,7 @@ const scenario = z.looseObject({
     .optional(),
   teardown_errors: z.array(z.looseObject({ fixture: z.string(), message: z.string() })).optional(),
   do: z.string().optional(),
-  world: z.enum(["base", "old"]).optional(),
+  system: z.enum(["base", "old"]).optional(),
   row: z.looseObject({ feature: z.string(), line: z.number().int() }).optional(),
   claims: z
     .looseObject({
@@ -375,13 +375,13 @@ const scenario = z.looseObject({
 
 // The verdict table (src/run/verdict-table.ts), which the summary leads
 // with and the Allure results and the messages stream carry per scenario.
-const worldName = z.enum(["head", "base", "old"]);
+const systemName = z.enum(["head", "base", "old"]);
 
 // A fail, broke, or flaky cell is read as `<outcome>@<line>`, so one with
 // no line would render as `fail@undefined` rather than be refused.
 const tableCell = z
   .looseObject({
-    world: worldName,
+    system: systemName,
     environment: z.string(),
     role: z.enum(["required", "control"]),
     conditions: z.record(z.string(), z.union([z.boolean(), z.string(), z.null()])),
@@ -435,7 +435,7 @@ const table = z.looseObject({
     .looseObject({ files: z.array(z.string()), config: z.boolean(), conditions: z.array(z.string()), default_environments: z.boolean(), unseen: z.array(z.string()) })
     .nullable(),
   judgments_changed: z.array(z.string()).optional(),
-  worlds: z.array(z.looseObject({ world: worldName, environment: z.string() })),
+  systems: z.array(z.looseObject({ system: systemName, environment: z.string() })),
   rows: z.array(
     z.looseObject({
       feature: z.string(),
@@ -483,14 +483,14 @@ const route = z.looseObject({
   criteria: z.array(z.looseObject({ cells: z.array(z.looseObject({ environment: z.string(), requests: count })) })),
 });
 
-// A world's `lists` (docs/spec.md "Lists"): the summary reads whether
+// A system's `lists` (docs/spec.md "Lists"): the summary reads whether
 // its routes list was read.
-const worldList = z.union([z.looseObject({ entries: count, error: z.null() }), z.looseObject({ entries: z.null(), error: z.string() })]);
+const systemList = z.union([z.looseObject({ entries: count, error: z.null() }), z.looseObject({ entries: z.null(), error: z.string() })]);
 
-// One service of run.json's `worlds[]`: the summary reads its log, where
+// One service of run.json's `systems[]`: the summary reads its log, where
 // its code is and the commit a checkout had, and what its program log,
 // its events, and its lists came to.
-const worldService = z.looseObject({
+const systemService = z.looseObject({
   name: z.string(),
   code: z.string().optional(),
   root: z.string().optional(),
@@ -514,12 +514,12 @@ const worldService = z.looseObject({
     })
     .nullable()
     .optional(),
-  lists: z.looseObject({ routes: worldList.optional(), flags: worldList.optional(), tables: worldList.optional() }).optional(),
+  lists: z.looseObject({ routes: systemList.optional(), flags: systemList.optional(), tables: systemList.optional() }).optional(),
 });
 
 // run.json's `paths` (src/run/path-view.ts): the summary reads each
 // pair's sides and counts, and each criterion's steps and differences.
-const pathSide = z.looseObject({ world: worldName, environment: z.string() });
+const pathSide = z.looseObject({ system: systemName, environment: z.string() });
 const pathExecution = z
   .looseObject({ scenario_record_id: z.string(), outcome: z.enum(["pass", "fail", "broke", "stopped", "flaky", "not-run"]), line: z.number().int().optional() })
   .refine((side) => side.outcome === "pass" || side.outcome === "not-run" || side.line !== undefined, { message: "a side that did not pass names the line it stopped at", path: ["line"] });
@@ -580,14 +580,14 @@ const document = z.looseObject({
       conditions: z.record(z.string(), z.union([z.boolean(), z.string()])).optional(),
     }),
   ),
-  worlds: z
+  systems: z
     .array(
       z.looseObject({
         name: z.string(),
-        tree: worldName.optional(),
+        tree: systemName.optional(),
         primary: z.string(),
         url: z.string().nullable(),
-        services: z.array(worldService),
+        services: z.array(systemService),
       }),
     )
     .optional(),

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NukadokoConfig } from "../src/config/schema.js";
 import { createStepContext } from "../src/context/create-context.js";
 import { MissingEnvError, UnknownServiceError } from "../src/context/errors.js";
-import type { ServiceView } from "../src/program/world-view.js";
+import type { ServiceView } from "../src/program/system-view.js";
 
 function baseConfig(overrides: Partial<NukadokoConfig> = {}): NukadokoConfig {
   return {
@@ -162,7 +162,7 @@ describe("createStepContext / ctx.request(): config.requestContext reaches newCo
     await rm(evidenceDir, { recursive: true, force: true });
   });
 
-  it("passes requestContext straight through, alongside the world's baseURL", async () => {
+  it("passes requestContext straight through, alongside the system's baseURL", async () => {
     const { ctx, dispose } = createStepContext({
       config: baseConfig({
         requestContext: { ignoreHTTPSErrors: true },
@@ -330,7 +330,7 @@ describe("createStepContext / ctx.services", () => {
     url,
     port: url === undefined ? undefined : Number(new URL(url).port),
     root,
-    dir: path.join("/runs/worlds/default", name),
+    dir: path.join("/runs/systems/default", name),
     env: { PEER: name },
     log: null,
     events: null,
@@ -338,7 +338,7 @@ describe("createStepContext / ctx.services", () => {
     stamped: true,
   });
 
-  it("gives each service of the world by name, and throws UnknownServiceError naming them for a name the program does not write", async () => {
+  it("gives each service of the system by name, and throws UnknownServiceError naming them for a name the program does not write", async () => {
     const evidenceDir = await mkdtemp(path.join(os.tmpdir(), "nukadoko-evidence-"));
     try {
       const { ctx, dispose } = createStepContext({
@@ -348,7 +348,7 @@ describe("createStepContext / ctx.services", () => {
         env: {},
         services: [service("shop", "http://localhost:4100", "/repo/shop"), service("billing", "http://localhost:4200", "/repo/billing"), service("seed", undefined, "/repo")],
       });
-      expect(ctx.services.billing).toEqual({ url: "http://localhost:4200", port: 4200, root: "/repo/billing", dir: "/runs/worlds/default/billing", env: { PEER: "billing" } });
+      expect(ctx.services.billing).toEqual({ url: "http://localhost:4200", port: 4200, root: "/repo/billing", dir: "/runs/systems/default/billing", env: { PEER: "billing" } });
       expect(ctx.services.seed!.url).toBeUndefined();
       expect(Object.keys(ctx.services)).toEqual(["shop", "billing", "seed"]);
       expect(() => ctx.services.crm).toThrowError(new UnknownServiceError("crm", ["shop", "billing", "seed"]));

@@ -24,7 +24,7 @@ Feature: nuka run --concurrency spreads whole feature files over worker processe
               "outcome": "pass",
               "role": "required",
               "runs": 1,
-              "world": "head"
+              "system": "head"
             }
           ],
           "change": null,
@@ -43,7 +43,7 @@ Feature: nuka run --concurrency spreads whole feature files over worker processe
               "outcome": "pass",
               "role": "required",
               "runs": 1,
-              "world": "head"
+              "system": "head"
             }
           ],
           "change": null,
@@ -62,7 +62,7 @@ Feature: nuka run --concurrency spreads whole feature files over worker processe
               "outcome": "pass",
               "role": "required",
               "runs": 1,
-              "world": "head"
+              "system": "head"
             }
           ],
           "change": null,

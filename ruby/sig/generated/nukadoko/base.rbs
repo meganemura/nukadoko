@@ -83,9 +83,9 @@ module Nukadoko
       # : (Array[[String, Integer]], Array[String]?, Array[String], Hash[Symbol, untyped]?) -> void
       def prepare: (Array[[ String, Integer ]], Array[String]?, Array[String], Hash[Symbol, untyped]?) -> void
 
-      # The environments the old world runs in, with the conditions the ref's
+      # The environments the old system runs in, with the conditions the ref's
       # program gives each; nil when the ref has no program, so
-      # head's environments are the old world's too.
+      # head's environments are the old system's too.
       # : (Hash[Symbol, untyped]?, Array[String]) -> Array[Environment]?
       def old_environments_of: (Hash[Symbol, untyped]?, Array[String]) -> Array[Environment]?
 

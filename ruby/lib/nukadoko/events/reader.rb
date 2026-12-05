@@ -4,10 +4,10 @@
 require "json"
 require "fileutils"
 
-# The execution events a served world's program appends to the file
+# The execution events a served system's program appends to the file
 # `{events}` names (docs/execution-events.md, docs/spec.md "Execution
 # events"): each step's slice of them, written beside its record when the
-# step ends, and, once the world has stopped, the world's redacted copy
+# step ends, and, once the system has stopped, the system's redacted copy
 # and each step's lines that arrived after its record. Boundary: owns no
 # file (the program writes it, Program makes and removes it), and decides
 # nothing a line says (Events, Selection, Tally do).
@@ -17,7 +17,7 @@ require "fileutils"
 # an event can hold an id too. An unreadable line has no owner, so no
 # step's events take data from it; when its text carries a step's trace
 # id by the program log's rule, the step's slice counts it as damage to
-# its trace, and the line is kept only in the world's copy.
+# its trace, and the line is kept only in the system's copy.
 #
 # The program writes the file directly, not through a pipe nukadoko
 # redacts, so only redacted copies reach the run directory: each line is
@@ -39,7 +39,7 @@ module Nukadoko
     module Events
       SLICE_FILE = "events.jsonl"
       LATE_FILE = "events-late.jsonl"
-      WORLD_FILE = "events.jsonl"
+      SYSTEM_FILE = "events.jsonl"
       # The most one of a step's files holds; a step whose lines come to
       # more keeps the first of them, marked `truncated`.
       SLICE_CAP = 16 * 1024 * 1024
@@ -163,7 +163,7 @@ module Nukadoko
         end
       end
 
-      # The events file of one world, read forward as its steps end.
+      # The events file of one system, read forward as its steps end.
       class Reader
         attr_reader :path #: String
         attr_reader :prefix #: String
@@ -195,7 +195,7 @@ module Nukadoko
         #: () -> bool
         def replaced? = @replaced
 
-        # The kinds the world's program has reported, through the end of
+        # The kinds the system's program has reported, through the end of
         # the file as it stands now.
         #: () -> KindsSeen
         def kinds_seen
@@ -240,7 +240,7 @@ module Nukadoko
             whole: reading[:whole], open: reading[:open] }
         end
 
-        # Once the world stopped: the world's redacted copy at `copy`, each
+        # Once the system stopped: the system's redacted copy at `copy`, each
         # step's lines past its slice in its LATE_FILE, and what the file
         # holds. `steps` maps a trace id to [lines its slice read, its
         # record's directory, its tally inputs]. With inputs, a step's path

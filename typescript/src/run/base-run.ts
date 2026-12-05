@@ -18,9 +18,9 @@ import { addWorktree, NO_HOOKS, removeStaleTreeRegistrations, removeWorktree, re
 import { compareMapping, configFileMappingText, configMappingText, programMappingOf, type MappingComparison, type MappingSnapshot } from "./mapping.js";
 import { runOnce } from "./process-signal.js";
 import { overlayBaseTree, within, writeOldTree, type TreeInput, type TreeSide } from "./trees.js";
-import { entryKindOfMode, worldObstacles, type EntryKind, type SideEntry, type WorldObstacle } from "./world-obstacles.js";
+import { entryKindOfMode, systemObstacles, type EntryKind, type SideEntry, type SystemObstacle } from "./system-obstacles.js";
 export { projectRelativeText } from "./trees.js";
-export type { ObstacleKind, ObstacleWorld, WorldObstacle } from "./world-obstacles.js";
+export type { ObstacleKind, ObstacleSystem, SystemObstacle } from "./system-obstacles.js";
 
 export { criterionKey, type CriteriaComparison, type Criterion, type CriterionChange, type CriterionPlace } from "./criteria.js";
 export type { MappingComparison } from "./mapping.js";
@@ -37,7 +37,7 @@ export { fetchCommandFor, GitRefError, removeStaleTreeRegistrations, resolveRef,
 //
 // The trees are made before head's pass, from head's working tree as the
 // run found it, so a step that writes into the project does not change what
-// the old world runs. The old tree is copied first, from the ref's checkout
+// the old system runs. The old tree is copied first, from the ref's checkout
 // while that is still pristine, and then the checkout becomes the base tree.
 //
 // Dependencies: no tree gets a `node_modules` of its own, and nothing is
@@ -63,26 +63,26 @@ export { fetchCommandFor, GitRefError, removeStaleTreeRegistrations, resolveRef,
 // The ref's config and program are loaded to read its features
 // directory and its mapping part. One that does not load at the ref is a
 // mapping that cannot be shown to be head's, so it counts as changed, and
-// the old world, which runs that mapping, then says it could not run.
-// The old world's environments are that mapping too: the ones the ref's
+// the old system, which runs that mapping, then says it could not run.
+// The old system's environments are that mapping too: the ones the ref's
 // program selects for the run's `--env` names, each with the
 // conditions the ref gives it, so a row is asked to hold where the base
-// asked it to, and the old world starts head's recipe of the same name.
+// asked it to, and the old system starts head's recipe of the same name.
 //
 // A features directory at the project root holds the program's code too,
 // so "the mapping" would be the whole project and the base tree would be
 // head's: that run is refused instead (`BaseSetupError`).
 //
-// Some shapes keep a tree from holding the mix its world names
-// (src/run/world-obstacles.ts). They are read once, from the checkout of
-// the ref and head's working tree, before either tree is made: a world
+// Some shapes keep a tree from holding the mix its system names
+// (src/run/system-obstacles.ts). They are read once, from the checkout of
+// the ref and head's working tree, before either tree is made: a system
 // with an obstacle is not made, and where an obstacle hides part of the
 // mapping, the mapping counts as changed.
 
 /** A `--base` run that cannot be compared, before anything ran. */
 export class BaseSetupError extends Error {}
 
-/** One feature file as the ref holds it, for the old world's records. */
+/** One feature file as the ref holds it, for the old system's records. */
 export interface RefFeature {
   readonly gherkinDocument: GherkinDocument;
   readonly pickles: readonly Pickle[];
@@ -103,17 +103,17 @@ export interface PreparedBase {
   /** `mapping` as run.json's `table.mapping_changes` says it. */
   readonly mappingChanges: RunMappingChanges;
   /** `null` when no selected row is new or changed and head's program
-   * writes no execution events, or the base world has an obstacle. */
+   * writes no execution events, or the base system has an obstacle. */
   readonly base: (PreparedTree & { readonly programFromHead: boolean }) | null;
   /** `null` unless a selected row is unchanged and the mapping changed or
-   * the row was retagged or renamed, and the old world has no obstacle. */
+   * the row was retagged or renamed, and the old system has no obstacle. */
   readonly old: PreparedTree | null;
-  /** What keeps the base or the old world from being made, sorted by
-   * world: each world named here is `null` above. */
-  readonly obstacles: readonly WorldObstacle[];
-  /** The environments the old world runs in, with the conditions the
+  /** What keeps the base or the old system from being made, sorted by
+   * system: each system named here is `null` above. */
+  readonly obstacles: readonly SystemObstacle[];
+  /** The environments the old system runs in, with the conditions the
    * ref's program gives each (module header); `null` when the ref
-   * has no program and head's are the old world's, and why when it
+   * has no program and head's are the old system's, and why when it
    * did not load. */
   readonly oldEnvironments: readonly OldEnvironment[] | null | { readonly problem: string };
   /** The ref's feature files, by path relative to the project root: its
@@ -126,7 +126,7 @@ export interface PreparedBase {
   cleanup(): Promise<void>;
 }
 
-/** One environment of the old world, as the ref's program has it. */
+/** One environment of the old system, as the ref's program has it. */
 export interface OldEnvironment {
   readonly name: string;
   readonly conditions: Conditions | undefined;
@@ -150,7 +150,7 @@ export interface PrepareBaseInput {
    * `null` when the run was given none and runs the features directory. */
   readonly targets: readonly string[] | null;
   /** Whether head's program writes execution events in an environment
-   * of the run, so the base world can run unchanged rows for run.json's
+   * of the run, so the base system can run unchanged rows for run.json's
    * `paths` alone. */
   readonly pathsWanted: boolean;
 }
@@ -345,7 +345,7 @@ export async function prepareBase(input: PrepareBaseInput): Promise<PreparedBase
     // checkout before anything is laid over it.
     const refConfigFile = existing(baseProject, CONFIG_FILE_NAMES);
     // A ref from before the program moved into the config holds a program
-    // file of its own, which its base world still reads.
+    // file of its own, which its base system still reads.
     const refProgramFile = existing(baseProject, LEGACY_PROGRAM_FILE_NAMES);
     let refConfig: NukadokoConfig | { problem: string };
     try {
@@ -432,14 +432,14 @@ export async function prepareBase(input: PrepareBaseInput): Promise<PreparedBase
     const refEntries = (await trackedEntries(baseTop)).map((entry): SideEntry => ({ path: entry.path, kind: entryKindOfMode(entry.mode) }));
     const headFiles = headEntries.map((entry) => entry.path);
     const refFiles = refEntries.map((entry) => entry.path);
-    const found = worldObstacles({
+    const found = systemObstacles({
       project: prefix,
       head: { ...headSide, entries: [...headEntries, ...linksAbove(top, headSide)] },
       ref: { ...refSide, entries: refEntries },
       features: input.features.map((feature) => inRepo(feature.relativePath)),
       linkedPackages: linkedPackages(top, prefix),
     });
-    const blocked = (world: WorldObstacle["world"]): boolean => found.obstacles.some((obstacle) => obstacle.world === world);
+    const blocked = (system: SystemObstacle["system"]): boolean => found.obstacles.some((obstacle) => obstacle.system === system);
     const headSnapshot: MappingSnapshot = {
       files: mappingFiles(headEntries, headSide.featuresDir, top),
       config: { text: configMappingText(config), file: headConfigFile === null ? null : configHashOf(path.join(rootDir, headConfigFile), config) },
@@ -460,9 +460,9 @@ export async function prepareBase(input: PrepareBaseInput): Promise<PreparedBase
     // A change with no new or changed criterion, a refactor among them,
     // is the one whose paths a reader most wants compared: an unchanged
     // criterion that did the same at the base is its evidence. So the base
-    // world is made for paths alone too, when head's program writes the
+    // system is made for paths alone too, when head's program writes the
     // events they are read from. Its unchanged rows are no cells, so they
-    // move no verdict (src/run/verdict-table.ts's `plannedWorldCells`).
+    // move no verdict (src/run/verdict-table.ts's `plannedSystemCells`).
     const baseNeeded =
       !blocked("base") && (changes.some((change) => change?.change === "changed" || change?.change === "new") || (input.pathsWanted && changes.length > 0));
     const oldNeeded =
@@ -476,7 +476,7 @@ export async function prepareBase(input: PrepareBaseInput): Promise<PreparedBase
     const refConfigText = refConfigFile === null ? null : readFileSync(path.join(baseProject, refConfigFile));
     const headConfigPath = headConfigFile === null ? null : path.join(rootDir, headConfigFile);
     // A ref program that did not load is still the ref's: its tree fails
-    // to load it again, and the base world says so.
+    // to load it again, and the base system says so.
     const refHasProgram = refProgramFile !== null || refProgram !== null;
     if (oldNeeded) {
       writeOldTree(treeInput, roots, oldTop);
@@ -535,7 +535,7 @@ export async function prepareBase(input: PrepareBaseInput): Promise<PreparedBase
   }
 }
 
-/** Where the old world runs an unchanged row: the ref's file and line of
+/** Where the old system runs an unchanged row: the ref's file and line of
  * each one, by the head row's `criterionKey`, and back. Pure. */
 export function oldPlaces(changes: ReadonlyMap<string, CriterionChange>): {
   readonly at: ReadonlyMap<string, { readonly feature: string; readonly line: number }>;

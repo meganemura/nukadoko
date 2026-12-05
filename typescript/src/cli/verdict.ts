@@ -124,7 +124,7 @@ export function judgeWorkingTree(newest: RunDocument | undefined, workingTree: s
     findings.push({
       severity: "failed",
       code: "run-partial",
-      message: `the newest run ${newest.run_id} was a walk (nuka run --step): between its steps the world and the browser were open to anything, so it explored the scenario rather than judged it`,
+      message: `the newest run ${newest.run_id} was a walk (nuka run --step): between its steps the system and the browser were open to anything, so it explored the scenario rather than judged it`,
       do: runAgain(newest),
     });
   } else if (newest.selection === "partial") {

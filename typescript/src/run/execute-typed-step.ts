@@ -131,7 +131,7 @@ export interface ClaimExecution {
    * and the reading the poll stopped on when it settled. */
   readonly settled?: SettledRecord;
   /** A step whose `observe` read with a page open, in a run with a
-   * world: what each page had received on the reading the claims were
+   * system: what each page had received on the reading the claims were
    * judged on. */
   readonly pages?: readonly PageReadingRecord[];
   /** The requests `pages` and the readings' `pages` name by index. */
@@ -462,13 +462,13 @@ function observeInputs(
       if (side === "expected") {
         throw new Error(
           `observe of step "${stepName}" read "${String(key)}", which a claim names as its expected value. ` +
-            "observe reads the world, and the claim compares what it read with the expected value",
+            "observe reads the system, and the claim compares what it read with the expected value",
         );
       }
       if (side === "actual") {
         throw new Error(
           `observe of step "${stepName}" read "${String(key)}", which a claim reads as its actual value and compares with a value observe returns. ` +
-            "observe reads the world, and the claim compares what it read with the actual value",
+            "observe reads the system, and the claim compares what it read with the actual value",
         );
       }
       return Reflect.get(target, key, receiver) as unknown;
@@ -801,7 +801,7 @@ async function runClaimStep(input: RunValidatedStepInput, step: ClaimStep): Prom
   const inputCopies = observeInputCopies(args, withheld);
   if ("problem" in inputCopies) {
     // observe would receive a reference into a value step code holds, so
-    // nothing it read could be trusted to be a reading of the world.
+    // nothing it read could be trusted to be a reading of the system.
     const reason =
       `observe would receive args.${inputCopies.key}, which ${inputCopies.problem}, and observe receives only copies of its inputs, ` +
       "so observe did not run and no claim was judged";
@@ -877,7 +877,7 @@ async function runClaimStep(input: RunValidatedStepInput, step: ClaimStep): Prom
     return judge(value);
   }
   // Set once the step's deadline fires, so a poll still running in the
-  // background stops at its next reading instead of reading a world the
+  // background stops at its next reading instead of reading a system the
   // scenario has moved past.
   let abandoned = false;
   const clock = input.clock ?? WALL_CLOCK;

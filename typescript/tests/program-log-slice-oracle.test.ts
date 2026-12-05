@@ -26,7 +26,7 @@ const STEPS = [`${PREFIX}77b34da6a3ce929d0e0e4736`, `${PREFIX}0123456789abcdef01
 const SECRET = "hunter2-secret";
 const SECRETS: SecretSet = [
   { name: "API_KEY", value: SECRET },
-  { name: "WORLD_TRACE_IDS", value: PREFIX, keep: "trace-ids" },
+  { name: "SYSTEM_TRACE_IDS", value: PREFIX, keep: "trace-ids" },
 ];
 const head = gs.sampledFrom(["GET /", "Completed 200 ", "é漢 ", "", `key=${SECRET} `, "\r"]);
 const tail = gs.sampledFrom(["", " ms=3", " 🙂", ` ${SECRET}`, "\r"]);

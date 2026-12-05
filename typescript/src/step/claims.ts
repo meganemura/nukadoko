@@ -1538,7 +1538,7 @@ function validatePoll(poll: unknown, claims: readonly Claim[], shape: ClaimStepS
 //
 // A settled condition says when a reading is final, so the poll can stop
 // waiting for a claim that broke on it. It is a declaration about the
-// world's timing, not a criterion: it never makes a claim hold, and the
+// system's timing, not a criterion: it never makes a claim hold, and the
 // most a wrong one can do is end a poll early on a broken claim. So its
 // expected value is a literal the step writes, which no sentence has to
 // state, and the record names it as the step's declaration. A condition

@@ -71,7 +71,7 @@ module Nukadoko
       # The counts of an earlier step's execution events, by the key a
       # claim reads them as: `events writes: { of: PlaceScore, count: {
       # kind: "db", op: %w[insert update delete other], committed: true } }`.
-      # nukadoko reads the lines of that step's trace from the world's
+      # nukadoko reads the lines of that step's trace from the system's
       # events file, never from what its code returned.
       #: (Hash[Symbol | String, untyped]) -> Hash[String, untyped]
       #: () -> Hash[String, untyped]
@@ -137,7 +137,7 @@ module Nukadoko
       #: () -> String
       def step_name = File.basename(file, ".rb").tr("_", "-")
 
-      # A step that runs code may change the world unless it says it does
+      # A step that runs code may change the system unless it says it does
       # not; a claim step has no action, so it never does.
       #: () -> bool
       def mutating? = claims ? false : mutates != false

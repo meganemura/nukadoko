@@ -4,7 +4,7 @@ import { ownerOf, parseEventLine, type ParsedLine } from "../execution-events/fo
 import type { CountedGroup } from "../execution-events/counted.js";
 import { createPathFold, NO_OWN_FIELDS, type OwnFields, type PathFold, type StepPath } from "../execution-events/path.js";
 import { PERSISTED_WRITES, type EventSelection } from "../execution-events/selection.js";
-import { NO_MARKED_TABLES, type WorldTables } from "../execution-events/tables.js";
+import { NO_MARKED_TABLES, type SystemTables } from "../execution-events/tables.js";
 import { createKindsSeen, createTraceTally, readingGaps, type EventsGap, type KindsSeen, type SelectionCount, type TallyInputs, type TraceTally } from "../execution-events/tally.js";
 import type { EventsSlice } from "../record/types.js";
 import { redact, redactString } from "../secrets/redact.js";
@@ -14,10 +14,10 @@ import type { StampedBoundaryTrace } from "./observed.js";
 import { collectLate, createTraceFileReader, forEachLogLine, StepLines, type LateSlice, type TracedStep } from "./trace-slice.js";
 import { traceIdIn } from "./trace-context.js";
 
-// Responsibility: the execution events a world's program appends to the
+// Responsibility: the execution events a system's program appends to the
 // file `{events}` names (docs/execution-events.md, docs/spec.md "Execution
 // events"): each step's slice of them, written beside its record when the
-// step ends, and, once the world has stopped, the world's redacted copy,
+// step ends, and, once the system has stopped, the system's redacted copy,
 // each step's lines that arrived after its record, each step's coarse
 // path (src/execution-events/path.ts: the flags it evaluated and the
 // requests it sent among them), each step's writes that persisted to a
@@ -25,7 +25,7 @@ import { traceIdIn } from "./trace-context.js";
 // set against (src/run/undeclared-writes.ts), read in that one pass so a
 // late line counts as one in the slice does, and each count a claim step
 // took of a step's lines, taken again over all of them. Boundary: owns no file (the
-// program writes it, src/program/world.ts makes and removes it), and
+// program writes it, src/program/system.ts makes and removes it), and
 // decides nothing a line says (src/execution-events/ does).
 // Reading forward, the wait, the cap, and the late pass are
 // trace-slice.ts's, shared with the program's log.
@@ -35,7 +35,7 @@ import { traceIdIn } from "./trace-context.js";
 // an event can hold an id too. An unreadable line has no owner, so no
 // step's events take data from it; when its text carries a step's trace
 // id by the program log's rule, the step's slice counts it as damage to
-// its trace, and the line is kept only in the world's copy.
+// its trace, and the line is kept only in the system's copy.
 //
 // The program writes the file directly, not through a pipe nukadoko
 // redacts, so the file stays in a directory of its own outside the run
@@ -56,11 +56,11 @@ export const EVENTS_SLICE_FILE_NAME = "events.jsonl";
 /** A step's lines that arrived after its record was written. */
 export const EVENTS_LATE_FILE_NAME = "events-late.jsonl";
 
-/** The world's redacted copy of the whole file, in the world's
+/** The system's redacted copy of the whole file, in the system's
  * directory. */
-export const EVENTS_WORLD_FILE_NAME = "events.jsonl";
+export const EVENTS_SYSTEM_FILE_NAME = "events.jsonl";
 
-/** How many bytes of the world's copy the stop holds before appending. */
+/** How many bytes of the system's copy the stop holds before appending. */
 const COPY_FLUSH_BYTES = 4 * 1024 * 1024;
 
 interface EventsLine {
@@ -93,21 +93,21 @@ function identityOf(filePath: string): { readonly dev: number; readonly ino: num
   }
 }
 
-/** The world's events file, as a claim step's reading reads it
+/** The system's events file, as a claim step's reading reads it
  * (events-read.ts). */
-export interface WorldEventsFile {
+export interface SystemEventsFile {
   readonly path: string;
-  /** The eight characters every trace id of the world starts with. */
+  /** The eight characters every trace id of the system starts with. */
   readonly prefix: string;
   /** Whether the file is still the one nukadoko made, asked before each
    * read from `offset`: once it answers false, it always does. */
   readable(offset: number): boolean;
-  /** The kinds the world's program has reported, through the end of the
+  /** The kinds the system's program has reported, through the end of the
    * file as it stands now. */
   kindsSeen(): KindsSeen;
 }
 
-/** Where a step's events start in the world's file, and what its trace
+/** Where a step's events start in the system's file, and what its trace
  * needs to be told whole: what a later step's reading of them starts
  * from. */
 export interface ProducerStart {
@@ -125,7 +125,7 @@ export interface EventsReader {
   /** Where the step whose trace is `traceId` began, `undefined` when this
    * reader sliced no such step. */
   producer(traceId: string): ProducerStart | undefined;
-  readonly world: WorldEventsFile;
+  readonly system: SystemEventsFile;
 }
 
 /** What a tally needs of a boundary's trace. */
@@ -133,7 +133,7 @@ export function tallyInputsOf(trace: StampedBoundaryTrace): Omit<TallyInputs, "s
   return { spans: trace.spans, spansNotKept: trace.spansNotKept, processes: trace.processes, processSpans: trace.processSpans, ...((trace.mcpSpans ?? []).length === 0 ? {} : { mcpSpans: trace.mcpSpans }) };
 }
 
-/** A reader of the events file at `filePath` for the world whose trace
+/** A reader of the events file at `filePath` for the system whose trace
  * ids start with `prefix`, from the file's size now. */
 export function createEventsReader(filePath: string, prefix: string, secrets: SecretSet): EventsReader {
   const made = identityOf(filePath);
@@ -146,12 +146,12 @@ export function createEventsReader(filePath: string, prefix: string, secrets: Se
   };
   const reader = createTraceFileReader(filePath, readable);
   const producers = new Map<string, ProducerStart>();
-  // The world's kinds, read forward from the file's start the first time
+  // The system's kinds, read forward from the file's start the first time
   // a reading asks: earlier scenarios' lines say what the program reports.
   const kinds = createKindsSeen();
   let kindsRead = 0;
   return {
-    world: {
+    system: {
       path: filePath,
       prefix,
       readable,
@@ -207,7 +207,7 @@ export function createEventsReader(filePath: string, prefix: string, secrets: Se
   };
 }
 
-/** A claim step's reading of a count, which the world's stop counts again
+/** A claim step's reading of a count, which the system's stop counts again
  * over every line of the producer's trace (src/run/events-after-stop.ts). */
 export interface Recount {
   readonly traceId: string;
@@ -219,7 +219,7 @@ export interface Recount {
   readonly replaced: boolean;
 }
 
-/** A step of the stopped world whose slice read the file. */
+/** A step of the stopped system whose slice read the file. */
 export interface EventsStep extends TracedStep {
   /** What its trace needs to be told whole. */
   readonly inputs: Omit<TallyInputs, "selections">;
@@ -236,14 +236,14 @@ export interface Recounted {
   readonly lines: number;
   readonly unreadable: number;
   readonly count: SelectionCount;
-  /** What keeps the count from being whole, with the kinds the world's
+  /** What keeps the count from being whole, with the kinds the system's
    * program reported through the end of the file. */
   readonly open: readonly EventsGap[];
 }
 
-/** What the world's stop counted over the whole file. */
-export interface WorldEvents {
-  /** Whether the world's copy was written whole. */
+/** What the system's stop counted over the whole file. */
+export interface SystemEvents {
+  /** Whether the system's copy was written whole. */
   readonly copied: boolean;
   readonly lines: number;
   readonly owned: number;
@@ -256,29 +256,29 @@ export interface WorldEvents {
    * the file holds: its slice and its late lines alike. */
   readonly paths: ReadonlyMap<string, StepPath>;
   /** Each step's writes that persisted to a table that holds state, as
-   * PERSISTED_WRITES counts them under the world's tables list, by trace
+   * PERSISTED_WRITES counts them under the system's tables list, by trace
    * id: only a step that has one. */
   readonly stateWrites: ReadonlyMap<string, readonly CountedGroup[]>;
   /** One per recount the stop was given, in order. */
   readonly recounted: readonly Recounted[];
 }
 
-/** Reads the whole events file of a stopped world: writes its redacted
+/** Reads the whole events file of a stopped system: writes its redacted
  * copy to `copyPath`, each step's lines past its slice to its
  * EVENTS_LATE_FILE_NAME, counts what the file holds, folds each step's
  * path (a writer's own kinds by `ownFields`, redacted), and counts each of `recounts` again over every line of its
- * trace, leaving out what `tables`, the world's tables list, leaves out,
+ * trace, leaving out what `tables`, the system's tables list, leaves out,
  * as the reading did. `steps` give `lines` as `observed.events.lines`. */
-export function collectWorldEvents(
+export function collectSystemEvents(
   filePath: string,
   prefix: string,
   steps: readonly EventsStep[],
   secrets: SecretSet,
   copyPath: string,
   recounts: readonly Recount[] = [],
-  tables: WorldTables = NO_MARKED_TABLES,
+  tables: SystemTables = NO_MARKED_TABLES,
   ownFields: OwnFields = NO_OWN_FIELDS,
-): WorldEvents {
+): SystemEvents {
   let lines = 0;
   let unowned = 0;
   let unreadable = 0;

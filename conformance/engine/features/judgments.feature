@@ -96,7 +96,7 @@ Feature: nuka reads a judged-as claim against the committed judgments as the Typ
       <!-- nukadoko:run -->
       # nukadoko run passed: 1 criterion, 1 held, 1 judgment judged
 
-      Compared with `HEAD` (`<commit>`): 1 unchanged, 0 changed, 0 new, 0 removed. The mapping did not change, so no unchanged criterion needed the old world. A judgment file changed since the base: `judgments/features/greeting.feature.json`.
+      Compared with `HEAD` (`<commit>`): 1 unchanged, 0 changed, 0 new, 0 removed. The mapping did not change, so no unchanged criterion needed the old system. A judgment file changed since the base: `judgments/features/greeting.feature.json`.
 
       | verdict | judgment | criterion | change | head default |
       | --- | --- | --- | --- | --- |

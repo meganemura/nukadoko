@@ -6,17 +6,17 @@
 # program the head executions' paths reached, a flag's side or a route,
 # with each criterion's verdict and its cells there. Pure: it reads the
 # scenarios and the table run.json already holds. Boundary: a step's path
-# is the world's stop's (events/path.rb), the table is run.rb's, and what
-# a world's lists hold is the world's start; this module adds no verdict.
+# is the system's stop's (events/path.rb), the table is run.rb's, and what
+# a system's lists hold is the system's start; this module adds no verdict.
 #
-# Only head's executions are read: the base world runs the ref's code, and
-# the old world the ref's criteria, so their cells are read in the table.
+# Only head's executions are read: the base system runs the ref's code, and
+# the old system the ref's criteria, so their cells are read in the table.
 # A criterion counts under its row's verdict only where it has a required
 # cell at the place, so a red count is never hidden; one seen at the place
 # only in controls counts as `controls`.
 #
 # A flag's side is the one its line names, so one execution that switches
-# a flag for one actor stands under both sides. When a head world read the
+# a flag for one actor stands under both sides. When a head system read the
 # flags list, every side it declares has a row, and every row names the
 # environments whose list declares it. A request line names the route the
 # program matched, never what a step claimed on the answer, so a route
@@ -39,7 +39,7 @@ module Nukadoko
         index_of = rows.each_with_index.to_h { |row, index| [[row[:feature], row[:line]], index] }
         reached = {} #: Hash[String, Hash[Symbol, untyped]]
         scenarios.each do |scenario|
-          next if scenario[:world]
+          next if scenario[:system]
 
           index = index_of[[scenario[:feature], scenario[:line]]]
           next unless index
@@ -55,7 +55,7 @@ module Nukadoko
             next nil if row[:verdict] == "removed"
 
             here = row[:cells].filter_map do |cell|
-              details = cell[:world] == "head" ? cells[cell[:environment]] : nil
+              details = cell[:system] == "head" ? cells[cell[:environment]] : nil
               next nil unless details
 
               { environment: cell[:environment], role: cell[:role], outcome: cell[:outcome], line: cell[:line] }.compact.merge(cell_of.(details || []))
@@ -116,7 +116,7 @@ module Nukadoko
         end
       end
 
-      # One entry per method and route a head world's routes list or a head
+      # One entry per method and route a head system's routes list or a head
       # step's request line names, by route (a route no line matched last),
       # then by method. `listed` is each environment whose routes list was
       # read, in the run's order.
@@ -134,7 +134,7 @@ module Nukadoko
         end
         served = ->(scenario) { paths_of(scenario).flat_map { _1[:requests] } }
         scenarios.each do |scenario|
-          next if scenario[:world]
+          next if scenario[:system]
 
           served.(scenario).each do |request|
             entry = entry_of.(request["method"], request["route"])

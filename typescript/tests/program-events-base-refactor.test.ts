@@ -8,7 +8,7 @@ import { writeProgram } from "./helpers/fixtures.js";
 
 // Responsibility: `nuka run --base` on a change that leaves every
 // criterion unchanged, a refactor's shape. Head's program names
-// `{events}`, so the base world is built for run.json's `paths` alone and
+// `{events}`, so the base system is built for run.json's `paths` alone and
 // runs each row for paths, with no cell: the table, the verdicts, and the
 // exit code are what they are without it. A scratch copy of
 // tests/fixtures/events-project holds the base commit; head first only
@@ -58,8 +58,8 @@ interface Run {
   readonly exitCode: number;
   readonly stderr: string;
   readonly document: {
-    readonly table: { readonly rows: readonly { readonly line: number; readonly change: string; readonly verdict: string; readonly cells: readonly { readonly world: string; readonly outcome: string }[] }[] };
-    readonly scenarios: readonly { readonly line: number; readonly world?: string; readonly for_paths?: unknown }[];
+    readonly table: { readonly rows: readonly { readonly line: number; readonly change: string; readonly verdict: string; readonly cells: readonly { readonly system: string; readonly outcome: string }[] }[] };
+    readonly scenarios: readonly { readonly line: number; readonly system?: string; readonly for_paths?: unknown }[];
     readonly paths: readonly {
       readonly between: { readonly kind: string };
       readonly unread: string | null;
@@ -116,11 +116,11 @@ describe("--base on a change that leaves every criterion unchanged", () => {
   it("runs each criterion at the base for paths alone, as no cell, so the table, the verdicts, and the exit code do not move", () => {
     for (const run of [refactor, changed]) {
       expect(run.exitCode, run.stderr).toBe(0);
-      expect(run.document.table.rows.map((row) => [row.line, row.change, row.verdict, row.cells.map((cell) => `${cell.world}:${cell.outcome}`)])).toEqual([
+      expect(run.document.table.rows.map((row) => [row.line, row.change, row.verdict, row.cells.map((cell) => `${cell.system}:${cell.outcome}`)])).toEqual([
         [3, "unchanged", "held", ["head:pass"]],
         [6, "unchanged", "held", ["head:pass"]],
       ]);
-      expect(run.document.scenarios.filter((scenario) => scenario.world === "base").map((scenario) => [scenario.line, scenario.for_paths])).toEqual([
+      expect(run.document.scenarios.filter((scenario) => scenario.system === "base").map((scenario) => [scenario.line, scenario.for_paths])).toEqual([
         [3, { outcome: "pass" }],
         [6, { outcome: "pass" }],
       ]);

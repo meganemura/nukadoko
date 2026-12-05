@@ -24,14 +24,14 @@ const RUN_CODES = {
   "claim-judged-early": {
     severity: "failed",
     description:
-      "A claim on a count of execution events was judged before every line it counts had arrived: the world's stop counted every line of the producer's trace, and the whole count judges the claim otherwise, so its cell is broke and proves nothing.",
+      "A claim on a count of execution events was judged before every line it counts had arrived: the system's stop counted every line of the producer's trace, and the whole count judges the claim otherwise, so its cell is broke and proves nothing.",
     fix: 'Have the program write a request\'s line after the work inside it, and run work that outlives the request as a job, which a reading waits for (docs/execution-events.md "Inside first").',
   },
   "command-refused": {
     severity: "failed",
     description:
-      'A step, a fixture, or a hook of a world whose program declares stepsReach: "url" called runCommand, which starts a process: there, a service URL is the only way the code that runs with the scenarios reaches the program, so nothing was started. The cell is broke, whatever the execution came to, so a step that caught the refusal proves nothing.',
-    fix: 'Send the request to the service\'s URL instead (baseURL, or services.<name>.url), such as its test API, and create and read the state the scenario needs through that API. A world whose steps are meant to run the program\'s command line declares stepsReach: "any", the default.',
+      'A step, a fixture, or a hook of a system whose program declares stepsReach: "url" called runCommand, which starts a process: there, a service URL is the only way the code that runs with the scenarios reaches the program, so nothing was started. The cell is broke, whatever the execution came to, so a step that caught the refusal proves nothing.',
+    fix: 'Send the request to the service\'s URL instead (baseURL, or services.<name>.url), such as its test API, and create and read the state the scenario needs through that API. A system whose steps are meant to run the program\'s command line declares stepsReach: "any", the default.',
   },
   "contract-unreadable": {
     severity: "failed",
@@ -42,8 +42,8 @@ const RUN_CODES = {
   "criterion-moved": {
     severity: "failed",
     description:
-      "Under nuka run --base, an unchanged criterion passes at head, its mapping or its tags changed since the base, and the old world, head's code under the base's feature files and mapping, did not pass it or could not run it: the approved sentence no longer holds under the steps it was approved with.",
-    fix: "Restore what the changed step, helper, or tag did, so the base's steps still pass on head's code, or correct what kept the old world from running, which the message names; a sentence that should now mean something else is edited, which makes it a changed criterion to prove.",
+      "Under nuka run --base, an unchanged criterion passes at head, its mapping or its tags changed since the base, and the old system, head's code under the base's feature files and mapping, did not pass it or could not run it: the approved sentence no longer holds under the steps it was approved with.",
+    fix: "Restore what the changed step, helper, or tag did, so the base's steps still pass on head's code, or correct what kept the old system from running, which the message names; a sentence that should now mean something else is edited, which makes it a changed criterion to prove.",
   },
   "criterion-unproven": {
     severity: "failed",
@@ -60,7 +60,7 @@ const RUN_CODES = {
   "events-late": {
     severity: "note",
     description:
-      "nuka do found lines of the program's execution events that carry the step's trace id and arrived after the step ended, when the world stopped. They are in events-late.jsonl beside the step record, and are not in its observed.events.",
+      "nuka do found lines of the program's execution events that carry the step's trace id and arrived after the step ended, when the system stopped. They are in events-late.jsonl beside the step record, and are not in its observed.events.",
     fix: "No change is necessary. A job the step enqueued that performed after the step ended writes its lines then; observed.events.open names a job that had not performed.",
   },
   "expects-unseen": {
@@ -139,31 +139,31 @@ const RUN_CODES = {
   },
   "program-exited": {
     severity: "warning",
-    description: "The program a world served exited while the scenarios still ran, so the requests after that found nothing listening.",
-    fix: "Read the world's program.log, which the message names, for why the program exited.",
+    description: "The program a system served exited while the scenarios still ran, so the requests after that found nothing listening.",
+    fix: "Read the system's program.log, which the message names, for why the program exited.",
   },
   "program-list-unread": {
     severity: "warning",
     description:
-      "A command under lists in the program in nukadoko.config.ts failed, passed its limit, or printed a line that is not one entry of its list, so that world's list was not read and nothing of it counts.",
-    fix: "Correct the command the message names, or what it prints: one JSON object per line, in the shape docs/spec.md \"Lists\" gives for its kind. Its stderr is in the world's program.log.",
+      "A command under lists in the program in nukadoko.config.ts failed, passed its limit, or printed a line that is not one entry of its list, so that system's list was not read and nothing of it counts.",
+    fix: "Correct the command the message names, or what it prints: one JSON object per line, in the shape docs/spec.md \"Lists\" gives for its kind. Its stderr is in the system's program.log.",
   },
   "program-log-late": {
     severity: "note",
     description:
-      "nuka do found lines of the program's log that carry the step's trace id and arrived after the step ended, when the world stopped. They are in program-log-late.<service>.txt beside the step record, and are not in its observed.program_log.",
+      "nuka do found lines of the program's log that carry the step's trace id and arrived after the step ended, when the system stopped. They are in program-log-late.<service>.txt beside the step record, and are not in its observed.program_log.",
     fix: "No change is necessary. When it happens on every call, the program may buffer its output on a pipe; if so, set STDOUT.sync = true in Ruby, or PYTHONUNBUFFERED=1 for Python.",
   },
   "program-start-failed": {
     severity: "failed",
     description:
-      "The program in nukadoko.config.ts did not start for a world: a build or prepare command failed or did not finish within its timeout_ms, the server did not answer its ready path in time, or setup or the url function threw or did not finish within its timeout_ms. The world's scenarios did not run.",
-    fix: "Correct what the message names; the end of the world's program.log is in the message, and the whole file is in the world's directory.",
+      "The program in nukadoko.config.ts did not start for a system: a build or prepare command failed or did not finish within its timeout_ms, the server did not answer its ready path in time, or setup or the url function threw or did not finish within its timeout_ms. The system's scenarios did not run.",
+    fix: "Correct what the message names; the end of the system's program.log is in the message, and the whole file is in the system's directory.",
   },
   "proof-run-incomplete": {
     severity: "warning",
     description:
-      "Under --concurrency, a proof round could not record a control's run: a BeforeAll or AfterAll hook failed in the worker the round started, or the worker exited without a record. Each control cell the round was given reads broke with the reason and proves nothing, so its row reads as one no control proves: held without --base, and under --base the base world runs for it.",
+      "Under --concurrency, a proof round could not record a control's run: a BeforeAll or AfterAll hook failed in the worker the round started, or the worker exited without a record. Each control cell the round was given reads broke with the reason and proves nothing, so its row reads as one no control proves: held without --base, and under --base the base system runs for it.",
     fix: "Correct what the message names, such as the hook; the control proves on the next run.",
   },
   "record-unmatched": {
@@ -190,7 +190,7 @@ const RUN_CODES = {
   "run-partial": {
     severity: "failed",
     description:
-      "nuka verdict found that the newest run left out scenarios of the files it named, with a :line target or --tag, or was a walk (nuka run --step), whose world was open to anything between steps. Such a run is for debugging or exploring, and does not judge the criteria.",
+      "nuka verdict found that the newest run left out scenarios of the files it named, with a :line target or --tag, or was a walk (nuka run --step), whose system was open to anything between steps. Such a run is for debugging or exploring, and does not judge the criteria.",
     fix: "Run the feature files again without :line, --tag, or --step.",
   },
   "run-stale": {
@@ -287,7 +287,7 @@ const RUN_CODES = {
   "walk-gone": {
     severity: "failed",
     description:
-      "nuka step found a walk whose nuka run --step process ended without recording how: it was killed, or it crashed, so its world, its browser, and its fixtures may not have been torn down.",
+      "nuka step found a walk whose nuka run --step process ended without recording how: it was killed, or it crashed, so its system, its browser, and its fixtures may not have been torn down.",
     fix: "Stop what the walk left running, if anything, and start the walk again with the command the finding names.",
   },
   "walk-failed": {

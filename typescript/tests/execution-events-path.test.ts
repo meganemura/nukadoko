@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFil
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { collectWorldEvents, createEventsReader } from "../src/context/events-file.js";
+import { collectSystemEvents, createEventsReader } from "../src/context/events-file.js";
 import { tallyInputsOfSlice } from "../src/context/events-read.js";
 import { parseEventLine } from "../src/execution-events/format.js";
 import { boundingGaps, createPathFold, pathKeyOf, pathKeyText, pathOrigin, rangeOn, type PathKey, type StepPath } from "../src/execution-events/path.js";
@@ -17,7 +17,7 @@ import { repoRoot } from "./helpers/fixtures.js";
 // that the order lines arrive in changes no count, that its gaps are the
 // tally's over the same lines, and the range a count on a path lies in.
 // The format's own example is read line by line, as a reader of a path
-// would read it. The world's stop folds a step's path over every line of
+// would read it. The system's stop folds a step's path over every line of
 // its trace, so a line that arrived after the step's record counts as one
 // in its slice does.
 
@@ -284,7 +284,7 @@ describe("rangeOn", () => {
   });
 });
 
-describe("the world's stop", () => {
+describe("the system's stop", () => {
   const withDir = async <Result>(run: (dir: string) => Promise<Result>): Promise<Result> => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "nukadoko-path-test-"));
     try {
@@ -310,9 +310,9 @@ describe("the world's stop", () => {
         const stepDir = path.join(dir, "step");
         const slice = await reader.slice(stepDir, { traceId: T, stamped: spans.length, stampedBy: { main: spans.length }, lastStampAt: undefined, spans, spansNotKept: 0, processes: "none", processSpans: [] });
         appendFileSync(file, mixed.slice(before).map((line) => `${line}\n`).join(""));
-        const { paths } = collectWorldEvents(file, PREFIX, [{ traceId: T, lines: slice.lines, dir: stepDir, inputs: tallyInputsOfSlice(slice), replaced: false }], [], path.join(dir, "world.jsonl"));
+        const { paths } = collectSystemEvents(file, PREFIX, [{ traceId: T, lines: slice.lines, dir: stepDir, inputs: tallyInputsOfSlice(slice), replaced: false }], [], path.join(dir, "system.jsonl"));
         expect(paths.get(T)).toEqual(fold(own, spans));
-        // A damaged line is kept only in the world's copy, so the step's
+        // A damaged line is kept only in the system's copy, so the step's
         // own two files give the same path when no line of it is damaged.
         const kept = [...fileLines(path.join(stepDir, "events.jsonl")), ...fileLines(path.join(stepDir, "events-late.jsonl"))];
         if (own.every((line) => parseEventLine(line).state !== "unreadable")) expect(fold(kept, spans)).toEqual(paths.get(T));

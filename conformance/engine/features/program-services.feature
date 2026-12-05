@@ -1,30 +1,30 @@
-Feature: a world runs every service of the program
+Feature: a system runs every service of the program
 
   A program can name more than one service under services, and primary names the one the steps reach.
   Every service's port and URL are known before any of them runs a command, so each names the others with {service.<name>.url}.
-  Each service keeps its log under worlds/<environment>/<service>/, and a world's entry in run.json lists its services.
+  Each service keeps its log under systems/<environment>/<service>/, and a system's entry in run.json lists its services.
 
   Scenario: two services that name each other start, and a request to one reaches the other
     Given the project "services"
     When nuka runs "run --json"
     Then it exits with 0
-    And the run.json at "worlds[0].primary" is
+    And the run.json at "systems[0].primary" is
       """
       "shop"
       """
-    And the run.json at "worlds[0].services[0].log" is
+    And the run.json at "systems[0].services[0].log" is
       """
-      "worlds/default/shop/program.log"
+      "systems/default/shop/program.log"
       """
-    And the run.json at "worlds[0].services[1].root" is
+    And the run.json at "systems[0].services[1].root" is
       """
       "billing"
       """
-    And the run.json at "worlds[0].services[1].log" is
+    And the run.json at "systems[0].services[1].log" is
       """
-      "worlds/default/billing/program.log"
+      "systems/default/billing/program.log"
       """
-    And the run.json at "worlds[0].services[2]" is
+    And the run.json at "systems[0].services[2]" is
       """
       {
         "code": "external",
@@ -63,7 +63,7 @@ Feature: a world runs every service of the program
         }
       }
       """
-    And the run.json at "worlds[0].services[1].program_log" is
+    And the run.json at "systems[0].services[1].program_log" is
       """
       {
         "late": 0,
@@ -74,19 +74,19 @@ Feature: a world runs every service of the program
       """
     And one file named "program-log.billing.txt" under ".nukadoko" holds "billing GET /whoami trace="
 
-  Scenario: a service that does not start stops the world, which names it
+  Scenario: a service that does not start stops the system, which names it
     Given the project "services"
     When nuka runs "run --env broken --json"
     Then it exits with 1
-    And the run.json at "worlds[0].error" is
+    And the run.json at "systems[0].error" is
       """
       "service billing: prepare command sh -c 'echo no database; exit 3' exited with code 3"
       """
-    And the run.json at "worlds[0].services[1].error" is
+    And the run.json at "systems[0].services[1].error" is
       """
       "prepare command sh -c 'echo no database; exit 3' exited with code 3"
       """
-    And the run.json at "worlds[0].services[0].error" is
+    And the run.json at "systems[0].services[0].error" is
       """
       null
       """
@@ -97,7 +97,7 @@ Feature: a world runs every service of the program
     Then it exits with 1
     And the check reports
       """
-      error program-service-root-missing nukadoko.config.* world no-checkout: service billing runs in ../billing-checkout, which is no directory
+      error program-service-root-missing nukadoko.config.* system no-checkout: service billing runs in ../billing-checkout, which is no directory
       """
 
   Scenario: a placeholder that names a service the program does not have is refused
@@ -106,7 +106,7 @@ Feature: a world runs every service of the program
     Then it exits with 1
     And the check reports
       """
-      error program-placeholder-unfilled nukadoko.config.* world no-peer: services.billing.env.MAIL_URL names {service.mail.url}, which has no value here: the program has no service "mail" (its services are shop, billing, crm)
+      error program-placeholder-unfilled nukadoko.config.* system no-peer: services.billing.env.MAIL_URL names {service.mail.url}, which has no value here: the program has no service "mail" (its services are shop, billing, crm)
       """
 
   Scenario: a run under --no-check stops before anything builds when a service's root is no directory
@@ -127,11 +127,11 @@ Feature: a world runs every service of the program
       features/services.feature:3 remote passed
       features/services.feature:7 remote passed
       """
-    And the run.json at "worlds[1].services[1].commands" is
+    And the run.json at "systems[1].services[1].commands" is
       """
       []
       """
-    And the run.json at "worlds[1].services[1].program_log" is
+    And the run.json at "systems[1].services[1].program_log" is
       """
       null
       """
@@ -143,7 +143,7 @@ Feature: a world runs every service of the program
       }
       """
 
-  Scenario: under --base a service of the tree is built again from the base's tree, and a checkout outside the repository builds once for both worlds
+  Scenario: under --base a service of the tree is built again from the base's tree, and a checkout outside the repository builds once for both systems
     Given the project "services-base" in a git repository, beside its checkout "shop"
     When the file "name.txt" reads
       """
@@ -163,9 +163,9 @@ Feature: a world runs every service of the program
       """
       built
       """
-    And the run.json at "worlds[1].services[1].log" is
+    And the run.json at "systems[1].services[1].log" is
       """
-      "worlds/default@base/billing/program.log"
+      "systems/default@base/billing/program.log"
       """
     And the summary holds the line "| proven | `features/services.feature:3` shop asks billing | changed | pass | fail@5 (2 runs) |"
     And the summary holds the line "- service shop: checkout `../shop` at `<commit>`, the same for head and base"

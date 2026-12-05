@@ -293,9 +293,9 @@ criteria: 7 held, 1 proven, 0 failed
 ```
 
 Each environment opens with three lines, cut above after the first:
-`environment count-off`, `world count-off: serve started:` with the
-command and the ready URL it waits for, then `world count-off: serve
-0.1s, http://localhost:<port>` with the path of the world's `program.log`,
+`environment count-off`, `system count-off: serve started:` with the
+command and the ready URL it waits for, then `system count-off: serve
+0.1s, http://localhost:<port>` with the path of the system's `program.log`,
 which holds what the server printed. The first version's
 `repeated-scenario-prefix` note is gone: the two scenarios that create an
 item no longer begin with the same line.
@@ -334,7 +334,7 @@ control's 2 runs, and the summary opens with the table:
 | 2026-10-16 | The whole body against a docstring, or one claim per field | the whole body | the ticket names the body's fields; a scenario per field would repeat the request | none |
 | 2026-10-17 | Acting on `repeated-scenario-prefix` | not acted on | the shared Given writes state the scenario reads | S8 |
 | 2026-10-17 | `mutates` on the POST steps | the default `true`, no go-ahead | they change the API's state, but only on the server the fixture started | SKILL.md "Before the first command" |
-| 2026-10-24 | Where the API server runs | the program, one server for the run | the program is how nukadoko starts a program, and its `program.log` and run.json's `worlds` say which program answered; a fixture that starts one in-process says neither | S8 |
+| 2026-10-24 | Where the API server runs | the program, one server for the run | the program is how nukadoko starts a program, and its `program.log` and run.json's `systems` say which program answered; a fixture that starts one in-process says neither | S8 |
 | 2026-10-24 | Expected bodies against a shared server | claims on what the scenario created: the name it sent, an id of at least 1, the body its Given returned | the exact bodies broke as soon as an earlier scenario had created an item (measured above) | S8 |
 | 2026-10-24 | The unknown id | `0` | the API numbers items from 1, so no run reaches it; `42` exists once a run, or `--repeat`, has created 42 items | none |
 | 2026-10-24 | A criterion behind a switch | two environments, `count-off` and `count-on`, with `conditions`, and `@with:item_count` on the scenario | one run shows the scenario breaking where the switch is off, a control that proves it; a scenario that only ran with the switch on would say nothing about whether it notices the count | none |

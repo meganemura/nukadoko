@@ -6,7 +6,7 @@ require "nukadoko"
 
 # A program of more than one service, as the Ruby engine reads it: the
 # shape it refuses, how each environment layers its services, and the
-# roots a world needs before it builds. The TypeScript engine reads the
+# roots a system needs before it builds. The TypeScript engine reads the
 # same program the same way (typescript/tests/program-schema.test.ts).
 class ProgramServicesTest < Minitest::Test
   E = Nukadoko::Engine
@@ -82,12 +82,12 @@ class ProgramServicesTest < Minitest::Test
     assert_includes refused({ services: { crm: { external: true } } }),
                     "program.services.crm.url: is required for a service with external: true: it is where nukadoko reaches the service"
     assert_includes refused({ primary: "a", services: { a: { serve: { command: "x", port: 4000 } }, b: { serve: { command: "y", port: 4000 } } } }),
-                    'program.services.b.serve.port: is 4000, which service a takes too in world default: two services cannot answer on one port; write port: "auto" for one of them'
+                    'program.services.b.serve.port: is 4000, which service a takes too in system default: two services cannot answer on one port; write port: "auto" for one of them'
     assert_includes refused({ primary: "shop", **SERVED }), "program.primary: names one of services, and this program writes none: leave it out, or write services"
     assert_includes refused({ services: { Shop: SERVED } }), 'program.services.Shop: must be a service name of lowercase letters, digits, "_", or "-"'
   end
 
-  def test_a_world_whose_service_runs_in_no_directory_is_refused_before_anything_builds
+  def test_a_system_whose_service_runs_in_no_directory_is_refused_before_anything_builds
     Dir.mktmpdir do |tree|
       Dir.mkdir(File.join(tree, "billing"))
       program = {
@@ -95,10 +95,10 @@ class ProgramServicesTest < Minitest::Test
         services: { billing: { root: "billing", **SERVED }, shop: { root: "../shop-checkout", **SERVED } },
         environments: { staging: { services: { shop: { url: "https://shop.example" } } } }
       }
-      worlds = [["default", recipe(program)]]
-      assert_equal [{ world: "default", service: "shop", root: "../shop-checkout" }], E::Program.missing_service_roots(worlds, tree)
-      refusal = E::Program.service_root_refusal(worlds, tree, "nukadoko.config.rb")
-      assert_equal "world default: service shop runs in ../shop-checkout, which is no directory; nothing ran", refusal.message
+      systems = [["default", recipe(program)]]
+      assert_equal [{ system: "default", service: "shop", root: "../shop-checkout" }], E::Program.missing_service_roots(systems, tree)
+      refusal = E::Program.service_root_refusal(systems, tree, "nukadoko.config.rb")
+      assert_equal "system default: service shop runs in ../shop-checkout, which is no directory; nothing ran", refusal.message
       assert_equal "Check out service shop's code at ../shop-checkout, or point its root in nukadoko.config.rb at the directory that holds it.",
                    refusal.to_h[:fix]
       assert_empty E::Program.missing_service_roots([["staging", recipe(program, "staging")]], tree)

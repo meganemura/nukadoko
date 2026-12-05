@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { copyFixtureToTempDir, removeTempDir, repoRoot, sourceNodeArgs } from "./helpers/fixtures.js";
 import { writeProgram } from "./helpers/fixtures.js";
 
-// Responsibility: a signal while a world is starting stops the program at
+// Responsibility: a signal while a system is starting stops the program at
 // once and leaves nothing running, in `nuka do` and in `nuka run
-// --concurrency`, whose parent starts the world. The program here never
+// --concurrency`, whose parent starts the system. The program here never
 // answers ready, so without the signal the start would wait for its whole
 // limit.
 //
@@ -62,7 +62,7 @@ function spawnNuka(rootDir: string, args: readonly string[]): { child: ChildProc
   return { child, stderr: () => text, closed };
 }
 
-/** The program's pid, once it has written it: the world is then starting
+/** The program's pid, once it has written it: the system is then starting
  * and waiting for the program to answer. */
 async function serverPid(rootDir: string, child: ChildProcess, stderr: () => string): Promise<number> {
   const file = path.join(rootDir, "server-pid.txt");
@@ -82,12 +82,12 @@ async function serverPid(rootDir: string, child: ChildProcess, stderr: () => str
   }
 }
 
-describe.runIf(process.platform !== "win32")("a signal while a world starts", () => {
+describe.runIf(process.platform !== "win32")("a signal while a system starts", () => {
   let rootDir: string;
 
   beforeEach(async () => {
     rootDir = await copyFixtureToTempDir("program-project");
-    // Writes its pid and never listens, so the world waits for it.
+    // Writes its pid and never listens, so the system waits for it.
     await writeFile(
       path.join(rootDir, "app", "never-ready.mjs"),
       'import { writeFileSync } from "node:fs";\nwriteFileSync("server-pid.txt", `${process.pid}\\n`);\nsetInterval(() => {}, 1000);\n',
@@ -125,7 +125,7 @@ describe.runIf(process.platform !== "win32")("a signal while a world starts", ()
   it(
     "nuka run --concurrency 2 stops the program at once, reports no start failure, and exits",
     async () => {
-      await copyFile(path.join(rootDir, "features", "world.feature"), path.join(rootDir, "features", "world-again.feature"));
+      await copyFile(path.join(rootDir, "features", "system.feature"), path.join(rootDir, "features", "system-again.feature"));
       const { child, stderr, closed } = spawnNuka(rootDir, ["run", "--no-check", "--concurrency", "2"]);
       const pid = await serverPid(rootDir, child, stderr);
 

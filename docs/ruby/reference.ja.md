@@ -111,7 +111,7 @@ args { table :todos, "The data table's rows, one todo per row, the title in the 
 
 ## Claims
 
-Then の step は、`run` の代わりに `claims` と、世界を読む `observe` を宣言します。
+Then の step は、`run` の代わりに `claims` と、systemを読む `observe` を宣言します。
 各 claim は nukadoko が判定します([spec](../spec.ja.md#claims) の「Claims」)。
 claim が比べる args のキーは、`observe` には渡りません。
 
@@ -200,28 +200,28 @@ Nukadoko.config(
 
 フィールドは [spec](../spec.ja.md#テスト対象のプログラム) の「テスト対象のプログラム」にあります。
 `serve` は `command`、`port`(既定の `"auto"` か、まだ何も応答しない番号)、`ready`(既定は `/`)、`timeout_ms`(既定は 60000)を取ります。
-`ready` が `timeout_ms` のうちに 2xx を返した時点で、world の準備ができたとみなします。
+`ready` が `timeout_ms` のうちに 2xx を返した時点で、system の準備ができたとみなします。
 コマンドは単語の Array か、空白で分ける String です。
 どちらもシェルを通さないので、シェルが要るプログラムは `["sh", "-c", "..."]` と書きます。
 プログラムが知らないキーは止めます。
 TypeScript エンジンが読んでこのエンジンがまだ読まないキー(下)も止めます。
-プログラムが起動しなかった world ではシナリオを 1 つも走らせず、実行は `program-start-failed` と world の `program.log` の終わりを示して失敗します。
+プログラムが起動しなかった system ではシナリオを 1 つも走らせず、実行は `program-start-failed` と system の `program.log` の終わりを示して失敗します。
 
-world は TypeScript エンジンと同じ順に段階を進みます。
-`build`(実行ごとに tree ごと 1 回、どの world よりも前に走るコマンド)、`prepare`(world ごと 1 回、その env とプレースホルダで走るコマンド)、次に `serve` か `url`(nukadoko が起動しないプログラムの URL か、それを返す lambda)、最後に `setup`(world を受け取る lambda で、`name`、`root`、`dir`、`tree`、`url`、`port`、`env`、`services`、`conditions` を持つ)です。
+system は TypeScript エンジンと同じ順に段階を進みます。
+`build`(実行ごとに tree ごと 1 回、どの system よりも前に走るコマンド)、`prepare`(system ごと 1 回、その env とプレースホルダで走るコマンド)、次に `serve` か `url`(nukadoko が起動しないプログラムの URL か、それを返す lambda)、最後に `setup`(system を受け取る lambda で、`name`、`root`、`dir`、`tree`、`url`、`port`、`env`、`services`、`conditions` を持つ)です。
 `setup` が返すものは JSON の値でなければならず、すべての step がそれを `setup_result` fixture として読みます。
 symbol のキーを持つ hash は、文字列のキーで読み返されます。
-プログラムが `stepsReach: "url"` を宣言した world の step は、サービスの URL でだけプログラムに届くので、そこでは `Nukadoko.run_command` が `Nukadoko::CommandRefused` を投げます([spec](../spec.ja.md#steps-reachstep-が届く範囲) の「Steps reach(step が届く範囲)」)。
+プログラムが `stepsReach: "url"` を宣言した system の step は、サービスの URL でだけプログラムに届くので、そこでは `Nukadoko.run_command` が `Nukadoko::CommandRefused` を投げます([spec](../spec.ja.md#steps-reachstep-が届く範囲) の「Steps reach(step が届く範囲)」)。
 コマンドは `{ command:, timeout_ms: }` とも書けます。
 `setup` と `url` の lambda も、`timeout_ms` 付きの `{ run: }` と `{ resolve: }` で書けます。
-失敗した段階や制限時間を過ぎた段階は world を止め、その段階の名前を示します。
+失敗した段階や制限時間を過ぎた段階は system を止め、その段階の名前を示します。
 environment は `policy: "read-only"` を取り、mutates を宣言する step をすべて失敗にします。
 `version:` は String を返す lambda で、その値は run.json とすべての記録に `target_version` として入ります。
-world に値がないプレースホルダ(`serve` も `url` もない world の `{port}`、`build` の `{root}` 以外)は、`nuka check` で `program-placeholder-unfilled` になります。
+system に値がないプレースホルダ(`serve` も `url` もない system の `{port}`、`build` の `{root}` 以外)は、`nuka check` で `program-placeholder-unfilled` になります。
 
-nukadoko が起動する world のプログラムが `{events}` を名指すと、run ディレクトリの外に空のファイルができ、プログラムはそこに実行イベントを書き足します。
+nukadoko が起動する system のプログラムが `{events}` を名指すと、run ディレクトリの外に空のファイルができ、プログラムはそこに実行イベントを書き足します。
 各 step の行は record の隣に残り、`observed.events` にまとめられます。
-world が止まると、redact した world 全体の写しが `program.log` の隣に入ります([spec](../spec.ja.md) の「実行イベント」)。
+system が止まると、redact した system 全体の写しが `program.log` の隣に入ります([spec](../spec.ja.md) の「実行イベント」)。
 
 ## Compat steps(移行の扉)
 
@@ -259,7 +259,7 @@ end
   `diff!`、`map_headers!`、`map_column!` は、中途半端に動かさず拒否します。
   step record は、テーブルを生の行のまま残します。
 - シナリオごとに World が 1 つあり、そのhookと compat step が共有します。
-  `World(Module)` はモジュールを混ぜ込み、`World { MyWorld.new }` はオブジェクトを作ります。
+  `World(Module)` はモジュールを混ぜ込み、`World { MySystem.new }` はオブジェクトを作ります。
   名前空間つきの `World` は拒否します。
   インスタンス変数には包むアクセサがないので、このエンジンは World の読み書きを計測しません。
   そのため compat step の record に `world` はありません。

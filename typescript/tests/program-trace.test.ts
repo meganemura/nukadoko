@@ -21,10 +21,10 @@ import {
 // tests/fixtures/trace-project, whose program tags each log line with the
 // request's traceparent (docs/spec.md "Program"). Each client a step can
 // send through (`fetch`, `node:http`, `request`, and a Chromium page)
-// carries the step's own trace id, under the world's prefix, and a span id
-// per request, only to the world's origin, and each step record holds the
+// carries the step's own trace id, under the system's prefix, and a span id
+// per request, only to the system's origin, and each step record holds the
 // lines of the program's log that carry its trace id. A program that does
-// not tag its lines, and a world at a URL nukadoko did not start, each get
+// not tag its lines, and a system at a URL nukadoko did not start, each get
 // one line in the run summary that says why the slices are empty.
 
 const OWN_TRACEPARENT = "00-11111111111111111111111111111111-2222222222222222-01";
@@ -62,7 +62,7 @@ function sliceOf(step: StepFacts): string[] {
   return readFileSync(path.join(step.dir, file), "utf8").trimEnd().split("\n");
 }
 
-/** A step's slice of a world of one service, main, nukadoko serves. */
+/** A step's slice of a system of one service, main, nukadoko serves. */
 function mainSlice(traceId: unknown, lines: number, stamped: number): unknown {
   return { trace_id: traceId, stamped, services: { main: { lines, file: lines === 0 ? null : "program-log.main.txt", stamped } } };
 }
@@ -83,7 +83,7 @@ describe("trace context and the program's log", () => {
     await removeTempDir(rootDir);
   });
 
-  it("stamps each client's requests to the world with the step's trace id and gives each step the log lines that carry it", async () => {
+  it("stamps each client's requests to the system with the step's trace id and gives each step the log lines that carry it", async () => {
     const { exitCode } = await cli(rootDir, ["run"]);
 
     expect(exitCode).toBe(0);
@@ -94,7 +94,7 @@ describe("trace context and the program's log", () => {
     const pageStep = only(steps.get("page-program"));
 
     // http.jsonl names the traceparent each request went out with: the
-    // world's, the caller's own as it was, and none to another origin.
+    // system's, the caller's own as it was, and none to another origin.
     const fetchLines = httpLogLines(rootDir, path.basename(fetchStep.dir)) as { url: string; traceparent?: string }[];
     const byPath = new Map(fetchLines.map((line) => [new URL(line.url).pathname, line.traceparent]));
     expect([...byPath.keys()].sort()).toEqual(["/elsewhere", "/fetch", "/own"]);
@@ -103,7 +103,7 @@ describe("trace context and the program's log", () => {
     const traceOf = (step: StepFacts): string => step.observed.program_log!.trace_id;
     expect(TRACEPARENT.exec(byPath.get("/fetch") ?? "")?.[1]).toBe(traceOf(fetchStep));
 
-    // Each step has a trace id of its own, and every id of the world starts
+    // Each step has a trace id of its own, and every id of the system starts
     // with the same eight characters.
     const ids = [fetchStep, nodeStep, requestStep, pageStep].map(traceOf);
     expect(new Set(ids).size).toBe(4);
@@ -131,11 +131,11 @@ describe("trace context and the program's log", () => {
     expect(pageStep.observed.program_log).toEqual(mainSlice(traceOf(pageStep), 2, 2));
 
     // The caller's own traceparent reached the program as it was.
-    const programLog = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "program.log"), "utf8");
+    const programLog = readFileSync(path.join(latestRunDir(rootDir), "systems", "default", "main", "program.log"), "utf8");
     expect(programLog).toContain(`[${OWN_TRACEPARENT}] GET /own`);
 
     const run = latestRunJson(rootDir);
-    expect(run.worlds[0].services[0].program_log).toEqual({ stamped: 6, lines: 6, late: 0, tagged: 6 });
+    expect(run.systems[0].services[0].program_log).toEqual({ stamped: 6, lines: 6, late: 0, tagged: 6 });
     expect(run.scenarios[0].steps.map((step: { observed: { program_log: unknown } }) => step.observed.program_log)).toEqual([
       fetchStep.observed.program_log,
       nodeStep.observed.program_log,
@@ -164,7 +164,7 @@ describe("trace context and the program's log", () => {
     const { exitCode } = await cli(rootDir, ["run"]);
 
     expect(exitCode).toBe(0);
-    const lines = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "program.log"), "utf8").split("\n");
+    const lines = readFileSync(path.join(latestRunDir(rootDir), "systems", "default", "main", "program.log"), "utf8").split("\n");
     const tagged = (where: string): string[] =>
       lines.flatMap((line) => {
         const match = /^\[00-([0-9a-f]{32})-[0-9a-f]{16}-01\] GET \/(.+)$/.exec(line);
@@ -199,7 +199,7 @@ describe("trace context and the program's log", () => {
       return TRACEPARENT.exec(slice[0]!.slice(1, slice[0]!.indexOf("]")))?.[1];
     });
     expect(new Set(traces).size).toBe(2);
-    expect(latestRunJson(rootDir).worlds[0].services[0].program_log).toEqual({ stamped: 12, lines: 12, late: 0, tagged: 12 });
+    expect(latestRunJson(rootDir).systems[0].services[0].program_log).toEqual({ stamped: 12, lines: 12, late: 0, tagged: 12 });
   });
 
   it("leaves a step's slice empty when the program does not tag its lines", async () => {
@@ -211,7 +211,7 @@ describe("trace context and the program's log", () => {
     expect(existsSync(path.join(fetchStep.dir, "program-log.main.txt"))).toBe(false);
     const run = latestRunJson(rootDir);
     // The trace-only line of the request step is still that step's.
-    expect(run.worlds[0].services[0].program_log).toEqual({ stamped: 6, lines: 1, late: 0, tagged: 1 });
+    expect(run.systems[0].services[0].program_log).toEqual({ stamped: 6, lines: 1, late: 0, tagged: 1 });
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8");
     expect(summary).not.toContain("unrecorded-log");
   });
@@ -223,15 +223,15 @@ describe("trace context and the program's log", () => {
     const { exitCode } = await cli(rootDir, ["run", "--env", "untagged"]);
 
     expect(exitCode).toBe(0);
-    expect(latestRunJson(rootDir).worlds[0].services[0].program_log).toEqual({ stamped: 4, lines: 0, late: 0, tagged: 0 });
+    expect(latestRunJson(rootDir).systems[0].services[0].program_log).toEqual({ stamped: 4, lines: 0, late: 0, tagged: 0 });
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8");
     expect(summary).toContain(
       "- **The program's log** (`unrecorded-log`, 1): what of it no step's record holds\n" +
-        "  - world untagged: carries no trace ids, so each step's slice of it is empty\n",
+        "  - system untagged: carries no trace ids, so each step's slice of it is empty\n",
     );
   });
 
-  it("nuka do slices the log of the world it starts for its one execution", async () => {
+  it("nuka do slices the log of the system it starts for its one execution", async () => {
     const { exitCode, stdout } = await cli(rootDir, ["do", "request-program", "--args", "{}"]);
 
     expect(exitCode).toBe(0);
@@ -242,7 +242,7 @@ describe("trace context and the program's log", () => {
   });
 });
 
-describe("a world at a URL nukadoko did not start", () => {
+describe("a system at a URL nukadoko did not start", () => {
   let rootDir: string;
   let server: Server;
   const seen: (string | undefined)[] = [];
@@ -279,11 +279,11 @@ describe("a world at a URL nukadoko did not start", () => {
     const requestStep = only(stepsByName(rootDir).get("request-program"));
     expect(requestStep.observed.program_log).toEqual({ trace_id: expect.stringMatching(/^[0-9a-f]{32}$/), stamped: 2, services: { main: null } });
     const run = latestRunJson(rootDir);
-    expect(run.worlds[0].services[0].program_log).toBeNull();
+    expect(run.systems[0].services[0].program_log).toBeNull();
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8");
     expect(summary).toContain(
       "- **The program's log** (`unrecorded-log`, 1): what of it no step's record holds\n" +
-        `  - world default: not read, since the program runs at ${run.worlds[0].url}, which nukadoko did not start\n`,
+        `  - system default: not read, since the program runs at ${run.systems[0].url}, which nukadoko did not start\n`,
     );
   });
 });

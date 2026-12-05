@@ -54,10 +54,10 @@ export default defineConfig({
 別のパスは `serve.ready` で指定します。
 stderr の 1 行が URL と `program.log` を示します。
 `program.log` は run の記録の隣にあり、プログラムが出力した内容を持ちます。
-既定の `port: "auto"` は、world が起動するときに空いているポートを選びます。
+既定の `port: "auto"` は、system が起動するときに空いているポートを選びます。
 それでも、同時に動く 2 つの run が同じポートを取り合うことはありえます。
-そのとき待ち受けられずに終わったサーバは、その world を失敗させます。
-もう一方の run のサーバがすでに準備の確認に答えていたなら、world が止まるときに `program-exited` として報告されます。
+そのとき待ち受けられずに終わったサーバは、その system を失敗させます。
+もう一方の run のサーバがすでに準備の確認に答えていたなら、system が止まるときに `program-exited` として報告されます。
 TypeScript エンジンのプログラムには、`build` と `prepare` のコマンド、run ごとのデータベースのための専用ディレクトリ(`{dir}`)、nukadoko が起動しないサーバのための `url` も書けます。
 すべてのフィールドは [docs/spec.ja.md](spec.ja.md#テスト対象のプログラム) の「テスト対象のプログラム」にあります。
 
@@ -695,15 +695,15 @@ environment はそれでもプログラムの設定にすぎません。
 `conditions` は何も設定せず、nukadoko はそれをプログラムと照らし合わせません。
 `{condition.banner}` は environment が宣言する側をプログラムに渡すので、2 つは食い違いません。
 
-`nuka run --base <git ref>` は、`origin/main` など、ref が名指すコミットと各受け入れ基準を比べ、行が必要とするところに 2 つの world を加えます。
+`nuka run --base <git ref>` は、`origin/main` など、ref が名指すコミットと各受け入れ基準を比べ、行が必要とするところに 2 つの system を加えます。
 受け入れ基準はその feature ファイルと名前で、その中身は人が承認したもの(step、Examples の行、condition の tag)なので、名前や tag を変えた scenario は `unchanged` のままです。
-`new` か `changed` の受け入れ基準は `base` の world、つまり head の受け入れ基準と step のもとでの基点のコードでも走ります。
+`new` か `changed` の受け入れ基準は `base` の system、つまり head の受け入れ基準と step のもとでの基点のコードでも走ります。
 その Then がそこで 2 回の実行のそれぞれで失敗すれば、行は `proven` です。
 それを示すものが無ければ行は `unproven` で、`@held` は基点がすでにその振る舞いを持っていたと述べます。
-対応づけ(features ディレクトリの下の step ファイルや補助、config の fixture や parameter type、environment の condition)が変わったときは、`unchanged` の受け入れ基準が `old` の world、つまり基点の受け入れ基準と step のもとでの head のコードでも走り、そこで通らなければなりません。
+対応づけ(features ディレクトリの下の step ファイルや補助、config の fixture や parameter type、environment の condition)が変わったときは、`unchanged` の受け入れ基準が `old` の system、つまり基点の受け入れ基準と step のもとでの head のコードでも走り、そこで通らなければなりません。
 通らなければ行は `moved` です。
 承認された文が、もう承認されたときの意味ではないということです。
-各 world は run ディレクトリの下の tree で、その tree のプログラムから build して走り、パッケージは head のプロジェクトから解決します。
+各 system は run ディレクトリの下の tree で、その tree のプログラムから build して走り、パッケージは head のプロジェクトから解決します。
 `failed`、`unproven`、`moved` の行があれば終了コードは 1 で、`removed` の行は消えた受け入れ基準を引用します。
 浅いクローンでは先に基点を取ってきます。
 拒否がそのコマンドを名指します。

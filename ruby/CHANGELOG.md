@@ -26,7 +26,7 @@ Each release's notes come from the section below whose heading starts with `## [
   scenario time is noise and gets no note, and a note never changes the
   exit code. It is in run.json's findings, in the summary, and in the text
   at the end of the run. The same as the TypeScript engine.
-- A program can start several services in one world. `services:` names
+- A program can start several services in one system. `services:` names
   each one, with its own `build`, `prepare`, `serve` or `url`, `env`,
   `lists`, and `root`, the directory its commands run in: a path under the
   project, or one outside it, such as another repository's checkout beside
@@ -49,8 +49,8 @@ Each release's notes come from the section below whose heading starts with `## [
   `program-service-root-missing` for a service whose `root` is no
   directory, before anything builds.
 - Under `nuka run --base`, a service whose code is a checkout outside the
-  repository is the same directory for head's world and the base's, so
-  its `build` runs once a run, and each world starts it in a directory and
+  repository is the same directory for head's system and the base's, so
+  its `build` runs once a run, and each system starts it in a directory and
   on a port of its own. run.json names the commit the checkout had and
   whether it held an uncommitted change, and the run summary names each
   checkout on a line of its own. A dirty checkout fails nothing.
@@ -59,70 +59,70 @@ Each release's notes come from the section below whose heading starts with `## [
   environment. `stepsReach`, on the program or on one environment, says how
   far the code that runs with the scenarios may reach into it: `"any"`, the
   default, leaves every helper as it is, and `"url"` says a service URL is
-  the only way in. In a world that declares `"url"`,
+  the only way in. In a system that declares `"url"`,
   `Nukadoko.run_command` starts no process and raises
   `Nukadoko::CommandRefused` wherever it is called, in a step, a project
-  fixture, a hook, or the world's own `setup`, naming the helper, where it
+  fixture, a hook, or the system's own `setup`, naming the helper, where it
   was called, the environment that declared the rule, and the request to
   send instead. The step record keeps the command it would have started
   with `refused: "steps-reach-url"` and no exit code, that execution's cell
   is `broke` whatever the step came to, and the run reports
   `command-refused` once per scenario and environment. `nuka check` reports
   a step or project fixture whose body calls `Nukadoko.run_command` while a
-  world the run starts declares `"url"` as a `steps-reach-command` note,
+  system the run starts declares `"url"` as a `steps-reach-command` note,
   which `nuka check --fail-on steps-reach-command` makes fail a job. The
   same as the TypeScript engine, and a conformance scenario holds both
   engines to it.
-- A world's `setup` makes the world's own test tenant through the program's
+- A system's `setup` makes the system's own test tenant through the program's
   test API, and every step reads what it returns as the `setup_result`
   fixture (`setupResult` in a step that names it that way): one value per
-  world, the same in every scenario of it, inherited by a `--concurrency`
-  worker, and in run.json as `worlds[].setup_result`, redacted like every
-  other recorded value. The world `setup` receives gains `services` and
+  system, the same in every scenario of it, inherited by a `--concurrency`
+  worker, and in run.json as `systems[].setup_result`, redacted like every
+  other recorded value. The system `setup` receives gains `services` and
   `conditions`, so it reaches another service at its URL and switches the
   environment's declared flags for the tenant it is making. A hash with
   symbol keys is accepted, and `setup_result` reads it back with string
   keys, as every value a project hands the engine. Reading `setup_result`
-  in a world whose program declares no `setup`, or whose `setup` returns
+  in a system whose program declares no `setup`, or whose `setup` returns
   nothing, raises `Nukadoko::SetupResultMissing`, and `nuka check` reports
   `setup-result-missing` before anything runs.
 
 ### Changed
 
-- Breaking: what a world's `setup` returns has to be a JSON value, because
+- Breaking: what a system's `setup` returns has to be a JSON value, because
   a `--concurrency` worker and run.json read it as JSON. A value that is
   not, such as a `Time` or an object of a class of the project's own, fails
-  the world with `program-start-failed`, naming the path of the part that
+  the system with `program-start-failed`, naming the path of the part that
   cannot cross (`setup returned a value that is not JSON at
   .customer.created`). A `setup` that only prepares data returns nothing,
   as before: the gem no longer ignores what it returns.
 - Breaking: the `env` fixture leaves out the variable whose value names the
-  world's execution events file, as the `services` fixture's `env` already
+  system's execution events file, as the `services` fixture's `env` already
   did and as the TypeScript engine's `env` does. Only the program may write
   that file, so a step that spread `env` into a process it started handed
   it the path. A step that read that variable from `env` reads
   `observed.events` instead.
 - Breaking: `exit_code` and `duration_ms` of a step record's
   `observed.processes[]` entry are optional. The entry of a command a
-  world's `stepsReach: "url"` refused holds `refused: "steps-reach-url"`
+  system's `stepsReach: "url"` refused holds `refused: "steps-reach-url"`
   and neither of them, because a measurement of a process that never ran
   would be a lie.
-- Breaking: run.json's world entry holds its services, the same as the
-  TypeScript engine's. `worlds[]` keeps `name`, `tree`, `url`, and
+- Breaking: run.json's system entry holds its services, the same as the
+  TypeScript engine's. `systems[]` keeps `name`, `tree`, `url`, and
   `error`, gains `primary`, and keeps the `setup_ms` and `stop_ms`
   timings; `commands`, `log`, `program_log`, `events`, `lists`, and the
-  other timings move to `worlds[].services[]`, where a program of one
+  other timings move to `systems[].services[]`, where a program of one
   service has the one entry `main`. To upgrade, read
-  `worlds[0].services[0].log` where you read `worlds[0].log`. The world's
-  log moves from `worlds/<environment>/program.log` to
-  `worlds/<environment>/main/program.log`, its events copy to
-  `worlds/<environment>/main/events.jsonl`, and `{dir}` names
-  `worlds/<environment>/main/`; `nuka do` keeps the log at
-  `world/main/program.log`. A step's `observed.program_log` is
+  `systems[0].services[0].log` where you read `systems[0].log`. The system's
+  log moves from `systems/<environment>/program.log` to
+  `systems/<environment>/main/program.log`, its events copy to
+  `systems/<environment>/main/events.jsonl`, and `{dir}` names
+  `systems/<environment>/main/`; `nuka do` keeps the log at
+  `system/main/program.log`. A step's `observed.program_log` is
   `{ trace_id, stamped, services: { main: { lines, file, stamped } } }`,
   its slice is in `program-log.main.txt` rather than `program-log.txt`,
   its late lines in `program-log-late.main.txt`, and run.json's
-  `program_log_late` is keyed by service. A world at a `url` records
+  `program_log_late` is keyed by service. A system at a `url` records
   `observed.program_log` with `services: { main: null }` where it was
   `nil`. A CI step or a script that opens these files by path takes the
   new path. A step may now attach evidence named `program-log.txt`, and a
@@ -155,15 +155,15 @@ Each release's notes come from the section below whose heading starts with `## [
 - **Breaking.** The program is checked before anything starts, and a key
   it does not know is refused (`config-invalid`), with the known key it
   matches when only its case differs: a misspelt `ready` used to leave the
-  world ready on any answer from `/`. To move: correct or remove the key
+  system ready on any answer from `/`. To move: correct or remove the key
   the message names.
-- **Breaking.** A world is ready once `ready` answers 2xx, as in the
+- **Breaking.** A system is ready once `ready` answers 2xx, as in the
   TypeScript engine; any answer counted before, a 404 or a 503 from a
   server still starting included. `serve` takes `timeout_ms` (default
   60000, was a fixed 30 s) and `port` (`"auto"`, the default, or a fixed
   number nothing answers on yet). A program that exits first, or never
   answers 2xx, now fails the run with `program-start-failed` and the end
-  of the world's `program.log`, and runs none of that world's scenarios;
+  of the system's `program.log`, and runs none of that system's scenarios;
   it used to crash the run. To move: point `ready` at a path that answers
   2xx once the program can take requests.
 - The gem ships `docs/` beside `skills/` and `llms.txt`, as the npm
@@ -180,22 +180,22 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
-- What the program prints is redacted in the world's `program.log` as it
-  is written: a value of a secret source and the world's `{token}` read
+- What the program prints is redacted in the system's `program.log` as it
+  is written: a value of a secret source and the system's `{token}` read
   as `{{secret.NAME}}` there, and so in each step's `program-log.txt` and
   `program-log-late.txt`. The program used to write the file itself, so
   `api_key=...` in a request line it logged reached the run as it was.
   nukadoko now reads the program's stdout and stderr and writes each line
   redacted, as the TypeScript engine does. A trace id, and a `traceparent`
-  that holds one, stays as it is wherever the world's secrets redact, so
+  that holds one, stays as it is wherever the system's secrets redact, so
   a step still finds its lines in the log when a secret happens to occur
   inside an id.
 - What a `setup` or a `url` function prints goes, redacted, to stderr (to
-  nothing under `nuka run --json`) and to the world's `program.log`. It
+  nothing under `nuka run --json`) and to the system's `program.log`. It
   used to reach nukadoko's own stdout and stderr as it was, which also
   broke the `--json` envelope on stdout. The same as the TypeScript engine.
-- A world's URL is redacted in `run.json` and `summary.md`, so a url world
-  whose URL holds a secret's value names it as `{{secret.NAME}}`. A world
+- A system's URL is redacted in `run.json` and `summary.md`, so a url system
+  whose URL holds a secret's value names it as `{{secret.NAME}}`. A system
   that fails to start redacts its `{token}` in the commands and the error
   `run.json` keeps for it, and in the `program-start-failed` message under
   `nuka run` and `nuka do`. Both used to be written as they were. The same
@@ -256,7 +256,7 @@ Each release's notes come from the section below whose heading starts with `## [
   `traceparent` it went out with and `traceparent_sent_to`, as in the
   TypeScript engine.
 - A page of a `page_as` context gets the step's trace context on its
-  requests to the world too. Only the step's `page` got it, so a request a
+  requests to the system too. Only the step's `page` got it, so a request a
   named context sent was never part of the step's trace.
 - `nuka check` reports its findings in the TypeScript engine's order:
   fixture findings first, then the feature files, and a scenario's
@@ -269,7 +269,7 @@ Each release's notes come from the section below whose heading starts with `## [
 - A claim's json view reads a text that holds one key twice as
   JavaScript's `JSON.parse` does, keeping the last value, instead of
   refusing it as no JSON.
-- `nuka do` starts its world in `world/` beside the record, as the
+- `nuka do` starts its system in `system/` beside the record, as the
   TypeScript engine does, so its `program.log` and `{dir}` are there, not
   in the record's own directory.
 
@@ -291,19 +291,19 @@ Each release's notes come from the section below whose heading starts with `## [
   change, except that a typed step file that raises when it loads is now
   that finding too.
 
-- The program's `{events}` placeholder: a served world whose program
+- The program's `{events}` placeholder: a served system whose program
   names it gets an empty file outside the run directory, made with mode
   0600 in a directory of its own, and the program appends its execution
   events there. Each step's lines, the ones whose `trace` holds the
   step's trace id, are kept redacted in `events.jsonl` beside its record,
   and its `observed.events` says what they add up to: the lines of each
   kind, the lines that did not read, and whether the work the step sent
-  is whole (`whole`, `open`). Once the world stops, run.json's
-  `worlds[].events` counts the whole file, the world's redacted copy goes
+  is whole (`whole`, `open`). Once the system stops, run.json's
+  `systems[].events` counts the whole file, the system's redacted copy goes
   beside `program.log`, and a step's lines that arrived after its record
   go to `events-late.jsonl` beside it, named by the step's `events_late`
   (by the record itself, and the `events-late` note, under `nuka do`).
-  `{events}` in a world at a `url`, or in a world with neither `serve` nor
+  `{events}` in a system at a `url`, or in a system with neither `serve` nor
   `url`, is `program-placeholder-unfilled`, and every
   `program-placeholder-unfilled` finding now names the edit for its own
   field, as the TypeScript engine's does.
@@ -321,7 +321,7 @@ Each release's notes come from the section below whose heading starts with `## [
   record carries `actual` or `actual_range`, `counted`, `left_out`, and
   `measured` on `events_read.<key>`. `nuka do --use` reads a recorded step's
   events, and `nuka do` waits for its own step's events before it stops
-  its world. `nuka check` reports a selection the format cannot judge, a
+  its system. `nuka check` reports a selection the format cannot judge, a
   claim that reads inside a count, `events-producer-missing`,
   `events-producer-ambiguous`, `events-inlet-missing`, and
   `events-unread`, and `nuka steps` and `nuka describe` list each key.
@@ -353,14 +353,14 @@ Each release's notes come from the section below whose heading starts with `## [
   required one with the steps that give it.
 - The program reads `build`, `prepare`, `url`, and `setup`, and an
   environment's `policy` and `version`, as the TypeScript engine does. A
-  world runs `build` once per tree, then `prepare`, then `serve` or `url`,
+  system runs `build` once per tree, then `prepare`, then `serve` or `url`,
   then `setup`, each under its `timeout_ms`, and run.json names each
-  command and phase time. A `url` world is not started and its log is not
+  command and phase time. A `url` system is not started and its log is not
   read. `policy: "read-only"` fails a step that declares it mutates, and
   `nuka do` refuses one with `read-only-environment`. `version` goes into
   run.json and every record as `target_version`, and a version that fails
   is the warning `version-probe-failed`. The placeholders `{root}`,
-  `{world}`, `{url}`, and `{token}` are filled, and one a world has no
+  `{system}`, `{url}`, and `{token}` are filled, and one a system has no
   value for is `program-placeholder-unfilled` in `nuka check`.
 - A step can name more than one wording: `patterns "another wording"`
   adds wordings after `pattern`, and `nuka check` reports
@@ -387,9 +387,9 @@ Each release's notes come from the section below whose heading starts with `## [
 - Each step's record holds its `path`: the requests and the counted kinds of
   its execution events, with the gates of each flag line, as in the
   TypeScript engine.
-- When the world stops, a claim on a count of execution events is counted
+- When the system stops, a claim on a count of execution events is counted
   again over every line that arrived. A claim judged otherwise then is
-  `after_world_stop` on the claim, turns the cell broke, and is a
+  `after_system_stop` on the claim, turns the cell broke, and is a
   `claim-judged-early` finding. run.json's `limits` and the summary now
   list `after-record`, `unrecorded-log`, and `unrecorded-events`, as the
   TypeScript engine does.
@@ -400,17 +400,17 @@ Each release's notes come from the section below whose heading starts with `## [
   whose trace holds a write the program committed to a table that holds
   state.
 - The program's `lists`: one command per kind of place (`routes`, `flags`,
-  `tables`), each printing one JSON object per line. A world nukadoko
+  `tables`), each printing one JSON object per line. A system nukadoko
   serves reads them once the program answers. The tables list decides
   which tables a count of writes leaves out, and run.json gains `routes`,
-  each world's `lists`, and a `program-list-unread` warning for a list
+  each system's `lists`, and a `program-list-unread` warning for a list
   that was not read, as in the TypeScript engine.
 - run.json's `paths` and the summary's Changed paths: for two
   environments whose conditions differ in one, and under `--base` for the
-  base world and head, what each criterion's steps did differently on one
+  base system and head, what each criterion's steps did differently on one
   side, as their execution events report it, with a count a side's missing
   lines could still reach listed as open. Under `--base`, where both
-  programs name `{events}`, the base world also runs each row whose head
+  programs name `{events}`, the base system also runs each row whose head
   cell is required and ran, for its path alone (`for_paths`), so an
   unchanged criterion shows what the code change did to it; the base tree
   is now made for this too when no criterion is new or changed. The same
@@ -445,7 +445,7 @@ Each release's notes come from the section below whose heading starts with `## [
 - `nuka check <targets>` checks only the files and directories named, and
   refuses a `file:line` (`line-not-supported`) or a path that does not
   exist (`target-not-found`). The same as the TypeScript engine.
-- A world prints its progress on stderr as it starts: a line as each of
+- A system prints its progress on stderr as it starts: a line as each of
   build, prepare, serve, and setup starts, and one with each phase's time
   and the path of `program.log` once it is ready. The same as the
   TypeScript engine.
@@ -455,9 +455,9 @@ Each release's notes come from the section below whose heading starts with `## [
   `MCP::Client::Stdio`. Each request and notification a step sends
   through it is a line of the step's `mcp.jsonl` (`evidence.mcp`,
   counted by `observed.mcp`) and carries the step's trace context in
-  `params._meta.traceparent`; over HTTP to the world the request goes out
+  `params._meta.traceparent`; over HTTP to the system the request goes out
   with the same value as its header, so the program's request line closes
-  the call, and a call that never reaches the world leaves the step's
+  the call, and a call that never reaches the system leaves the step's
   events open with `mcp-unbounded`. `nuka check` notes
   `mcp-transport-unmeasured` for `MCP::Client.new(transport:
   MCP::Client::Stdio.new(...))`, whose transport nothing can wrap. The

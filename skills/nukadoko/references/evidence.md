@@ -61,7 +61,7 @@ step's `mcp.jsonl` (`evidence.mcp`, counted by `observed.mcp`): the
 method, the tool, prompt, or resource, `params` and `result` kept like
 a body, `is_error` (the tool reported an error), `error` (a JSON-RPC
 error), `duration_ms`, or `unanswered`. The call carries the step's
-trace context in `params._meta.traceparent`, and over HTTP to the world
+trace context in `params._meta.traceparent`, and over HTTP to the system
 in its header too, so the server's events for it are the step's
 (`references/program.md`). An error answer is a result the step reads,
 never a failure nukadoko decides. `nuka check` notes
@@ -96,7 +96,7 @@ process started through `node:child_process` instead of `runCommand`
 recorded request (a database client, a pool opened before the step),
 what a WebSocket from a library over `node:http` (the `ws` package) or a
 CONNECT tunnel carried after its handshake, a UDP
-datagram sent through `node:dgram`, a Chromium page's request to the world that went without a `traceparent` because the page's DevTools session failed, or a path the step wrote whose identity nukadoko could not read. Such an
+datagram sent through `node:dgram`, a Chromium page's request to the system that went without a `traceparent` because the page's DevTools session failed, or a path the step wrote whose identity nukadoko could not read. Such an
 entry says the record holds no evidence of what that action did. Start
 the program with `runCommand`, or attach the evidence the action
 produced. An empty list means nukadoko saw nothing it could not measure,
@@ -116,7 +116,7 @@ the second call is suffixed the same way (`Report.txt`, then
 refused with `ReservedEvidenceNameError`: `record.json`, `final.png`,
 `trace.zip`, `http.jsonl`, `program-log.<service>.txt`, `program-log-late.<service>.txt`,
 `events.jsonl`, `events-late.jsonl`, `events-read.jsonl`, `mcp.jsonl`, `judged` (a
-claim step's `judged_view`), `world` under `nuka do`, and `process-<n>.stdout.txt`,
+claim step's `judged_view`), `system` under `nuka do`, and `process-<n>.stdout.txt`,
 `process-<n>.stderr.txt`, `process-<n>.stdin.txt`, and
 `process-<n>.json` (what a `runCommand` process printed and was given,
 and the entry of one that started after the step ended), in any case.
