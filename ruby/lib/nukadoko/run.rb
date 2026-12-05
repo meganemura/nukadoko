@@ -1421,7 +1421,18 @@ module Nukadoko
         FixtureCache.warnings(errors) { redact(_1) }.each { $stderr.puts _1 }
         @scratch&.remove_all
         system&.stop
-        # The record is written after this stop, so it names its own late lines.
+        # The record is written after this stop, so it names its own late
+        # lines: the step's lines of each service's log that came after its
+        # slice read, which a note on stderr then names.
+        if (log_slice = record&.dig(:program_log))
+          (@program_logs || {}).each do |name, log|
+            next unless log
+
+            found = log.late({ log_slice[:trace_id] => [log_slice[:services][name]&.dig(:lines) || 0, @dir] })
+            late = found[:late][log_slice[:trace_id]]
+            (record[:program_log_late] ||= {})[name] = late if late
+          end
+        end
         if system&.primary_service&.events_path && record&.dig(:events)
           found = Events::Reader.new(system.primary_service.events_path.to_s, system.trace_prefix, -> { secrets })
                                 .collect(File.join(@dir, "system", system.primary, Events::SYSTEM_FILE), { record[:events][:trace_id] => [record[:events][:lines], @dir] })

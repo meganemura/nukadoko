@@ -518,6 +518,15 @@ module Nukadoko
       run = Engine::Run.new(@project, check.usable, [], Nukadoko.program_options, environments: [environment], dir: dir, out: $stderr)
       texts = given.to_h { |key, value| [key, JSON.generate(value)] }
       record = run.do_step(step, args, origins, texts, environment, files, events, drops)
+      # A system of more than one service names the service whose log the
+      # lines are in.
+      named = (record.dig(:program_log, :services) || {}).size > 1
+      (record[:program_log_late] || {}).each do |service, late|
+        where = late[:file] ? "see #{File.join(".nukadoko", "do", id, late[:file])}" : "they could not be written beside the record"
+        whose = named ? "service #{service}'s log" : "the program's log"
+        message = "system #{environment.name}: #{late[:lines]} line(s) of #{whose} carry the step's trace id and arrived after the step ended; #{where}"
+        $stderr.puts ["note", "program-log-late", "-", message].join("\t"), "  fix: #{Engine::Codes.fix("program-log-late")}"
+      end
       if (late = record[:events_late])
         where = late[:file] ? "see #{File.join(".nukadoko", "do", id, late[:file])}" : "they could not be written beside the record"
         message = "system #{environment.name}: #{late[:lines]} line(s) of the program's execution events carry the step's trace id and arrived after the step ended; #{where}"

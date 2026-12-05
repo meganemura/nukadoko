@@ -206,6 +206,13 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- `nuka do` names the lines of the program's log that carry its step's
+  trace id and arrived after the step ended: a `program-log-late` note per
+  service on stderr, with the file beside the record that holds them,
+  `program-log-late.<service>.txt`. `nuka do` stops its system right after
+  its one step, so a program that buffers its output writes every line
+  then, and the command used to leave those lines on disk with nothing
+  saying they were there. The same as the TypeScript engine.
 - What the program prints is redacted in the system's `program.log` as it
   is written: a value of a secret source and the system's `{token}` read
   as `{{secret.NAME}}` there, and so in each step's `program-log.txt` and
