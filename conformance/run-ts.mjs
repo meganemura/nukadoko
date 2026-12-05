@@ -2,11 +2,12 @@
 // compares against expected.json, the part of the result both engines must
 // agree on. A step is named by its step name, never its file, because the
 // two engines spell step files differently (add-todo.ts, add_todo.rb).
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
@@ -16,10 +17,12 @@ const cli = path.join(engine, "dist", "cli.js");
 const write = process.argv.includes("--write");
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 
+const run = promisify(execFile);
+
 // describe prints JSON already and refuses --json.
-function nuka(dir, args, json = true) {
+async function nuka(dir, args, json = true) {
   try {
-    return JSON.parse(execFileSync("node", [cli, ...args, ...(json ? ["--json"] : [])], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+    return JSON.parse((await run("node", [cli, ...args, ...(json ? ["--json"] : [])], { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })).stdout);
   } catch (error) {
     return JSON.parse(error.stdout);
   }
@@ -64,14 +67,15 @@ function vocabulary(entry, described) {
   return { ...rest, ...(described.args ? { args: described.args } : {}), ...(described.returns ? { returns: described.returns } : {}) };
 }
 
-function outcome(caseDir) {
+async function outcome(caseDir) {
   const dir = project(caseDir);
   try {
-    const check = nuka(dir, ["check"]);
+    const check = await nuka(dir, ["check"]);
     const result = { check: sortFindings(check.findings.map(finding)) };
-    result.vocabulary = nuka(dir, ["steps"]).steps.toSorted((a, b) => (a.name < b.name ? -1 : 1)).map((entry) => vocabulary(entry, nuka(dir, ["describe", entry.name], false)));
+    const steps = (await nuka(dir, ["steps"])).steps.toSorted((a, b) => (a.name < b.name ? -1 : 1));
+    result.vocabulary = await Promise.all(steps.map(async (entry) => vocabulary(entry, await nuka(dir, ["describe", entry.name], false))));
     if (check.verdict === "passed") {
-      const run = nuka(dir, ["run", "--no-check"]);
+      const run = await nuka(dir, ["run", "--no-check"]);
       result.scenarios = run.scenarios.map((s) => ({
         feature: s.feature,
         line: s.line,
@@ -94,11 +98,25 @@ function outcome(caseDir) {
   }
 }
 
+// The cases share nothing, so up to four run at once; each one's line is
+// still printed in name order.
+const names = readdirSync(path.join(here, "cases"))
+  .sort()
+  .filter((name) => only.length === 0 || only.includes(name));
+const outcomes = new Array(names.length);
+let next = 0;
+async function worker() {
+  while (next < names.length) {
+    const index = next++;
+    outcomes[index] = await outcome(path.join(here, "cases", names[index]));
+  }
+}
+await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, worker));
+
 let failed = 0;
-for (const name of readdirSync(path.join(here, "cases")).sort()) {
-  if (only.length > 0 && !only.includes(name)) continue;
+for (const [index, name] of names.entries()) {
   const caseDir = path.join(here, "cases", name);
-  const actual = `${JSON.stringify(outcome(caseDir), null, 2)}\n`;
+  const actual = `${JSON.stringify(outcomes[index], null, 2)}\n`;
   const expectedFile = path.join(caseDir, "expected.json");
   if (write) {
     writeFileSync(expectedFile, actual);

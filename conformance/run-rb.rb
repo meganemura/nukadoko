@@ -86,11 +86,24 @@ def outcome(case_dir)
 end
 
 only = ARGV.reject { _1.start_with?("--") }
-failed = 0
-Dir.children(File.join(HERE, "cases")).sort.each do |name|
-  next if only.any? && !only.include?(name)
+names = Dir.children(File.join(HERE, "cases")).sort.select { only.empty? || only.include?(_1) }
+# The cases share nothing, so up to four run at once, each in a thread that
+# waits on its nuka processes; each one's line is still printed in name order.
+pending = Queue.new
+names.each { pending << _1 }
+pending.close
+outcomes = {}
+Array.new([4, names.size].min) do
+  Thread.new do
+    while (name = pending.pop)
+      outcomes[name] = outcome(File.join(HERE, "cases", name))
+    end
+  end
+end.each(&:join)
 
-  actual = outcome(File.join(HERE, "cases", name))
+failed = 0
+names.each do |name|
+  actual = outcomes.fetch(name)
   expected = JSON.parse(File.read(File.join(HERE, "cases", name, "expected.json")), symbolize_names: true)
   if expected == actual
     puts "ok      #{name}"
