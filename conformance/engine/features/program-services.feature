@@ -114,3 +114,31 @@ Feature: a world runs every service of the program
     When nuka runs "run --env no-checkout --no-check --json"
     Then it exits with 2
     And it stops with "program-service-root-missing"
+
+  Scenario: the same features and steps pass where nukadoko starts the services and where it only reaches them at their URLs
+    Given the project "services-remote"
+    And the project's services run at URLs of their own
+    When nuka runs "run --env local --env remote --json"
+    Then it exits with 0
+    And the run lists these scenarios
+      """
+      features/services.feature:3 local passed
+      features/services.feature:7 local passed
+      features/services.feature:3 remote passed
+      features/services.feature:7 remote passed
+      """
+    And the run.json at "worlds[1].services[1].commands" is
+      """
+      []
+      """
+    And the run.json at "worlds[1].services[1].program_log" is
+      """
+      null
+      """
+    And the run.json at "scenarios[2].steps[0].observed.program_log.services" is
+      """
+      {
+        "billing": null,
+        "shop": null
+      }
+      """
