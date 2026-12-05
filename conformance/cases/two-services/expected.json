@@ -1,0 +1,237 @@
+{
+  "check": [],
+  "vocabulary": [
+    {
+      "name": "billing-answered-as",
+      "patterns": [
+        "billing answered as {name:string}"
+      ],
+      "description": "Billing answered with the name given",
+      "mutates": false,
+      "from": {
+        "answered": {
+          "step": "i-ask-billing-who-it-is",
+          "key": "name"
+        }
+      },
+      "claims": [
+        {
+          "actual": "answered",
+          "compare": "equal",
+          "expected": "name"
+        }
+      ],
+      "needs": [],
+      "needs_browser": false,
+      "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name billing is expected to answer with"
+          },
+          "answered": {
+            "type": "string",
+            "description": "The name billing answered with"
+          }
+        },
+        "required": [
+          "name",
+          "answered"
+        ],
+        "additionalProperties": false
+      },
+      "returns": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "default": {},
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "i-ask-billing-who-it-is",
+      "patterns": [
+        "I ask billing who it is"
+      ],
+      "description": "Ask billing, a service other than the primary, for its name, at the URL the services fixture gives",
+      "mutates": false,
+      "needs": [
+        "request",
+        "services"
+      ],
+      "needs_browser": false,
+      "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returns": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name billing answered with"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "i-ask-shop-to-relay",
+      "patterns": [
+        "I ask shop to relay"
+      ],
+      "description": "Ask the primary service, shop, to relay to billing",
+      "mutates": false,
+      "needs": [
+        "request"
+      ],
+      "needs_browser": false,
+      "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returns": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "peer": {
+            "type": "string",
+            "description": "The service that answered shop"
+          }
+        },
+        "required": [
+          "peer"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "the-relay-answered-from",
+      "patterns": [
+        "the relay answered from {name:string}"
+      ],
+      "description": "The service that answered the relay is the one named",
+      "mutates": false,
+      "from": {
+        "peer": {
+          "step": "i-ask-shop-to-relay",
+          "key": "peer"
+        }
+      },
+      "claims": [
+        {
+          "actual": "peer",
+          "compare": "equal",
+          "expected": "name"
+        }
+      ],
+      "needs": [],
+      "needs_browser": false,
+      "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The service expected to answer"
+          },
+          "peer": {
+            "type": "string",
+            "description": "The service that answered shop"
+          }
+        },
+        "required": [
+          "name",
+          "peer"
+        ],
+        "additionalProperties": false
+      },
+      "returns": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "default": {},
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "feature": "features/services.feature",
+      "line": 3,
+      "environment": "default",
+      "status": "passed",
+      "role": "required",
+      "steps": [
+        {
+          "line": 4,
+          "step": "i-ask-shop-to-relay",
+          "status": "passed"
+        },
+        {
+          "line": 5,
+          "step": "the-relay-answered-from",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "feature": "features/services.feature",
+      "line": 7,
+      "environment": "default",
+      "status": "passed",
+      "role": "required",
+      "steps": [
+        {
+          "line": 8,
+          "step": "i-ask-billing-who-it-is",
+          "status": "passed"
+        },
+        {
+          "line": 9,
+          "step": "billing-answered-as",
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "verdict": "passed",
+  "table": [
+    {
+      "feature": "features/services.feature",
+      "line": 3,
+      "verdict": "held",
+      "cells": [
+        {
+          "environment": "default",
+          "role": "required",
+          "outcome": "pass",
+          "runs": 1
+        }
+      ]
+    },
+    {
+      "feature": "features/services.feature",
+      "line": 7,
+      "verdict": "held",
+      "cells": [
+        {
+          "environment": "default",
+          "role": "required",
+          "outcome": "pass",
+          "runs": 1
+        }
+      ]
+    }
+  ]
+}
