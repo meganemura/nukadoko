@@ -300,7 +300,11 @@ module Nukadoko
       properties = fields.to_h do |field|
         type = Schema.json_type(field.type, output, field.checks)
         type = { default: field.default, **type } if field.default?
-        [field.name, type.merge(field.description ? { description: field.description } : {})]
+        type = type.merge(field.description ? { description: field.description } : {})
+        # zod writes a type list it folded from a nullable after the field's
+        # own keys, not before them as it writes a single type.
+        type = { **type.except(:type), type: type[:type] } if type[:type].is_a?(Array)
+        [field.name, type]
       end
       schema = { type: "object", properties: properties } #: Hash[Symbol, untyped]
       # zod's output side always holds a defaulted key; the input may leave it out.
@@ -321,12 +325,21 @@ module Nukadoko
         { type: "integer", **number_bounds(checks, -SAFE, SAFE) }
       in :number then { type: "number", **number_bounds(checks, nil, nil) }
       in :unknown then {}
-      in [:nullable, inner] then { anyOf: [json_type(inner, output, checks), { type: "null" }] }
+      in [:nullable, inner] then nullable_json_type(json_type(inner, output, checks))
       in [:enum, values] then { type: "string", enum: values }
       in [:array, item] then { **length_bounds(checks, :minItems, :maxItems), type: "array", items: json_type(item, output) }
       in [:checked, inner, own] then json_type(inner, output, own)
       in Schema then type.json_schema(root: false, output: output)
       end
+    end
+
+    # zod 4.6 folds a nullable whose inner schema is one bare type into a
+    # type list, and keeps anyOf when the inner schema says more than its type.
+    #: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+    def self.nullable_json_type(inner)
+      return { type: [inner[:type], "null"] } if inner.keys == [:type] && inner[:type].is_a?(String)
+
+      { anyOf: [inner, { type: "null" }] }
     end
 
     #: (Hash[Symbol, untyped], Integer?, Integer?) -> Hash[Symbol, untyped]

@@ -76,8 +76,11 @@ just until 0.1.
   can exhaust memory while it validates an oversized constrained
   collection (GHSA-mrhx-c7xc-m3w5), and `npm audit` in a project that
   installs nukadoko reported it with no fix the project could apply. Step
-  contracts (`args`, `returns`) and their JSON Schema output are
-  unchanged. zod 4.6 marks a `.default()` or `.prefault()` field as
+  contracts (`args`, `returns`) accept and refuse the same values. Their
+  JSON Schema in `nuka describe` and `nuka steps --json` changes in one
+  place: a `.nullable()` of a bare type is `"type": ["string", "null"]`,
+  written after its `default` and `description`, where it was an `anyOf`;
+  a nullable with bounds or an inner object keeps `anyOf`. zod 4.6 marks a `.default()` or `.prefault()` field as
   `defaulted` instead of `optional`, and nukadoko reads both as a key the
   line may leave out, so such a field is still filled from its default and
   never counts as a key a table or docstring has to fill.

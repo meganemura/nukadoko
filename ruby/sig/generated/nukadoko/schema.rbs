@@ -189,6 +189,11 @@ module Nukadoko
     # : (untyped, ?bool, ?Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
     def self.json_type: (untyped, ?bool, ?Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
 
+    # zod 4.6 folds a nullable whose inner schema is one bare type into a
+    # type list, and keeps anyOf when the inner schema says more than its type.
+    # : (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+    def self.nullable_json_type: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+
     # : (Hash[Symbol, untyped], Integer?, Integer?) -> Hash[Symbol, untyped]
     def self.number_bounds: (Hash[Symbol, untyped], Integer?, Integer?) -> Hash[Symbol, untyped]
 

@@ -818,13 +818,9 @@ nuka describe run-greet
     "type": "object",
     "properties": {
       "exitCode": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
+        "type": [
+          "number",
+          "null"
         ]
       },
       "stdout": {

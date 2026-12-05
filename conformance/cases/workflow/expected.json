@@ -23,15 +23,11 @@
         "type": "object",
         "properties": {
           "token": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The confirmation token issued, when accepted"
+            "description": "The confirmation token issued, when accepted",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -44,15 +40,11 @@
         "type": "object",
         "properties": {
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The email the token confirmed"
+            "description": "The email the token confirmed",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -104,26 +96,18 @@
             "description": "Whether the registration was accepted or refused"
           },
           "token": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The confirmation token issued, when accepted"
+            "description": "The confirmation token issued, when accepted",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why it was refused, when refused"
+            "description": "Why it was refused, when refused",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -184,15 +168,11 @@
             "description": "Whether the registration was accepted or refused"
           },
           "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why it was refused, when refused"
+            "description": "Why it was refused, when refused",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -253,15 +233,11 @@
             "description": "Whether the sign-in was accepted or refused"
           },
           "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why it was refused, when refused"
+            "description": "Why it was refused, when refused",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -371,15 +347,11 @@
             "description": "Whether the sign-in was accepted or refused"
           },
           "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why it was refused, when refused"
+            "description": "Why it was refused, when refused",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

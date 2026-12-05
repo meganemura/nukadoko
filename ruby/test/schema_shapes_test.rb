@@ -9,7 +9,7 @@ class SchemaShapesTest < Minitest::Test
   # z.object({ todos: z.array(z.object({ id: z.string() })), scores: z.array(z.number().positive()),
   #   n: z.number().min(2).max(9), i: z.number().int().positive(), name: z.string().min(3).max(5),
   #   tags: z.array(z.string()).min(1), opt: z.string().optional(), def: z.number().default(4),
-  #   optnull: z.string().nullable().optional() })
+  #   optnull: z.string().nullable().optional(), boundnull: z.string().min(1).nullable().optional() })
   SCHEMA = Nukadoko::Schema.build do
     array :todos do
       string :id
@@ -22,11 +22,12 @@ class SchemaShapesTest < Minitest::Test
     string :opt, optional: true
     number :def, default: 4
     string :optnull, null: true, optional: true
+    string :boundnull, min: 1, null: true, optional: true
   end
 
-  # z.toJSONSchema(..., { io: "input" }) and { io: "output" }, as zod 4.4.3 printed them.
-  INPUT = '{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"todos":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}},"scores":{"type":"array","items":{"type":"number","exclusiveMinimum":0}},"n":{"type":"number","minimum":2,"maximum":9},"i":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"name":{"type":"string","minLength":3,"maxLength":5},"tags":{"minItems":1,"type":"array","items":{"type":"string"}},"opt":{"type":"string"},"def":{"default":4,"type":"number"},"optnull":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["todos","scores","n","i","name","tags"],"additionalProperties":false}'
-  OUTPUT = '{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"todos":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false}},"scores":{"type":"array","items":{"type":"number","exclusiveMinimum":0}},"n":{"type":"number","minimum":2,"maximum":9},"i":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"name":{"type":"string","minLength":3,"maxLength":5},"tags":{"minItems":1,"type":"array","items":{"type":"string"}},"opt":{"type":"string"},"def":{"default":4,"type":"number"},"optnull":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["todos","scores","n","i","name","tags","def"],"additionalProperties":false}'
+  # z.toJSONSchema(..., { io: "input" }) and { io: "output" }, as zod 4.6.7 printed them.
+  INPUT = '{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"todos":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}},"scores":{"type":"array","items":{"type":"number","exclusiveMinimum":0}},"n":{"type":"number","minimum":2,"maximum":9},"i":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"name":{"type":"string","minLength":3,"maxLength":5},"tags":{"minItems":1,"type":"array","items":{"type":"string"}},"opt":{"type":"string"},"def":{"default":4,"type":"number"},"optnull":{"type":["string","null"]},"boundnull":{"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}},"required":["todos","scores","n","i","name","tags"],"additionalProperties":false}'
+  OUTPUT = '{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"todos":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false}},"scores":{"type":"array","items":{"type":"number","exclusiveMinimum":0}},"n":{"type":"number","minimum":2,"maximum":9},"i":{"type":"integer","exclusiveMinimum":0,"maximum":9007199254740991},"name":{"type":"string","minLength":3,"maxLength":5},"tags":{"minItems":1,"type":"array","items":{"type":"string"}},"opt":{"type":"string"},"def":{"default":4,"type":"number"},"optnull":{"type":["string","null"]},"boundnull":{"anyOf":[{"type":"string","minLength":1},{"type":"null"}]}},"required":["todos","scores","n","i","name","tags","def"],"additionalProperties":false}'
 
   def test_json_schema_matches_zod
     assert_equal INPUT, JSON.generate(SCHEMA.json_schema)

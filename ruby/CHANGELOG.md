@@ -29,6 +29,12 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Changed
 
+- The JSON Schema `nuka describe` and `nuka steps --json` print for a
+  `null: true` field is a type list, `"type": ["string", "null"]`, written
+  after the field's `default` and `description`, when the field has no
+  bounds; a bounded one keeps `anyOf`. This is what zod 4.6 writes, and the
+  TypeScript engine moved to zod 4.6.7, so both engines print the same
+  schema again.
 - A refusal is written to stderr in text mode, and a finding's message,
   fix, and do are each folded onto one line, as in the TypeScript engine.
 - `nuka steps` and `nuka describe` report only the findings about the step

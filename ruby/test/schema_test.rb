@@ -44,7 +44,7 @@ class SchemaTest < Minitest::Test
     assert_equal false, input[:additionalProperties]
     refute input[:properties][:o].key?(:additionalProperties)
     assert_equal false, output[:properties][:o][:additionalProperties]
-    assert_equal({ anyOf: [{ type: "string" }, { type: "null" }], description: "s" }, input[:properties][:s])
+    assert_equal({ description: "s", type: ["string", "null"] }, input[:properties][:s])
   end
 
   def test_rbs_names_an_enum_as_a_union_of_literals

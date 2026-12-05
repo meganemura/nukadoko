@@ -165,15 +165,11 @@
             "description": "The expected exit code"
           },
           "exitCode": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The process exit code"
+            "description": "The process exit code",
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
@@ -285,15 +281,11 @@
         "type": "object",
         "properties": {
           "exitCode": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The process exit code"
+            "description": "The process exit code",
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "stdout": {
             "type": "string",
