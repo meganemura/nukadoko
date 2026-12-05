@@ -302,7 +302,7 @@ describe("stampPageRequests", () => {
       },
       pages: () => [],
     } as unknown as Parameters<typeof stampPageRequests>[0];
-    const stamping = stampPageRequests(context, "firefox", { origin: "http://localhost:1", traceparentFor: () => "x", unstamped: () => undefined });
+    const stamping = stampPageRequests(context, "firefox", { origins: ["http://localhost:1"], traceparentFor: () => "x", unstamped: () => undefined });
     await stamping.attach({} as Parameters<typeof stamping.attach>[0]);
     expect(subscribed).toBe(false);
   });

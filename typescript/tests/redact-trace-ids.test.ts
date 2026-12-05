@@ -80,13 +80,13 @@ describe("a 4-digit secret inside a trace id", () => {
   it("leaves the id in program.log as it was, so the step's slice still gets the line", async () => {
     const logPath = path.join(dir, "program.log");
     const log = openProgramLog(logPath, [PIN, KEEP]);
-    const reader = createProgramLogReader(logPath, PREFIX, [PIN, KEEP]);
+    const reader = createProgramLogReader("main", logPath, PREFIX, [PIN, KEEP]);
     log.note(`[${traceparentOf(TRACE_ID, SPAN)}] GET /account pin=1234`);
     log.close();
     expect(readFileSync(logPath, "utf8")).toBe(`[${traceparentOf(TRACE_ID, SPAN)}] GET /account pin={{secret.PIN}}\n`);
-    const slice = await reader.slice(path.join(dir, "record"), { traceId: TRACE_ID, stamped: 1, lastStampAt: Date.now() - 1000 });
+    const slice = await reader.slice(path.join(dir, "record"), { traceId: TRACE_ID, stamped: 1, stampedBy: { main: 1 }, lastStampAt: Date.now() - 1000 });
     expect(slice.lines).toBe(1);
-    expect(readFileSync(path.join(dir, "record", "program-log.txt"), "utf8")).toBe(`[${traceparentOf(TRACE_ID, SPAN)}] GET /account pin={{secret.PIN}}\n`);
+    expect(readFileSync(path.join(dir, "record", "program-log.main.txt"), "utf8")).toBe(`[${traceparentOf(TRACE_ID, SPAN)}] GET /account pin={{secret.PIN}}\n`);
   });
 
   describe("on a request's http.jsonl line", () => {
@@ -110,7 +110,7 @@ describe("a 4-digit secret inside a trace id", () => {
     });
 
     it("names the traceparent that went out as it was", async () => {
-      const observed = createObservedCollector({ outputDir: () => path.join(dir, "record"), secrets: [PIN, KEEP], trace: { prefix: PREFIX, origin: base } });
+      const observed = createObservedCollector({ outputDir: () => path.join(dir, "record"), secrets: [PIN, KEEP], trace: { prefix: PREFIX, origins: [{ origin: base, service: "main", stamped: true }] } });
       await withProcessRecording(observed.openRun([]), async () => (await fetch(`${base}/account`)).text());
       await observed.flush();
       const [line] = readFileSync(path.join(dir, "record", "http.jsonl"), "utf8").trimEnd().split("\n").map((text) => JSON.parse(text) as { traceparent?: string });

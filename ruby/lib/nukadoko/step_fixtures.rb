@@ -39,6 +39,52 @@ module Nukadoko
   # A pageAs call that asks an open context for options it was not made with.
   class ContextOptionsConflictError < ArgumentError; end
 
+  # A step read `services[name]` for a name the program does not write:
+  # nil there would fail later, at a request to a URL with no host, far
+  # from the mistake. The message names the services the world has.
+  class UnknownServiceError < KeyError #[untyped, untyped]
+    attr_reader :service #: String
+
+    #: (String, Array[String]) -> void
+    def initialize(service, known)
+      @service = service
+      super(if known.empty? then "services.#{service}: this run has no program, so it has no services"
+            else "services.#{service}: the program has no service \"#{service}\" (#{known.size == 1 ? "its one service is" : "its services are"} #{known.join(", ")})"
+            end)
+    end
+  end
+
+  # The `services` fixture: every service of the world by name, the
+  # primary among them, as Engine::Program::Address holds it. A step sends
+  # to another service at its absolute `url`, and runs that service's
+  # command line with run_command in its `root` with its `env`. The same
+  # values in every scenario of the world.
+  class Services
+    include Enumerable #[[String, untyped]]
+
+    #: (Hash[String, untyped]) -> void
+    def initialize(services)
+      @services = services.freeze
+    end
+
+    # The service named `name`, a String or a Symbol; a name the program
+    # does not write raises UnknownServiceError.
+    #: (String | Symbol) -> untyped
+    def [](name) = @services.fetch(name.to_s) { raise UnknownServiceError.new(name.to_s, @services.keys) }
+
+    #: (String | Symbol) -> bool
+    def key?(name) = @services.key?(name.to_s)
+
+    #: () -> Array[String]
+    def names = @services.keys
+
+    #: () { ([String, untyped]) -> void } -> void
+    def each(&) = @services.each(&)
+
+    #: () -> Hash[String, untyped]
+    def to_h = @services.dup
+  end
+
   module Engine
     #: () -> String
     def self.now_iso = Time.now.utc.iso8601(3)
@@ -148,7 +194,7 @@ module Nukadoko
     class Evidence
       # The files and directories the engine writes into the same directory.
       HARNESS = %w[record.json final.png trace.zip requests.zip http.jsonl mcp.jsonl websocket.jsonl
-                   program-log.txt program-log-late.txt events.jsonl events-late.jsonl events-read.jsonl judged].freeze
+                   events.jsonl events-late.jsonl events-read.jsonl judged].freeze
       PROCESS_FILE = /\Aprocess-[1-9][0-9]*\.((stdout|stderr|stdin)\.txt|json)\z/
       NAMED_FILE = /\A(?:trace\.[a-z0-9][a-z0-9-]{0,63}\.zip|final\.[a-z0-9][a-z0-9-]{0,63}\.png)\z/
       MAX_ATTACHMENTS = 100
@@ -202,9 +248,10 @@ module Nukadoko
                                           %(and must not be ".", "..", or empty. Every attachment and path is written inside this step's own evidence directory.)
         end
         key = name.downcase
-        if (HARNESS + @reserved).any? { _1.downcase == key } || key.match?(PROCESS_FILE) || key.match?(NAMED_FILE)
+        if (HARNESS + @reserved).any? { _1.downcase == key } || key.match?(PROCESS_FILE) || key.match?(NAMED_FILE) || Engine::Trace::Log.file?(key)
           raise ReservedEvidenceNameError, "evidence name #{name.inspect} is reserved for a file the engine writes itself " \
-                                           "(record.json, final.png, trace.zip, http.jsonl, the program's log lines, the trace.<name>.zip and " \
+                                           "(record.json, final.png, trace.zip, http.jsonl, the program's log lines in program-log.<service>.txt and program-log-late.<service>.txt, " \
+                                           "the trace.<name>.zip and " \
                                            "final.<name>.png files of a pageAs context, and the process-<n> files of a run_command). " \
                                            "A name that differs only by case is reserved too. Choose a different name."
         end

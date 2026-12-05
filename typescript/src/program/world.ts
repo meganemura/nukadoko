@@ -6,7 +6,7 @@ import path from "node:path";
 import { commandWords, programUrlProblem, urlPort, type Command, type ProgramRecipe, type ProgramWorld, type ProgramService, type ServiceCode, type ServiceRecipe, type TimedCommand } from "../config/program-schema.js";
 import { collectWorldEvents, EVENTS_WORLD_FILE_NAME, type Recount, type Recounted } from "../context/events-file.js";
 import { tallyInputsOfSlice } from "../context/events-read.js";
-import { collectLateLines, type LateSlice, type TracedStep } from "../context/program-log-slice.js";
+import { collectLateLines, type LateSlice } from "../context/program-log-slice.js";
 import { newTracePrefix } from "../context/trace-context.js";
 import { windowsSpawnPlan } from "../context/windows-command.js";
 import { parseList, type ListedPlaces, type ListKind } from "../execution-events/lists.js";
@@ -14,7 +14,7 @@ import type { OwnFields, StepPath } from "../execution-events/path.js";
 import type { CountedGroup } from "../execution-events/counted.js";
 import { NO_MARKED_TABLES, tablesOf, type WorldTables } from "../execution-events/tables.js";
 import type { RunService, RunWorld, RunWorldCommand, RunWorldEvents, RunWorldList, RunWorldName } from "../record/run-result.js";
-import type { EventsSlice } from "../record/types.js";
+import type { EventsSlice, ProgramLogSlice } from "../record/types.js";
 import { redactString } from "../secrets/redact.js";
 import type { SecretSet } from "../secrets/types.js";
 import { shellWord } from "../shell/shell-word.js";
@@ -131,9 +131,12 @@ import type { WorldView } from "./world-view.js";
 // SIGTERM and grace period: nothing would be left to wait out the grace.
 
 /** A step of the world's pass, as its record states it. */
-export interface WorldStep extends TracedStep {
-  /** How many requests it sent to the world with a `traceparent`. */
-  readonly stamped: number;
+export interface WorldStep {
+  readonly traceId: string;
+  /** The directory of its record, where a late line of its goes. */
+  readonly dir: string;
+  /** Its slice of each service's log (`observed.program_log`). */
+  readonly programLog: ProgramLogSlice;
   /** What its slice read of the program's events (`observed.events`),
    * when the world has an events file. */
   readonly events?: EventsSlice;
@@ -144,9 +147,10 @@ export interface WorldStop {
    * which explains a pass whose requests found nothing listening; `null`
    * otherwise. */
   readonly exitedEarly: string | null;
-  /** Each step's lines of the program's log that arrived after its record
-   * was written, by trace id. Empty when nukadoko did not read the log. */
-  readonly late: ReadonlyMap<string, LateSlice>;
+  /** Each step's lines of each service's log that arrived after its
+   * record was written, by trace id and then by service: only a service
+   * with such a line. Empty when nukadoko read no service's log. */
+  readonly late: ReadonlyMap<string, Readonly<Record<string, LateSlice>>>;
   /** Each step's execution events that arrived after its record was
    * written, by trace id. Empty when the world has no events file. */
   readonly eventsLate: ReadonlyMap<string, LateSlice>;
@@ -777,6 +781,7 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
             // holding unknown, never state: a count cannot tell which lines
             // it leaves out.
             tables: run.places.tables !== undefined ? tablesOf(run.places.tables) : run.listed.tables !== undefined ? { unread: true } : NO_MARKED_TABLES,
+            stamped: run.url !== undefined && run.code.kind !== "external",
           })),
         };
         // A service at a URL has a log and events nukadoko cannot read; a
@@ -800,17 +805,21 @@ export function createWorldStarter(options: WorldStarterOptions): WorldStarter {
             await Promise.all(runs.map((run) => run.server?.stop()));
             for (const run of runs) run.log.close();
             timings.stop_ms = Date.now() - started;
-            // The steps' slices are the primary service's: each step reads
-            // that service's log and events.
-            let late: ReadonlyMap<string, LateSlice> = new Map();
-            if (primary.server !== undefined && steps !== undefined) {
-              const found = collectLateLines(primary.log.path, tracePrefix, steps, allSecrets);
-              late = found.late;
+            // Each served service's log holds lines of the steps' one
+            // trace: a request one service passed on to another carries it.
+            const late = new Map<string, Record<string, LateSlice>>();
+            for (const run of runs) {
+              if (run.server === undefined || steps === undefined) continue;
+              const service = run.recipe.name;
+              const own = (step: WorldStep) => step.programLog.services[service] ?? undefined;
+              const traced = steps.map((step) => ({ traceId: step.traceId, dir: step.dir, lines: own(step)?.lines ?? 0 }));
+              const found = collectLateLines(service, run.log.path, tracePrefix, traced, allSecrets);
+              for (const [traceId, slice] of found.late) late.set(traceId, { ...late.get(traceId), [service]: slice });
               const sum = (count: (step: WorldStep) => number): number => steps.reduce((total, step) => total + count(step), 0);
-              primary.programLog = {
-                stamped: sum((step) => step.stamped),
-                lines: sum((step) => step.lines),
-                late: [...late.values()].reduce((total, slice) => total + slice.lines, 0),
+              run.programLog = {
+                stamped: sum((step) => own(step)?.stamped ?? 0),
+                lines: sum((step) => own(step)?.lines ?? 0),
+                late: [...found.late.values()].reduce((total, slice) => total + slice.lines, 0),
                 tagged: found.tagged,
               };
             }

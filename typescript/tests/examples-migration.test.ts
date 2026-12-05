@@ -116,7 +116,7 @@ describe("examples/migration", () => {
       http: 2,
       files: null,
       unmeasured: [],
-      program_log: { trace_id: TRACE_ID, lines: 2, file: "program-log.txt", stamped: 2 },
+      program_log: { trace_id: TRACE_ID, stamped: 2, services: { main: { lines: 2, file: "program-log.main.txt", stamped: 2 } } },
     });
     expect(httpLogLines(rootDir, seedStep.step_record_id).map((line) => line.method)).toEqual(["POST", "POST"]);
     expect(seedStepRecord.world).toEqual({ reads: [], writes: ["seededCount"] });
@@ -128,7 +128,7 @@ describe("examples/migration", () => {
       http: 1,
       files: null,
       unmeasured: [],
-      program_log: { trace_id: TRACE_ID, lines: 1, file: "program-log.txt", stamped: 1 },
+      program_log: { trace_id: TRACE_ID, stamped: 1, services: { main: { lines: 1, file: "program-log.main.txt", stamped: 1 } } },
     });
     expect(countStepRecord.world).toBeUndefined();
 
@@ -154,7 +154,7 @@ describe("examples/migration", () => {
       http: 1,
       files: null,
       unmeasured: [],
-      program_log: { trace_id: TRACE_ID, lines: 1, file: "program-log.txt", stamped: 1 },
+      program_log: { trace_id: TRACE_ID, stamped: 1, services: { main: { lines: 1, file: "program-log.main.txt", stamped: 1 } } },
     });
     expect(createStepRecord.world).toBeUndefined();
 
@@ -181,7 +181,7 @@ describe("examples/migration", () => {
       http: null,
       files: null,
       unmeasured: [],
-      program_log: { trace_id: TRACE_ID, lines: 0, file: null, stamped: 0 },
+      program_log: { trace_id: TRACE_ID, stamped: 0, services: { main: { lines: 0, file: null, stamped: 0 } } },
     });
     expect(consumerStepRecord.world).toBeUndefined();
   });

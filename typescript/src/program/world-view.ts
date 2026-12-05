@@ -38,6 +38,11 @@ export interface ServiceView {
    * (src/execution-events/tables.ts); no table is marked when it names
    * none. */
   readonly tables: WorldTables;
+  /** Whether a step's request to `url` carries a `traceparent`: for a
+   * service nukadoko serves, and for one at a `url` whose code is in the
+   * tree or a checkout. A service with `external: true` is a third
+   * party's, which nukadoko sends no header it did not expect. */
+  readonly stamped: boolean;
 }
 
 export interface WorldView {
@@ -101,6 +106,7 @@ export function parseWorldView(text: string): WorldView {
         log: service.log ?? null,
         events: typeof service.events === "string" ? service.events : null,
         tables: service.tables ?? NO_MARKED_TABLES,
+        stamped: service.stamped === true,
       };
     }),
   };

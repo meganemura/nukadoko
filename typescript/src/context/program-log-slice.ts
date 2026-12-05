@@ -1,4 +1,4 @@
-import type { ProgramLogSlice } from "../record/types.js";
+import type { ServiceLogSlice } from "../record/types.js";
 import { redactString } from "../secrets/redact.js";
 import type { SecretSet } from "../secrets/types.js";
 import type { BoundaryTrace } from "./observed.js";
@@ -26,25 +26,36 @@ export { forEachLogLine, SLICE_CAP_BYTES, type LateSlice, type TracedStep } from
 // secrets are redacted again here, since the slice is a file of the
 // step's record.
 
-/** The slice's file, beside the step record. */
-export const PROGRAM_LOG_SLICE_FILE_NAME = "program-log.txt";
-
-/** The file beside the step record for the step's lines that arrived
- * after its record was written. */
-export const PROGRAM_LOG_LATE_FILE_NAME = "program-log-late.txt";
-
-export interface ProgramLogReader {
-  /** Reads what the log gained since the last call and writes the slice
-   * of `trace`'s boundary into `dir`. */
-  slice(dir: string, trace: BoundaryTrace): Promise<ProgramLogSlice>;
+/** The file beside the step record that holds a service's slice. */
+export function programLogSliceFileName(service: string): string {
+  return `program-log.${service}.txt`;
 }
 
-/** A reader of the log at `logPath` for the world whose trace ids start
- * with `prefix`, from the log's size now. */
-export function createProgramLogReader(logPath: string, prefix: string, secrets: SecretSet): ProgramLogReader {
+/** The file beside the step record for a service's lines of the step that
+ * arrived after its record was written. */
+export function programLogLateFileName(service: string): string {
+  return `program-log-late.${service}.txt`;
+}
+
+/** Whether `name` is a file a service's slice or late lines take beside a
+ * step record, whatever the service's name, in any case: a step may not
+ * attach one. */
+export function isProgramLogFileName(name: string): boolean {
+  return /^program-log(-late)?\.[a-z0-9_-]+\.txt$/i.test(name);
+}
+
+export interface ProgramLogReader {
+  /** Reads what the service's log gained since the last call and writes
+   * the slice of `trace`'s boundary into `dir`. */
+  slice(dir: string, trace: BoundaryTrace): Promise<ServiceLogSlice>;
+}
+
+/** A reader of service `service`'s log at `logPath`, for the world whose
+ * trace ids start with `prefix`, from the log's size now. */
+export function createProgramLogReader(service: string, logPath: string, prefix: string, secrets: SecretSet): ProgramLogReader {
   const reader = createTraceFileReader(logPath);
   return {
-    async slice(dir: string, trace: BoundaryTrace): Promise<ProgramLogSlice> {
+    async slice(dir: string, trace: BoundaryTrace): Promise<ServiceLogSlice> {
       const kept = new StepLines();
       let lines = 0;
       await reader.readStep(trace.lastStampAt, (line) => {
@@ -53,8 +64,8 @@ export function createProgramLogReader(logPath: string, prefix: string, secrets:
         kept.keep(redactString(line, secrets));
         return true;
       });
-      const file = kept.write(dir, PROGRAM_LOG_SLICE_FILE_NAME);
-      return { trace_id: trace.traceId, lines, file, stamped: trace.stamped, ...(kept.budget.truncated ? { truncated: true as const } : {}) };
+      const file = kept.write(dir, programLogSliceFileName(service));
+      return { lines, file, stamped: trace.stampedBy[service] ?? 0, ...(kept.budget.truncated ? { truncated: true as const } : {}) };
     },
   };
 }
@@ -67,15 +78,15 @@ export interface LateLines {
   readonly late: ReadonlyMap<string, LateSlice>;
 }
 
-/** Reads the whole log of a stopped world, counts the lines that carry a
- * trace id of it, and writes each step's lines past its slice to its
- * PROGRAM_LOG_LATE_FILE_NAME, redacted. */
-export function collectLateLines(logPath: string, prefix: string, steps: readonly TracedStep[], secrets: SecretSet): LateLines {
+/** Reads service `service`'s whole log once its world stopped, counts the
+ * lines that carry a trace id of the world, and writes each step's lines
+ * past its slice to its `programLogLateFileName(service)`, redacted. */
+export function collectLateLines(service: string, logPath: string, prefix: string, steps: readonly TracedStep[], secrets: SecretSet): LateLines {
   const { owned, late } = collectLate(logPath, steps, {
     read: (text) => text,
     ownerOf: (line) => traceIdIn(line, prefix),
     keep: (line) => redactString(line, secrets),
-    fileName: PROGRAM_LOG_LATE_FILE_NAME,
+    fileName: programLogLateFileName(service),
   });
   return { tagged: owned, late };
 }

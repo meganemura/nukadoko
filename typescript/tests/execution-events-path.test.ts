@@ -308,7 +308,7 @@ describe("the world's stop", () => {
         const reader = createEventsReader(file, PREFIX, []);
         appendFileSync(file, mixed.slice(0, before).map((line) => `${line}\n`).join(""));
         const stepDir = path.join(dir, "step");
-        const slice = await reader.slice(stepDir, { traceId: T, stamped: spans.length, lastStampAt: undefined, spans, spansNotKept: 0, processes: "none", processSpans: [] });
+        const slice = await reader.slice(stepDir, { traceId: T, stamped: spans.length, stampedBy: { main: spans.length }, lastStampAt: undefined, spans, spansNotKept: 0, processes: "none", processSpans: [] });
         appendFileSync(file, mixed.slice(before).map((line) => `${line}\n`).join(""));
         const { paths } = collectWorldEvents(file, PREFIX, [{ traceId: T, lines: slice.lines, dir: stepDir, inputs: tallyInputsOfSlice(slice), replaced: false }], [], path.join(dir, "world.jsonl"));
         expect(paths.get(T)).toEqual(fold(own, spans));

@@ -8,19 +8,19 @@ import type { BoundaryTrace } from "../src/context/observed.js";
 import {
   collectLateLines,
   createProgramLogReader,
-  PROGRAM_LOG_LATE_FILE_NAME,
-  PROGRAM_LOG_SLICE_FILE_NAME,
+  programLogLateFileName,
+  programLogSliceFileName,
   SLICE_CAP_BYTES,
 } from "../src/context/program-log-slice.js";
 import { traceparentOf } from "../src/context/trace-context.js";
 import { createEmptyTempDir, removeTempDir } from "./helpers/fixtures.js";
 
 // Responsibility: src/context/program-log-slice.ts, the lines of
-// program.log that belong to a step: the slice a step writes beside its
+// a service's log that belong to a step: the slice a step writes beside its
 // record from the lines that carry its trace id, the wait for a line still
 // on its way only when the step stamped a request, the step's secrets
 // redacted, the cap, and the world's stop that writes each step's lines
-// that came after its slice to its program-log-late.txt.
+// that came after its slice to its program-log-late.<service>.txt.
 
 const PREFIX = "4bf92f35";
 const MINE = `${PREFIX}77b34da6a3ce929d0e0e4736`;
@@ -28,8 +28,14 @@ const PREVIOUS = `${PREFIX}0123456789abcdef01234567`;
 const HOOK = `${PREFIX}fedcba9876543210fedcba98`;
 const SPAN = "00f067aa0ba902b7";
 
+const PROGRAM_LOG_SLICE_FILE_NAME = programLogSliceFileName("main");
+const PROGRAM_LOG_LATE_FILE_NAME = programLogLateFileName("main");
+
+// The boundary of a step of a world of one service, main, that stamped
+// every request it sent.
 function trace(fields: Partial<BoundaryTrace> = {}): BoundaryTrace {
-  return { traceId: MINE, stamped: 0, lastStampAt: undefined, ...fields };
+  const stamped = fields.stamped ?? 0;
+  return { traceId: MINE, stamped, stampedBy: { main: stamped }, lastStampAt: undefined, ...fields };
 }
 
 let dir: string;
@@ -53,7 +59,7 @@ function fileText(name: string, at = recordDir): string {
 describe("createProgramLogReader", () => {
   it("reads what the program wrote after the reader was made, and keeps the lines that carry the step's trace id", async () => {
     writeFileSync(logPath, `[${traceparentOf(MINE, SPAN)}] written before the reader\n`);
-    const reader = createProgramLogReader(logPath, PREFIX, []);
+    const reader = createProgramLogReader("main", logPath, PREFIX, []);
     appendFileSync(
       logPath,
       [
@@ -67,18 +73,17 @@ describe("createProgramLogReader", () => {
 
     const slice = await reader.slice(recordDir, trace({ stamped: 1, lastStampAt: Date.now() - 1000 }));
 
-    expect(slice).toEqual({ trace_id: MINE, lines: 2, file: PROGRAM_LOG_SLICE_FILE_NAME, stamped: 1 });
+    expect(slice).toEqual({ lines: 2, file: PROGRAM_LOG_SLICE_FILE_NAME, stamped: 1 });
     expect(fileText(PROGRAM_LOG_SLICE_FILE_NAME)).toBe(
       `[${traceparentOf(MINE, SPAN)}] GET /mine\n{"trace_id":"${MINE}","span_id":"5f2c1b0a9e8d7c6b","msg":"query"}\n`,
     );
   });
 
   it("writes no file for a step with no line, and reads a log that does not exist yet as empty", async () => {
-    const reader = createProgramLogReader(logPath, PREFIX, []);
-    expect(await reader.slice(recordDir, trace())).toEqual({ trace_id: MINE, lines: 0, file: null, stamped: 0 });
+    const reader = createProgramLogReader("main", logPath, PREFIX, []);
+    expect(await reader.slice(recordDir, trace())).toEqual({ lines: 0, file: null, stamped: 0 });
     appendFileSync(logPath, "untagged\n");
     expect(await reader.slice(recordDir, trace({ stamped: 2, lastStampAt: Date.now() - 1000 }))).toEqual({
-      trace_id: MINE,
       lines: 0,
       file: null,
       stamped: 2,
@@ -87,7 +92,7 @@ describe("createProgramLogReader", () => {
   });
 
   it("waits for a line that arrives just after a stamped request, and does not wait for a step that stamped none", async () => {
-    const reader = createProgramLogReader(logPath, PREFIX, []);
+    const reader = createProgramLogReader("main", logPath, PREFIX, []);
     const late = (id: string): NodeJS.Timeout => setTimeout(() => appendFileSync(logPath, `[${traceparentOf(id, SPAN)}] late line\n`), 10);
 
     late(MINE);
@@ -100,7 +105,7 @@ describe("createProgramLogReader", () => {
   });
 
   it("measures the quiet on the step's own lines, so a log other work keeps busy does not hold a stamped step for the whole wait", async () => {
-    const reader = createProgramLogReader(logPath, PREFIX, []);
+    const reader = createProgramLogReader("main", logPath, PREFIX, []);
     const noise = setInterval(() => appendFileSync(logPath, `[${traceparentOf(HOOK, SPAN)}] a background job\nan untagged line\n`), 5);
     try {
       setTimeout(() => appendFileSync(logPath, `[${traceparentOf(MINE, SPAN)}] GET /mine\n`), 20);
@@ -118,24 +123,24 @@ describe("createProgramLogReader", () => {
   });
 
   it("counts the quiet from the step's end, so a request slower than the quiet still gets the line written as it answered", async () => {
-    const reader = createProgramLogReader(logPath, PREFIX, []);
+    const reader = createProgramLogReader("main", logPath, PREFIX, []);
     setTimeout(() => appendFileSync(logPath, `[${traceparentOf(MINE, SPAN)}] GET /slow\n`), 15);
     expect((await reader.slice(recordDir, trace({ stamped: 1, lastStampAt: Date.now() - 500 }))).lines).toBe(1);
   });
 
   it("redacts the step's secrets in the slice", async () => {
-    const reader = createProgramLogReader(logPath, PREFIX, [{ name: "API_KEY", value: "sk-invented-4410" }]);
+    const reader = createProgramLogReader("main", logPath, PREFIX, [{ name: "API_KEY", value: "sk-invented-4410" }]);
     appendFileSync(logPath, `[${traceparentOf(MINE, SPAN)}] key=sk-invented-4410\n`);
     await reader.slice(recordDir, trace());
     expect(fileText(PROGRAM_LOG_SLICE_FILE_NAME)).toBe(`[${traceparentOf(MINE, SPAN)}] key={{secret.API_KEY}}\n`);
   });
 
   it("holds the step's lines up to the cap, counts them all, and says the file holds the first of them", async () => {
-    const reader = createProgramLogReader(logPath, PREFIX, []);
+    const reader = createProgramLogReader("main", logPath, PREFIX, []);
     const line = `[${traceparentOf(MINE, SPAN)}] ${"x".repeat(1024 - 60)}`;
     const fits = Math.floor(SLICE_CAP_BYTES / (line.length + 1));
     appendFileSync(logPath, `${line}\n`.repeat(fits + 2));
-    expect(await reader.slice(recordDir, trace())).toEqual({ trace_id: MINE, lines: fits + 2, file: PROGRAM_LOG_SLICE_FILE_NAME, stamped: 0, truncated: true });
+    expect(await reader.slice(recordDir, trace())).toEqual({ lines: fits + 2, file: PROGRAM_LOG_SLICE_FILE_NAME, stamped: 0, truncated: true });
     expect(fileText(PROGRAM_LOG_SLICE_FILE_NAME)).toBe(`${line}\n`.repeat(fits));
   });
 });
@@ -157,6 +162,7 @@ describe("collectLateLines", () => {
     );
 
     const found = collectLateLines(
+      "main",
       logPath,
       PREFIX,
       [
@@ -174,8 +180,8 @@ describe("collectLateLines", () => {
 
   it("counts no tagged line in a log that carries none, and finds nothing in a log that does not exist", () => {
     writeFileSync(logPath, `GET /rooms ${traceparentOf("a1b2c3d477b34da6a3ce929d0e0e4736", SPAN)}\nuntagged\n`);
-    expect(collectLateLines(logPath, PREFIX, [{ traceId: MINE, lines: 0, dir: recordDir }], [])).toEqual({ tagged: 0, late: new Map() });
-    expect(collectLateLines(path.join(dir, "missing.log"), PREFIX, [{ traceId: MINE, lines: 0, dir: recordDir }], [])).toEqual({
+    expect(collectLateLines("main", logPath, PREFIX, [{ traceId: MINE, lines: 0, dir: recordDir }], [])).toEqual({ tagged: 0, late: new Map() });
+    expect(collectLateLines("main", path.join(dir, "missing.log"), PREFIX, [{ traceId: MINE, lines: 0, dir: recordDir }], [])).toEqual({
       tagged: 0,
       late: new Map(),
     });
@@ -233,7 +239,7 @@ describe("attribution", () => {
             (a, b) => a - b,
           );
           writeFileSync(log, "");
-          const reader = createProgramLogReader(log, PREFIX, []);
+          const reader = createProgramLogReader("main", log, PREFIX, []);
           const sliced = new Map<string, number>();
           let at = 0;
           let step = 0;
@@ -241,13 +247,13 @@ describe("attribution", () => {
             appendFileSync(log, bytes.subarray(at, cut));
             at = cut;
             while (step < STEPS.length && ends[step] === cut) {
-              const slice = await reader.slice(path.join(root, `step-${step}`), { traceId: STEPS[step]!, stamped: 0, lastStampAt: undefined });
+              const slice = await reader.slice(path.join(root, `step-${step}`), { traceId: STEPS[step]!, stamped: 0, stampedBy: {}, lastStampAt: undefined });
               sliced.set(STEPS[step]!, slice.lines);
               step += 1;
             }
           }
           const traced = STEPS.map((traceId, index) => ({ traceId, lines: sliced.get(traceId)!, dir: path.join(root, `step-${index}`) }));
-          const found = collectLateLines(log, PREFIX, traced, []);
+          const found = collectLateLines("main", log, PREFIX, traced, []);
 
           STEPS.forEach((traceId, index) => {
             const stepDir = path.join(root, `step-${index}`);

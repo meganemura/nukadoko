@@ -145,7 +145,7 @@ describe.skipIf(!chromiumAvailable)("what the page had received when a Then read
     // Two documents and two fetches, each with the header it went out with.
     expect(pageLines.map((line) => line.url).sort()).toEqual([`${origin}/room`, `${origin}/room`, `${origin}/state`, `${origin}/state`]);
     for (const line of pageLines) expect(line.traceparent_sent_to).toEqual([origin]);
-    const programLog = readFileSync(path.join(latestRunDir(rootDir), "steps", earlier[0]!.step_record_id, "program-log.txt"), "utf8");
+    const programLog = readFileSync(path.join(latestRunDir(rootDir), "steps", earlier[0]!.step_record_id, "program-log.main.txt"), "utf8");
     for (const request of [first!, second!]) {
       const traceparent = `00-${request.trace_id}-${request.span_id}-01`;
       expect(pageLines.filter((line) => line.traceparent === traceparent).map((line) => line.url)).toEqual([`${origin}/state`]);

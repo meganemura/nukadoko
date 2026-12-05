@@ -1167,13 +1167,12 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         .flatMap((scenario) =>
           scenario.steps.flatMap((step) => {
             const slice = step.observed?.program_log;
-            if (slice === undefined || slice === null || step.record === null) return [];
+            if (slice === undefined || step.record === null) return [];
             const events = step.observed?.events;
             return [
               {
                 traceId: slice.trace_id,
-                lines: slice.lines,
-                stamped: slice.stamped,
+                programLog: slice,
                 dir: path.join(runDirAbsolute, step.record),
                 ...(events === undefined || events === null ? {} : { events }),
               },

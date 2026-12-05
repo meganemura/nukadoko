@@ -5,13 +5,15 @@ require "securerandom"
 require "uri"
 
 # The W3C trace context the engine puts on what a step sends to the world,
-# and the program's log read back by it, as the TypeScript engine does it.
-# Each step gets one trace id; each request to the world's origin, and
-# each process run_command starts, gets a span id of its own under it. A
-# line of program.log belongs to the step whose trace id it carries,
-# wherever it appears: every trace id of one world starts with the same
-# eight characters, so the id a line carries is the first place where
-# those begin 32 hexadecimal ones, and no list of ids is needed to read it.
+# and each service's log read back by it, as the TypeScript engine does it.
+# Each step gets one trace id; each request to the origin of a service of
+# the world, and each process run_command starts, gets a span id of its
+# own under it. A line of a service's program.log belongs to the step whose
+# trace id it carries, wherever it appears, a line a service wrote for a
+# request another service passed on included: every trace id of one world
+# starts with the same eight characters, so the id a line carries is the
+# first place where those begin 32 hexadecimal ones, and no list of ids is
+# needed to read it.
 module Nukadoko
   module Engine
     module Trace
@@ -61,9 +63,10 @@ module Nukadoko
       #: (URI::Generic) -> String
       def self.origin(uri) = "#{uri.scheme}://#{uri.host}#{":#{uri.port}" unless uri.port == uri.default_port}"
 
-      # Only the world's origin gets the header: a third party's server may
-      # answer a header it did not expect differently. A world at localhost
-      # also answers at each name below localhost on the same port.
+      # Only the origins of the world's own services get the header: a
+      # third party's server, a service with `external: true` among them,
+      # may answer a header it did not expect differently. A service at
+      # localhost also answers at each name below localhost on the same port.
       #: (untyped, untyped) -> bool
       def self.stamps?(world, target)
         target = URI(target.to_s)
@@ -74,6 +77,12 @@ module Nukadoko
       rescue URI::Error
         false
       end
+
+      # The service of the world a request to `target` reaches: the first
+      # of `origins` (World#trace_origins) whose URL `stamps?` accepts, or
+      # nil for a request to no service's origin.
+      #: (Array[Hash[Symbol, untyped]], untyped) -> Hash[Symbol, untyped]?
+      def self.service_at(origins, target) = origins.find { stamps?(_1[:url], target) }
 
       # The step that runs now, kept per thread as the processes are.
       #: () -> Boundary?
@@ -87,26 +96,46 @@ module Nukadoko
         Thread.current[:nukadoko_trace] = nil
       end
 
-      # One step's trace: what it stamped, and when it last did.
+      # One step's trace: what it stamped, at which service, and when it
+      # last did.
       class Boundary
         attr_reader :trace_id #: String
-        attr_reader :origin #: String
+        attr_reader :origins #: Array[Hash[Symbol, untyped]]
         attr_reader :stamped #: Integer
+        attr_reader :stamped_by #: Hash[String, Integer]
         attr_reader :spans #: Array[String]
         attr_reader :process_spans #: Array[String]
         attr_reader :mcp_spans #: Array[String]
         attr_reader :last_stamp_at #: Float?
 
-        #: (String, String) -> void
-        def initialize(trace_id, origin)
+        # `origins` are the world's services with a URL, each with whether a
+        # request there gets the step's traceparent.
+        #: (String, Array[Hash[Symbol, untyped]]) -> void
+        def initialize(trace_id, origins)
           @trace_id = trace_id
-          @origin = origin
+          @origins = origins
           @stamped = 0
+          @stamped_by = {}
           @spans = []
           @process_spans = []
           @mcp_spans = []
           @last_stamp_at = nil
         end
+
+        # The service a request to `url` gets the step's traceparent at, or
+        # nil when it is no stamped service's.
+        #: (untyped) -> Hash[Symbol, untyped]?
+        def stamped_at(url)
+          at = Trace.service_at(@origins, url)
+          at if at && at[:stamped]
+        end
+
+        #: (untyped) -> bool
+        def stamps?(url) = !stamped_at(url).nil?
+
+        # The URL of each service a request to gets the traceparent.
+        #: () -> Array[String]
+        def stamped_urls = @origins.select { _1[:stamped] }.map { _1[:url].to_s }
 
         # The traceparent an MCP call carries in `params._meta`, with a
         # span of its own.
@@ -118,30 +147,31 @@ module Nukadoko
           Trace.traceparent(@trace_id, span)
         end
 
-        # An MCP call's HTTP request to the world goes out with the call's
-        # traceparent, and counts as one stamped request with the call's
-        # span however many requests its send makes.
+        # An MCP call's HTTP request to a stamped service goes out with the
+        # call's traceparent, and counts as one stamped request with the
+        # call's span however many requests its send makes.
         #: (Hash[Symbol, untyped], String) -> void
-        def mcp_sent(call, origin)
+        def mcp_sent(call, url)
+          at = stamped_at(url) or return
+          origin = Trace.origin(URI(url))
           sent_to = call[:sent_to] #: Array[String]
           sent_to << origin unless sent_to.include?(origin)
           @last_stamp_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           return if call[:counted]
 
           call[:counted] = true
-          @stamped += 1
+          count(at[:service].to_s)
           @spans << call[:span] if @spans.size < MAX_SPANS
         end
 
         # The traceparent a request to `url` goes out with, or nil when it
-        # is not the world's.
+        # is no stamped service's.
         #: (untyped) -> String?
         def stamp(url)
-          return nil unless Trace.stamps?(@origin, url)
+          at = stamped_at(url) or return nil
 
           span = Trace.new_span
-          @stamped += 1
-          @last_stamp_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          count(at[:service].to_s)
           @spans << span if @spans.size < MAX_SPANS
           Trace.traceparent(@trace_id, span)
         end
@@ -155,16 +185,25 @@ module Nukadoko
           @process_spans << span if @process_spans.size < MAX_SPANS
           Trace.traceparent(@trace_id, span)
         end
+
+        private
+
+        #: (String) -> void
+        def count(service)
+          @stamped += 1
+          @stamped_by[service] = @stamped_by.fetch(service, 0) + 1
+          @last_stamp_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        end
       end
 
-      # program.log read forward as the steps run: each step takes the
-      # complete lines written since the last step read, keeps those that
-      # carry its trace id, and, when it stamped anything, waits until the
-      # log has been quiet for 30 ms (at most 300 ms) for lines still on
-      # their way.
+      # A service's program.log read forward as the steps run: each step
+      # takes the complete lines written since the last step read, keeps
+      # those that carry its trace id, and, when it stamped anything, waits
+      # until the log has been quiet for 30 ms (at most 300 ms) for lines
+      # still on their way. Its slice goes beside the step record in
+      # program-log.<service>.txt, and its lines that arrived later in
+      # program-log-late.<service>.txt.
       class Log
-        SLICE_FILE = "program-log.txt"
-        LATE_FILE = "program-log-late.txt"
         QUIET = 0.03
         SETTLE = 0.3
         POLL = 0.01
@@ -172,11 +211,24 @@ module Nukadoko
 
         attr_reader :path #: String
         attr_reader :prefix #: String
+        attr_reader :service #: String
 
-        #: (String, String) -> void
-        def initialize(path, prefix)
+        #: (String) -> String
+        def self.slice_file(service) = "program-log.#{service}.txt"
+
+        #: (String) -> String
+        def self.late_file(service) = "program-log-late.#{service}.txt"
+
+        # Whether `name` is a file a service's slice or late lines take
+        # beside a step record, whatever the service's name, in any case.
+        #: (String) -> bool
+        def self.file?(name) = name.match?(/\Aprogram-log(-late)?\.[a-z0-9_-]+\.txt\z/i)
+
+        #: (String, String, String) -> void
+        def initialize(path, prefix, service)
           @path = path
           @prefix = prefix
+          @service = service
           @offset = File.size?(path).to_i
         end
 
@@ -215,10 +267,10 @@ module Nukadoko
           if lines.positive?
             text = +""
             kept.each { |line| text.bytesize + line.bytesize + 1 > KEPT ? break : text << line << "\n" }
-            File.write(File.join(dir, SLICE_FILE), text)
-            file = SLICE_FILE
+            file = Log.slice_file(@service)
+            File.write(File.join(dir, file), text)
           end
-          { trace_id: boundary.trace_id, lines: lines, file: file, stamped: boundary.stamped, **(truncated ? { truncated: true } : {}) }
+          { lines: lines, file: file, stamped: boundary.stamped_by.fetch(@service, 0), **(truncated ? { truncated: true } : {}) }
         end
 
         # Once the world stopped: how many lines carry a trace id of the
@@ -237,8 +289,8 @@ module Nukadoko
             seen[id] += 1
             next if seen[id] <= step[0]
 
-            File.open(File.join(step[1], LATE_FILE), "a") { _1.puts(line) }
-            late[id] ||= { lines: 0, file: LATE_FILE }
+            File.open(File.join(step[1], Log.late_file(@service)), "a") { _1.puts(line) }
+            late[id] ||= { lines: 0, file: Log.late_file(@service) }
             late[id][:lines] += 1
           end
           { tagged: tagged, late: late }

@@ -72,16 +72,16 @@ module Nukadoko
         Thread.current[:nukadoko_mcp_sending] = nil
       end
 
-      # The header an MCP call's own HTTP request to the world takes: the
-      # call's traceparent, so the header and `params._meta` carry one
-      # value. Nil outside a call, or to another origin.
+      # The header an MCP call's own HTTP request to a service of the world
+      # takes: the call's traceparent, so the header and `params._meta`
+      # carry one value. Nil outside a call, or to another origin.
       #: (String) -> String?
       def self.traceparent_for(url)
         call = sending
         boundary = Trace.current
-        return nil unless call && call[:traceparent] && boundary && Trace.stamps?(boundary.origin, url)
+        return nil unless call && call[:traceparent] && boundary&.stamps?(url)
 
-        boundary.mcp_sent(call, Trace.origin(URI(url)))
+        boundary.mcp_sent(call, url)
         call[:traceparent]
       end
 

@@ -6,6 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCli } from "../src/cli/run-cli.js";
 import { copyFixtureToTempDir, createCaptureSink, removeTempDir, stepRecordDir, writeUrlProgram } from "./helpers/fixtures.js";
 
+// The slice of a world at a URL: one trace, and the one service, main,
+// whose log nukadoko does not read.
+function logAtUrl(stamped: number): unknown {
+  return { trace_id: expect.stringMatching(/^[0-9a-f]{32}$/), stamped, services: { main: null } };
+}
+
 async function readStepRecord(rootDir: string, recordId: string): Promise<Record<string, unknown>> {
   const recordPath = path.join(stepRecordDir(rootDir, recordId), "record.json");
   return JSON.parse(await readFile(recordPath, "utf8"));
@@ -101,7 +107,7 @@ describe("call / parts", () => {
     // that actually issues the POST; project-with-member's own run() never
     // touches `request` at all. The fixture's program runs at a `url`,
     // so nukadoko reads no log of it.
-    expect(stepRecord.observed).toEqual({ processes: null, http: 1, files: null, unmeasured: [], program_log: null, events: null });
+    expect(stepRecord.observed).toEqual({ processes: null, http: 1, files: null, unmeasured: [], program_log: logAtUrl(1), events: null });
   });
 
   it("records args (as given) and result (validated) on calls[0], with a part-of-a-part nested under calls[0].calls", async () => {

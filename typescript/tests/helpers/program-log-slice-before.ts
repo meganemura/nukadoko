@@ -2,16 +2,26 @@
 // moved onto the reader the program's events share
 // (src/context/trace-slice.ts), kept here unchanged as the oracle that
 // tests/program-log-slice-oracle.test.ts compares the shared reader with.
-// Only the import paths differ from the file it was copied from.
+// Only the import paths differ from the file it was copied from, and the
+// slice's type, which is local now that the record keeps one slice per
+// service.
 
 import { appendFileSync, closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { ProgramLogSlice } from "../../src/record/types.js";
 import { redactString } from "../../src/secrets/redact.js";
 import type { SecretSet } from "../../src/secrets/types.js";
 import { withoutChannelRecording } from "../../src/context/channels.js";
 import type { BoundaryTrace } from "../../src/context/observed.js";
 import { completeLines, traceIdIn } from "../../src/context/trace-context.js";
+
+/** The slice the record kept for a step before a world had services. */
+export interface ProgramLogSlice {
+  readonly trace_id: string;
+  readonly lines: number;
+  readonly file: string | null;
+  readonly stamped: number;
+  readonly truncated?: true;
+}
 
 // Responsibility: the lines of a world's `program.log` that belong to a
 // step (docs/spec.md "Trace context and the program's log"): the step's

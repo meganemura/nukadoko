@@ -24,7 +24,7 @@ import {
   type ScratchState,
   snapshotScratch,
 } from "./step-files.js";
-import { newSpanId, newTraceId, originOf, stampsUrl, traceparentOf } from "./trace-context.js";
+import { newSpanId, newTraceId, originOf, originServiceOf, traceparentOf, type TraceOrigin } from "./trace-context.js";
 
 // Responsibility: what one step boundary reached outside its own code, the
 // step record's `observed` (docs/spec.md "Records"): the processes
@@ -91,6 +91,9 @@ export interface BoundaryTrace {
   /** How many requests the boundary sent to the world with a
    * `traceparent`. */
   readonly stamped: number;
+  /** The same count for each service of the world, by name: only a
+   * service the boundary sent a stamped request to. */
+  readonly stampedBy: Readonly<Record<string, number>>;
   /** When the boundary last stamped a request or gave a process its
    * `TRACEPARENT`, as `Date.now()` reads, or `undefined` when it did
    * neither: a slice waits for the lines of either. */
@@ -187,6 +190,7 @@ interface Boundary {
    * world. */
   readonly traceId: string | undefined;
   stamped: number;
+  readonly stampedBy: Record<string, number>;
   lastStampAt: number | undefined;
   readonly spans: string[];
   spansNotKept: number;
@@ -199,6 +203,7 @@ function newBoundary(dir: string | undefined, traceId: string | undefined): Boun
     dir,
     traceId,
     stamped: 0,
+    stampedBy: {},
     lastStampAt: undefined,
     spans: [],
     spansNotKept: 0,
@@ -268,10 +273,11 @@ export function createObservedCollector(
     readonly secrets?: SecretSet;
     /** Counts a request line that could not be appended to http.jsonl. */
     readonly httpLogFailed?: HttpLogFailedCollector;
-    /** The prefix of the world's trace ids and the world's origin:
-     * requests to that origin get a `traceparent`. Absent without a world
-     * URL. */
-    readonly trace?: { readonly prefix: string; readonly origin: string };
+    /** The prefix of the world's trace ids and the origin of each of its
+     * services with a URL: a request to a stamped one gets a
+     * `traceparent` (trace-context.ts). Absent when no service of the
+     * world is stamped. */
+    readonly trace?: { readonly prefix: string; readonly origins: readonly TraceOrigin[] };
     /** Hears each request line as it is written, redacted. */
     readonly onLine?: (entry: HttpLogEntry) => void;
   } = {},
@@ -279,6 +285,16 @@ export function createObservedCollector(
   const unwatchedDirs = (options.unwatchedDirs ?? []).map((dir) => path.resolve(dir));
   const secrets = options.secrets ?? [];
   const trace = options.trace;
+  // The stamped service a request to `url` reaches, if any.
+  const stampedAt = (url: string, base?: string): TraceOrigin | undefined => {
+    const found = trace === undefined ? undefined : originServiceOf(trace.origins, url, base);
+    return found?.stamped === true ? found : undefined;
+  };
+  const countStamp = (state: Boundary, service: string): void => {
+    state.stamped += 1;
+    state.stampedBy[service] = (state.stampedBy[service] ?? 0) + 1;
+    state.lastStampAt = Date.now();
+  };
   const openBoundary = (): Boundary => newBoundary(options.outputDir?.(), trace === undefined ? undefined : newTraceId(trace.prefix));
   let boundary = openBoundary();
 
@@ -303,7 +319,8 @@ export function createObservedCollector(
     // in the boundary the value was made for.
     const draftTraceparent = (url: string, base?: string): { readonly value: string; sent(): void } | undefined => {
       const state = current();
-      if (trace === undefined || state.traceId === undefined || !stampsUrl(trace.origin, url, base)) return undefined;
+      const at = stampedAt(url, base);
+      if (at === undefined || state.traceId === undefined) return undefined;
       let counted = false;
       const span = newSpanId();
       return {
@@ -311,8 +328,7 @@ export function createObservedCollector(
         sent() {
           if (counted) return;
           counted = true;
-          state.stamped += 1;
-          state.lastStampAt = Date.now();
+          countStamp(state, at.service);
           if (state.spans.length < MAX_KEPT_SPANS) state.spans.push(span);
           else state.spansNotKept += 1;
         },
@@ -402,7 +418,7 @@ export function createObservedCollector(
       },
       draftTraceparent,
       isWorldUrl(url: string, base?: string): boolean {
-        return trace !== undefined && stampsUrl(trace.origin, url, base);
+        return stampedAt(url, base) !== undefined;
       },
       startMcpCall(stamp: boolean, atEnd: (end: WaitEnd) => McpCallSeen): McpCallStart {
         return startMcpCall(current(), stamp, atEnd, recorderFor);
@@ -435,15 +451,15 @@ export function createObservedCollector(
     const headerSentTo: string[] = [];
     let spanSent = false;
     const draft = (url: string, base?: string): { readonly value: string; sent(): void } | undefined => {
-      if (traceparent === undefined || trace === undefined || !stampsUrl(trace.origin, url, base)) return undefined;
+      const at = stampedAt(url, base);
+      if (traceparent === undefined || at === undefined) return undefined;
       let counted = false;
       return {
         value: traceparent,
         sent() {
           if (counted) return;
           counted = true;
-          state.stamped += 1;
-          state.lastStampAt = Date.now();
+          countStamp(state, at.service);
           if (!spanSent) {
             spanSent = true;
             if (state.spans.length < MAX_KEPT_SPANS) state.spans.push(span!);
@@ -603,6 +619,7 @@ export function createObservedCollector(
       return {
         traceId: state.traceId,
         stamped: state.stamped,
+        stampedBy: { ...state.stampedBy },
         lastStampAt: state.lastStampAt,
         spans: [...state.spans],
         spansNotKept: state.spansNotKept,

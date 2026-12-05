@@ -106,11 +106,15 @@ module Nukadoko
     class Browser
       # `secrets` gives the run's loaded secrets when a screenshot is taken,
       # since an environment's env files are read after the browser is made.
-      #: (String?, ?Hash[Symbol, untyped], ?secrets: ^() -> Secrets) -> void
-      def initialize(base_url, launch_options = {}, secrets: -> { Secrets.new })
+      # `stamped` are the URLs of the world's services a page's request to
+      # gets the step's traceparent (World#trace_origins); the primary's by
+      # default.
+      #: (String?, ?Hash[Symbol, untyped], ?secrets: ^() -> Secrets, ?stamped: Array[String]?) -> void
+      def initialize(base_url, launch_options = {}, secrets: -> { Secrets.new }, stamped: nil)
         @base_url = base_url
         @launch_options = launch_options
         @secrets = secrets
+        @stamped = stamped || [*base_url]
       end
 
       # Opaque, so a masked secret leaves no trace of its glyphs.
@@ -206,7 +210,7 @@ module Nukadoko
         @requests = []
         @by_request = {}
         context.on("request", lambda do |request|
-          next unless ORDERED_KINDS.include?(request.resource_type) && Trace.stamps?(@base_url, request.url)
+          next unless ORDERED_KINDS.include?(request.resource_type) && @stamped.any? { Trace.stamps?(_1, request.url) }
 
           entry = { request: request, method: request.method, url: request.url, sent: monotonic, sent_at: Time.now.utc.iso8601(3), step: @step }
           @requests << entry
@@ -401,15 +405,19 @@ module Nukadoko
       def monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
 
-      # A page's documents, fetches, and XMLHttpRequests to the world get
+      # A page's documents, fetches, and XMLHttpRequests to a stamped
+      # service of the world get
       # the running step's traceparent through the Chrome DevTools
       # Protocol's Fetch domain, on a session of the page's own: a header set
       # on the whole context would reach other origins too, and a route
       # turns the browser's cache off. Images, scripts, and stylesheets are
       # left out, since each paused request costs a round trip. A session
-      # that cannot be opened leaves the page's requests unstamped.
+      # that cannot be opened leaves the page's requests unstamped, and so
+      # does a world with no service to stamp.
       #: (untyped, untyped) -> void
       def stamp(page, context)
+        return if @stamped.empty?
+
         session = context.new_cdp_session(page)
         session.on("Fetch.requestPaused", lambda do |event|
           request = event["request"]
@@ -428,9 +436,10 @@ module Nukadoko
             nil
           end
         end)
-        world = URI(@base_url)
-        patterns = ["#{Trace.origin(world).gsub(/[\\*?]/) { "\\#{_1}" }}/*"]
-        patterns << "#{world.scheme}://*.localhost:#{world.port}/*" if world.host == "localhost"
+        patterns = @stamped.flat_map do |url|
+          service = URI(url)
+          ["#{Trace.origin(service).gsub(/[\\*?]/) { "\\#{_1}" }}/*", *("#{service.scheme}://*.localhost:#{service.port}/*" if service.host == "localhost")]
+        end
         session.send_message("Fetch.enable", params: { patterns: patterns.product(STAMPED_TYPES).map { |url, type| { urlPattern: url, resourceType: type, requestStage: "Request" } } })
       rescue StandardError
         nil

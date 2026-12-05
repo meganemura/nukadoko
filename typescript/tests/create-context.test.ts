@@ -7,7 +7,8 @@ import { request as playwrightRequest } from "playwright";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NukadokoConfig } from "../src/config/schema.js";
 import { createStepContext } from "../src/context/create-context.js";
-import { MissingEnvError } from "../src/context/errors.js";
+import { MissingEnvError, UnknownServiceError } from "../src/context/errors.js";
+import type { ServiceView } from "../src/program/world-view.js";
 
 function baseConfig(overrides: Partial<NukadokoConfig> = {}): NukadokoConfig {
   return {
@@ -320,5 +321,55 @@ describe("createStepContext / ctx.requireEnv()", () => {
     expect(() => ctx.requireEnv("toString")).toThrow(MissingEnvError);
     expect(() => ctx.requireEnv("constructor")).toThrow(MissingEnvError);
     expect(() => ctx.requireEnv("__proto__")).toThrow(MissingEnvError);
+  });
+});
+
+describe("createStepContext / ctx.services", () => {
+  const service = (name: string, url: string | undefined, root: string): ServiceView => ({
+    name,
+    url,
+    port: url === undefined ? undefined : Number(new URL(url).port),
+    root,
+    dir: path.join("/runs/worlds/default", name),
+    env: { PEER: name },
+    log: null,
+    events: null,
+    tables: { marked: {} },
+    stamped: true,
+  });
+
+  it("gives each service of the world by name, and throws UnknownServiceError naming them for a name the program does not write", async () => {
+    const evidenceDir = await mkdtemp(path.join(os.tmpdir(), "nukadoko-evidence-"));
+    try {
+      const { ctx, dispose } = createStepContext({
+        config: baseConfig(),
+        baseURL: "http://localhost:4100",
+        evidenceDir,
+        env: {},
+        services: [service("shop", "http://localhost:4100", "/repo/shop"), service("billing", "http://localhost:4200", "/repo/billing"), service("seed", undefined, "/repo")],
+      });
+      expect(ctx.services.billing).toEqual({ url: "http://localhost:4200", port: 4200, root: "/repo/billing", dir: "/runs/worlds/default/billing", env: { PEER: "billing" } });
+      expect(ctx.services.seed!.url).toBeUndefined();
+      expect(Object.keys(ctx.services)).toEqual(["shop", "billing", "seed"]);
+      expect(() => ctx.services.crm).toThrowError(new UnknownServiceError("crm", ["shop", "billing", "seed"]));
+      expect(() => ctx.services.crm).toThrowError(`services.crm: the program has no service "crm" (its services are shop, billing, seed)`);
+      // A promise and a name no service can take read as on any object.
+      expect((ctx.services as Record<string, unknown>).then).toBeUndefined();
+      expect((ctx.services as Record<string, unknown>).Billing).toBeUndefined();
+      await dispose();
+    } finally {
+      await rm(evidenceDir, { recursive: true, force: true });
+    }
+  });
+
+  it("says a run with no program has no services", async () => {
+    const evidenceDir = await mkdtemp(path.join(os.tmpdir(), "nukadoko-evidence-"));
+    try {
+      const { ctx, dispose } = createStepContext({ config: baseConfig(), evidenceDir, env: {} });
+      expect(() => ctx.services.main).toThrowError("services.main: this run has no program, so it has no services");
+      await dispose();
+    } finally {
+      await rm(evidenceDir, { recursive: true, force: true });
+    }
   });
 });

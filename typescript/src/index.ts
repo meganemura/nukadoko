@@ -13,6 +13,7 @@ export {
   InvalidContextNameError,
   InvalidScratchPrefixError,
   MissingEnvError,
+  UnknownServiceError,
 } from "./context/errors.js";
 export { defineFixtures } from "./fixture/define-fixtures.js";
 export type {

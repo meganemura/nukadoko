@@ -651,7 +651,8 @@ module Nukadoko
       observed = symbolized[:observed] || {}
       slice = observed[:events]
       return { source: "unread", of: of, gap: "world-unread" } if observed.key?(:events) && slice.nil?
-      return { source: "unread", of: of, gap: observed[:program_log].nil? ? "world-unread" : "inlet-unnamed" } unless slice
+      log_read = (observed.dig(:program_log, :services) || {}).values.any?
+      return { source: "unread", of: of, gap: log_read ? "inlet-unnamed" : "world-unread" } unless slice
 
       may_miss = lambda do |late|
         next File.exist?(File.join(dir, Engine::Events::LATE_FILE)) if late.nil?

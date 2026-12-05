@@ -73,10 +73,11 @@ export interface FixtureGraph {
  * evidence directory) — a `process`-scope fixture, built once
  * before any one scenario's own resources are guaranteed to still exist by
  * the time a later scenario tears them down, must never depend on one of
- * these (`findFixtureScopeViolations` below). `env`/`requireEnv`/`baseURL`
- * are the same values regardless of which scenario's `ctx` happens to read
- * them off, so a `process`-scope fixture may depend on any of the three. */
-const PROCESS_SAFE_BUILTIN_NAMES = new Set(["env", "requireEnv", "baseURL"]);
+ * these (`findFixtureScopeViolations` below). `env`/`requireEnv`/`baseURL`/
+ * `services` are the same values regardless of which scenario's `ctx`
+ * happens to read them off, so a `process`-scope fixture may depend on any
+ * of them. */
+const PROCESS_SAFE_BUILTIN_NAMES = new Set(["env", "requireEnv", "baseURL", "services"]);
 
 function builtinScope(name: string): FixtureScope {
   return PROCESS_SAFE_BUILTIN_NAMES.has(name) ? "process" : "scenario";
@@ -230,7 +231,7 @@ export function findFixtureCycles(graph: FixtureGraph): FixtureDefinitionIssue[]
 /** A `scope: "process"` fixture depending — directly or through a same-named
  * builtin self-reference — on anything `scope: "scenario"` (a scenario-only
  * builtin, or a `config.fixtures` entry that didn't set `scope: "process"`
- * itself). `env`/`requireEnv`/`baseURL` (`PROCESS_SAFE_BUILTIN_NAMES` above)
+ * itself). `env`/`requireEnv`/`baseURL`/`services` (`PROCESS_SAFE_BUILTIN_NAMES` above)
  * are the one builtin exception: their own value never depends on which
  * scenario's `ctx` happens to read them. */
 export function findFixtureScopeViolations(graph: FixtureGraph): FixtureDefinitionIssue[] {

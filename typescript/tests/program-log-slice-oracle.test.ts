@@ -4,7 +4,8 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { collectLateLines, createProgramLogReader, PROGRAM_LOG_LATE_FILE_NAME, PROGRAM_LOG_SLICE_FILE_NAME } from "../src/context/program-log-slice.js";
+import type { BoundaryTrace } from "../src/context/observed.js";
+import { collectLateLines, createProgramLogReader, programLogLateFileName, programLogSliceFileName } from "../src/context/program-log-slice.js";
 import { traceparentOf } from "../src/context/trace-context.js";
 import type { SecretSet } from "../src/secrets/types.js";
 import * as before from "./helpers/program-log-slice-before.js";
@@ -15,6 +16,9 @@ import * as before from "./helpers/program-log-slice-before.js";
 // while the same steps end, goes through the reader as it was
 // (tests/helpers/program-log-slice-before.ts) and through the shared one,
 // and every result and every file they write is the same, byte for byte.
+// The shared reader reads one service's log, so its files are named for
+// the service and its slice leaves the trace id to the step's record:
+// those are compared by what they hold.
 
 const PREFIX = "4bf92f35";
 const SPAN = "00f067aa0ba902b7";
@@ -58,7 +62,8 @@ describe("the program log on the shared reader", () => {
               const log = path.join(dir, "program.log");
               mkdirSync(dir);
               writeFileSync(log, early.map((line) => `${line}\n`).join(""));
-              const reader = which === "before" ? before.createProgramLogReader(log, PREFIX, SECRETS) : createProgramLogReader(log, PREFIX, SECRETS);
+              const reader: { slice(dir: string, trace: BoundaryTrace): Promise<{ lines: number; file: string | null; stamped: number; truncated?: true }> } =
+                which === "before" ? before.createProgramLogReader(log, PREFIX, SECRETS) : createProgramLogReader("main", log, PREFIX, SECRETS);
               const slices: unknown[] = [];
               let at = 0;
               let step = 0;
@@ -66,17 +71,18 @@ describe("the program log on the shared reader", () => {
                 appendFileSync(log, bytes.subarray(at, cut));
                 at = cut;
                 while (step < STEPS.length && ends[step] === cut) {
-                  slices.push(await reader.slice(path.join(dir, `step-${step}`), { traceId: STEPS[step]!, stamped: step, lastStampAt: undefined }));
+                  const slice = await reader.slice(path.join(dir, `step-${step}`), { traceId: STEPS[step]!, stamped: step, stampedBy: { main: step }, lastStampAt: undefined });
+                  slices.push({ lines: slice.lines, file: slice.file !== null, stamped: slice.stamped, truncated: slice.truncated });
                   step += 1;
                 }
               }
               const traced = STEPS.map((traceId, index) => ({ traceId, lines: (slices[index] as { lines: number }).lines, dir: path.join(dir, `step-${index}`) }));
-              const late = which === "before" ? before.collectLateLines(log, PREFIX, traced, SECRETS) : collectLateLines(log, PREFIX, traced, SECRETS);
-              const files = STEPS.map((_, index) => [
-                fileOrNull(path.join(dir, `step-${index}`, PROGRAM_LOG_SLICE_FILE_NAME)),
-                fileOrNull(path.join(dir, `step-${index}`, PROGRAM_LOG_LATE_FILE_NAME)),
-              ]);
-              return { slices, tagged: late.tagged, late: [...late.late.entries()], files };
+              const late = which === "before" ? before.collectLateLines(log, PREFIX, traced, SECRETS) : collectLateLines("main", log, PREFIX, traced, SECRETS);
+              const sliceFile = which === "before" ? before.PROGRAM_LOG_SLICE_FILE_NAME : programLogSliceFileName("main");
+              const lateFile = which === "before" ? before.PROGRAM_LOG_LATE_FILE_NAME : programLogLateFileName("main");
+              const files = STEPS.map((_, index) => [fileOrNull(path.join(dir, `step-${index}`, sliceFile)), fileOrNull(path.join(dir, `step-${index}`, lateFile))]);
+              const lateHeld = [...late.late.entries()].map(([traceId, slice]) => [traceId, { ...slice, file: slice.file !== null }]);
+              return { slices, tagged: late.tagged, late: lateHeld, files };
             }),
           );
           expect(runs[1]).toEqual(runs[0]);

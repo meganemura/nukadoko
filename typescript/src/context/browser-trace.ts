@@ -57,8 +57,9 @@ import { stampsUrl, TRACEPARENT } from "./trace-context.js";
 
 /** What the stamping asks of the recorder. */
 export interface PageStamp {
-  /** The world's origin, which the Fetch patterns match. */
-  readonly origin: string;
+  /** The origins of the world's stamped services, which the Fetch
+   * patterns match. */
+  readonly origins: readonly string[];
   /** The `traceparent` for a request to `url`, counted as sent, or
    * `undefined` when it is not the world's. */
   traceparentFor(url: string): string | undefined;
@@ -109,7 +110,7 @@ export function stampPageRequests(context: BrowserContext, engine: string, stamp
     return done;
   };
   context.on("request", (request) => {
-    if (!STAMPED_KINDS.has(request.resourceType()) || !stampsUrl(stamp.origin, request.url())) return;
+    if (!STAMPED_KINDS.has(request.resourceType()) || !stamp.origins.some((origin) => stampsUrl(origin, request.url()))) return;
     let page: Page;
     try {
       page = request.frame().page();
@@ -153,7 +154,7 @@ async function attachPage(context: BrowserContext, page: Page, stamp: PageStamp)
   });
   try {
     await session.send("Fetch.enable", {
-      patterns: fetchPatternsOf(stamp.origin).flatMap((urlPattern) =>
+      patterns: stamp.origins.flatMap(fetchPatternsOf).flatMap((urlPattern) =>
         STAMPED_TYPES.map((resourceType) => ({ urlPattern, resourceType, requestStage: "Request" as const })),
       ),
     });

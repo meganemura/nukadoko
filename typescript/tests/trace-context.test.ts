@@ -7,6 +7,7 @@ import {
   newTraceId,
   newTracePrefix,
   originOf,
+  originServiceOf,
   stampsUrl,
   TRACE_PREFIX_LENGTH,
   traceIdIn,
@@ -108,6 +109,23 @@ function urlOf(parts: { scheme: string; host: string; port: number | undefined; 
 function effectivePort(parts: { scheme: string; port: number | undefined }): number {
   return parts.port ?? (parts.scheme === "https" ? 443 : 80);
 }
+
+describe("originServiceOf", () => {
+  it("names the first service whose origin stamps a URL, and none when no service's origin does", () =>
+    hegel.test((tc) => {
+      const services = tc
+        .draw(gs.arrays(gs.tuples(scheme, host, port, gs.booleans()), { maxSize: 4 }))
+        .map(([drawnScheme, drawnHost, drawnPort, stamped], index) => ({
+          origin: originOf(urlOf({ scheme: drawnScheme, host: drawnHost, port: drawnPort, path: "" }))!,
+          service: `service-${index}`,
+          stamped,
+        }));
+      const target = urlOf({ scheme: tc.draw(scheme), host: tc.draw(host), port: tc.draw(port), path: tc.draw(pathPart) });
+      const found = originServiceOf(services, target);
+      const first = services.findIndex((entry) => stampsUrl(entry.origin, target));
+      expect(found).toBe(first === -1 ? undefined : services[first]);
+    }));
+});
 
 describe("stampsUrl", () => {
   it("stamps a URL exactly when its scheme, host (in any case), and port equal the world's, or it is a name below a localhost world", () =>

@@ -85,7 +85,7 @@ describe("fetch across a redirect", () => {
   let observed: ObservedCollector;
 
   beforeEach(() => {
-    observed = createObservedCollector({ outputDir: () => path.join(dir, "record"), trace: { prefix: "4bf92f35", origin: world.origin } });
+    observed = createObservedCollector({ outputDir: () => path.join(dir, "record"), trace: { prefix: "4bf92f35", origins: [{ origin: world.origin, service: "main", stamped: true }] } });
   });
 
   it("stamps each hop to the world with one value per call, and no hop to another origin", async () => {

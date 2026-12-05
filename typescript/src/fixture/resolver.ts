@@ -34,7 +34,7 @@ import type { FixtureDeps, FixtureOutcome } from "../step/fixture-types.js";
 // lazily during some later scenario's own `ctx`, which is safe precisely
 // because `findFixtureScopeViolations` (src/fixture/graph.ts) already
 // refused any `"process"`-scope fixture that depends on anything but `env`/
-// `requireEnv`/`baseURL` (scenario-independent values) before execution
+// `requireEnv`/`baseURL`/`services` (scenario-independent values) before execution
 // ever began.
 
 export interface FixtureTeardownError {

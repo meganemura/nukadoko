@@ -140,12 +140,12 @@ export interface PageOrderHandle {
 
 const COUNTED_KINDS: ReadonlySet<string> = new Set(["document", "fetch", "xhr"]);
 
-/** Subscribes `context` so each page's requests to the world at `origin`
- * are kept in its order. `boundary` is read when a request is sent, so a
+/** Subscribes `context` so each page's requests to the world, at any of
+ * `origins`, are kept in its order. `boundary` is read when a request is sent, so a
  * response that arrives after the next step began still belongs to the
  * step that sent it, as its http.jsonl line does (page-http-log.ts).
  * Called once, at browser-context creation. */
-export function subscribePageOrder(context: BrowserContext, origin: string, boundary: () => PageBoundary): PageOrderHandle {
+export function subscribePageOrder(context: BrowserContext, origins: readonly string[], boundary: () => PageBoundary): PageOrderHandle {
   const orders = new WeakMap<Page, PageOrder<PageRequest>>();
   const requests = new WeakMap<PlaywrightRequest, { readonly order: PageOrder<PageRequest>; readonly entry: PageRequest }>();
   const orderOf = (page: Page): PageOrder<PageRequest> => {
@@ -157,7 +157,7 @@ export function subscribePageOrder(context: BrowserContext, origin: string, boun
     return order;
   };
   context.on("request", (request) => {
-    if (!COUNTED_KINDS.has(request.resourceType()) || !stampsUrl(origin, request.url())) return;
+    if (!COUNTED_KINDS.has(request.resourceType()) || !origins.some((origin) => stampsUrl(origin, request.url()))) return;
     let page: Page;
     try {
       page = request.frame().page();

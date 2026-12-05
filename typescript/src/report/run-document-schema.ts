@@ -146,8 +146,14 @@ const observed = z.looseObject({
     .nullable(),
   unmeasured: z.array(z.looseObject({ kind: z.enum(["child_process", "worker_thread", "socket", "files", "page_request"]), detail: z.string() })),
   program_log: z
-    .looseObject({ trace_id: z.string(), lines: z.number().int(), file: z.string().nullable(), stamped: z.number().int(), truncated: z.literal(true).optional() })
-    .nullable()
+    .looseObject({
+      trace_id: z.string(),
+      stamped: z.number().int(),
+      services: z.record(
+        z.string(),
+        z.looseObject({ lines: z.number().int(), file: z.string().nullable(), stamped: z.number().int(), truncated: z.literal(true).optional() }).nullable(),
+      ),
+    })
     .optional(),
   events: z
     .looseObject({
@@ -281,7 +287,7 @@ const step = z.looseObject({
   after_step_end: z
     .looseObject({ requests: z.number().int(), processes: z.number().int(), http: z.literal("http.jsonl").optional(), mcp: z.number().int().optional() })
     .optional(),
-  program_log_late: z.looseObject({ lines: z.number().int(), file: z.string().nullable(), truncated: z.literal(true).optional() }).optional(),
+  program_log_late: z.record(z.string(), z.looseObject({ lines: z.number().int(), file: z.string().nullable(), truncated: z.literal(true).optional() })).optional(),
   events_late: z.looseObject({ lines: z.number().int(), file: z.string().nullable(), truncated: z.literal(true).optional() }).optional(),
   claims: z.array(z.union([eachClaim, comparisonClaim])).optional(),
   observation: z.enum(["observed", "unobserved"]).optional(),

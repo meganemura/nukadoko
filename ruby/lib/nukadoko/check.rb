@@ -35,7 +35,7 @@ module Nukadoko
       end
     end
 
-    FIXTURES = %w[baseURL base_url call context env evidence page pageAs page_as poll request requireEnv require_env resultOf result_of scratch section].freeze
+    FIXTURES = %w[baseURL base_url call context env evidence page pageAs page_as poll request requireEnv require_env resultOf result_of scratch section services].freeze
 
     class Check
       attr_reader :findings #: Array[Finding]
@@ -583,7 +583,7 @@ module Nukadoko
                                 "If #{which} is meant to run #{steps_phrase.(held.flat_map { _1[:candidates] }.uniq)}, reword that line to match that step's pattern. Otherwise fix the undefined-step finding first, then run nuka check again: a held-back finding that still applies is reported then.", nil)
       end
 
-      SCENARIO_ONLY = FIXTURES - %w[env requireEnv require_env baseURL base_url]
+      SCENARIO_ONLY = FIXTURES - %w[env requireEnv require_env baseURL base_url services]
 
       # Fixture definitions that can never resolve.
       #: () -> void

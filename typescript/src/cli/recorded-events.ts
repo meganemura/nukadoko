@@ -52,7 +52,8 @@ export function recordedEventsProducer(rootDir: string, stateDir: string, record
   // A world nukadoko serves slices every step's events when its program
   // file names {events}, and gives every step a program log slice.
   if (slice === null) return { source: "unread", of, gap: "world-unread" };
-  if (slice === undefined) return { source: "unread", of, gap: record.observed.program_log === undefined || record.observed.program_log === null ? "world-unread" : "inlet-unnamed" };
+  const logRead = Object.values(record.observed.program_log?.services ?? {}).some((service) => service !== null);
+  if (slice === undefined) return { source: "unread", of, gap: logRead ? "inlet-unnamed" : "world-unread" };
   if (record.run_id === null) {
     const world = path.join(dir, "world", MAIN_SERVICE, EVENTS_WORLD_FILE_NAME);
     return { source: "recorded", of, dir, slice, lateTruncated: lateMayMiss(record.events_late, dir), ...(existsSync(world) ? { world } : {}) };

@@ -275,11 +275,10 @@ export interface ObservedCounts {
   /** What the step did that nukadoko could not measure. Empty when there
    * was nothing. */
   unmeasured: UnmeasuredEntry[];
-  /** The lines of the world's `program.log` that carry this step's trace
-   * context (docs/spec.md "Program"). `null` for a world at a `url`,
-   * whose log nukadoko does not read. Absent when the run has no world
-   * URL. */
-  program_log?: ProgramLogSlice | null;
+  /** The lines of each service's `program.log` that carry this step's
+   * trace context (docs/spec.md "Program"). Absent when the run has no
+   * world, or no service of it gets a `traceparent`. */
+  program_log?: ProgramLogSlice;
   /** The lines of the world's execution events that carry this step's
    * trace id (docs/spec.md "Execution events"). `null` for a world at a
    * `url`, which nukadoko does not start, so it reads nothing the program
@@ -423,20 +422,32 @@ export interface EventsSlice {
 }
 
 /** A step's slice of the program's log (docs/spec.md "Trace context and
- * the program's log"). */
+ * the program's log"): one trace, read from each service's log. */
 export interface ProgramLogSlice {
-  /** The step's trace id: every request it sent to the world carries it
-   * in its `traceparent`, and so does every line of the program's log
-   * that belongs to the step. */
+  /** The step's trace id: every request it sent to a service of the world
+   * carries it in its `traceparent`, and so does every line of a
+   * service's log that belongs to the step, a line a service wrote for a
+   * request another service passed on included. */
   readonly trace_id: string;
-  /** How many lines of `program.log` carried the step's trace id when its
-   * record was written. 0 when the program does not tag its lines, or
-   * wrote them later (`program-log-late.txt`). */
-  readonly lines: number;
-  /** The file beside the step record that holds those lines, redacted;
-   * `null` when there are none. */
-  readonly file: string | null;
   /** How many requests the step sent to the world with a `traceparent`. */
+  readonly stamped: number;
+  /** Each service of the world with a URL, by name: its slice, or `null`
+   * for a service at a `url`, whose log nukadoko does not read. A
+   * service with neither `serve` nor `url` has no key. */
+  readonly services: Readonly<Record<string, ServiceLogSlice | null>>;
+}
+
+/** One service's lines of a step's slice of the program's log. */
+export interface ServiceLogSlice {
+  /** How many lines of the service's `program.log` carried the step's
+   * trace id when its record was written. 0 when the service does not tag
+   * its lines, or wrote them later (`program-log-late.<service>.txt`). */
+  readonly lines: number;
+  /** The file beside the step record that holds those lines, redacted,
+   * `program-log.<service>.txt`; `null` when there are none. */
+  readonly file: string | null;
+  /** How many requests the step sent to this service with a
+   * `traceparent`. */
   readonly stamped: number;
   /** The step's lines came to more than 16 MiB, so the file holds the
    * lines up to that size and `lines` counts them all. */

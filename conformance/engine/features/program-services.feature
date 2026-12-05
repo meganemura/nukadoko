@@ -39,6 +39,41 @@ Feature: a world runs every service of the program
       }
       """
 
+  Scenario: one request a step sends to shop puts a line of the step's trace in each service's log
+    Given the project "services"
+    When nuka runs "run --json"
+    Then it exits with 0
+    And the run.json at "scenarios[0].steps[0].observed.program_log.stamped" is
+      """
+      1
+      """
+    And the run.json at "scenarios[0].steps[0].observed.program_log.services" is
+      """
+      {
+        "billing": {
+          "file": "program-log.billing.txt",
+          "lines": 1,
+          "stamped": 0
+        },
+        "crm": null,
+        "shop": {
+          "file": "program-log.shop.txt",
+          "lines": 1,
+          "stamped": 1
+        }
+      }
+      """
+    And the run.json at "worlds[0].services[1].program_log" is
+      """
+      {
+        "late": 0,
+        "lines": 1,
+        "stamped": 0,
+        "tagged": 1
+      }
+      """
+    And one file named "program-log.billing.txt" under ".nukadoko" holds "billing GET /whoami trace="
+
   Scenario: a service that does not start stops the world, which names it
     Given the project "services"
     When nuka runs "run --env broken --json"

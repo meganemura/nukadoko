@@ -89,7 +89,7 @@ describe("a boundary's processes, as its trace states them", () => {
   it("are none until one starts, ended once each closed with its group empty, and unbounded otherwise", () =>
     hegel.test((tc) => {
       const ends = tc.draw(gs.arrays(ending, { maxSize: 6 }));
-      const observed = createObservedCollector({ trace: { prefix: "4bf92f35", origin: "http://127.0.0.1:1" } });
+      const observed = createObservedCollector({ trace: { prefix: "4bf92f35", origins: [{ origin: "http://127.0.0.1:1", service: "main", stamped: true }] } });
       for (const end of ends) {
         const finish = observed.startProcess();
         observed.processTraceparent?.();

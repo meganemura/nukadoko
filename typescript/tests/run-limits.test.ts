@@ -231,7 +231,7 @@ function drawDocument(tc: hegel.TestCase): RunDocument {
     ...((): Partial<RunStep> => {
       const log = late();
       const events = late();
-      return { ...(log === undefined ? {} : { program_log_late: log }), ...(events === undefined ? {} : { events_late: events }) };
+      return { ...(log === undefined ? {} : { program_log_late: { main: log } }), ...(events === undefined ? {} : { events_late: events }) };
     })(),
   });
   const scenarios: RunScenario[] = tc.draw(gs.arrays(gs.sampledFrom<{ readonly feature: string; readonly line: number }>(rows.length === 0 ? [{ feature: "features/a.feature", line: 1 }] : rows), { maxSize: 8 })).map((at, index) => ({

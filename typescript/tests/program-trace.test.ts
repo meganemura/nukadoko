@@ -39,7 +39,9 @@ async function cli(rootDir: string, args: string[]): Promise<{ exitCode: number;
 
 interface StepFacts {
   readonly step: string;
-  readonly observed: { program_log?: { trace_id: string; lines: number; file: string | null; stamped: number } | null };
+  readonly observed: {
+    program_log?: { trace_id: string; stamped: number; services: Record<string, { lines: number; file: string | null; stamped: number } | null> };
+  };
   readonly dir: string;
 }
 
@@ -55,9 +57,14 @@ function stepsByName(rootDir: string): Map<string, StepFacts[]> {
 }
 
 function sliceOf(step: StepFacts): string[] {
-  const file = step.observed.program_log?.file;
+  const file = step.observed.program_log?.services.main?.file;
   if (file === null || file === undefined) return [];
   return readFileSync(path.join(step.dir, file), "utf8").trimEnd().split("\n");
+}
+
+/** A step's slice of a world of one service, main, nukadoko serves. */
+function mainSlice(traceId: unknown, lines: number, stamped: number): unknown {
+  return { trace_id: traceId, stamped, services: { main: { lines, file: lines === 0 ? null : "program-log.main.txt", stamped } } };
 }
 
 function only<T>(items: readonly T[] | undefined): T {
@@ -107,11 +114,11 @@ describe("trace context and the program's log", () => {
       }
     }
 
-    expect(fetchStep.observed.program_log).toEqual({ trace_id: traceOf(fetchStep), lines: 1, file: "program-log.txt", stamped: 1 });
+    expect(fetchStep.observed.program_log).toEqual(mainSlice(traceOf(fetchStep), 1, 1));
     expect(sliceOf(fetchStep)).toEqual([`[${byPath.get("/fetch")}] GET /fetch`]);
     expect(sliceOf(nodeStep)).toEqual([expect.stringMatching(new RegExp(`^\\[00-${traceOf(nodeStep)}-[0-9a-f]{16}-01\\] GET /node$`))]);
     // A line a program tags with the trace id alone is the step's too.
-    expect(requestStep.observed.program_log).toEqual({ trace_id: traceOf(requestStep), lines: 2, file: "program-log.txt", stamped: 2 });
+    expect(requestStep.observed.program_log).toEqual(mainSlice(traceOf(requestStep), 2, 2));
     expect(sliceOf(requestStep)).toEqual([
       expect.stringMatching(new RegExp(`^\\[00-${traceOf(requestStep)}-[0-9a-f]{16}-01\\] GET /request$`)),
       `[trace=${traceOf(requestStep)}] GET /trace-only`,
@@ -121,7 +128,7 @@ describe("trace context and the program's log", () => {
     const pageSlice = sliceOf(pageStep);
     expect(pageSlice.map((line) => line.replace(/^\[[^\]]+\] /, ""))).toEqual(["GET /page", "GET /from-page"]);
     for (const line of pageSlice) expect(TRACEPARENT.exec(line.slice(1, line.indexOf("]")))?.[1]).toBe(traceOf(pageStep));
-    expect(pageStep.observed.program_log).toEqual({ trace_id: traceOf(pageStep), lines: 2, file: "program-log.txt", stamped: 2 });
+    expect(pageStep.observed.program_log).toEqual(mainSlice(traceOf(pageStep), 2, 2));
 
     // The caller's own traceparent reached the program as it was.
     const programLog = readFileSync(path.join(latestRunDir(rootDir), "worlds", "default", "main", "program.log"), "utf8");
@@ -200,8 +207,8 @@ describe("trace context and the program's log", () => {
 
     expect(exitCode).toBe(0);
     const fetchStep = only(stepsByName(rootDir).get("fetch-program"));
-    expect(fetchStep.observed.program_log).toEqual({ trace_id: expect.stringMatching(/^[0-9a-f]{32}$/), lines: 0, file: null, stamped: 1 });
-    expect(existsSync(path.join(fetchStep.dir, "program-log.txt"))).toBe(false);
+    expect(fetchStep.observed.program_log).toEqual(mainSlice(expect.stringMatching(/^[0-9a-f]{32}$/), 0, 1));
+    expect(existsSync(path.join(fetchStep.dir, "program-log.main.txt"))).toBe(false);
     const run = latestRunJson(rootDir);
     // The trace-only line of the request step is still that step's.
     expect(run.worlds[0].services[0].program_log).toEqual({ stamped: 6, lines: 1, late: 0, tagged: 1 });
@@ -229,7 +236,7 @@ describe("trace context and the program's log", () => {
 
     expect(exitCode).toBe(0);
     const record = JSON.parse(stdout) as StepFacts & { step_record_id: string };
-    expect(record.observed.program_log).toEqual({ trace_id: expect.stringMatching(/^[0-9a-f]{32}$/), lines: 2, file: "program-log.txt", stamped: 2 });
+    expect(record.observed.program_log).toEqual(mainSlice(expect.stringMatching(/^[0-9a-f]{32}$/), 2, 2));
     const slice = sliceOf({ ...record, dir: stepRecordDir(rootDir, record.step_record_id) });
     expect(slice.map((line) => line.replace(/^\[[^\]]+\] /, ""))).toEqual(["GET /request", "GET /trace-only"]);
   });
@@ -263,14 +270,14 @@ describe("a world at a URL nukadoko did not start", () => {
     await removeTempDir(rootDir);
   });
 
-  it("still stamps its requests, records no slice, and says the log was not read", async () => {
+  it("still stamps its requests, records a null slice, and says the log was not read", async () => {
     const { exitCode } = await cli(rootDir, ["run"]);
 
     expect(exitCode).toBe(0);
     expect(seen).toHaveLength(2);
     for (const value of seen) expect(value).toMatch(TRACEPARENT);
     const requestStep = only(stepsByName(rootDir).get("request-program"));
-    expect(requestStep.observed.program_log).toBeNull();
+    expect(requestStep.observed.program_log).toEqual({ trace_id: expect.stringMatching(/^[0-9a-f]{32}$/), stamped: 2, services: { main: null } });
     const run = latestRunJson(rootDir);
     expect(run.worlds[0].services[0].program_log).toBeNull();
     const summary = readFileSync(path.join(latestRunDir(rootDir), "summary.md"), "utf8");
