@@ -4,7 +4,7 @@ Notable changes to the `nukadoko` gem, the Ruby engine. The npm package has
 its own changelog, `../typescript/CHANGELOG.md`, and its own versions.
 Each release's notes come from the section below whose heading starts with `## [<version>]`.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-06
 
 ### Added
 
