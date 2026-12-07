@@ -202,12 +202,21 @@ module Nukadoko
 
       # Every key of a secret source except `public` ones, and the keys of a
       # tracked file that `redact` names, each at least MIN_LENGTH long.
+      # Each file gives its own values, not one merged value per name: a
+      # `redact` key often holds a placeholder in a tracked file and the
+      # real value in an untracked one, and whichever a step reads has to
+      # be redacted.
       #: (String, Array[String], ?public_keys: Array[String], ?redact_keys: Array[String]) -> Secrets
       def self.of(root, paths, public_keys: [], redact_keys: [])
         classified = classify(root, paths)
-        values = EnvFile.load(root, classified[:source])
-        EnvFile.load(root, classified[:tracked]).each { |key, value| values[key] = value if redact_keys.include?(key) }
-        new(values.reject { |key, value| public_keys.include?(key) || value.length < MIN_LENGTH })
+        pairs = [] #: Array[[String, String]]
+        paths.each do |path|
+          source = classified[:source].include?(path)
+          next unless source || classified[:tracked].include?(path)
+
+          EnvFile.load(root, [path]).each { |key, value| pairs << [key, value] if source || redact_keys.include?(key) }
+        end
+        new(pairs.reject { |key, value| public_keys.include?(key) || value.length < MIN_LENGTH })
       end
 
       #: Hash[String, String]

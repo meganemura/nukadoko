@@ -9365,6 +9365,9 @@ Nukadoko provides execution infrastructure that Cucumber did not provide:
   number. Matching it would rewrite ordinary counts and timings whenever
   they happened to equal a loaded value, and it would change that field's
   type. The decimal digits are still removed wherever they appear as text.
+  Each env file gives its own values: a key that a tracked file holds as a
+  placeholder and a later, untracked file holds for real has both values
+  redacted, whichever one a step reads.
   Values shorter than four characters are never redacted, in any form,
   including values named in `redact`. A trace id of a system, and a
   `traceparent` value that holds one, is never redacted either, even where a secret occurs inside it (see "Trace context and

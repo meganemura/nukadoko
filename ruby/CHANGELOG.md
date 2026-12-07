@@ -33,6 +33,15 @@ Each release's notes come from the section below whose heading starts with `## [
   person, before running it alone: the person sees each step do what its
   sentence says, one pause at a time.
 
+### Fixed
+
+- A key listed in `secrets.redact` whose tracked env file holds a
+  placeholder and whose untracked env file holds the real value had only
+  the placeholder redacted, so the real value a step sent (a form body,
+  a header) stayed in http.jsonl and the step record. The secret set now
+  keeps every value each env file gives a key, not one merged value per
+  name.
+
 ## [0.7.0] - 2026-12-06
 
 ### Added

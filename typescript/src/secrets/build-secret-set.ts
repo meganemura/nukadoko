@@ -6,8 +6,8 @@ import { MIN_REDACTABLE_LENGTH, type SecretEntry, type SecretSet } from "./types
 // names anyway (origin
 // and handling are separate questions — see config/schema.ts's `secrets`
 // doc comment for the full reasoning) into the flat SecretSet redact.ts
-// consumes — later files winning, same merge order as context/env.ts's
-// loadEnvFiles — minus values shorter than MIN_REDACTABLE_LENGTH (excluded
+// consumes, every value each file gives (not only the one a merge would
+// keep), minus values shorter than MIN_REDACTABLE_LENGTH (excluded
 // here rather than only in redact.ts: doing it here means a value that will
 // never be redacted
 // also never becomes part of the SecretSet redact.ts has to scan). The
@@ -49,25 +49,28 @@ export interface BuildSecretSetOptions {
 export function buildSecretSet(rootDir: string, options: BuildSecretSetOptions): SecretSet {
   const { secretSourceFiles, trackedFiles = [], publicKeys, redactKeys = [] } = options;
 
-  const merged = loadEnvFiles(rootDir, secretSourceFiles);
-
+  // Each file gives its own values, not one merged value per name: a
+  // `redact` key often holds a placeholder in a tracked file and the real
+  // value in an untracked one, and whichever a step reads (the later file
+  // wins there) has to be redacted. A merge would keep only one of them.
   const redactSet = new Set(redactKeys);
-  for (const [name, value] of Object.entries(loadEnvFiles(rootDir, trackedFiles))) {
-    // Only a key `secrets.redact` explicitly names crosses over from a
-    // tracked file — everything else a tracked file defines stays plain,
-    // which is the whole point of git being the origin classifier.
-    if (redactSet.has(name)) {
-      merged[name] = value;
-    }
-  }
-
   const publicSet = new Set(publicKeys);
+  const seen = new Set<string>();
   const entries: SecretEntry[] = [];
-  for (const [name, value] of Object.entries(merged)) {
-    if (publicSet.has(name) || value.length < MIN_REDACTABLE_LENGTH) {
-      continue;
-    }
+  const add = (name: string, value: string): void => {
+    if (publicSet.has(name) || value.length < MIN_REDACTABLE_LENGTH) return;
+    const key = JSON.stringify([name, value]);
+    if (seen.has(key)) return;
+    seen.add(key);
     entries.push({ name, value });
+  };
+  for (const file of secretSourceFiles) {
+    for (const [name, value] of Object.entries(loadEnvFiles(rootDir, [file]))) add(name, value);
+  }
+  for (const file of trackedFiles) {
+    for (const [name, value] of Object.entries(loadEnvFiles(rootDir, [file]))) {
+      if (redactSet.has(name)) add(name, value);
+    }
   }
   return entries;
 }
