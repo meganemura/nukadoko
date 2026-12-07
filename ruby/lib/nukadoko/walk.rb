@@ -144,7 +144,7 @@ module Nukadoko
           stopped = finish[:stopped]
           return ": the run finished, exit #{finish[:exit_code]}" unless stopped
 
-          ": stopped after step #{stopped[:after_step]}#{stopped[:line].nil? ? "" : " (line #{stopped[:line]})"}, exit #{finish[:exit_code]}"
+          ": stopped by nuka step stop after step #{stopped[:after_step]}#{stopped[:line].nil? ? "" : " (line #{stopped[:line]})"}, not failed, exit #{finish[:exit_code]}"
         end
       end
 

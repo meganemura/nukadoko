@@ -1261,9 +1261,9 @@ nuka step stop 2 --walk 1
 ```
 
 ```text
-walk 1 ended: stopped after step 2 (line 5), exit 1
+walk 1 ended: stopped by nuka step stop after step 2 (line 5), not failed, exit 1
   run: .nukadoko/runs/run-20261203-231000-pj9g/run.json
-failed	walk-stopped	features/greet.feature:3	greets by name: the walk was stopped after step 2 (line 5) with nuka step stop, so the steps after it did not run
+failed	walk-stopped	features/greet.feature:3	greets by name: the walk was stopped after step 2 (line 5) with nuka step stop, so the steps after it did not run; it did not fail, and the run exits 1 since nothing shows it holds
   do: nuka run features/greet.feature:3
 ```
 

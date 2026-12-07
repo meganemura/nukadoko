@@ -70,7 +70,7 @@ Feature: nuka run --step walks one scenario a step at a time
             "do": "nuka run features/chain.feature:3",
             "file": "features/chain.feature",
             "line": 3,
-            "message": "the doubled number is below the bound: the walk was stopped after step 1 (line 4) with nuka step stop, so the steps after it did not run",
+            "message": "the doubled number is below the bound: the walk was stopped after step 1 (line 4) with nuka step stop, so the steps after it did not run; it did not fail, and the run exits 1 since nothing shows it holds",
             "severity": "failed"
           }
         ],
@@ -120,7 +120,7 @@ Feature: nuka run --step walks one scenario a step at a time
       """
       severity: refused
       code: pause-answered
-      message: pause 1 was already answered stop, and walk 1 ended: stopped after step 1 (line 4), exit 1, so this next changes nothing
+      message: pause 1 was already answered stop, and walk 1 ended: stopped by nuka step stop after step 1 (line 4), not failed, exit 1, so this next changes nothing
       fix: Run nuka step wait --walk <n> to see where the walk stands, and answer the pause it shows.
       do: nuka step wait --walk 1
       """

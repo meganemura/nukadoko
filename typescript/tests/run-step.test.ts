@@ -366,7 +366,7 @@ describe("nuka run --step and nuka step", () => {
 
       const stopped = await nukaStep(rootDir, "stop", "2", "--walk", "1");
       expect(stopped.code).toBe(1);
-      expect(stopped.stdout).toMatch(/^walk 1 ended: stopped after step 2 \(line 5\), exit 1\n {2}run: /);
+      expect(stopped.stdout).toMatch(/^walk 1 ended: stopped by nuka step stop after step 2 \(line 5\), not failed, exit 1\n {2}run: /);
       expect(stopped.stderr).toContain("walk-stopped");
       expect((await run.closed).code).toBe(1);
 
@@ -404,7 +404,7 @@ describe("nuka run --step and nuka step", () => {
       const late = await nukaStep(rootDir, "next", "2", "--walk", "1");
       expect(late.code).toBe(2);
       expect(late.stderr).toContain("pause-answered");
-      expect(late.stderr).toContain("pause 2 was already answered stop, and walk 1 ended: stopped after step 2 (line 5), exit 1, so this next changes nothing");
+      expect(late.stderr).toContain("pause 2 was already answered stop, and walk 1 ended: stopped by nuka step stop after step 2 (line 5), not failed, exit 1, so this next changes nothing");
       expect(late.stderr).toContain("do: nuka step wait --walk 1");
       expect((await nukaStep(rootDir, "wait", "--walk", "1")).stdout).toBe(stopped.stdout);
     },

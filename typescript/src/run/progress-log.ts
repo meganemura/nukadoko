@@ -553,7 +553,7 @@ export function failedScenarioFindings(failures: readonly FailedScenario[], cond
         code: "walk-stopped",
         file: failure.feature,
         line: failure.line,
-        message: `${name}: the walk was stopped after step ${failure.stopped.after_step}${at} with nuka step stop, so the steps after it did not run`,
+        message: `${name}: the walk was stopped after step ${failure.stopped.after_step}${at} with nuka step stop, so the steps after it did not run; it did not fail, and the run exits 1 since nothing shows it holds`,
         do: conditions.rerun(failure),
       };
     }

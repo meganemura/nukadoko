@@ -168,8 +168,8 @@ number it printed (`walk 1 paused ...`), as the `do` line spells it:
 - To go on: `npx nuka step next <n> --walk <w>`. It runs the next step
   and prints the next pause, or the end after the last step.
 - To stop: `npx nuka step stop <n> --walk <w>`. The steps after it do not
-  run, After hooks and teardown do, and the record says the scenario was
-  `stopped` at that step, not that it failed (`walk-stopped`).
+  run, After hooks and teardown do, and the record says `stopped`, not failed
+  (`walk-stopped`); the run still exits 1. Tell the person they stopped it.
 
 A call whose output you lost, or that printed `starting` or `running`, is safe
 to run again: an answer is written once, and the same answer again prints what

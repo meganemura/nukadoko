@@ -242,7 +242,7 @@ function howEnded(end: WalkEnd): string {
   if (end.how === "not-run") return ` before its scenario ran, exit ${end.exit_code}`;
   if (end.how === "error") return ` on an unexpected error, exit ${end.exit_code}`;
   if (end.stopped !== undefined) {
-    return `: stopped after step ${end.stopped.after_step}${end.stopped.line === null ? "" : ` (line ${end.stopped.line})`}, exit ${end.exit_code}`;
+    return `: stopped by nuka step stop after step ${end.stopped.after_step}${end.stopped.line === null ? "" : ` (line ${end.stopped.line})`}, not failed, exit ${end.exit_code}`;
   }
   return `: the run finished, exit ${end.exit_code}`;
 }

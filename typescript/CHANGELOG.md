@@ -22,6 +22,13 @@ just until 0.1.
 
 ### Changed
 
+- A walk a person stopped with `nuka step stop` says so where its exit
+  code shows: `nuka step` prints `walk <n> ended: stopped by nuka step
+  stop after step <k> (line <l>), not failed, exit 1`, and the
+  `walk-stopped` finding adds that the scenario did not fail and that
+  the run exits 1 because nothing shows it holds. The exit code stays 1.
+  The nukadoko skill tells the agent to report the stop as the person's,
+  not as a failure.
 - The nukadoko skill now has the agent offer a walk of a scenario it just
   wrote, `nuka run <file>:<line> --step`, as the first check with the
   person, before running it alone: the person sees each step do what its

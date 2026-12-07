@@ -1156,7 +1156,7 @@ module Nukadoko
                   elsif (where = walk_stopped) && status == "stopped" && role != "control"
                     at = where[:line] ? " (line #{where[:line]})" : ""
                     { severity: "failed", code: "walk-stopped", file: scenario.uri, line: scenario.line,
-                      message: "#{scenario.name}: the walk was stopped after step #{where[:after_step]}#{at} with nuka step stop, so the steps after it did not run",
+                      message: "#{scenario.name}: the walk was stopped after step #{where[:after_step]}#{at} with nuka step stop, so the steps after it did not run; it did not fail, and the run exits 1 since nothing shows it holds",
                       do: json[:do] }
                   end
         { execution: refused_command(json) || demoted(execution, json), actual: stopped && stopped[3], json: json, failure: failure }
