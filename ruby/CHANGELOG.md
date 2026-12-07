@@ -6,6 +6,15 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ## [Unreleased]
 
+### Fixed
+
+- A browser step's http.jsonl and `observed.page_http` could miss a
+  request its page sent when Playwright reported the response after the
+  step's own call returned, as a fetch the page awaited can be. A step now
+  waits up to half a second for the document, fetch, and XHR requests it
+  opened to answer before it stops listening. CI saw `page_http` read 1
+  where the page had sent 2.
+
 ## [0.8.0] - 2026-12-08
 
 ### Added

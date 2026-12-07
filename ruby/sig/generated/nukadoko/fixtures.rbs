@@ -100,6 +100,18 @@ module Nukadoko
       # : (String, Array[Hash[Symbol, untyped]]) -> [untyped, ^() -> void]
       def page_for: (String, Array[Hash[Symbol, untyped]]) -> [ untyped, ^() -> void ]
 
+      # Playwright can deliver a page response's event after the step's own
+      # call returned: a fetch the page awaited is done in the browser before
+      # the driver reports it. Removing the listener then drops that line
+      # from http.jsonl and from `page_http`, so wait a short while for the
+      # document, fetch, and XHR requests this step opened that are still
+      # open. A request that never ends (long polling) costs at most
+      # SETTLE_SECONDS and stays unlogged, as it would have before.
+      SETTLE_SECONDS: ::Float
+
+      # : (Float) -> void
+      def settle_page_requests: (Float) -> void
+
       STAMPED_TYPES: untyped
 
       ORDERED_KINDS: untyped

@@ -196,14 +196,31 @@ module Nukadoko
         @page ||= @context.new_page.tap { stamp(_1, @context) }
         @context.tracing.start_chunk
         @boundary = Trace.current
+        opened = monotonic
         listener = page_logger(log, nil)
         @page.on("response", listener)
         finish = lambda do
+          settle_page_requests(opened)
           @page.off("response", listener)
           @boundary = nil
           @context.tracing.stop_chunk(path: File.join(step_dir, "trace.zip"))
         end
         [@page, finish]
+      end
+
+      # Playwright can deliver a page response's event after the step's own
+      # call returned: a fetch the page awaited is done in the browser before
+      # the driver reports it. Removing the listener then drops that line
+      # from http.jsonl and from `page_http`, so wait a short while for the
+      # document, fetch, and XHR requests this step opened that are still
+      # open. A request that never ends (long polling) costs at most
+      # SETTLE_SECONDS and stays unlogged, as it would have before.
+      SETTLE_SECONDS = 0.5
+
+      #: (Float) -> void
+      def settle_page_requests(since)
+        deadline = monotonic + SETTLE_SECONDS
+        sleep 0.01 while monotonic < deadline && page_started.any? { |request, at| at >= since && PAGE_LOGGED_TYPES.include?(request.resource_type) }
       end
 
       STAMPED_TYPES = %w[Document Fetch XHR].freeze
