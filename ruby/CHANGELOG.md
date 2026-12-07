@@ -8,6 +8,13 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Added
 
+- `nuka init --allure` writes `allurerc.mjs` and the empty
+  `.nukadoko/export/allure-results/`, as the TypeScript engine does: the
+  Allure 3 config maps each failure kind's label to the category name
+  `nuka report --format allure` uses, and points `historyPath` at
+  `.nukadoko/export/allure-history.jsonl`. An `allurerc.*` already at the
+  project root is kept, with a line on stderr. It was refused with
+  `invalid-arguments` before.
 - A third skill, `nukadoko-dev-tasks`, ships beside the other two (`nuka
   skill path` lists it). It has an agent do a chore in the development
   environment a developer already runs, such as creating a tenant or

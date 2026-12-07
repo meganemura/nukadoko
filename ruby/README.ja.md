@@ -63,6 +63,7 @@ end
 
 - `nuka init` は、`nukadoko.config.rb`、空の `features/steps/`、`.nukadoko/` と `.env` のための `.gitignore` の行を書きます。
 Rakefile に `scenarios` タスクがなければ、`bundle exec nuka run` を実行するタスクを足すので、人も CI も `rake scenarios` を実行します。
+`--allure` を付けると、`nuka report --format allure` のために `allurerc.mjs` と空の `.nukadoko/export/allure-results/` も書きます。
 設定ファイルがすでにあれば断ります。
 - `nuka <command> --help` は、そのコマンドの使い方、何のためのものか、読むフラグを出します。
 - `nuka check [--json] [--fail-on <code>]... [--env <name>]...` は、実行前にまちがいを報告します。

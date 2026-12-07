@@ -74,7 +74,7 @@ nuka init [--allure]
 
 | Flag | Meaning | Default |
 | --- | --- | --- |
-| `--allure` | Also write `allurerc.mjs` and an empty `.nukadoko/export/allure-results/` for `nuka report --format allure`. TypeScript only: the Ruby engine lists it in `--help` but refuses it with `invalid-arguments`. | off |
+| `--allure` | Also write `allurerc.mjs` and an empty `.nukadoko/export/allure-results/` for `nuka report --format allure`. An `allurerc.*` already at the root is kept, and stderr says so. | off |
 
 ### Writes
 
@@ -129,7 +129,6 @@ stdout holds the paths that `nuka init` wrote. The `next:` line is on stderr. In
     do: nuka check
   ```
 
-- You pass `--allure` to the Ruby engine. It refuses with `invalid-arguments` and the message `--allure is not in the Ruby engine yet`.
 - A step file in `features/steps/` has an import that does not resolve. In the TypeScript engine the self-check reports `step-file-import-failed` and exits 1. Correct the import, then run `nuka check`.
 
 The full text: [CLI summary](spec.md#cli-summary).

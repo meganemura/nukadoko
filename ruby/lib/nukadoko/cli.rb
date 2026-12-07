@@ -443,9 +443,8 @@ module Nukadoko
     def init
       @out = $stderr
       return refuse(Engine::Refusal.new("invalid-arguments", "Unknown argument: json")) if @json
-      return refuse(Engine::Refusal.new("invalid-arguments", "--allure is not in the Ruby engine yet")) if @options.key?("--allure")
 
-      result = Engine::Init.new(@project, out: $stdout, err: $stderr).call
+      result = Engine::Init.new(@project, out: $stdout, err: $stderr, allure: @options.key?("--allure")).call
       result.is_a?(Engine::Refusal) ? refuse(result) : result
     end
 

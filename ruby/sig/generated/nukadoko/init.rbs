@@ -14,6 +14,11 @@
 # project with no Rakefile gets none, since a Rakefile written only for
 # this would be a second place to look. The Gemfile is read too: one that
 # does not name nukadoko gets a line on stderr.
+#
+# `--allure` also writes `allurerc.mjs`, the Allure 3 config that maps each
+# failure kind's label to a category and points `historyPath` beside the
+# results, and creates the empty results directory `nuka report --format
+# allure` writes into, as the TypeScript engine does.
 module Nukadoko
   module Engine
     class Init
@@ -33,14 +38,34 @@ module Nukadoko
 
       TASK: ::String
 
-      # : (String, out: IO, err: IO) -> void
-      def initialize: (String, out: IO, err: IO) -> void
+      # Allure 3 auto-detects a config under any of these names, so one already
+      # there is the project's own and init writes no second one.
+      ALLURE_CONFIGS: untyped
+
+      ALLURE_RESULTS: untyped
+
+      # A file beside the results, never inside them, so clearing the results
+      # between runs keeps the history. Allure creates it on its first write.
+      ALLURE_HISTORY: ::String
+
+      # : (String, out: IO, err: IO, ?allure: bool) -> void
+      def initialize: (String, out: IO, err: IO, ?allure: bool) -> void
 
       # The exit code, or a Refusal when a config file exists.
       # : () -> (Integer | Refusal)
       def call: () -> (Integer | Refusal)
 
+      # The text of `allurerc.mjs`, built from the categories the Allure report
+      # writes, so the two never name a kind differently.
+      # : () -> String
+      def self.allurerc: () -> String
+
       private
+
+      # Allure's own `watch` and `generate` refuse a results directory that does
+      # not exist yet, so it is made here, before the first report.
+      # : () -> void
+      def allure_files: () -> void
 
       # Appends each entry no line already ignores; true when it wrote.
       # : () -> bool

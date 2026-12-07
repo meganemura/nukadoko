@@ -106,7 +106,7 @@ config ファイルがすでにあると、`nuka init` は拒否し、何も書�
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--allure` | `nuka report --format allure` のために、`allurerc.mjs` と空の `.nukadoko/export/allure-results/` も書きます。TypeScript のみです。Ruby エンジンは `--help` にこのフラグを載せますが、`invalid-arguments` で拒否します。 | オフ |
+| `--allure` | `nuka report --format allure` のために、`allurerc.mjs` と空の `.nukadoko/export/allure-results/` も書きます。root に `allurerc.*` がすでにあれば残し、そのことを stderr に書きます。 | オフ |
 
 ### 書き込むもの
 
@@ -174,8 +174,6 @@ Ruby では、その行はインストールした gem の `llms.txt` を名指�
     do: nuka check
   ```
 
-- Ruby エンジンに `--allure` を渡す。
-  `invalid-arguments` と、メッセージ `--allure is not in the Ruby engine yet` で拒否されます。
 - `features/steps/` の step ファイルに、解決できない import がある。
   TypeScript エンジンでは、自己 check が `step-file-import-failed` を報告し、1 で終了します。
   import を直してから、`nuka check` を実行してください。
