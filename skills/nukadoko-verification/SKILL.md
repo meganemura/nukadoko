@@ -118,8 +118,9 @@ and the step's events are whole only once nothing of its group still runs.
 A program the library starts through `node:child_process`
 instead is only named in the step's `observed.unmeasured`, by its
 program and argument count, with nothing of what it printed or changed. `runCommand` records the full argv, and
-only values loaded from env files or named in `redact` are redacted, so
-pass a token through `env`, never as an argument. The record names every
+only values loaded from env files, named in `redact`, or registered with
+`secret(name, value)` are redacted, so pass a token through `env`, never
+as an argument. The record names every
 variable in `env` but shows a value only when it is an absolute path that
 exists, a decimal integer, or `true` or `false`. When the run has a
 system, the process also gets `TRACEPARENT`, the step's trace context

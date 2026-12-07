@@ -490,7 +490,7 @@ fixture の名前:
 - `env`: 設定された envFiles から得た読み取り専用の環境変数に、config の `program` の system の `env` を重ねたものです(「テスト対象のプログラム」を参照)。
   ファイルの形式は「Environment、secret」にあります。
   この fixture は決定論を強制します: プロセス環境は決してマージされません。
-  secrets の redaction も強制します: redact できるのは nukadoko がロードした値だけです。
+  secrets の redaction も強制します: redact できるのは、nukadoko がロードした値、step が登録した値、`redactFields` のフィールドが運んだ値だけです(「Environment、secret」を参照)。
   これは便利機能ではありません。
   step が受け取るオブジェクトは、そのマージ済みマップをコピーして書き換え不能にしたものです。
   プロパティへの代入は失敗します。
@@ -6614,6 +6614,7 @@ scenario record は独立したファイルではなく、その run の `run.js
   step の result には、step が返すと決めた部分しか残りません。
   step 自身が持つ値(step が署名したトークンなど)は読み込んだ secret ではありません。
   `redact: { NAME: value }` を渡すと、その値は `command` の中で `{{secret.NAME}}` と書かれ、プログラムには本当の値が渡ります。
+  `secret(name, value)` は、ほかのすべての面からもその値を外します(「Environment、secret」を参照)。
   `runCommand(command, args, { cwd, env, input, timeout, redact, files })` は `nukadoko` からの import であり、fixture ではありません。
   0 以外を含むすべての終了で `{ exitCode, signal, stdout, stderr, files }` に resolve し、reject するのは、プログラムを起動できなかった場合と `timeout` がプロセスを止めた場合だけです。
   POSIX の step の中では、プロセスは自分のプロセスグループと自分のセッションで起動するので、制御端末を持たず、端末の Ctrl-C も届きません。
@@ -7180,8 +7181,8 @@ nukadoko は、Cucumber が提供しなかった実行インフラを提供し�
   正直な限界もあります。
   4 文字未満の値は、どの形でも決して redact されません(この下限は `redact` で名指しされた値にも、他の secret とまったく同じように適用されます)。
   system の trace id と、それを持つ `traceparent` の値も、中に secret が現れても redact されません(「trace context とプログラムのログ」を参照)。
-  redact できるのは nukadoko 自身が読み込んだ値だけです。
-  step の result の中で新たに生まれた token は捕まりません。
+  redact するのは、nukadoko 自身が読み込んだ値、step が登録した値、`redactFields` のフィールドが運んだ値だけです(下記)。
+  step の result の中のほかのテキストを token だと推測することはしません。
   そして `secrets.redact` に名指しされていない、HEAD と一致する追跡済みの値は、それらの面のすべてに平文のまま届きます。
   エージェント自身の会話ログも含めてです。
   その会話ログは、`.gitignore` の追跡/未追跡という線が引かれた時代にはまだ存在しておらず、「すでにリポジトリにある」がその会話ログについての判断だったことは一度もありません。
@@ -7192,6 +7193,34 @@ nukadoko は、Cucumber が提供しなかった実行インフラを提供し�
   Trace は redact されません。
   その中のスクリーンショットと DOM スナップショットはページをそのまま持ち、step が自分で保存したスクリーンショットも同じです。
   state directory は機密性の高いものです。
+  **プログラムが実行中に発行する token**(token のレスポンスの OAuth `access_token`、テナント作成のレスポンスが運ぶ token)は、どの env file にもないので、ここまでの仕組みでは redact されません。
+  2 つの宣言が、nukadoko がそれを知った時点から secret にします。
+  token を得た step はそれを登録します。
+  TypeScript では `nukadoko` から import する `secret(name, value)`、Ruby では `Nukadoko.secret(name, value)` で、値をそのまま返します。
+  その呼び出しから後は、どの面もその値を、上のどの綴りでも `{{secret.NAME}}` と書きます。
+  fixture ではなく import なのは、executor が 1 つの step に渡すものを何も必要としないからで、fixture、hook、補助関数からも呼べます。
+  名前は英字、数字、アンダースコアで、数字から始まりません。
+  文字列でない値と 4 文字未満の値は、値を引用しないエラーで拒否します。
+  そのような値は決して redact されず、手当て済みに見える step が値をすべての record に残すことになるからです。
+  config の `secrets.redactFields` は、`["access_token", "refresh_token"]` のような JSON のキーとフォームのフィールド名を並べます。
+  http.jsonl が残すリクエストかレスポンスの本文が、そのどれかを文字列の値で持つとき、その値は同じように run の secret に加わり、`{{secret.field:NAME}}` と書かれます。
+  コロンはどの env のキーにも登録した名前にも入らないので、token はどの config の項目がそれを作ったかを示します。
+  数えるのは解析したフィールドだけです。
+  本文は JSON として、どの深さでも配列の中でも読みます。
+  JSON でなくフォームの形(空白を含まず、`name=value` の組を `&` でつないだもの)のときは、フォームのパラメータとして読みます。
+  名前に触れているだけのテキストはフィールドではありません。
+  値が数やオブジェクトのフィールドは取らず、32 KiB より長い本文と、nukadoko が最後まで読まなかった本文は解析しません。
+  既定のリストはありません。
+  `password` のようなフィールドは Then が読むものかもしれず、nukadoko が選んだリストは、プロジェクトが言っていないのにそれを redact してしまうからです。
+  始めるなら `access_token`、`refresh_token`、`id_token`、`client_secret`、`password` を勧めます。
+  どちらの方法でも、値はその呼び出しの残りのあいだ secret のままです: run の後のすべての step と scenario、後の environment の pass、`nuka do` の 1 つの step、そして stderr です。
+  値を知った step は、record を書くときに自分のファイルをもう一度 redact するので、token を運んだレスポンスの http.jsonl の行も `{{secret.NAME}}` を持ちます。
+  それより前の step のファイルは書き直しません。
+  token が存在する前に仕上がった証拠であり、前の step がすでに書いた値はそこに残ります。
+  `--concurrency` では、worker がそれぞれの値を、system の `program.log` を書く親に渡します。
+  親がその値を知る前にプログラムが書いた行には、値が残ります。
+  `redactFields` のフィールドの 4 文字未満の値は、env file と同じく redact されません。
+  `nuka check` は、空でない文字列ではない `redactFields` の項目を、不正な config として拒否します。
   `nuka check` はキーの値を決して報告しません。
   出す warning は 2 つです。
   1 つ目の `secrets-redact-key-too-short` は、`secrets.redact` が、値が短すぎて実際には redact されないキーを名指ししている場合です。
@@ -7232,7 +7261,7 @@ default export が無いファイル、または default export が Promise で�
 | `requestContext` | `request` fixture に対応する `newContext` のオプション(下記) |
 | `showRequests` | 実験的。step が自分のプロセスから送るリクエストを、trace されるページに描く(デフォルトは `false`。下記) |
 | `judgedView` | ページを読む Then が、判定した読み取りの直後に開いている各ページのビューを残すか(デフォルトは `true`。「ページが見せていたもの」を参照) |
-| `secrets` | `public`/`redact` のリスト。キーごとの redact の扱いを調整する(上記) |
+| `secrets` | `public`/`redact` のリスト。キーごとの redact の扱いを調整する。`redactFields` は、プログラムが発行する値を secret にする本文のフィールド(上記) |
 | `parameterTypes` | カスタムの cucumber-expressions parameter type(下記) |
 | `worldParameters` | compat の World が `parameters` として受け取るオブジェクト(デフォルトは `{}`。下記) |
 | `fixtures` | ユーザー定義の fixture(「Fixtures」を参照) |

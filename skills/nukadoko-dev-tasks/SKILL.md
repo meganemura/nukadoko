@@ -81,6 +81,9 @@ reads back what the task was for; the run then says whether it took.
 its `record`, a directory under `run_dir`; `record.json` there holds the
 step's `args` and `result`. Report the results the developer asked for
 (an id, a URL to open, a state), and the run's `summary.md` path.
+A value written `{{secret.NAME}}` is a token the step registered with
+`secret()` or a `secrets.redactFields` field carried. Say so: the
+records keep it out on purpose, so do not dig for it in another file.
 
 A failed step stops the task. Report the step, its `error`, and the
 `program.log` the record names; do not retry a mutating step that may

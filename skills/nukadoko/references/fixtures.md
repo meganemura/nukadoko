@@ -139,6 +139,14 @@ is `=`. `$NAME` is not expanded. The full rules are in docs/spec.md under
 "Environments and secrets". A line that is not a blank, a comment,
 or a binding is `env-file-skipped-line` from `nuka check`.
 
+A token the program issues while the scenario runs (a login's access
+token, a new tenant's key) is in no env file. The step or fixture that
+gets it registers it: `secret(name, value)` from `nukadoko`
+(`Nukadoko.secret` in Ruby) returns the value, and every later file and
+stderr write `{{secret.NAME}}`. A token that always arrives in one named
+field needs only the config: `secrets: { redactFields: ["access_token",
+"refresh_token"] }`. An earlier step's files are not rewritten.
+
 ## Driving the app through another runner's session
 
 A project already on e2e (`tester-army/e2e`) keeps its engines: its

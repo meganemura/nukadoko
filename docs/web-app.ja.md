@@ -353,6 +353,82 @@ env file は step の secret を持つので、プログラムはそれを受け
 プログラムに値を渡すには、`program` の `env` フィールドに書きます。
 [spec](spec.ja.md#environmentsecret) の「Environment、secret」に、ファイルごとの規則と、redact の形ごとの規則があります。
 
+### プログラムが発行する token
+
+セッションキーや OAuth のアクセストークンのように、scenario の実行中にプログラムが渡す token は、どの env file にもないので、ここまでの仕組みでは redact されません。
+token を得た step は、それを `secret`(TypeScript では `nukadoko` からの import、Ruby では `Nukadoko.secret`)で登録します。
+`secret` は値をそのまま返します。
+
+```ruby
+class OpenASession < Nukadoko::Step
+  description "Open a session and register the key the program answers as a secret"
+  pattern "a session is opened"
+  returns { string :key, "The session key the program issued" }
+  # Opens a session on the program.
+  mutates true
+
+  def run(request:)
+    key = JSON.parse(request.post("/session").body).dig("session", "key")
+    { key: Nukadoko.secret("SESSION_KEY", key) }
+  end
+end
+```
+
+```ts
+import { defineStep, secret, z } from "nukadoko";
+
+export default defineStep({
+  description: "Open a session and register the key the program answers as a secret",
+  pattern: "a session is opened",
+  args: z.object({}),
+  returns: z.object({ key: z.string().describe("The session key the program issued") }),
+  // Opens a session on the program.
+  mutates: true,
+  async run({ request }) {
+    const body = (await (await request.post("/session")).json()) as { session: { key: string } };
+    return { key: secret("SESSION_KEY", body.session.key) };
+  },
+});
+```
+
+その呼び出しから後は、run のどのファイルもその値を `{{secret.SESSION_KEY}}` と書き、stderr も同じです。
+step 自身の http.jsonl は record を書くときにもう一度 redact されるので、キーを運んだレスポンスも token を持ちます。
+
+```json
+{"method":"POST","url":"http://localhost:33849/session","declared_url":"/session","status":200,"duration_ms":97,"via":"request","traceparent":"00-635c6505af9ec0b15ced668e5cb55ab0-3b1d0d8eff1b5354-01","traceparent_sent_to":["http://localhost:33849"],"response_body":{"text":"{\"session\":{\"key\":\"{{secret.SESSION_KEY}}\"},\"expires_in\":3600}","bytes":63},"service":"main"}
+```
+
+いつも同じ名前のフィールドで来る token には、step のコードはいりません。
+config の `secrets.redactFields` は JSON のキーとフォームのフィールドを名指しし、リクエストかレスポンスの本文にあるそれぞれの文字列の値は `{{secret.field:NAME}}` として secret に加わります。
+
+```ruby
+# access_token and refresh_token are fields whose values the program
+# issues; the session key is one a step registers itself.
+Nukadoko.config(
+  secrets: { redactFields: %w[access_token refresh_token] },
+  program: -> { { serve: { command: "node server.mjs {port}", ready: "/up" } } },
+)
+```
+
+```ts
+import { defineConfig } from "nukadoko";
+
+// access_token and refresh_token are fields whose values the program
+// issues; the session key is one a step registers itself.
+export default defineConfig({
+  secrets: { redactFields: ["access_token", "refresh_token"] },
+  program: () => ({ serve: { command: "node server.mjs {port}", ready: "/up" } }),
+});
+```
+
+```json
+{"method":"POST","url":"http://localhost:39019/form-token","declared_url":"/form-token","status":200,"duration_ms":4,"via":"request","traceparent":"00-e49af4cc5bb5f0851dc9cb0c63239b16-48f0d4da39bb646e-01","traceparent_sent_to":["http://localhost:39019"],"response_body":{"text":"refresh_token={{secret.field:refresh_token}}&token_type=bearer","bytes":55},"service":"main"}
+```
+
+既定のリストはありません。
+始めるなら `access_token`、`refresh_token`、`id_token`、`client_secret`、`password` がよいでしょう。
+token が存在する前に前の step が書いたファイルは、書き直しません。
+
 ## run ごとに新しいデータ
 
 run のたびに、プログラムは新しい system で、自分のディレクトリ `{dir}` を持って起動し直します。

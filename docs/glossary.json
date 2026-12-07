@@ -1091,6 +1091,11 @@
       "en": ["test API"],
       "ja": "テスト API",
       "note": "テナントを作り、データを用意し、フラグを切り替えるために、プログラムが test と staging のビルドだけに載せる自前のインタフェース。step が `stepsReach: \"url\"` の system でコマンドラインの代わりに使う。API は英語のまま"
+    },
+    {
+      "en": ["register (a secret)", "a token the program issues"],
+      "ja": "(secret を)登録する / プログラムが発行する token",
+      "note": "step が `secret(name, value)`(Ruby では `Nukadoko.secret`)で、実行中にプログラムが渡した値を run の secret に加えること。env file から「ロードした」値と区別して「登録した」と書く。token は英語のまま"
     }
   ],
   "keep_english": [

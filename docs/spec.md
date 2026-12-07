@@ -582,8 +582,9 @@ The fixture names:
   then the system's `env` from the config's `program` over them (see
   "Program"). The file format is under "Environments and secrets". This fixture
   enforces determinism: the process environment is never merged. It
-  also enforces secrets redaction: only values that nukadoko loaded are
-  redactable. It is not a convenience. The object a step receives is a
+  also enforces secrets redaction: only values that nukadoko loaded, a step
+  registered, or a `redactFields` field carried are redactable (see
+  "Environments and secrets"). It is not a convenience. The object a step receives is a
   frozen copy of that merged map. Assigning a property throws, so a write
   in one step is not visible to a later step or a later scenario. Reading
   a configured key still returns the loaded value.
@@ -8553,6 +8554,8 @@ its scenario record's id, so either record leads to the other.
   to return. A value the step holds itself, such as a token it signed, is
   not a loaded secret; `redact: { NAME: value }` writes it as
   `{{secret.NAME}}` in `command` while the program still receives it.
+  `secret(name, value)` keeps it out of every other surface too (see
+  "Environments and secrets").
   `runCommand(command, args, { cwd, env, input, timeout, redact, files })`
   is an import from `nukadoko`, not a fixture. It resolves to
   `{ exitCode, signal, stdout, stderr, files }` for every exit, nonzero
@@ -9401,8 +9404,9 @@ Nukadoko provides execution infrastructure that Cucumber did not provide:
   including values named in `redact`. A trace id of a system, and a
   `traceparent` value that holds one, is never redacted either, even where a secret occurs inside it (see "Trace context and
   the program's log"). Nukadoko
-  can redact only values that it loaded. It cannot detect a new token in a
-  step result. A value from a tracked env file that matches HEAD remains plain
+  redacts only values that it loaded, a step registered, or a
+  `redactFields` field carried (below). It does not guess that some other
+  text in a step result is a token. A value from a tracked env file that matches HEAD remains plain
   on all record surfaces unless `secrets.redact` names it. Those surfaces
   include an agent transcript, which did not exist when `.gitignore`
   classified tracked and untracked files.
@@ -9417,6 +9421,49 @@ Nukadoko provides execution infrastructure that Cucumber did not provide:
   not redacted: their screenshots and DOM snapshots hold the page as it
   was, and so does a screenshot a step saves itself. The state directory
   is sensitive.
+  **A token the program issues at run time** (an OAuth `access_token` in a
+  token response, the token a tenant-creation response carries) is in no
+  env file, so nothing above redacts it. Two declarations make it a secret
+  from the moment nukadoko learns it. A step that obtains one registers it:
+  `secret(name, value)`, an import from `nukadoko` in TypeScript, or
+  `Nukadoko.secret(name, value)` in Ruby, returns the value unchanged, and
+  from that call on every surface writes it as `{{secret.NAME}}`, in every
+  spelling above. It is an import and not a fixture because it needs
+  nothing the executor gives one step, so a fixture, a hook, or a helper
+  can call it too. The name is letters, digits, and underscores, not
+  starting with a digit. A value that is not a string, or that is shorter
+  than four characters, is refused with an error that does not quote it:
+  such a value would never be redacted, and a step that reads as if it had
+  been taken care of would leave it in every record. The config's
+  `secrets.redactFields` lists JSON keys and form field names, such as
+  `["access_token", "refresh_token"]`. When the body of a request or a
+  response that http.jsonl keeps holds one of them with a string value,
+  that value joins the run's secrets the same way, as
+  `{{secret.field:NAME}}`. A colon is in no env key and no registered
+  name, so the token says which config entry made it. Only parsed fields
+  count: the body is read as JSON, at any depth and inside arrays, or,
+  when it is not JSON and has the shape of a form (`name=value` pairs
+  joined by `&`, with no white space), as form parameters. Text that
+  merely mentions the name is not a field, a field whose value is a number
+  or an object is not taken, and a body longer than 32 KiB, or one
+  nukadoko did not read to its end, is not parsed. There is no default
+  list: a field such as `password` can be what a Then reads, and a list
+  nukadoko chose would redact it without the project saying so. A
+  suggested start is `access_token`, `refresh_token`, `id_token`,
+  `client_secret`, and `password`. A value either way stays a secret for
+  the rest of the invocation: every later step and scenario of the run,
+  every later environment's pass, `nuka do`'s one step, and stderr. The
+  step that learned it has its own files redacted once more when its
+  record is written, so the http.jsonl line of the response that carried
+  the token holds `{{secret.NAME}}` too. The files of an earlier step are
+  not rewritten: they were finished evidence before the token existed, and
+  a value an earlier step already wrote stays there. Under
+  `--concurrency`, a worker passes each such value to the parent, which
+  writes the system's `program.log`; a line the program writes before the
+  parent hears of the value keeps it. A value shorter than four characters
+  in a `redactFields` field is not redacted, as for an env file.
+  `nuka check` refuses a `redactFields` entry that is not a non-empty
+  string as an invalid config.
   `nuka check` never prints a key's value. It reports two warnings. The first,
   `secrets-redact-key-too-short`, warns when `secrets.redact` names a value that
   is too short for redaction. For a tracked env file that matches HEAD, the
@@ -9463,7 +9510,7 @@ missing file.
 | `requestContext` | the matching `newContext` options for the `request` fixture (below) |
 | `showRequests` | experimental: draw each request a step sends from its own process on a traced page (default `false`, below) |
 | `judgedView` | whether a Then that reads a page keeps a view of each open page right after its judged reading (default `true`, see "What the pages showed") |
-| `secrets` | `public`/`redact` lists that adjust a key's redaction handling (above) |
+| `secrets` | `public`/`redact` lists that adjust a key's redaction handling, and `redactFields`, the body fields whose values the program issues as secrets (above) |
 | `parameterTypes` | custom cucumber-expressions parameter types (below) |
 | `worldParameters` | object a compat World receives as `parameters` (default `{}`, below) |
 | `fixtures` | user-defined fixtures (see "Fixtures") |

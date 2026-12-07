@@ -177,7 +177,7 @@ The spec describes every key in [Environments and secrets](spec.md#environments-
 | --- | --- | --- | --- |
 | `program` | how the program under test starts or where it runs, and its environments ([Program](spec.md#program)) | yes | yes |
 | `envFiles` | the env files that every environment loads | yes | yes |
-| `secrets` | the `public` and `redact` lists, which change how a key is redacted | yes | yes |
+| `secrets` | the `public` and `redact` lists, which change how a key is redacted, and `redactFields`, the body fields whose values the program issues as secrets | yes | yes |
 | `fixtures` | project fixtures ([Fixtures](spec.md#fixtures)) | no, use `Nukadoko.fixture` calls | yes |
 | `parameterTypes` | custom parameter types for patterns | yes | yes |
 | `browser` | Playwright launch options | yes | yes |
@@ -389,6 +389,7 @@ The spec also describes the directory in [The state directory](spec.md#the-state
 | test an app that already runs | `url` in `program` ([A program nukadoko does not start](spec.md#a-program-nukadoko-does-not-start)) |
 | read a secret | an env file in `envFiles`, read with the `requireEnv` fixture ([Environments and secrets](spec.md#environments-and-secrets)); in Ruby its name is `require_env`, and `requireEnv` also works ([Context](ruby/reference.md#context)) |
 | keep a secret out of git | `.env`, which is gitignored; put the key names in `.env.example` |
+| keep a token the program issues out of the records | `secret(name, value)` in the step that gets it (`Nukadoko.secret` in Ruby), or the field's name in `secrets.redactFields` ([Environments and secrets](spec.md#environments-and-secrets)) |
 | share a client or a login between steps | a project fixture in the config ([Fixtures](spec.md#fixtures)) |
 | share code that is not a step | a helper in `features/steps/lib/` |
 | run a feature file while no other file runs | `@nukadoko:serial` on its `Feature:` line |

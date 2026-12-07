@@ -215,7 +215,12 @@ removed when the scenario ends. `Nukadoko.run_command` runs a program and
 records it in the step record. Its `timeout:` is in seconds, unlike the
 step's `timeout` and `poll`'s `timeout_ms`, which are milliseconds:
 `timeout: 120` is two minutes. A run it stops has no exit code, so it
-raises `Timeout::Error`.
+raises `Timeout::Error`. `Nukadoko.secret(name, value)` registers a token
+the program issued, returns it, and from then on the run writes it as
+`{{secret.NAME}}`; it raises `ArgumentError` for a name that is not an
+identifier or a value shorter than 4 characters, and `TypeError` for a
+value that is not a String ("Environments and secrets" in
+[the spec](../spec.md#environments-and-secrets)).
 
 ## Polling and waiting
 

@@ -82,3 +82,23 @@ Feature: env files fill the env fixture, and what a secret source holds is redac
     Then it exits with 0
     And stderr holds "seeded the admin with {{secret.SYSTEM_TOKEN}}"
     And one file named "program.log" under ".nukadoko" holds "seeded the admin with {{secret.SYSTEM_TOKEN}}"
+
+  Scenario: a token a step registers, and tokens in the fields the config names, are redacted from the step that learns them on
+    Given the project "issued-tokens"
+    When nuka runs "run --json"
+    Then it exits with 0
+    And no file under ".nukadoko" holds "issued-session-7f3c9e1d"
+    And no file under ".nukadoko" holds "issued-access-2b8d4a6e"
+    And no file under ".nukadoko" holds "issued-refresh-5c1e9f0a"
+    And one file named "program.log" under ".nukadoko" holds "GET /profile?t={{secret.SESSION_KEY}}"
+    And one file named "program.log" under ".nukadoko" holds "GET /profile?t={{secret.field:access_token}}"
+    And stderr holds "read the profile with {{secret.field:refresh_token}}"
+
+  Scenario: a token a worker learns is redacted in the program's log the parent writes
+    Given the project "issued-tokens"
+    When nuka runs "run --concurrency 2 --json"
+    Then it exits with 0
+    And no file under ".nukadoko" holds "issued-session-7f3c9e1d"
+    And no file under ".nukadoko" holds "issued-access-2b8d4a6e"
+    And no file under ".nukadoko" holds "issued-refresh-5c1e9f0a"
+    And one file named "program.log" under ".nukadoko" holds "GET /profile?t={{secret.SESSION_KEY}}"

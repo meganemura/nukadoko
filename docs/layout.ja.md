@@ -184,7 +184,7 @@ spec は [Environment、secret](spec.ja.md#environmentsecret) ですべてのキ
 | --- | --- | --- | --- |
 | `program` | テスト対象のプログラムがどう起動するか、またはどこで動いているかと、その environment([テスト対象のプログラム](spec.ja.md#テスト対象のプログラム)) | yes | yes |
 | `envFiles` | どの environment も読み込む env file | yes | yes |
-| `secrets` | `public` と `redact` のリスト。キーがどう redact されるかを変える | yes | yes |
+| `secrets` | `public` と `redact` のリスト。キーがどう redact されるかを変える。`redactFields` は、プログラムが発行する値を secret にする本文のフィールド | yes | yes |
 | `fixtures` | project fixture([Fixtures](spec.ja.md#fixtures)) | no、`Nukadoko.fixture` の呼び出しを使う | yes |
 | `parameterTypes` | pattern のための独自のパラメータ型 | yes | yes |
 | `browser` | Playwright の起動オプション | yes | yes |
@@ -432,6 +432,7 @@ spec も [State directory](spec.ja.md#state-directory) でこのディレクト�
 | すでに動いているアプリをテストする | `program` の `url`([nukadoko が起動しないプログラム](spec.ja.md#nukadoko-が起動しないプログラム)) |
 | secret を読む | `envFiles` の env file を、`requireEnv` fixture で読む([Environment、secret](spec.ja.md#environmentsecret))。Ruby での名前は `require_env` で、`requireEnv` でも動く([Context](ruby/reference.ja.md#context)) |
 | secret を git に入れない | gitignore される `.env`。キーの名前は `.env.example` に書く |
+| プログラムが発行する token を record に残さない | それを得た step で `secret(name, value)`(Ruby では `Nukadoko.secret`)、またはそのフィールドの名前を `secrets.redactFields` に書く([Environment、secret](spec.ja.md#environmentsecret)) |
 | step のあいだでクライアントやログインを共有する | config の project fixture([Fixtures](spec.ja.md#fixtures)) |
 | step ではないコードを共有する | `features/steps/lib/` のヘルパー |
 | ほかのファイルが何も実行されていないあいだに feature ファイルを実行する | その `Feature:` の行の `@nukadoko:serial` |

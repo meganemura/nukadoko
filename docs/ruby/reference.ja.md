@@ -184,6 +184,8 @@ end
 その `timeout:` の単位は秒で、step の `timeout` と `poll` の `timeout_ms` がミリ秒なのとは違います。
 `timeout: 120` は 2 分です。
 止めた実行には終了コードがないので、`Timeout::Error` を投げます。
+`Nukadoko.secret(name, value)` はプログラムが発行した token を登録して返し、それから後の run はその値を `{{secret.NAME}}` と書きます。
+識別子でない名前と 4 文字未満の値には `ArgumentError` を、String でない値には `TypeError` を投げます([spec](../spec.ja.md#environmentsecret) の「Environment、secret」)。
 
 ## ポーリングと待ち
 
