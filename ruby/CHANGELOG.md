@@ -6,6 +6,8 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-08
+
 ### Added
 
 - A step record's `observed` gains `page_http`: how many lines of the
