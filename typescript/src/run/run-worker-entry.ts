@@ -34,6 +34,7 @@ import { installProcessSignalHandlers, runOnce, type ProcessSignal } from "./pro
 import { selectPickles } from "./select-pickles.js";
 import { takeOverProcessOutput } from "./step-stdout.js";
 import { buildSecretSet } from "../secrets/build-secret-set.js";
+import { onRunSecret, startRunSecrets } from "../secrets/registered.js";
 import { fixtureTeardownWarning, versionProbeWarning } from "../secrets/redact.js";
 import { classifyEnvFiles } from "../secrets/classify-env-files.js";
 import { serializeWorkerEnvelope, type WorkerEnvelope, type WorkerTree } from "./worker-protocol.js";
@@ -201,6 +202,12 @@ async function main(): Promise<void> {
   // `--headed` reaches a worker as its last argument, so its pages open in
   // a window as the parent's would.
   const config = withHeaded(await inTree("the config file did not load", () => loadConfig(rootDir)), headedArg === "headed");
+  // A value a step here registers, or a redactFields field carries, is
+  // passed to the parent too: the parent writes the system's program.log
+  // and relays this process's stderr, and redacts both with its own list
+  // (src/secrets/registered.ts).
+  startRunSecrets([...config.secrets.redactFields, ...(tree?.headSecrets.redactFields ?? [])]);
+  onRunSecret((entry) => emit({ kind: "secret", name: entry.name, value: entry.value }));
   const program = await inTree("the program did not load", async () => (await loadProgram(rootDir))?.program ?? null);
   const resolvedEnv = await inTree("the environment did not resolve", () =>
     resolveEnvironment(config, program, env ?? DEFAULT_ENVIRONMENT_NAME, env !== null),

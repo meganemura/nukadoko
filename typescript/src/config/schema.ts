@@ -359,13 +359,23 @@ export const configSchema = z
      * silently defeat an explicit `redact` entry. The same key cannot be
      * named in both lists (the refine below): that would be two opposite
      * instructions for one key, and picking a winner would just as often
-     * contradict whichever one the author actually meant. Default
-     * `{ public: [], redact: [] }`: nothing demoted or promoted unless
-     * named. */
+     * contradict whichever one the author actually meant.
+     *
+     * `redactFields` answers a third question: which values the program
+     * issues at run time are secret. It names JSON keys and form field
+     * names; a string value an http.jsonl body carries under one joins the
+     * run's secrets as `{{secret.field:NAME}}` (src/secrets/fields.ts).
+     * There is no default list: a field such as `password` in a sign-up
+     * response can be what a Then reads, and a list nukadoko chose would
+     * redact it without the project having said so. It cannot conflict
+     * with `public` or `redact`, which name env keys, not fields.
+     * Default `{ public: [], redact: [], redactFields: [] }`: nothing
+     * demoted or promoted unless named. */
     secrets: z
       .object({
         public: z.array(z.string()).default([]),
         redact: z.array(z.string()).default([]),
+        redactFields: z.array(z.string().min(1, "must not be empty: a field has a name")).default([]),
       })
       .strict()
       .superRefine((value, ctx) => {
@@ -378,7 +388,7 @@ export const configSchema = z
           }
         }
       })
-      .default({ public: [], redact: [] }),
+      .default({ public: [], redact: [], redactFields: [] }),
     /** How long a typed step's own `run` may take before the execution is
      * failed with `error.kind: "timeout"`, in milliseconds. A step's own
      * `timeout` overrides it. Compat steps are deliberately not covered:

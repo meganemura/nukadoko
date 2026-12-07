@@ -16,6 +16,7 @@ import type { ScenarioRecord } from "../record/scenario-record.js";
 //   { "kind": "scenario", "record": ScenarioRecord, "stepLines": string[], "notes": string[] }
 //   { "kind": "note", "text": string }
 //   { "kind": "not-run", "reason": string }
+//   { "kind": "secret", "name": string, "value": string }
 //
 // Argv contract (never yargs — this is not a CLI command):
 //   <rootDir> <runId> <env|""> <featureListPath> <repeat> <systemPath|""> <treePath|"">
@@ -107,12 +108,24 @@ export interface WorkerNotRunEnvelope {
   readonly reason: string;
 }
 
+/** Sent when a value joins this worker's secrets while it runs: a step
+ * passed it to `secret()`, or a `secrets.redactFields` field carried it
+ * (src/secrets/registered.ts). The parent adds it to its own list, since it
+ * writes the system's program.log and relays this worker's stderr. The
+ * value crosses the pipe only, never a file. */
+export interface WorkerSecretEnvelope {
+  readonly kind: "secret";
+  readonly name: string;
+  readonly value: string;
+}
+
 export type WorkerEnvelope =
   | WorkerScenarioStartedEnvelope
   | WorkerScenarioEnvelope
   | WorkerNoteEnvelope
   | WorkerBeforeAllFailedEnvelope
-  | WorkerNotRunEnvelope;
+  | WorkerNotRunEnvelope
+  | WorkerSecretEnvelope;
 
 /** What a worker in a tree of `nuka run --base` needs beyond its tree's
  * root: head's root and state directory, where the run's records go and
@@ -137,6 +150,8 @@ export interface HeadSecretSources {
   readonly envFiles: readonly string[];
   readonly publicKeys: readonly string[];
   readonly redactKeys: readonly string[];
+  /** Head's `secrets.redactFields`, added to the tree config's own. */
+  readonly redactFields: readonly string[];
 }
 
 export function serializeWorkerEnvelope(envelope: WorkerEnvelope): string {
@@ -159,7 +174,7 @@ export function parseWorkerEnvelope(line: string): WorkerEnvelope | undefined {
     return undefined;
   }
   const kind = (parsed as { kind?: unknown }).kind;
-  if (kind === "scenario-started" || kind === "scenario" || kind === "note" || kind === "before-all-failed" || kind === "not-run") {
+  if (kind === "scenario-started" || kind === "scenario" || kind === "note" || kind === "before-all-failed" || kind === "not-run" || kind === "secret") {
     return parsed as WorkerEnvelope;
   }
   return undefined;

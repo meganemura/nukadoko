@@ -1,13 +1,22 @@
 import { toStoredForm } from "../stored-form/stored-form.js";
+import { registeredSecrets } from "./registered.js";
 import { MIN_REDACTABLE_LENGTH, type SecretSet } from "./types.js";
 
 // Responsibility: the one place a secret value actually becomes
-// `{{secret.NAME}}` text (docs/spec.md "Environments and secrets"). Pure — no I/O, no
+// `{{secret.NAME}}` text (docs/spec.md "Environments and secrets"). No I/O, no
 // knowledge of step records, http.jsonl, or stdout; callers (cli/do.ts,
 // context/http-log.ts) decide *what* to redact and *when*, this module only
 // knows *how*. Never reachable from a step's own `run`: redaction is
 // applied "by the executor at write time" (docs/spec.md), and threading a
 // SecretSet down to here happens only through executor-owned code paths.
+//
+// Every call also replaces the values the run registered while it runs
+// (registered.ts): a token a step passed to `secret()`, and a body field
+// `secrets.redactFields` names. That list is read on each call, not passed
+// in, because the surfaces that write after a step learns a token took
+// their set long before (registered.ts says why). It is empty until a value
+// is registered, so a caller that redacts with its own set alone sees no
+// change.
 //
 // Redaction rules:
 //   - a secret value found inside a string is replaced by `{{secret.NAME}}`.
@@ -86,7 +95,9 @@ function traceIdPattern(prefixes: readonly string[]): RegExp | undefined {
   return new RegExp(hex.map((prefix) => `(?:00-)?${prefix}[0-9a-f]{${32 - prefix.length}}(?:-[0-9a-f]{16}-[0-9a-f]{2})?`).join("|"), "gi");
 }
 
-function planFor(secrets: SecretSet): Plan {
+function planFor(given: SecretSet): Plan {
+  const registered = registeredSecrets();
+  const secrets = registered.length === 0 ? given : [...given, ...registered];
   return {
     replacements: buildReplacements(secrets.filter((entry) => entry.keep === undefined)),
     keep: traceIdPattern(secrets.filter((entry) => entry.keep === "trace-ids").map((entry) => entry.value)),

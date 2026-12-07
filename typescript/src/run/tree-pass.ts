@@ -10,6 +10,7 @@ import type { WritableSink } from "../sink/writable-sink.js";
 import { writeProofRunBoundary } from "./progress-log.js";
 import { spawnRunWorker } from "./spawn-run-worker.js";
 import { projectRelativeText } from "./trees.js";
+import { addRunSecret } from "../secrets/registered.js";
 import { parseWorkerEnvelope, type HeadSecretSources, type WorkerEnvelope, type WorkerTree } from "./worker-protocol.js";
 
 export type { HeadSecretSources } from "./worker-protocol.js";
@@ -161,6 +162,10 @@ export async function runTreePass(options: TreePassOptions): Promise<TreePassRes
   const forPaths = new Set(options.targets.filter((target) => target.forPaths === true).map((target) => `${target.feature}:${target.line}`));
   const handle = (envelope: WorkerEnvelope, proofRound: boolean, seen: Set<string>): void => {
     if (envelope.kind === "note") return relay(envelope.text);
+    if (envelope.kind === "secret") {
+      addRunSecret({ name: envelope.name, value: envelope.value });
+      return;
+    }
     if (envelope.kind === "not-run") {
       state.notRun ??= shown(envelope.reason);
       return;

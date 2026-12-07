@@ -175,7 +175,7 @@ export default {
     {
       name: "secrets",
       glob: "src/secrets/**",
-      surface: ["build-secret-set.ts", "classify-env-files.ts", "redact.ts", "types.ts"],
+      surface: ["build-secret-set.ts", "classify-env-files.ts", "fields.ts", "redact.ts", "registered.ts", "types.ts"],
     },
     { name: "sink", glob: "src/sink/**", surface: ["line-buffer.ts", "writable-sink.ts"] },
     {
@@ -206,6 +206,7 @@ export default {
         "load-playwright.ts",
         "poll.ts",
         "run-command.ts",
+        "secret.ts",
         "measure-mcp.ts",
         "windows-command.ts",
         "trace-actions.ts",

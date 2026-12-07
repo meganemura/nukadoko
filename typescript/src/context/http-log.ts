@@ -1,7 +1,9 @@
 import { appendFile } from "node:fs/promises";
 import type { APIRequestContext, APIResponse } from "playwright";
 import type { HttpVia, KeptText } from "../record/types.js";
+import { fieldSecrets } from "../secrets/fields.js";
 import { redact } from "../secrets/redact.js";
+import { addRunSecret, redactFields } from "../secrets/registered.js";
 import type { SecretSet } from "../secrets/types.js";
 import { type ChannelHttpLine, channelRecorder, noResponse, recordRequest, withoutChannelRecording } from "./channels.js";
 import type { HttpLogFailedCollector } from "./http-log-failed.js";
@@ -138,9 +140,28 @@ export interface HttpLogEntry {
   service?: string;
 }
 
+const bodyDecoder = new TextDecoder("utf-8", { fatal: true });
+
+/** Adds the value of each `secrets.redactFields` field of a body read to
+ * its end to the run's secrets (src/secrets/fields.ts), before the line
+ * that carries it is redacted. A body cut short is not parsed: its JSON
+ * does not close, and a form's last value may be a piece of one. */
+function registerFieldSecrets(raw: RawBody | undefined): void {
+  if (raw === undefined || !("total" in raw) || raw.window.length < raw.total || redactFields().length === 0) return;
+  let text: string;
+  try {
+    text = bodyDecoder.decode(raw.window);
+  } catch {
+    return;
+  }
+  for (const entry of fieldSecrets(text, redactFields())) addRunSecret(entry);
+}
+
 /** The http.jsonl entry of one line a channel patch or a request context
  * recorded: its bodies kept as redacted text. */
 export function httpLogEntryOf(line: ChannelHttpLine, secrets: SecretSet): HttpLogEntry {
+  registerFieldSecrets(line.request_body);
+  registerFieldSecrets(line.response_body);
   return {
     method: line.method,
     url: line.url,

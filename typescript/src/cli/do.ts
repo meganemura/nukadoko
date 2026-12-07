@@ -46,6 +46,7 @@ import { retentionNote } from "../record/retention.js";
 import type { ArgOrigin, ErrorKind, StepRecord } from "../record/types.js";
 import { writeStepRecord } from "../record/write-step-record.js";
 import { buildSecretSet } from "../secrets/build-secret-set.js";
+import { startRunSecrets } from "../secrets/registered.js";
 import type { SecretSet } from "../secrets/types.js";
 import { classifyEnvFiles } from "../secrets/classify-env-files.js";
 import { redact, fixtureTeardownWarning, versionProbeWarning } from "../secrets/redact.js";
@@ -185,6 +186,9 @@ export async function runDo(options: RunDoOptions): Promise<number> {
   } catch (error) {
     return refuse(sinks, error, "unexpected-error");
   }
+  // The values the execution learns while it runs start empty
+  // (src/secrets/registered.ts).
+  startRunSecrets(config.secrets.redactFields);
 
   // `env !== null` is what distinguishes "explicit --env
   // that must exist in the program's environments" from "implicit

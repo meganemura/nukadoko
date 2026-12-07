@@ -13,7 +13,7 @@ import { compareMapping, configFileMappingText, configMappingText, programMappin
 
 type MappingPart = Pick<NukadokoConfig, "fixtures" | "parameterTypes" | "secrets" | "worldParameters">;
 const configText = (part: Partial<MappingPart>): string =>
-  configMappingText({ fixtures: {}, parameterTypes: [], secrets: { public: [], redact: [] }, worldParameters: {}, ...part });
+  configMappingText({ fixtures: {}, parameterTypes: [], secrets: { public: [], redact: [], redactFields: [] }, worldParameters: {}, ...part });
 
 const files = gs
   .arrays(gs.tuples(gs.sampledFrom(["steps/a.ts", "steps/b.ts", "support/world.ts", "data/users.json"]), gs.sampledFrom(["h1", "h2"])), { maxSize: 4 })
@@ -30,7 +30,7 @@ const program = gs
     }),
   );
 const config = gs
-  .tuples(gs.sampledFrom([configText({ secrets: { public: ["TOKEN"], redact: [] } }), configText({ worldParameters: { a: 1 } })]), gs.sampledFrom([null, "h1", "h2"]))
+  .tuples(gs.sampledFrom([configText({ secrets: { public: ["TOKEN"], redact: [], redactFields: [] } }), configText({ worldParameters: { a: 1 } })]), gs.sampledFrom([null, "h1", "h2"]))
   .map(([text, file]) => ({ text, file }));
 const snapshot = gs.tuples(files, config, program).map(([fileMap, configPart, programMapping]): MappingSnapshot => ({ files: fileMap, config: configPart, program: programMapping }));
 

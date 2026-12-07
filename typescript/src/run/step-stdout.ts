@@ -1,4 +1,5 @@
 import { redactString } from "../secrets/redact.js";
+import { registeredSecrets } from "../secrets/registered.js";
 import type { SecretSet } from "../secrets/types.js";
 import type { WritableSink } from "../sink/writable-sink.js";
 
@@ -54,7 +55,7 @@ export function takeOverProcessOutput(): ProcessOutput {
   const stderrWrite = process.stderr.write.bind(process.stderr) as (chunk: string | Uint8Array, ...rest: unknown[]) => boolean;
   let secrets: SecretSet = [];
   const redacted = (chunk: string | Uint8Array): string | Uint8Array => {
-    if (secrets.length === 0) return chunk;
+    if (secrets.length === 0 && registeredSecrets().length === 0) return chunk;
     const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
     const shown = redactString(text, secrets);
     return shown === text ? chunk : shown;

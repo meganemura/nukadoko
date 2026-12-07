@@ -10,6 +10,7 @@ import type { NukadokoConfig } from "../config/schema.js";
 import { runExportsManifestPath } from "../record/run-exports.js";
 import type { ScenarioRecord } from "../record/scenario-record.js";
 import type { SecretSet } from "../secrets/types.js";
+import { addRunSecret } from "../secrets/registered.js";
 import {
   failedScenarioOf,
   type FailedScenario,
@@ -311,6 +312,11 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
   function handleEnvelope(envelope: WorkerEnvelope, filesWithRecords: Set<string>, worker: number, round: ProofRound | null): void {
     if (envelope.kind === "note") {
       relayNote(envelope.text, round);
+      return;
+    }
+
+    if (envelope.kind === "secret") {
+      addRunSecret({ name: envelope.name, value: envelope.value });
       return;
     }
 

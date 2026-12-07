@@ -61,6 +61,10 @@ export type {
   WebSocketLine,
 } from "./record/types.js";
 export { runCommand } from "./context/run-command.js";
+// A value the program issued at run time, such as an access token, joins
+// the run's secrets from this call on (docs/spec.md "Environments and
+// secrets").
+export { secret } from "./context/secret.js";
 export { measureMcp } from "./context/measure-mcp.js";
 export type { McpTransport } from "./context/measure-mcp.js";
 export type { RunCommandOptions, RunCommandResult } from "./context/run-command.js";

@@ -167,7 +167,7 @@ describe("loadConfig", () => {
       );
       const config = await loadConfig(rootDir);
       expect(config.featuresDir).toBe("specs");
-      expect(config.secrets).toEqual({ public: [], redact: ["TOKEN"] });
+      expect(config.secrets).toEqual({ public: [], redact: ["TOKEN"], redactFields: [] });
     } finally {
       await removeTempDir(rootDir);
     }
@@ -421,7 +421,7 @@ describe("configSchema", () => {
     if (result.success) {
       expect(result.data.featuresDir).toBe("features");
       expect(result.data.stateDir).toBe(".nukadoko");
-      expect(result.data.secrets).toEqual({ public: [], redact: [] });
+      expect(result.data.secrets).toEqual({ public: [], redact: [], redactFields: [] });
     }
   });
 
@@ -429,7 +429,7 @@ describe("configSchema", () => {
     const result = configSchema.safeParse({ secrets: { public: ["API_TOKEN"] } });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.secrets).toEqual({ public: ["API_TOKEN"], redact: [] });
+      expect(result.data.secrets).toEqual({ public: ["API_TOKEN"], redact: [], redactFields: [] });
     }
   });
 
@@ -442,7 +442,7 @@ describe("configSchema", () => {
     const result = configSchema.safeParse({ secrets: { redact: ["API_SECRET_KEY"] } });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.secrets).toEqual({ public: [], redact: ["API_SECRET_KEY"] });
+      expect(result.data.secrets).toEqual({ public: [], redact: ["API_SECRET_KEY"], redactFields: [] });
     }
   });
 
@@ -465,7 +465,17 @@ describe("configSchema", () => {
     });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.secrets).toEqual({ public: ["PUBLIC_ONE"], redact: ["REDACT_ONE"] });
+      expect(result.data.secrets).toEqual({ public: ["PUBLIC_ONE"], redact: ["REDACT_ONE"], redactFields: [] });
+    }
+  });
+
+  it("accepts secrets.redactFields as field names, and refuses an entry that is not a non-empty string", () => {
+    const accepted = configSchema.safeParse({ secrets: { redactFields: ["access_token", "refresh_token"] } });
+    expect(accepted.success && accepted.data.secrets.redactFields).toEqual(["access_token", "refresh_token"]);
+    for (const redactFields of [["access_token", 1], [""], "access_token"]) {
+      const refused = configSchema.safeParse({ secrets: { redactFields } });
+      expect(refused.success).toBe(false);
+      if (!refused.success) expect(refused.error.issues[0]?.path.slice(0, 2)).toEqual(["secrets", "redactFields"]);
     }
   });
 });

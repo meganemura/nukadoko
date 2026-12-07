@@ -27,6 +27,23 @@ just until 0.1.
   other X11 or Wayland systems, a run with neither `DISPLAY` nor
   `WAYLAND_DISPLAY` set is refused with `headed-no-display` before
   anything runs, rather than failing at the first page.
+- A token the program issues at run time can be kept out of the records.
+  `secret(name, value)`, imported from `nukadoko`, registers it and
+  returns it: from that call on, every file of the run and stderr write
+  it as `{{secret.NAME}}`, and the step's own files written before the
+  call are redacted again when its record is written. Until now only
+  values loaded from env files were redacted, so an OAuth access token in
+  a token response stayed in http.jsonl, in later requests' URLs, and in
+  a step's `result`. `secrets.redactFields` in the config does the
+  same without step code for the string value of each named JSON key or
+  form field in an http.jsonl body, written `{{secret.field:NAME}}`;
+  there is no default list. An earlier step's files are not rewritten,
+  and under `--concurrency` a worker passes each value to the parent,
+  which writes the system's `program.log`. `secret` throws for a value
+  shorter than 4 characters, which nukadoko never redacts, and
+  `nuka check` refuses a `redactFields` entry that is not a non-empty
+  string.
+
 - A third skill, `nukadoko-dev-tasks`, ships beside the other two (`nuka
   skill path` lists it). It has an agent do a chore in the development
   environment a developer already runs, such as creating a tenant or

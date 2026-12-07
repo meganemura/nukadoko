@@ -105,6 +105,7 @@ import {
 } from "../run/run-scenario.js";
 import { DirectoryTargetLineError, parseFeatureTarget, selectPickles } from "../run/select-pickles.js";
 import { buildSecretSet } from "../secrets/build-secret-set.js";
+import { registeredSecrets, startRunSecrets } from "../secrets/registered.js";
 import { fixtureTeardownWarning, redact, redactString, versionProbeWarning } from "../secrets/redact.js";
 import { classifyEnvFiles } from "../secrets/classify-env-files.js";
 import {
@@ -511,7 +512,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     options.redactProjectOutput?.(secrets);
   };
   const warn = (raw: Finding): void => {
-    const finding = printedSecrets.length === 0 ? raw : (redact(raw, printedSecrets) as Finding);
+    const finding = printedSecrets.length === 0 && registeredSecrets().length === 0 ? raw : (redact(raw, printedSecrets) as Finding);
     runFindings.push(finding);
     if (!options.json) stderr.write(formatFinding(withHint(finding)));
   };
@@ -598,6 +599,9 @@ export async function runRun(options: RunRunOptions): Promise<number> {
   } catch (error) {
     return refused(error);
   }
+  // The values the run learns while it runs start empty for each
+  // invocation (src/secrets/registered.ts), and keep for every pass.
+  startRunSecrets(config.secrets.redactFields);
   const featureArgs = options.featureArgs.length === 0 ? [config.featuresDir] : options.featureArgs;
   // Recorded as soon as the state directory is known, so a refusal from
   // here on reaches a `nuka step` waiting for this walk.
@@ -2169,7 +2173,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             treeRoot: tree.root,
             headRoot: rootDir,
             headStateDir: config.stateDir,
-            headSecrets: { envFiles: pass.resolvedEnv.envFiles, publicKeys: config.secrets.public, redactKeys: config.secrets.redact },
+            headSecrets: { envFiles: pass.resolvedEnv.envFiles, publicKeys: config.secrets.public, redactKeys: config.secrets.redact, redactFields: config.secrets.redactFields },
             runId,
             envArg: pass.envArg,
             environment,
