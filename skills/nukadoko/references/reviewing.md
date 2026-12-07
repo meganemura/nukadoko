@@ -1,10 +1,10 @@
 # Walking a person through a scenario, one step at a time
 
-Use this when the person wants to check that each step does what its
-sentence says, with you beside them, instead of reading the run summary
-alone. The raw output of a step (a JSON result, a list of files, an HTTP
-log) is rarely enough for a person to judge. Your job in the walk is to
-read that output for them, say what it means, and show where you read it.
+Offer this first, right after `nuka check` passes on a scenario you just
+wrote, and whenever the person wants to check each step against its
+sentence with you instead of reading the run summary alone. A step's raw
+output (a JSON result, files, an HTTP log) is rarely enough for a person
+to judge: read it for them, say what it means, and show where you read it.
 
 ## 1. Start the walk
 

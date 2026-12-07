@@ -37,9 +37,8 @@ touch, then one line for each of these that applies:
   login it holds. A click that submits something there needs the same
   go-ahead (`references/exploring.md`).
 
-Run-time output lands under `.nukadoko/`, gitignored, and can hold
-credentials in plaintext. nukadoko makes no outbound calls of its own and
-never commits, pushes, or publishes. Keep the narration short.
+Run-time output lands under `.nukadoko/`, gitignored, and can hold credentials in plaintext.
+nukadoko makes no outbound calls of its own and never commits, pushes, or publishes. Keep the narration short.
 
 ## Where to start
 
@@ -61,8 +60,7 @@ needs the program in the config (`references/program.md`). Pick one line:
    adds it with `claude mcp add playwright npx @playwright/mcp@latest`
    once the person agrees. Then line 4 (`references/exploring.md`,
    "Exploring state that cannot be repeated").
-6. **A scenario the person wants to check step by step with you**: walk
-   it with `nuka run <file>:<line> --step` (`references/reviewing.md`).
+6. **A scenario to check step by step with the person**: the walk, loop step 4.
 
 If none is true, ask what this is supposed to do before writing anything.
 
@@ -87,7 +85,9 @@ If none is true, ask what this is supposed to do before writing anything.
 3. **`nuka check <feature>`.** Fix every error and read every warning: a
    warning is a question about intent, not noise. Each finding names its
    file, a `fix:` (an edit) or `do:` (a command) line; apply or run it.
-4. **`nuka run <feature>`** until no table row is `failed`, reading the step
+4. **Walk it, then `nuka run <feature>`.** First offer the person a walk of a new scenario,
+   `nuka run <file>:<line> --step` (`references/reviewing.md`), to see each step do what its
+   sentence says. Then run until no table row is `failed`, reading the step
    record a failure names first (`references/diagnosing.md`), then once more
    with `--order shuffled` (`references/running.md`). A red Then, an
    `unexpected-failure`, or a `held` row whose control passed

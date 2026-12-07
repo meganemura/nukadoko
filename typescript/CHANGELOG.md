@@ -20,6 +20,13 @@ just until 0.1.
   `defaultEnvironments` so a plain `nuka run` never touches the
   developer's data. Nothing in the engine changed.
 
+### Changed
+
+- The nukadoko skill now has the agent offer a walk of a scenario it just
+  wrote, `nuka run <file>:<line> --step`, as the first check with the
+  person, before running it alone: the person sees each step do what its
+  sentence says, one pause at a time.
+
 ## 0.30.0 — 2026-12-06
 
 ### Added
