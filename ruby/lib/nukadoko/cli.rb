@@ -7,7 +7,7 @@ require_relative "command_help"
 # TypeScript engine prints, so an agent reads both engines the same way.
 module Nukadoko
   class CLI
-    FLAGS = %w[--json --no-check --dry-run --then --replace --allure --records --meets --misses --step --trailer --codes].freeze
+    FLAGS = %w[--json --no-check --dry-run --then --replace --allure --records --meets --misses --step --headed --trailer --codes].freeze
     REPEATED = %w[--tag --env --use --fail-on].freeze
     VALUED = %w[--format --out --base --repeat --concurrency --order --proof-runs --args --pattern --description --feature --command --request --from --cwd --body --argv
                 --run --by --because --walk --timeout].freeze
@@ -217,7 +217,9 @@ module Nukadoko
     #: (Array[singleton(Step)]) -> Integer
     def walk(steps)
       targets = @rest.empty? ? ["features"] : @rest
-      @walk_target = [*targets, *@options["--env"].flat_map { ["--env", _1] }].map { Engine::Selection.shell_word(_1) }.join(" ")
+      # --headed stays on every command that starts the walk again: the
+      # person who watched it watches the next one too.
+      @walk_target = [*targets, *@options["--env"].flat_map { ["--env", _1] }, *headed_flag].map { Engine::Selection.shell_word(_1) }.join(" ")
       opened = Engine::WalkFiles.open(@project, @walk_target, announce: @json ? nil : ->(text) { $stderr.write(text) })
       if opened.is_a?(Hash)
         return refuse(Engine::Refusal.new("walk-in-progress", opened[:message], run: "nuka step wait"))
@@ -240,6 +242,13 @@ module Nukadoko
       previous&.each { |name, handler| Signal.trap(name, handler || "DEFAULT") }
     end
 
+    #: () -> bool
+    def headed? = @options.key?("--headed")
+
+    # `--headed` as a command that starts the run again carries it.
+    #: () -> Array[String]
+    def headed_flag = headed? ? ["--headed"] : []
+
     # Why a walk cannot walk this run, raised as step-needs-one-scenario: a
     # walk is one execution of one scenario, in one environment, where its
     # conditions hold, since a control would run again for its proof.
@@ -249,10 +258,10 @@ module Nukadoko
       at = Engine::Selection.shell_word("#{first.uri}:#{first.line}")
       envs = @options["--env"].flat_map { ["--env", Engine::Selection.shell_word(_1)] }
       reason, again = if kept.size > 1
-                        ["the targets select #{kept.size} scenarios", Engine::Walk.restart_command([at, *envs].join(" "))]
+                        ["the targets select #{kept.size} scenarios", Engine::Walk.restart_command([at, *envs, *headed_flag].join(" "))]
                       elsif environments.size > 1
                         ["it runs in #{environments.size} environments (#{environments.map(&:name).join(", ")})",
-                         Engine::Walk.restart_command([at, "--env", Engine::Selection.shell_word(environments.first.name)].join(" "))]
+                         Engine::Walk.restart_command([at, "--env", Engine::Selection.shell_word(environments.first.name), *headed_flag].join(" "))]
                       elsif Engine::Table.role(Engine::Table.condition_tags(first.tags), environments.first.conditions) == "control"
                         ["the scenario's conditions do not hold in #{environments.first.name}, so it would run as a control"]
                       end
@@ -271,6 +280,12 @@ module Nukadoko
       order = Engine::Order.read(@options["--order"].last)
       unless order
         raise Engine::Refusal.new("invalid-value", "--order must be file, shuffled, or shuffled:<seed> with a whole number from 0 to #{Engine::Order::MAX_SEED} (got #{JSON.generate(@options["--order"].last)}).")
+      end
+      # A window with no display to open on would fail at the first step
+      # that opens a page, after the steps before it ran: refused before
+      # anything runs, as a person who asked to watch has nothing to watch.
+      if headed? && (no_display = Engine::Headed.missing_display(RbConfig::CONFIG["host_os"], ENV.to_h))
+        raise Engine::Refusal.new("headed-no-display", no_display)
       end
 
       # Progress is stderr's, so stdout holds only what was asked for: the
@@ -348,7 +363,7 @@ module Nukadoko
       result = Engine::Run.new(@project, check.usable, kept, Nukadoko.program_options,
                                environments: environments, left_out: left_out.size, out: progress,
                                dir: dir, base: base, env_flags: @options["--env"].flat_map { ["--env", _1] },
-                               repeat: repeat, concurrency: concurrency, order: order, records: records, walk: @walk,
+                               repeat: repeat, concurrency: concurrency, order: order, records: records, walk: @walk, headed: headed?,
                                rerun: { targets: @rest, tags: @options["--tag"].flat_map { ["--tag", _1] }, whole_files: selection.whole_files }).call
       passed = result.delete(:passed)
       teardown = result.delete(:teardown_warnings)
@@ -356,7 +371,7 @@ module Nukadoko
       started = result.slice(:run_id, :run_dir, :started_at, :finished_at, :commit, :environments, :systems)
       rest = result.except(*started.keys)
       envelope = { **head("run", passed ? "passed" : "failed", findings), **started, selection: selection.selection, tag_selection: selection.tag_selection,
-                   **rest.slice(:order), check: @no_check ? "skipped" : "ran", **rest.except(:order) } #: Hash[Symbol, untyped]
+                   **rest.slice(:order, :headed), check: @no_check ? "skipped" : "ran", **rest.except(:order, :headed) } #: Hash[Symbol, untyped]
       envelope.delete(:tag_selection) unless envelope[:tag_selection]
       # The limits restate the fields above, so they are read from them,
       # and a run with none has no field.

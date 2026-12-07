@@ -69,7 +69,7 @@ Rakefile に `scenarios` タスクがなければ、`bundle exec nuka run` を�
 - `nuka check [--json] [--fail-on <code>]... [--env <name>]...` は、実行前にまちがいを報告します。
   `--fail-on` は、そのコードの指摘を注意も含めて検査の失敗にします。
   `nuka check --codes` はすべてのコードと意味を並べます。
-- `nuka run [<feature[:line]|dir>...] [--tag <expression>]... [--env <name>]... [--order file|shuffled[:<seed>]] [--repeat <n>] [--concurrency <n>] [--proof-runs <n>] [--step] [--records] [--json] [--no-check]` は、選んだ system ごとにプログラムを起動し、選んだシナリオを実行して、ステップごとの記録を `.nukadoko/runs/` に書きます。
+- `nuka run [<feature[:line]|dir>...] [--tag <expression>]... [--env <name>]... [--order file|shuffled[:<seed>]] [--repeat <n>] [--concurrency <n>] [--proof-runs <n>] [--step] [--headed] [--records] [--json] [--no-check]` は、選んだ system ごとにプログラムを起動し、選んだシナリオを実行して、ステップごとの記録を `.nukadoko/runs/` に書きます。
 対象を書かなければ `features/` を実行します。
 `--order shuffled` は、ファイルを、そしてファイルの中のシナリオを、seed が決める順番で実行します。
 seed が同じなら、TypeScript 版と同じ順番です。
@@ -98,6 +98,8 @@ history id は、同じシナリオについて TypeScript 版が書く結果と
 `nuka step next <pause> --walk <n>` は次のステップを実行し、`nuka step stop <pause> --walk <n>` は残りを飛ばします。
 止めたシナリオは stopped になり、その行は赤になります。
 どちらのエンジンの `nuka step` も、どちらのエンジンの walk に答えられます。
+`--headed` はブラウザをウィンドウ付きで開き、人が見守れるようにします。
+walk はあとからウィンドウを開けないので、walk を始めるときに渡してください。
 - `nuka clean [--dry-run] [--json]` は、`.nukadoko/` の下の run ディレクトリを消します。
 - `nuka skill path` は、gem に入っているエージェント向けスキル(`nukadoko`、`nukadoko-dev-tasks`、`nukadoko-verification`)のディレクトリを出します。
 npm パッケージに入っているものと同じスキルです。

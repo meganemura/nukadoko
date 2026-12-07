@@ -71,6 +71,8 @@ export interface TreePassOptions {
   readonly environment: string;
   /** `false` under `--no-check`. */
   readonly check: boolean;
+  /** `--headed`: each worker launches its browser with a window. */
+  readonly headed: boolean;
   readonly concurrency: number;
   readonly targets: readonly TreeTarget[];
   /** The system the pass runs against, or `null` for a tree with no
@@ -208,6 +210,7 @@ export async function runTreePass(options: TreePassOptions): Promise<TreePassRes
         repeat: 1,
         systemPath,
         treePath,
+        headed: options.headed,
         cwd: options.treeRoot,
       });
       options.live.add(child);

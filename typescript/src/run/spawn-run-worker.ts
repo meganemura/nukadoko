@@ -53,6 +53,9 @@ export interface SpawnRunWorkerOptions {
    * (src/run/worker-protocol.ts) for a pass in a tree of `nuka run
    * --base`, or absent. */
   readonly treePath?: string;
+  /** `--headed`: the worker launches its browser with a window
+   * (src/run/headed.ts), as the parent would. */
+  readonly headed?: boolean;
   /** The worker's working directory: a tree's project root, so a step
    * that names a path relative to it reaches the tree's files. The
    * parent's when absent. */
@@ -74,7 +77,7 @@ export function spawnRunWorker(options: SpawnRunWorkerOptions): ChildProcessBySt
   const here = fileURLToPath(import.meta.url);
   const ext = path.extname(here);
   const workerEntry = path.join(path.dirname(here), `run-worker-entry${ext}`);
-  const args = [rootDir, runId, env ?? "", featureListPath, String(repeat), systemPath ?? "", options.treePath ?? ""];
+  const args = [rootDir, runId, env ?? "", featureListPath, String(repeat), systemPath ?? "", options.treePath ?? "", options.headed === true ? "headed" : ""];
   const nodeArgs =
     ext === ".ts" ? ["--import", loaderUrl, workerEntry] : [workerEntry];
 

@@ -50,7 +50,7 @@ export default defineStep({
   description: "Run this system's engine's nuka with these arguments in the project an earlier step built",
   pattern: "nuka runs {argv:string}",
   args: z.object({
-    argv: z.string().describe("Arguments after `nuka`, split on spaces; a word in single quotes keeps its spaces, and the word <last-step-record> is the id of the newest record nuka do wrote, a word <path>.* outside features/steps is the program this engine's --command step runs (.mjs or .rb), and a word that starts with <project>/ starts with the project's absolute path instead"),
+    argv: z.string().describe("Arguments after `nuka`, split on spaces; leading words of the form NAME=value set that environment variable for this nuka alone; a word in single quotes keeps its spaces, and the word <last-step-record> is the id of the newest record nuka do wrote, a word <path>.* outside features/steps is the program this engine's --command step runs (.mjs or .rb), and a word that starts with <project>/ starts with the project's absolute path instead"),
     dir: theProject.returns.shape.dir,
   }),
   from: { dir: [[theProject, "dir"], [theProjectInGit, "dir"], [theProjectBeside, "dir"]] },
@@ -72,7 +72,11 @@ export default defineStep({
   // nuka writes its run directory inside the scratch project only.
   mutates: false,
   async run({}, { argv, dir }) {
-    const ran = await nuka(dir, words(argv).map((word) => (word === "<last-step-record>" ? lastStepRecord(dir) : programFile(word.replace(/^<project>\//, `${dir}/`)))));
+    const all = words(argv);
+    const leading = all.findIndex((word) => !/^[A-Z][A-Z0-9_]*=/.test(word));
+    const settings = leading === -1 ? all : all.slice(0, leading);
+    const env = Object.fromEntries(settings.map((word) => [word.slice(0, word.indexOf("=")), word.slice(word.indexOf("=") + 1)]));
+    const ran = await nuka(dir, all.slice(settings.length).map((word) => (word === "<last-step-record>" ? lastStepRecord(dir) : programFile(word.replace(/^<project>\//, `${dir}/`)))), undefined, env);
     const parsed = envelope(ran.stdout);
     parsed.findings ??= textFindings(ran.stderr);
     const scenarios = (parsed.scenarios ?? []).map((s) => `${s.feature}:${s.line} ${s.environment} ${s.status}`).join("\n");

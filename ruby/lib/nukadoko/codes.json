@@ -449,6 +449,12 @@
     "description": "A step's from declaration never supplies a value, because every feature line that binds the step fills that key with a pattern capture.",
     "fix": "Remove the from entry for the key, or keep it for nuka do --use."
   },
+  "headed-no-display": {
+    "severity": "refused",
+    "source": "refusal",
+    "description": "nuka run --headed opens the browser in a window, and this machine names no display to open it on: on Linux and other X11 or Wayland systems, DISPLAY and WAYLAND_DISPLAY are both unset or empty.",
+    "fix": "Run on a desktop session, set DISPLAY to a running X server (such as Xvfb), or leave out --headed."
+  },
   "hook-failed": {
     "severity": "failed",
     "source": "run",

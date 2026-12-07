@@ -59,7 +59,8 @@ module Nukadoko
           ["--proof-runs <n>", "run a control cell until the same claim in Then has broken at the same line this many times (default 2)"],
           ["--order file|shuffled[:<seed>]", "the order each environment's pass runs its scenarios in; shuffled:<seed> runs that order again"],
           ["--base <ref>", "compare each scenario with the commit a git ref names: new and changed criteria also run against the base's code"],
-          ["--step", "walk one scenario one step at a time; follow it with nuka step wait"]
+          ["--step", "walk one scenario one step at a time; follow it with nuka step wait"],
+          ["--headed", "open the browser in a window (headless: false over the config's browser), so a person can watch; pass it with --step from the start"]
         ]
       },
       "report" => {

@@ -5361,6 +5361,8 @@ run が終わったとき、最後の step record と run サマリの後に、�
   部分実行はデバッグの結果であり、レビュアーが feature が通ったと読むべきものではありません(「レビュー」を参照)。
 - `tag_selection` は `--tag` のときだけあり、`expressions` は与えた順の式、`left_out` は対象のファイルの scenario のうち式が外した数です。
 - `order` は `{ "kind": "file" }` か、`--order shuffled` の run では、引いたか与えられた seed を持つ `{ "kind": "shuffled", "seed": <n> }` です(「順序」を参照)。
+- `headed` は `--headed` のときだけあり、`true` です。
+  run が `ctx.page()` のために起動したブラウザはウィンドウを持っていました(「人と一緒の walk」を参照)。
 - `scenarios` には、scenario の実行ごとに 1 件のエントリが、終わった順に入り、それぞれが走った `environment` と、そのセルの役割である `role`(`required` か `control` で、「断定」を参照)を持ちます。
   `--base` のもとでは、base か old の system の実行は `system`(`base` か `old`)と、それがセルである head の行の `feature` と `line` を持つ `row` を持ちます。
   base が `paths` のためだけに走らせた実行はセルではなく、`for_paths` も持ちます(「断定」を参照)。
@@ -6260,6 +6262,20 @@ walk は 1 つの scenario の 1 回の実行です。
 中止の意味を 1 つにし、一時停止の番号を step の番号と同じにするためです。
 1 つのプロジェクトで同時に走る walk は 1 つだけで、2 つ目の `nuka run --step` は `walk-in-progress` で拒否されます。
 
+ブラウザを見守りたい人は、walk を始める前にそれを頼みます。
+`nuka run --step --headed` は、nukadoko が `ctx.page()` のために開くブラウザを、ウィンドウ付きで起動します。
+config の `browser` が何と言っていても、`headless: false` が優先されます。
+walk は、すでに headless で起動したブラウザを切り替えられません。
+ウィンドウを得るために walk を始め直すと、一時停止までのすべての step が、書き込む step も含めて、もう一度実行されます。
+だから、選ぶのは始めるときです。
+walk を始め直すために walk が出力するコマンドは、どれも `--headed` を保ちます。
+このフラグは `--step` に縛られません。
+run 全体を見守ることもでき、その run はほかの run と同じように判定します。
+fixture や step が自分で起動したブラウザはそれ自身のもので、このフラグは届きません。
+ウィンドウに名前付きのディスプレイが要るシステム(Linux と、そのほかの X11 や Wayland のシステム)では、`DISPLAY` も `WAYLAND_DISPLAY` も設定されていない `--headed` の run は、何も実行する前に `headed-no-display` で拒否されます。
+そうしなければ、最初のページが、その前の step が書き込んだあとで失敗するからです。
+名前はあっても開けないディスプレイは、ページを開く最初の step で Playwright が報告します。
+
 2 つのコマンドは state ディレクトリのファイルを通して出会い、各ファイルの書き手は 1 つだけです。
 `walk.lock/` は lock を取った walk ごとに 1 つのファイルを、walk の番号を名前として持ち、いちばん大きい番号が lock を持ちます。
 その中身は、walk が生きているあいだは run の pid で、終わった後は `released` です。
@@ -7033,7 +7049,7 @@ pickle を 1 つ以上実行した `nuka run` は、run 全体を 1 つにまと
   そのため、すべての scenario が green でも AfterAll が失敗すれば `failed` と読め、失敗が走ったどの scenario の外で起きたかを述べる 1 文が付きます。
   その文は、プログラムが起動しなかった system をそのログとともに名指します。
 - `--step` のもとでは 1 文。
-  run が walk だったことを一時停止の数と最長のものとともに述べ、それがレビュアーの承認する run ではないことを述べます(「人と一緒の walk」を参照)。
+  run が walk だったこと(headed だったときは `nuka run --step --headed`)を一時停止の数と最長のものとともに述べ、それがレビュアーの承認する run ではないことを述べます(「人と一緒の walk」を参照)。
 - `--base` のもとでは 1 行。
   ref とその短いコミットを名指し、`unchanged`、`changed`、`new`、`removed` の受け入れ基準を数え、対応づけが変わったかどうかを、変わったもの(変わった各ファイル、config の対応づけの部分、condition が変わった environment、`defaultEnvironments`)を名指して述べます。
 - 断定の表(「断定」を参照)。
@@ -7064,7 +7080,7 @@ pickle を 1 つ以上実行した `nuka run` は、run 全体を 1 つにまと
     - `features/orders.feature:3` criterion 3: no control failed at a Then where its conditions do not hold (reorder-off: broke@4); record `steps/c`; fix: make the steps before the Then run where its conditions do not hold, so the Then is what fails there
   ```
 - 条件。
-  短いコミット sha と未コミットの変更があったかどうか(`commit` から読み、無ければ unknown)、各 environment とその target version、scenario が起動したすべてのブラウザ(無ければ none launched)、`selection`(`partial` は、行の対象がそのファイルの他の scenario を外したことを言います)、`--order shuffled` のときの `order: shuffled, seed <n>`(ファイル順では何もなし)、`--proof-runs` が 2 でないときの `proof runs: <n>`、nukadoko のバージョン、run id、開始と終了の時刻です。
+  短いコミット sha と未コミットの変更があったかどうか(`commit` から読み、無ければ unknown)、各 environment とその target version、scenario が起動したすべてのブラウザ(`--headed` のときはそのあとに headed、無ければ none launched)、`selection`(`partial` は、行の対象がそのファイルの他の scenario を外したことを言います)、`--order shuffled` のときの `order: shuffled, seed <n>`(ファイル順では何もなし)、`--proof-runs` が 2 でないときの `proof runs: <n>`、nukadoko のバージョン、run id、開始と終了の時刻です。
 - `--base` のもとでは「Removed criteria」。
   消えた各受け入れ基準の場所と名前、そして基点での文を `gherkin` のブロックで載せます。
 - run.json が `paths` を持つときは「Changed paths」。
@@ -8127,6 +8143,12 @@ nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expres
                               above 1, no --base, else
                               step-needs-one-scenario; one walk per
                               project, else walk-in-progress).
+                              --headed launches the browser nukadoko opens
+                              for ctx.page() with a window (headless:
+                              false over the config's browser), with or
+                              without --step, and run.json says headed:
+                              true; with no DISPLAY or WAYLAND_DISPLAY on
+                              Linux it is refused (headed-no-display).
                               Each pause writes a screenshot and an ARIA
                               snapshot of each open page under
                               runs/<run_id>/pauses/<n>/, and outside

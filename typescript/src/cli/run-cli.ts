@@ -138,6 +138,9 @@ interface RunArgs {
   concurrency?: string | number;
   /** `--step`: pause after each step until `nuka step` answers. */
   step?: boolean;
+  /** `--headed`: launch the browser with a window, over the config's
+   * `browser.headless`. */
+  headed?: boolean;
   /** `--order`: `file`, `shuffled`, or `shuffled:<seed>`; run.ts
    * refuses anything else. */
   order?: string;
@@ -737,6 +740,15 @@ export async function runCli(
             "fixtures still open, until nuka step next or nuka step stop answers that pause. One scenario in one " +
             "environment; run it in the background and follow it with nuka step wait",
         })
+        .option("headed", {
+          type: "boolean",
+          default: false,
+          describe:
+            "launch the browser nukadoko opens for ctx.page() with a window (Playwright's headless: false, over the " +
+            "config's browser.headless), so a person can watch the run; a walk cannot switch a browser that launched " +
+            "headless, so pass it with --step from the start. Refused where no display is named (Linux with no " +
+            "DISPLAY or WAYLAND_DISPLAY)",
+        })
         .check(rejectRepeatedFlags(["concurrency", "repeat", "proof-runs", "base", "order"])) as Argv<RunArgs>,
     handler: async (args: Arguments<RunArgs>) => {
       if (argsFailed) return;
@@ -756,6 +768,7 @@ export async function runCli(
         ...(args.base !== undefined ? { base: args.base } : {}),
         ...(args.order !== undefined ? { order: args.order } : {}),
         step: args.step ?? false,
+        headed: args.headed ?? false,
         // GitHub Actions sets this for every step; an empty value means no
         // file to append to.
         stepSummaryPath: process.env.GITHUB_STEP_SUMMARY || undefined,

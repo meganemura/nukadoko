@@ -434,7 +434,7 @@ Feature: three mistakes
 ### 書式
 
 ```text
-nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expression>]... [--order file|shuffled[:<seed>]] [--repeat <n>] [--concurrency <n>] [--proof-runs <n>] [--base <git ref>] [--step] [--records] [--json]
+nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expression>]... [--order file|shuffled[:<seed>]] [--repeat <n>] [--concurrency <n>] [--proof-runs <n>] [--base <git ref>] [--step] [--headed] [--records] [--json]
 ```
 
 ### 何をするか
@@ -466,6 +466,7 @@ environment の宣言の仕方は、[Environment](spec.ja.md#environment) にあ
 | `--proof-runs <n>` | 対照が scenario を証明するまでに、同じ claim を何回成り立たなくする必要があるか。 | `2` |
 | `--base <git ref>` | 各 scenario を、ref が名指すコミットと比べます。新しい scenario と変わった scenario は、基点のコードに対しても実行されます。 | なし |
 | `--step` | 1 つの scenario の各 step のあとで、`nuka step` が答えるまで一時停止します。[人と一緒の walk](spec.ja.md#人と一緒の-walk) を参照してください。 | オフ |
+| `--headed` | `nuka run` が step のために起動するブラウザを、ウィンドウ付きで開きます(Playwright の `headless: false` を、config のブラウザの起動オプションより優先します)。人が見守れるようにするためです。`--step` があってもなくても使えます。walk はブラウザが開いたあとでそれを変えられないので、最初から `--step` と一緒に渡してください。 | config の `headless`、なければ headless |
 | `--records` | 各 scenario が終わったとき、その `run.json` の項目を 1 行の JSON として stdout に出力します。 | stdout は空のまま |
 | `--json` | `run.json` を 1 つの文書として stdout に出力し、stderr には何も出しません。 | オフ |
 
@@ -476,6 +477,8 @@ environment の宣言の仕方は、[Environment](spec.ja.md#environment) にあ
   Ruby はプログラムがなくても `systems/<environment>/` を書きます。
 - `--step` のとき、run ディレクトリの `pauses/<n>/` に、開いている各ページのスクリーンショットと ARIA スナップショット。
   また、`nuka step` の各答えを `answers/<n>.json` に書きます。
+- `--headed` のとき、`run.json` に `"headed": true`。
+  サマリのブラウザの行は `headed` と書きます。
 - TypeScript: 変数 `$GITHUB_STEP_SUMMARY` が設定されていると、サマリをそこにも追記します。
 
 run は Allure results も messages のストリームも書きません。
@@ -487,7 +490,7 @@ run は Allure results も messages のストリームも書きません。
 - `1`: scenario が失敗したか、`--tag` がすべての scenario を除きました(`nothing-selected`)。
   `--base` を付けたとき、または対照がその scenario を証明しないときは、すべての scenario が通っても、受け入れ基準が失敗したか、証明されていない(`criterion-unproven`)か、意味が動いたときにも、run は 1 で終了します。
 - `2`: 拒否し、何も実行しませんでした。
-  たとえば、check の error(`check-errors`)、存在しない対象、知らない environment、`--repeat 0` です。
+  たとえば、check の error(`check-errors`)、存在しない対象、知らない environment、`--repeat 0`、ディスプレイのない Linux での `--headed`(`headed-no-display`)です。
 - `130`: run が SIGINT(Ctrl-C)で止まりました。
   ほかのシグナルでは、128 にシグナルの番号を足した値です。
 
@@ -525,6 +528,13 @@ failed	scenario-failed	features/greet.feature:3	greets by name: claim broken: "H
   run は `step-needs-one-scenario` で拒否し、その `do:` の行は `nuka run features/greet.feature:3 --step` のように 1 つの scenario を名指しします。
 - `features:3` のように、ディレクトリに `:line` を付ける。
   run は `line-on-directory` で拒否します。
+- CI や SSH の先のように、`DISPLAY` も `WAYLAND_DISPLAY` もない Linux で `--headed` を渡す。
+  run は何も実行する前に `headed-no-display` で拒否します。
+  `DISPLAY` を動いている X サーバ(Xvfb など)に設定するか、`--headed` を外してください。
+- `--headed` なしで walk を始めたあとで、人がブラウザを見たいと言う。
+  walk はあとからウィンドウを開けません。
+  `--headed` を付けて始め直すと、すでに実行した step も、書き込む step も、もう一度実行されます。
+  walk を始める前に決めてください。
 
 全文: [CLI summary](spec.ja.md#cli-summary)。
 
@@ -1197,6 +1207,8 @@ nuka step stop <pause> --walk <n> [--timeout <s>] [--json]
 `nuka run <feature>:<line> --step` は walk を始めます。
 1 つの scenario を実行し、system、ブラウザ、fixture を開いたまま、各 step のあとで一時停止します。
 walk は、1 つの scenario の 1 回の run で、各 step のあとであなたを待つものです。
+walk の間にブラウザを見るには、`nuka run <feature>:<line> --step --headed` で始めます。
+headless で始まった walk は、あとからウィンドウを開けません。
 `nuka step` は、別のシェルからその walk を追いかけ、答えます。
 `nuka step wait` は、walk が一時停止するか終わるまで待ち、今どこにいるかを出力します。
 その step、その record、開いているページのビュー、次のコマンドです。

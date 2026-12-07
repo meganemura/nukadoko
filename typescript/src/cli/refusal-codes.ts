@@ -97,6 +97,10 @@ const REFUSAL_CODES = {
     description: "The file nuka scaffold would write exists.",
     fix: "Pass --replace if scaffold wrote the file and nobody edited it, or delete the file.",
   },
+  "headed-no-display": {
+    description: "nuka run --headed opens the browser in a window, and this machine names no display to open it on: on Linux and other X11 or Wayland systems, DISPLAY and WAYLAND_DISPLAY are both unset or empty.",
+    fix: "Run on a desktop session, set DISPLAY to a running X server (such as Xvfb), or leave out --headed.",
+  },
   "invalid-arguments": {
     description: "The command line names an unknown command or flag, or leaves out a required one.",
     fix: "Correct the command line; the command's --help lists its flags.",

@@ -179,6 +179,8 @@ export interface RunConcurrentOptions {
   /** `--repeat`; each worker runs its own files this many times
    * (src/cli/run.ts's `RunRunOptions.repeat`). */
   readonly repeat: number;
+  /** `--headed`: each worker launches its browser with a window. */
+  readonly headed: boolean;
   readonly selected: SelectedScenarios;
   readonly flatPickles: readonly { readonly feature: SelectedFeature; readonly pickle: Pickle }[];
   readonly cells: ConcurrentCells;
@@ -424,7 +426,7 @@ export async function runConcurrentPickles(options: RunConcurrentOptions): Promi
       if (interruptedBy !== null) {
         return { exitCode: exitCodeForSignal(interruptedBy), filesWithRecords };
       }
-      const child = spawnRunWorker({ rootDir, runId, env: envArg, featureListPath, repeat: round !== null ? 1 : repeat, systemPath });
+      const child = spawnRunWorker({ rootDir, runId, env: envArg, featureListPath, repeat: round !== null ? 1 : repeat, systemPath, headed: options.headed });
       liveWorkers.add(child);
 
       const stdoutBuffer = createLineBuffer((line) => {

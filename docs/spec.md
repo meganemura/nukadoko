@@ -6859,6 +6859,8 @@ to act on the run without opening another file:
 - `order` is `{ "kind": "file" }`, or `{ "kind": "shuffled", "seed": <n> }`
   for a run under `--order shuffled`, with the seed it drew or was given
   (see "Order").
+- `headed`, under `--headed` only, is `true`: the browser the run
+  launched for `ctx.page()` had a window (see "A walk with a person").
 - `scenarios` has one entry per scenario execution, in the order each
   finished, with the `environment` it ran in and the `role` of its cell,
   `required` or `control` (see "Verdicts"). Under `--base`, an execution
@@ -8091,6 +8093,23 @@ and no `--base`. A wider selection is refused with
 number is the step number. One walk runs at a time in a project; a second
 `nuka run --step` is refused with `walk-in-progress`.
 
+A person who wants to watch the browser asks for it before the walk
+starts: `nuka run --step --headed` launches the browser nukadoko opens
+for `ctx.page()` with a window, `headless: false` over whatever the
+config's `browser` says. A walk cannot switch a browser that already
+launched headless, and starting the walk again to get a window runs every
+step before the pause again, the steps that write included, so the
+choice is made at the start. Every command a walk prints to start it
+again keeps `--headed`. The flag is not tied to `--step`: a whole run
+can be watched too, and it judges as any run does. A browser a fixture
+or a step launches itself is its own, and the flag does not reach it.
+On a system whose windows need a named display (Linux and the other X11
+or Wayland systems), a run under `--headed` with neither `DISPLAY` nor
+`WAYLAND_DISPLAY` set is refused with `headed-no-display` before
+anything runs, since its first page would otherwise fail after the steps
+before it wrote. A display that is named but cannot be opened is
+Playwright's to report, at the first step that opens a page.
+
 The two commands meet through files in the state directory, each with
 one writer. `walk.lock/` holds one file per walk that took the lock,
 named by the walk's number, and the highest number holds it: the run's
@@ -9183,9 +9202,9 @@ holds:
   failure was outside every scenario that ran, which names each system whose
   program did not start, with its log), how many criteria, and how many
   rows have each word that some row has;
-- under `--step`, one sentence that the run was walked, with its pauses
-  and the longest, and that it is not the run a reviewer approves (see
-  "A walk with a person");
+- under `--step`, one sentence that the run was walked (`nuka run --step
+  --headed` when it was headed), with its pauses and the longest, and
+  that it is not the run a reviewer approves (see "A walk with a person");
 - under `--base`, one line that names the ref and its short commit, counts
   the criteria `unchanged`, `changed`, `new`, and `removed`, and says
   whether the mapping changed, naming what did (each changed file, the
@@ -9235,7 +9254,8 @@ holds:
   ```
 - the condition: the short commit sha and whether the tree had uncommitted
   changes (from `commit`, or "unknown" without one), each environment and its
-  target version, every browser a scenario launched or "none launched", the
+  target version, every browser a scenario launched, followed by "headed" under
+  `--headed`, or "none launched", the
   `selection` (`partial` says a line target left out other scenarios of its
   file), `order: shuffled, seed <n>` under `--order shuffled` (nothing in
   file order), `proof runs: <n>` when `--proof-runs` is not 2, the nukadoko
@@ -10389,6 +10409,12 @@ nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expres
                               above 1, no --base, else
                               step-needs-one-scenario; one walk per
                               project, else walk-in-progress).
+                              --headed launches the browser nukadoko opens
+                              for ctx.page() with a window (headless:
+                              false over the config's browser), with or
+                              without --step, and run.json says headed:
+                              true; with no DISPLAY or WAYLAND_DISPLAY on
+                              Linux it is refused (headed-no-display).
                               Each pause writes a screenshot and an ARIA
                               snapshot of each open page under
                               runs/<run_id>/pauses/<n>/, and outside

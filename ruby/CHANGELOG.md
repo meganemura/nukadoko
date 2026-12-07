@@ -14,6 +14,18 @@ Each release's notes come from the section below whose heading starts with `## [
   `observed.http` still counts only what the step's own code sent, so a
   browser step whose page did all the talking reads `http: null` with
   `page_http` above 0, which no longer looks like nothing was measured.
+- `nuka run --headed` launches the browser nukadoko opens for the steps
+  with a window (Playwright's `headless: false`, over the config's
+  `browser` options) for that run, so a person can watch it without
+  editing the config. It is meant for a walk with `--step`, and works
+  without it too: a walk cannot switch a browser that launched headless,
+  and starting it again runs the steps that write again, so the choice is
+  made before the walk starts. Each command a walk prints to start it
+  again keeps `--headed`. `run.json` records `"headed": true`, and the
+  summary's browser line and its walk sentence say so. On Linux and the
+  other X11 or Wayland systems, a run with neither `DISPLAY` nor
+  `WAYLAND_DISPLAY` set is refused with `headed-no-display` before
+  anything runs, rather than failing at the first page.
 - `nuka init --allure` writes `allurerc.mjs` and the empty
   `.nukadoko/export/allure-results/`, as the TypeScript engine does: the
   Allure 3 config maps each failure kind's label to the category name

@@ -6,6 +6,7 @@ const ISOLATED = [
   "tests/poll.test.ts",
   "tests/probe-version.test.ts",
   "tests/record-id-collision.test.ts",
+  "tests/run-headed.test.ts",
   "tests/run-summary.test.ts",
 ];
 

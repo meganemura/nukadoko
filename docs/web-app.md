@@ -301,6 +301,12 @@ page. A page step keeps more in its step record:
 The scenario also keeps `final.png`, a screenshot of the page when the
 scenario ends. "Records" in [the spec](spec.md#records) has each field.
 
+The browser runs headless unless the config's `browser` says otherwise.
+To watch it, pass `--headed` to `nuka run`. For a walk with
+[`--step`](commands.md#nuka-step), pass it when the walk starts: a walk
+cannot open a window later, and a new walk runs the steps that write
+again.
+
 ## Secrets and env files
 
 `envFiles` in the config names the env files to load, for example

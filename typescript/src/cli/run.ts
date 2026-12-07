@@ -69,6 +69,7 @@ import { exitCodeForSignal, installProcessSignalHandlers, runOnce, type ProcessS
 import { openWalk, restartCommand, type WalkHandle } from "../run/walk-files.js";
 import { generateRunId } from "../run/run-id.js";
 import { inRunOrder, orderFlags, orderText, readOrder, replayTargets, runCommand } from "../run/run-order.js";
+import { missingDisplay, withHeaded } from "../run/headed.js";
 import { findRepeatedScenarioPrefixes } from "../run/repeated-prefix.js";
 import { limitsOf, renderRunSummary, writeRunSummaryFiles } from "../run/run-summary.js";
 import { judgmentFindings, judgmentsOpen, withBaseJudgments, withJudgments, type JudgmentEntry } from "../run/judgments.js";
@@ -347,6 +348,9 @@ export interface RunRunOptions {
   /** `--step`: walk one execution of one scenario, pausing after each
    * step until `nuka step` answers (src/run/walk-files.ts). */
   step?: boolean;
+  /** `--headed`: launch the browser `ctx.page()` opens with a window,
+   * over the config's `browser.headless` (src/run/headed.ts). */
+  headed?: boolean;
   /** `--order` as given: `file` (the default when absent), `shuffled`,
    * or `shuffled:<seed>` (src/run/run-order.ts). */
   order?: string;
@@ -539,6 +543,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
   // A command printed before the run starts keeps `--order` as it was
   // given: a seed is drawn for a run, and this one did not start.
   const givenOrder = options.order === undefined ? [] : ["--order", options.order];
+  const headed = options.headed === true;
   // Resolved once, before anything runs: a ref that names nothing, or a
   // project outside git, has nothing to compare against, and a run that
   // judged every row `new` would claim a comparison it did not make. A
@@ -586,7 +591,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
   let program;
   let programFile = CONFIG_FILE_NAME;
   try {
-    config = await loadConfig(rootDir);
+    config = withHeaded(await loadConfig(rootDir), headed);
     const loaded = await loadProgram(rootDir);
     program = loaded?.program ?? null;
     programFile = loaded?.fileName ?? programFile;
@@ -596,7 +601,9 @@ export async function runRun(options: RunRunOptions): Promise<number> {
   const featureArgs = options.featureArgs.length === 0 ? [config.featuresDir] : options.featureArgs;
   // Recorded as soon as the state directory is known, so a refusal from
   // here on reaches a `nuka step` waiting for this walk.
-  const walkTarget = [...featureArgs, ...options.envs.flatMap((name) => ["--env", name])].map(shellWord).join(" ");
+  // `--headed` stays on every command that starts the walk again: the
+  // person who watched it watches the next one too.
+  const walkTarget = [...featureArgs, ...options.envs.flatMap((name) => ["--env", name]), ...(headed ? ["--headed"] : [])].map(shellWord).join(" ");
   if (options.step === true) {
     const opened = openWalk({
       rootDir,
@@ -607,6 +614,12 @@ export async function runRun(options: RunRunOptions): Promise<number> {
     if ("refused" in opened) return refused(opened.message, "walk-in-progress", { do: "nuka step wait" });
     walk = opened;
   }
+  // A window with no display to open on would fail at the first step that
+  // opens a page, after the steps before it ran: refused before anything
+  // runs, as a person who asked to watch has nothing to watch. After the
+  // walk is recorded, so a `nuka step wait` reports this end.
+  const noDisplay = headed ? missingDisplay(process.platform, process.env) : undefined;
+  if (noDisplay !== undefined) return refused(noDisplay, "headed-no-display");
   // Without `--env`, the environments that declare conditions, since the
   // scenarios name the conditions they need; `default` when none does.
   const envs = options.envs.length > 0 ? options.envs : defaultEnvironmentNames(program);
@@ -1030,13 +1043,14 @@ export async function runRun(options: RunRunOptions): Promise<number> {
       const first = flatPickles[0]!;
       const firstTarget = shellWord(`${first.feature.relativePath}:${first.pickle.location?.line ?? 0}`);
       const envFlags = options.envs.flatMap((name) => ["--env", shellWord(name)]);
+      const headedFlag = headed ? ["--headed"] : [];
       const refusal =
         flatPickles.length > 1
-          ? { reason: `the targets select ${flatPickles.length} scenarios`, do: restartCommand([firstTarget, ...envFlags].join(" ")) }
+          ? { reason: `the targets select ${flatPickles.length} scenarios`, do: restartCommand([firstTarget, ...envFlags, ...headedFlag].join(" ")) }
           : resolvedEnvs.length > 1
             ? {
                 reason: `it runs in ${resolvedEnvs.length} environments (${resolvedEnvs.map((resolvedEnv) => resolvedEnv.name).join(", ")})`,
-                do: restartCommand([firstTarget, "--env", shellWord(resolvedEnvs[0]!.name)].join(" ")),
+                do: restartCommand([firstTarget, "--env", shellWord(resolvedEnvs[0]!.name), ...headedFlag].join(" ")),
               }
             : rolesOf(first.pickle.tags.map((tag) => tag.name), tableEnvironments)[0] === "control"
               ? { reason: `the scenario's conditions do not hold in ${resolvedEnvs[0]!.name}, so it would run as a control` }
@@ -1744,6 +1758,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
         selection,
         ...(options.tags.length > 0 ? { tag_selection: { expressions: options.tags, left_out: leftOutByTags } } : {}),
         order,
+        ...(headed ? { headed: true } : {}),
         check: options.check ? "ran" : "skipped",
         counts: countScenarios(runScenarios, table),
         scenarios: runScenarios,
@@ -2159,6 +2174,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
             envArg: pass.envArg,
             environment,
             check: options.check,
+            headed,
             concurrency,
             targets,
             view: started?.view ?? null,
@@ -2237,6 +2253,7 @@ export async function runRun(options: RunRunOptions): Promise<number> {
           config,
           runId,
           repeat,
+          headed,
           runHookDo,
           passes: passes.map((pass) => ({
             envArg: pass.envArg,

@@ -5,6 +5,7 @@ Feature: nuka run --step walks one scenario a step at a time
   A stop skips the steps after the pause: the scenario is stopped, not failed, and its row is red.
   An answer to a pause the walk is not at, or to a walk that is not the project's, changes nothing and is refused.
   A run that selects more than one execution is refused before anything runs, and the walk records why.
+  nuka run --headed opens the browser in a window so a person can watch, and run.json says so; a walk keeps it on the command that starts the walk again.
 
   Scenario: a walk pauses after each step and goes on at next
     Given the project "chain"
@@ -207,6 +208,28 @@ Feature: nuka run --step walks one scenario a step at a time
     And the envelope at "end.how" is
       """
       "not-run"
+      """
+
+  Scenario: a headed walk keeps --headed on the command that starts it again
+    Given the project "chain"
+    When nuka runs 'DISPLAY=:99 run features/chain.feature --step --headed --json'
+    Then it exits with 2
+    And the stop is
+      """
+      severity: refused
+      code: step-needs-one-scenario
+      message: nuka run --step walks one execution of one scenario, and the targets select 2 scenarios
+      fix: Name one scenario with <file>:<line>, one environment with --env, and leave out --repeat and --base.
+      do: nuka run features/chain.feature:3 --headed --step
+      """
+
+  Scenario: a headed run says so in run.json
+    Given the project "chain"
+    When nuka runs 'DISPLAY=:99 run features/chain.feature:3 --headed --json'
+    Then it exits with 0
+    And the run.json at "headed" is
+      """
+      true
       """
 
   Scenario: nuka clean keeps the run a live walk writes to

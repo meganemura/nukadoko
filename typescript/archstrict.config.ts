@@ -330,6 +330,7 @@ export default {
         "events-after-stop.ts",
         "execute-typed-step.ts",
         "flag-rows.ts",
+        "headed.ts",
         "route-rows.ts",
         "path-view.ts",
         "intent-file.ts",

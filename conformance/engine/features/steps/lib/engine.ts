@@ -62,11 +62,13 @@ export type Ran = { exitCode: number | null; stdout: string; stderr: string };
 
 // The engine's own CLI, as a user of that engine runs it. `timeout` (ms)
 // ends one that would otherwise wait for good, such as a walk whose
-// scenario failed before it answered every pause.
-export async function nuka(dir: string, argv: string[], timeout?: number): Promise<Ran> {
+// scenario failed before it answered every pause. `env` sets variables
+// over this process's own, for a behavior that reads one, such as the
+// display `--headed` needs.
+export async function nuka(dir: string, argv: string[], timeout?: number, env: Readonly<Record<string, string>> = {}): Promise<Ran> {
   const limit = timeout === undefined ? {} : { timeout };
   if (engine() === "typescript") {
-    return await runCommand(process.execPath, [path.join(root, "typescript", "dist", "cli.js"), ...argv], { cwd: dir, ...limit });
+    return await runCommand(process.execPath, [path.join(root, "typescript", "dist", "cli.js"), ...argv], { cwd: dir, env: { ...process.env, ...env }, ...limit });
   }
   return await runCommand("bundle", ["exec", "ruby", path.join(root, "ruby", "exe", "nuka"), ...argv], {
     cwd: dir,
@@ -79,6 +81,7 @@ export async function nuka(dir: string, argv: string[], timeout?: number): Promi
       ...process.env,
       BUNDLE_GEMFILE: path.join(root, "ruby", "Gemfile"),
       PLAYWRIGHT_CLI: path.join(root, "typescript", "node_modules", ".bin", "playwright"),
+      ...env,
     },
     ...limit,
   });

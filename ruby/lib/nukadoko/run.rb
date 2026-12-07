@@ -20,10 +20,13 @@ module Nukadoko
       # run's order, which every round of every pass keeps; `records`, when
       # given, gets each scenario's run.json entry as one line as it ends,
       # and `rerun` is what a shuffled run's rerun lines name.
-      #: (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: untyped, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: IO?, ?rerun: untyped, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?) -> void
+      #: (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: untyped, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: IO?, ?rerun: untyped, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?, ?headed: bool) -> void
       def initialize(project, steps, scenarios, program, environments: nil, left_out: 0, out: $stdout, system: "head", dir: nil, base: nil, env_flags: [],
-                     repeat: 1, concurrency: 1, order: Order::FILE, records: nil, rerun: nil, walk: nil, head: nil)
+                     repeat: 1, concurrency: 1, order: Order::FILE, records: nil, rerun: nil, walk: nil, head: nil, headed: false)
         @head = head
+        # Under --headed, the browser opens in a window; a tree's pass
+        # learns it from head's plan.
+        @headed = headed || @head&.dig(:headed) == true
         @project = project
         @steps = steps
         @scenarios = scenarios
@@ -72,7 +75,7 @@ module Nukadoko
         tree_cells = {}
         if @base
           begin
-            trees = TreePasses.new(@base, @scenarios, cells, @environments, @dir, @out, ->(scenario) { Run.then_judged_by(scenario, executions) }, head_root: @project,
+            trees = TreePasses.new(@base, @scenarios, cells, @environments, @dir, @out, ->(scenario) { Run.then_judged_by(scenario, executions) }, head_root: @project, headed: @headed,
                                     writes_events: ->(environment) { @program.writes_events?(environment) }, own_fields: own_fields, builds: @program.builds,
                                     urls: service_url_keys)
             tree_cells = trees.call(executions)
@@ -404,7 +407,7 @@ module Nukadoko
       # step's traceparent.
       #: (System) -> Browser
       def browser_of(system)
-        Browser.new(system.primary_service.base_url, Nukadoko.config_options.fetch(:browser, {}), secrets: -> { secrets },
+        Browser.new(system.primary_service.base_url, Headed.launch_options(Nukadoko.config_options.fetch(:browser, {}), @headed), secrets: -> { secrets },
                                                                                                  stamped: system.trace_origins.select { _1[:stamped] }.map { _1[:url] })
       end
 
@@ -784,7 +787,7 @@ module Nukadoko
                   systems: systems, rows: rows, left_out: @left_out, proof_runs: Table.proof_runs }
         paths, intent, intent_found = paths_and_intent(scenarios, table, environments)
         { run_id: @id, run_dir: File.join(".nukadoko/runs", @id), started_at: @started_at, finished_at: now, commit: @commit,
-          environments: environments, systems: @system_entries, order: @order,
+          environments: environments, systems: @system_entries, order: @order, **(@headed ? { headed: true } : {}),
           counts: RunRecord.counts(scenarios.reject { _1[:system] }, rows), scenarios: scenarios,
           table: table,
           **(flags.empty? ? {} : { flags: flags }),

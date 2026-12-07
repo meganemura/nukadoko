@@ -9,6 +9,7 @@ import { formatVocabularyError } from "../discover/format-vocabulary-error.js";
 import type { WritableSink } from "../sink/writable-sink.js";
 import { loadConfig } from "../config/load-config.js";
 import { loadProgram } from "../config/load-program.js";
+import { withHeaded } from "./headed.js";
 import { applySystemEnv, parseSystemView, primaryOf, type SystemView } from "../program/system-view.js";
 import { setStepsReach } from "../context/steps-reach.js";
 import { loadEnvFiles } from "../context/env.js";
@@ -106,7 +107,7 @@ import { finalizeOpenRequests, installChannelPatches } from "../context/create-c
 // env files are read from head's root, since they hold the environment's
 // values and no tree holds them.
 
-const [rootDirArg, runIdArg, envArg0, featureListPathArg, repeatRawArg, systemPathArg, treePathArg] = process.argv.slice(2);
+const [rootDirArg, runIdArg, envArg0, featureListPathArg, repeatRawArg, systemPathArg, treePathArg, headedArg] = process.argv.slice(2);
 
 if (
   rootDirArg === undefined ||
@@ -116,6 +117,7 @@ if (
   repeatRawArg === undefined ||
   systemPathArg === undefined ||
   treePathArg === undefined ||
+  (headedArg !== undefined && headedArg !== "" && headedArg !== "headed") ||
   !/^[1-9][0-9]*$/.test(repeatRawArg)
 ) {
   process.exit(1);
@@ -196,7 +198,9 @@ async function main(): Promise<void> {
   // the channel patches (src/context/channels.ts) see only calls that go
   // through them.
   installChannelPatches();
-  const config = await inTree("the config file did not load", () => loadConfig(rootDir));
+  // `--headed` reaches a worker as its last argument, so its pages open in
+  // a window as the parent's would.
+  const config = withHeaded(await inTree("the config file did not load", () => loadConfig(rootDir)), headedArg === "headed");
   const program = await inTree("the program did not load", async () => (await loadProgram(rootDir))?.program ?? null);
   const resolvedEnv = await inTree("the environment did not resolve", () =>
     resolveEnvironment(config, program, env ?? DEFAULT_ENVIRONMENT_NAME, env !== null),

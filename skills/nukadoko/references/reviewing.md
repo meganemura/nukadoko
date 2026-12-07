@@ -18,8 +18,10 @@ npx nuka step wait
 pauses with the system, the browser, and the fixtures still open until a
 `nuka step` call answers. Start it in the host's background mode (in
 Claude Code, `run_in_background`), since it does not return until the
-walk ends. `nuka step wait` waits up to `--timeout` seconds (default 90)
-and prints where the walk stands:
+walk ends. Ask first whether the person wants to watch the browser: that
+needs `--headed` from the start, since a walk cannot switch to a window
+and a restart runs the steps that write again. `nuka step wait` waits up
+to `--timeout` seconds (default 90) and prints where the walk stands:
 
 ```
 walk 1 paused after step 1/4 (passed): the shopper opens the cart
@@ -34,10 +36,8 @@ walk 1 paused after step 1/4 (passed): the shopper opens the cart
 `line`, `text`, `step`, `status`, `record`, `failure` when the scenario
 failed there, `remaining`, `paused_at`, `views`), `run_id`, `run_dir`,
 `scenario`, `system`, and `do`. A wait that prints `starting` or
-`running` ran out before the walk paused: run it again. A run that
-refused (more than one scenario, say) never pauses, and a wait shows it
-ended before its scenario ran. A wait reports each end once, then waits
-for the next walk; `nuka step wait --walk <w>` shows that walk again.
+`running` timed out: run it again. A refused run never pauses, and a
+wait shows its end once; `nuka step wait --walk <w>` shows it again.
 
 ## 2. Gather one step
 

@@ -153,7 +153,7 @@ module Nukadoko
           parts << "#{judged} #{judged == 1 ? "judgment" : "judgments"} #{state}" if judged.positive?
         end
         lines = ["# nukadoko run #{doc[:verdict]}: #{parts.join(", ")}"]
-        lines.push("", walk_sentence(doc[:walk])) if doc[:walk]
+        lines.push("", walk_sentence(doc[:walk], doc[:headed] == true)) if doc[:walk]
         explained = rows.any? do |row|
           next true if %w[unproven moved].include?(row[:verdict])
           next true if row[:judgment] && row[:judgment][:state] != "judged"
@@ -697,7 +697,10 @@ module Nukadoko
                      else []
                      end
         browsers = doc[:scenarios].filter_map { "#{_1[:browser][:type]} #{_1[:browser][:version]}" if _1[:browser] }.uniq
-        browser = browsers.empty? ? "- browser: none launched" : "- browser: #{browsers.join(", ")}"
+        # Only a headed browser is said: headless is what a run launches
+        # without --headed unless the config says otherwise.
+        headed = doc[:headed] == true ? " (headed: `--headed`)" : ""
+        browser = browsers.empty? ? "- browser: none launched" : "- browser: #{browsers.join(", ")}#{headed}"
         ["", commit_line, *environments, *checkout_lines(doc), browser, selection, *order_line, *proof_line,
          "- nukadoko: #{doc[:nukadoko]}", "- run: #{doc[:run_id]}",
          "- started #{doc[:started_at]}, finished #{doc[:finished_at]} (#{duration(elapsed)})"]
@@ -1424,10 +1427,10 @@ module Nukadoko
       # verdicts were measured, but between steps the system and the browser
       # were open to anything, which no record covers. The longest pause
       # says how long that was.
-      #: (Hash[Symbol, untyped]) -> String
-      def walk_sentence(walk)
+      #: (Hash[Symbol, untyped], bool) -> String
+      def walk_sentence(walk, headed)
         longest = [0, *walk[:pauses].map { ((Time.iso8601(_1[:answered_at]) - Time.iso8601(_1[:paused_at])) * 1000).round }].max
-        "Walked one step at a time (`nuka run --step`): #{count_of(walk[:pauses].size, "pause", "pauses")}, the longest #{duration(longest)}. " \
+        "Walked one step at a time (`nuka run --step#{headed ? " --headed" : ""}`): #{count_of(walk[:pauses].size, "pause", "pauses")}, the longest #{duration(longest)}. " \
           "Between steps the system and the browser were open to anything, so this run is not the run a reviewer approves."
       end
     end

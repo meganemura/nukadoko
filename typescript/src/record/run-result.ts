@@ -936,6 +936,10 @@ export type RunFields = {
    * Absent in a run.json an earlier build wrote, which ran in file
    * order. */
   readonly order?: RunOrder;
+  /** `true` for a run started with `nuka run --headed`: the browser
+   * nukadoko launched had a window, whatever the config's
+   * `browser.headless` says. Absent otherwise. */
+  readonly headed?: true;
   /** `skipped` for a run started with `--no-check`, so no static finding
    * held it back; `ran` otherwise. Absent in a run.json an earlier build
    * wrote. */

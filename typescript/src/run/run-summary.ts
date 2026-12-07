@@ -158,7 +158,7 @@ function renderTitle(document: RunDocument): string[] {
     if (judged > 0) counts.push(`${judged} ${judged === 1 ? "judgment" : "judgments"} ${state}`);
   }
   const lines = [`# nukadoko run ${document.verdict}: ${counts.join(", ")}`];
-  if (document.walk !== undefined) lines.push("", walkSentence(document.walk));
+  if (document.walk !== undefined) lines.push("", walkSentence(document.walk, document.headed === true));
   // A red row whose red cells all did not run says why in its reason, but
   // not where to look: a system that did not start names its log here. A row
   // red for a cell that ran, or for having no required cell, is the table's
@@ -193,7 +193,10 @@ function renderCondition(document: RunDocument): string[] {
       browsers.set(`${scenario.browser.type}\u0000${scenario.browser.version}`, `${scenario.browser.type} ${scenario.browser.version}`);
     }
   }
-  const browser = browsers.size === 0 ? "- browser: none launched" : `- browser: ${[...browsers.values()].join(", ")}`;
+  // Only a headed browser is said, as headless is what a run launches
+  // without `--headed` unless the config says otherwise.
+  const headed = document.headed === true ? " (headed: `--headed`)" : "";
+  const browser = browsers.size === 0 ? "- browser: none launched" : `- browser: ${[...browsers.values()].join(", ")}${headed}`;
   // `nuka run` refuses `--tag` beside a `:line` target, so one of the two
   // left the scenarios out.
   const tagged = document.tag_selection;
@@ -264,11 +267,11 @@ function checkoutLines(document: RunDocument): string[] {
 // were measured, but between steps the system and the browser were open to
 // anything, which no record covers. The longest pause says how long that
 // was.
-function walkSentence(walk: NonNullable<RunDocument["walk"]>): string {
+function walkSentence(walk: NonNullable<RunDocument["walk"]>, headed: boolean): string {
   const longest = Math.max(0, ...walk.pauses.map((pause) => Date.parse(pause.answered_at) - Date.parse(pause.paused_at)));
   const pauses = countOf(walk.pauses.length, "pause", "pauses");
   return (
-    `Walked one step at a time (\`nuka run --step\`): ${pauses}, the longest ${formatSummaryDuration(longest)}. ` +
+    `Walked one step at a time (\`nuka run --step${headed ? " --headed" : ""}\`): ${pauses}, the longest ${formatSummaryDuration(longest)}. ` +
     "Between steps the system and the browser were open to anything, so this run is not the run a reviewer approves."
   );
 }

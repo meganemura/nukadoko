@@ -290,6 +290,11 @@ scenario は `final.png` も残します。
 これは scenario が終わったときのページのスクリーンショットです。
 [spec](spec.ja.md#records) の「Records」に、各フィールドがあります。
 
+config の `browser` が別のことを言わないかぎり、ブラウザは headless で動きます。
+それを見守るには、`nuka run` に `--headed` を渡します。
+[`--step`](commands.ja.md#nuka-step) での walk では、walk を始めるときに渡してください。
+walk はあとからウィンドウを開けず、新しい walk は書き込む step をもう一度実行します。
+
 ## secret と env file
 
 config の `envFiles` は、読み込む env file を指定します。

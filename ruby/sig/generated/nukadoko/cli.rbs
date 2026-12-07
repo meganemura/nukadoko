@@ -39,6 +39,13 @@ module Nukadoko
     # : (Array[singleton(Step)]) -> Integer
     def walk: (Array[singleton(Step)]) -> Integer
 
+    # : () -> bool
+    def headed?: () -> bool
+
+    # `--headed` as a command that starts the run again carries it.
+    # : () -> Array[String]
+    def headed_flag: () -> Array[String]
+
     # Why a walk cannot walk this run, raised as step-needs-one-scenario: a
     # walk is one execution of one scenario, in one environment, where its
     # conditions hold, since a control would run again for its proof.

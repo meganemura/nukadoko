@@ -451,8 +451,8 @@ module Nukadoko
       # verdicts were measured, but between steps the system and the browser
       # were open to anything, which no record covers. The longest pause
       # says how long that was.
-      # : (Hash[Symbol, untyped]) -> String
-      def self?.walk_sentence: (Hash[Symbol, untyped]) -> String
+      # : (Hash[Symbol, untyped], bool) -> String
+      def self?.walk_sentence: (Hash[Symbol, untyped], bool) -> String
     end
   end
 end

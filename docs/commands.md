@@ -325,7 +325,7 @@ The full text: [CLI summary](spec.md#cli-summary).
 ### Synopsis
 
 ```text
-nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expression>]... [--order file|shuffled[:<seed>]] [--repeat <n>] [--concurrency <n>] [--proof-runs <n>] [--base <git ref>] [--step] [--records] [--json]
+nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expression>]... [--order file|shuffled[:<seed>]] [--repeat <n>] [--concurrency <n>] [--proof-runs <n>] [--base <git ref>] [--step] [--headed] [--records] [--json]
 ```
 
 ### What it does
@@ -347,6 +347,7 @@ The positional targets are feature files, `file:line` for one scenario, or direc
 | `--proof-runs <n>` | How many times a control must break the same claim before it proves the scenario. | `2` |
 | `--base <git ref>` | Compare each scenario with the commit that the ref names. New and changed scenarios also run against the base code. | none |
 | `--step` | Pause after each step of one scenario until `nuka step` answers. See [A walk with a person](spec.md#a-walk-with-a-person). | off |
+| `--headed` | Open the browser that `nuka run` launches for the steps in a window (Playwright's `headless: false`, over the config's browser options), so that a person can watch. It works with or without `--step`. A walk cannot change its browser after the browser opened, so pass it with `--step` from the start. | the config's `headless`, else headless |
 | `--records` | Print each scenario's `run.json` entry on stdout as one JSON line when the scenario ends. | stdout stays empty |
 | `--json` | Print `run.json` on stdout as one document, and nothing on stderr. | off |
 
@@ -355,6 +356,7 @@ The positional targets are feature files, `file:line` for one scenario, or direc
 - `.nukadoko/runs/<run_id>/`: `run.json`, `summary.md`, `sources.json`, and `steps/<step id>/record.json` with the files that each step captured.
 - `systems/<environment>/<service>/` in the run directory when the config has a program, with each service's `program.log`. Ruby writes `systems/<environment>/` also when there is no program.
 - With `--step`, a screenshot and an ARIA snapshot of each open page under `pauses/<n>/` of the run directory, and each answer of `nuka step` in `answers/<n>.json`.
+- With `--headed`, `"headed": true` in `run.json`, and the summary's browser line says `headed`.
 - TypeScript: the summary is also appended to `$GITHUB_STEP_SUMMARY` when that variable is set.
 
 A run writes no Allure results and no messages stream. [`nuka report`](#nuka-report) makes them from a finished run.
@@ -363,7 +365,7 @@ A run writes no Allure results and no messages stream. [`nuka report`](#nuka-rep
 
 - `0`: every selected scenario passed.
 - `1`: a scenario failed, or `--tag` left out every scenario (`nothing-selected`). With `--base`, or with a control that does not prove its scenario, the run also exits 1 when a criterion is failed, unproven (`criterion-unproven`), or moved, even when every scenario passed.
-- `2`: refused, and nothing ran. Examples: an error from the check (`check-errors`), a target that does not exist, an unknown environment, `--repeat 0`.
+- `2`: refused, and nothing ran. Examples: an error from the check (`check-errors`), a target that does not exist, an unknown environment, `--repeat 0`, `--headed` on Linux with no display (`headed-no-display`).
 - `130`: the run stopped on SIGINT (Ctrl-C). Other signals give 128 plus the signal number.
 
 ### Example
@@ -396,6 +398,8 @@ failed	scenario-failed	features/greet.feature:3	greets by name: claim broken: "H
 - The check finds an error, such as an `undefined-step`. The run prints the finding, refuses with `check-errors`, and runs nothing. Correct the error, or pass `--no-check` to run anyway.
 - You pass `--step` with a target that selects more than one scenario. The run refuses with `step-needs-one-scenario`, and its `do:` line names one scenario, such as `nuka run features/greet.feature:3 --step`.
 - You put `:line` on a directory, such as `features:3`. The run refuses with `line-on-directory`.
+- You pass `--headed` on Linux with no `DISPLAY` and no `WAYLAND_DISPLAY`, such as in CI or over SSH. The run refuses with `headed-no-display` before anything runs. Set `DISPLAY` to a running X server (such as Xvfb), or leave out `--headed`.
+- You start a walk without `--headed`, and the person wants to watch the browser. The walk cannot open a window later. Starting it again with `--headed` runs the steps that already ran, and the steps that write run again too, so decide before the walk starts.
 
 The full text: [CLI summary](spec.md#cli-summary).
 
@@ -993,6 +997,7 @@ nuka step stop <pause> --walk <n> [--timeout <s>] [--json]
 
 `nuka run <feature>:<line> --step` starts a walk: it runs one scenario and pauses after each step, with the system, the browser, and the fixtures still open.
 A walk is one run of one scenario that waits for you after each step.
+To watch the browser during the walk, start it with `nuka run <feature>:<line> --step --headed`: a walk that started headless cannot open a window later.
 `nuka step` follows and answers that walk from another shell.
 `nuka step wait` waits until the walk pauses or ends, and prints where it stands: the step, its record, the views of the open pages, and the next commands.
 `nuka step next` answers the pause by running the next step, and `nuka step stop` answers it by stopping: the steps after it do not run, the After hooks and the teardown do, and the scenario is recorded as stopped.
