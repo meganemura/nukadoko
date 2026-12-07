@@ -2,6 +2,7 @@ import DepugReporter from "@meganemura/depug/reporter";
 import { defineConfig } from "vitest/config";
 
 const ISOLATED = [
+  "tests/compat-default-timeout.test.ts",
   "tests/create-context-concurrent-launch.test.ts",
   "tests/poll.test.ts",
   "tests/probe-version.test.ts",
@@ -110,8 +111,9 @@ export default defineConfig({
     // for every file cost a fifth of the suite (5m17s with isolation, 3m41s
     // without, on 4 cores). Each project names its own `include`, because
     // `extends` adds a project's arrays to the root's. The files in ISOLATED replace a module with
-    // `vi.mock` or the clock and globals for the whole file, which only
-    // holds in a worker of their own.
+    // `vi.mock` or the clock and globals for the whole file, or need a
+    // module's state as a fresh import leaves it, which only holds in a
+    // worker of their own.
     projects: [
       {
         extends: true,
