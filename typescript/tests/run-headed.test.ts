@@ -37,7 +37,7 @@ function baseConfig(browser?: NukadokoConfig["browser"]): NukadokoConfig {
     parameterTypes: [],
     fixtures: {},
     fixtureTimeout: 60_000,
-    secrets: { public: [], redact: [] },
+    secrets: { public: [], redact: [], redactFields: [] },
     retention: { runs: 20, adHocDays: 7 },
     stepTimeout: 1_200_000,
     browserType: "chromium",
