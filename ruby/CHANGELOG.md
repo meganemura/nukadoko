@@ -4,6 +4,21 @@ Notable changes to the `nukadoko` gem, the Ruby engine. The npm package has
 its own changelog, `../typescript/CHANGELOG.md`, and its own versions.
 Each release's notes come from the section below whose heading starts with `## [<version>]`.
 
+## [Unreleased]
+
+### Added
+
+- A third skill, `nukadoko-dev-tasks`, ships beside the other two (`nuka
+  skill path` lists it). It has an agent do a chore in the development
+  environment a developer already runs, such as creating a tenant or
+  switching a flag, by composing the project's own steps into a short
+  feature under `dev-tasks/` and running it with `nuka run --env dev`, or
+  one step with `nuka do --env dev`, then reporting each step's
+  `result`. The guide `docs/dev-tasks.md` shows the `dev` environment:
+  services whose `url`s are the running servers, left out of
+  `defaultEnvironments` so a plain `nuka run` never touches the
+  developer's data. Nothing in the engine changed.
+
 ## [0.7.0] - 2026-12-06
 
 ### Added

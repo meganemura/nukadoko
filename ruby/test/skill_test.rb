@@ -3,7 +3,7 @@
 require "nukadoko"
 require "stringio"
 
-# `nuka skill path` names a directory that holds both skills, staged into
+# `nuka skill path` names a directory that holds every skill, staged into
 # the gem or read from the repository root.
 class SkillTest < Minitest::Test
   def test_the_path_holds_every_skill_the_gem_ships
@@ -12,5 +12,6 @@ class SkillTest < Minitest::Test
     dir = out.string.chomp
     assert File.file?(File.join(dir, "nukadoko", "SKILL.md"))
     assert File.file?(File.join(dir, "nukadoko-verification", "SKILL.md"))
+    assert File.file?(File.join(dir, "nukadoko-dev-tasks", "SKILL.md"))
   end
 end

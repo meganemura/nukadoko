@@ -1158,7 +1158,7 @@ nuka skill path
 ### What it does
 
 `nuka skill path` prints one absolute path: the directory that holds the agent skills that ship with the installed nukadoko.
-The directory holds two skills, `nukadoko` and `nukadoko-verification`, and both engines ship the same ones.
+The directory holds three skills, `nukadoko`, `nukadoko-dev-tasks`, and `nukadoko-verification`, and both engines ship the same ones.
 Use it when you want the copy of a skill that matches the installed version, because a skill describes the CLI of one version.
 nukadoko does not copy the skills into an agent host. You copy them, or you install them with a skill installer.
 
@@ -1183,6 +1183,7 @@ ls "$(nuka skill path)"
 
 ```text
 nukadoko
+nukadoko-dev-tasks
 nukadoko-verification
 ```
 

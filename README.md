@@ -608,7 +608,7 @@ delegated to Allure.
 
 ## Skills for coding agents
 
-nukadoko ships two skills following the
+nukadoko ships three skills following the
 [Agent Skills specification](https://agentskills.io/specification), so
 Claude Code, Copilot, Cursor, Codex and Gemini CLI can all load them:
 
@@ -621,9 +621,13 @@ Claude Code, Copilot, Cursor, Codex and Gemini CLI can all load them:
   features): which claims of the map a scenario proves, how the CLI and
   the steps share one library, how a bug report is reproduced red before
   it is fixed, and how evidence outlives cleanup.
+- **nukadoko-dev-tasks.** Does a chore in the development environment a
+  developer already runs (create a tenant, switch a flag) by composing the
+  project's steps into a short feature and running it there
+  ([docs/dev-tasks.md](docs/dev-tasks.md)).
 
 ```sh
-gh skill install meganemura/nukadoko --all   # both, on any Agent Skills host
+gh skill install meganemura/nukadoko --all   # all three, on any Agent Skills host
 nuka skill path                              # the copy matching your installed version
 ```
 

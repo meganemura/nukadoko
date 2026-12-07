@@ -58,13 +58,14 @@ const packedSet = new Set(packed);
 const isPacked = (target: string) => packedSet.has(target) || packed.some((file) => file.startsWith(`${target}/`));
 
 describe("the packed file list", () => {
-  it("holds llms.txt, both skills with every reference, and the docs an agent is pointed at", () => {
+  it("holds llms.txt, every skill with every reference, and the docs an agent is pointed at", () => {
     const required = [
       "llms.txt",
       "README.md",
       "CHANGELOG.md",
       "docs/spec.md",
       "docs/ci.md",
+      "docs/dev-tasks.md",
       "docs/typescript/upgrading.md",
       "docs/typescript/migration.md",
       "docs/typescript/migration-playwright-test.md",

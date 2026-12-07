@@ -11,6 +11,10 @@
     "unpaired": 0,
     "words": 0
   },
+  "docs/dev-tasks.md": {
+    "unpaired": 0,
+    "words": 0
+  },
   "docs/execution-events.md": {
     "unpaired": 0,
     "words": 0
@@ -50,6 +54,10 @@
   "llms.txt": {
     "unpaired": 0,
     "words": 24
+  },
+  "skills/nukadoko-dev-tasks/SKILL.md": {
+    "unpaired": 0,
+    "words": 2
   },
   "skills/nukadoko-verification/SKILL.md": {
     "unpaired": 0,

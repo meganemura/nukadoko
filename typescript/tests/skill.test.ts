@@ -27,7 +27,7 @@ const execFileAsync = promisify(execFile);
 // that, and it now runs for every skill directory, not just the first.
 
 const skillsDir = path.join(repoRoot, "skills");
-const skillNames = ["nukadoko", "nukadoko-verification"];
+const skillNames = ["nukadoko", "nukadoko-dev-tasks", "nukadoko-verification"];
 
 async function readFrontmatterOf(name: string): Promise<string> {
   const content = await readFile(path.join(repoRoot, "skills", name, "SKILL.md"), "utf8");

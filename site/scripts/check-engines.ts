@@ -43,6 +43,7 @@ function neutralDocuments(): string[] {
     ...list("docs"),
     "skills/nukadoko/SKILL.md",
     ...list("skills/nukadoko/references"),
+    "skills/nukadoko-dev-tasks/SKILL.md",
     "skills/nukadoko-verification/SKILL.md",
   ].sort();
 }

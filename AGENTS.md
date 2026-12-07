@@ -208,10 +208,12 @@ change against before writing it.
 - **A change to the CLI surface, to a step's contract, or to what `check`
   catches is not finished until `skills/` says so too.** The skills are how
   a user actually reaches a feature, so a skill describing the previous CLI
-  teaches the previous CLI — the feature ships and nobody can find it. Both
-  need checking on every such change: `skills/nukadoko/SKILL.md` (write a
-  scenario, run it, open the pull request a person approves) and
-  `skills/nukadoko-verification/SKILL.md` (scenarios under a verification skill).
+  teaches the previous CLI — the feature ships and nobody can find it. All
+  three need checking on every such change: `skills/nukadoko/SKILL.md` (write a
+  scenario, run it, open the pull request a person approves),
+  `skills/nukadoko-verification/SKILL.md` (scenarios under a verification skill),
+  and `skills/nukadoko-dev-tasks/SKILL.md` (steps composed into a chore in the
+  developer's running environment).
   Moving a suite across has no skill: docs/typescript/migration.md ("Working rules")
   carries it, and needs the same check. Skills never copy a fact the CLI
   itself answers — vocabulary, contracts, refusal reasons go stale the

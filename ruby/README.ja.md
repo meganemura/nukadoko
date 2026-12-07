@@ -24,7 +24,7 @@ gem "nukadoko", group: :test
 ```
 
 **nukadoko 0.7.0 以降**の gem はスキルを同梱し、[Rails Hyperdrive](https://github.com/rails-hyperdrive/rails-hyperdrive) の companion としての導入に対応します。
-nukadoko を bundle している Rails アプリでは、`bin/rails hyperdrive:init` がスキルを `.claude/skills/nukadoko/SKILL.md` と `.claude/skills/nukadoko-verification/SKILL.md` に入れます。
+nukadoko を bundle している Rails アプリでは、`bin/rails hyperdrive:init` がスキルを `.claude/skills/nukadoko/SKILL.md`、`.claude/skills/nukadoko-dev-tasks/SKILL.md`、`.claude/skills/nukadoko-verification/SKILL.md` に入れます。
 
 ## ステップ
 
@@ -98,7 +98,7 @@ history id は、同じシナリオについて TypeScript 版が書く結果と
 止めたシナリオは stopped になり、その行は赤になります。
 どちらのエンジンの `nuka step` も、どちらのエンジンの walk に答えられます。
 - `nuka clean [--dry-run] [--json]` は、`.nukadoko/` の下の run ディレクトリを消します。
-- `nuka skill path` は、gem に入っているエージェント向けスキル(`nukadoko` と `nukadoko-verification`)のディレクトリを出します。
+- `nuka skill path` は、gem に入っているエージェント向けスキル(`nukadoko`、`nukadoko-dev-tasks`、`nukadoko-verification`)のディレクトリを出します。
 npm パッケージに入っているものと同じスキルです。
 - `nuka do <step> [--args <json>] [--use <step-id>]...` は、シナリオの外で 1 つのステップを実行し、ステップの記録を出します。
 `--use` は、前の記録(`do` のものでも run のものでも)から、ステップの `from` の args を埋めます。

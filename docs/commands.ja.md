@@ -1386,7 +1386,7 @@ nuka skill path
 
 `nuka skill path` は絶対パスを 1 つ出力します。
 インストールした nukadoko に同梱された agent の skill を持つディレクトリです。
-そのディレクトリは `nukadoko` と `nukadoko-verification` の 2 つの skill を持ち、どちらのエンジンも同じものを同梱します。
+そのディレクトリは `nukadoko`、`nukadoko-dev-tasks`、`nukadoko-verification` の 3 つの skill を持ち、どちらのエンジンも同じものを同梱します。
 skill は 1 つのバージョンの CLI を説明するので、インストールしたバージョンに合う skill の写しがほしいときに使います。
 nukadoko は skill を agent のホストにコピーしません。
 自分でコピーするか、skill のインストーラでインストールしてください。
@@ -1412,6 +1412,7 @@ ls "$(nuka skill path)"
 
 ```text
 nukadoko
+nukadoko-dev-tasks
 nukadoko-verification
 ```
 

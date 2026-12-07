@@ -5,6 +5,21 @@ with one caveat stated in the README: while this is 0.x, the public API can
 change in any release. That holds for the whole 0.x range, up to 1.0, not
 just until 0.1.
 
+## Unreleased
+
+### Added
+
+- A third skill, `nukadoko-dev-tasks`, ships beside the other two (`nuka
+  skill path` lists it). It has an agent do a chore in the development
+  environment a developer already runs, such as creating a tenant or
+  switching a flag, by composing the project's own steps into a short
+  feature under `dev-tasks/` and running it with `nuka run --env dev`, or
+  one step with `nuka do --env dev`, then reporting each step's
+  `result`. The guide `docs/dev-tasks.md` shows the `dev` environment:
+  services whose `url`s are the running servers, left out of
+  `defaultEnvironments` so a plain `nuka run` never touches the
+  developer's data. Nothing in the engine changed.
+
 ## 0.30.0 — 2026-12-06
 
 ### Added
