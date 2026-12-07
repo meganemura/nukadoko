@@ -7,6 +7,8 @@ just until 0.1.
 
 ## Unreleased
 
+## 0.31.0 — 2026-12-08
+
 ### Added
 
 - A step record's `observed` gains `page_http`: how many lines of the
