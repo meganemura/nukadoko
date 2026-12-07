@@ -273,8 +273,12 @@ export interface ObservedCounts {
   /** How many requests the step's own process sent through `fetch`,
    * `node:http`, `node:https`, or a Playwright request context, each one
    * a line of the step's http.jsonl. `null` when it sent none. A page's
-   * own traffic is not counted: it is in the trace. */
+   * own traffic is not counted here: `page_http` counts it. */
   http: number | null;
+  /** How many lines of the step's http.jsonl the step's pages wrote
+   * (`via: "page"`) by the time its record was built. Absent when there
+   * were none. */
+  page_http?: number;
   /** The files the step changed: its scratch directories compared before
    * and after the step, and every `node:fs` write its own process made
    * anywhere outside the state directory. `null` when it changed none. */

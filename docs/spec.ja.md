@@ -6505,7 +6505,7 @@ scenario record は独立したファイルではなく、その run の `run.js
   `final.png` は scenario の終わりで、どの Then が判定した瞬間でもありません。
   ページを読んだ claim step には、その瞬間のための `judged_view` があります(「ページが見せていたもの」を参照)。
 - `observed` は、その実行が届いたものとしてツールが見たものを、チャネルごとに 1 つのキーで持ちます。
-  キーは `processes`、`http`、`files`、`unmeasured` で、step が `measureMcp` を通して MCP の呼び出しを送ったときは `mcp` もあり、run に system の URL があるときは `program_log` もあります。
+  キーは `processes`、`http`、`files`、`unmeasured` で、step の page が http.jsonl に行を書いたときは `page_http` もあり、step が `measureMcp` を通して MCP の呼び出しを送ったときは `mcp` もあり、run に system の URL があるときは `program_log` もあります。
   system のプログラムのサービスが `{events}` を名指すとき、または system が `url` にあるときは `events` もあります。
   どのチャネルも 1 つの規則に従います。
   正確に計測できるものは計測し、計測できないものはそうと印を付け、メソッドから書き込みを推測しません。
@@ -6617,11 +6617,17 @@ scenario record は独立したファイルではなく、その run の `run.js
   record は確定しているので、そのエントリは record の隣に `"after_step_end": true` を付けた `process-<n>.json` として書かれ、出力のファイルはいつもどおり書かれ、run サマリがそれを数えます(下の `after_step_end`)。
 - `observed.http`(実行が何も送らなかったときは `null`)は、step 自身のプロセスが `fetch`、`node:http`、`node:https`、または Playwright の request context(`request` fixture、`page.request`、`context.request`)を通して送ったリクエストを数えます。
   各リクエストは step の http.jsonl(下の `evidence.http`)の 1 行で、本文を持ちます。
-  page 自身の通信は数えません。
-  送ったのはブラウザであり、その http.jsonl の行と trace がすでにそれを持つからです。
+  page 自身の通信は、ここでは数えません。
+  送ったのはブラウザであり、その行は `observed.page_http` が数えます。
   step のコードが自分で作った request context(`playwright` の `request.newContext()` で、compat の World が作ることがあります)は step 自身のプロセスから送るので、そのリクエストは `via: "node:http"` か `"node:https"` の行です。
   step の record を書いたあとに step のコードが始めたリクエストは、ここでは数えません。
   その行は、`"after_step_end": true` を付けて、その step の http.jsonl に書かれます。
+- `observed.page_http` は、step の http.jsonl のうち、step の page が書いた行(`via: "page"`、下の `evidence.http`)を数えます。
+  数えるのは、record を作る時点までに届いたレスポンスの行を書き終えてからです。
+  1 行も無かったときは現れません。
+  page がすべての通信をしたブラウザの step は、`http: null` で `page_http` が 0 より大きくなります。
+  step 自身のコードは何も送らず、page のリクエストは測られた、という意味です。
+  record を書いたあとに届いたレスポンスも、その step の http.jsonl に書かれますが、ここでは数えません。
 - `observed.program_log` は、プログラムのログのうち step の切り出しで、`{ "trace_id", "lines", "file", "stamped" }` です。
   `url` の system では、nukadoko がそのログを読まないので `null` です。
   run に system の URL が無いときは現れません(「テスト対象のプログラム」、「trace context とプログラムのログ」を参照)。

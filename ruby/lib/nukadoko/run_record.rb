@@ -44,6 +44,7 @@ module Nukadoko
                       **(record[:trace] ? { trace: record[:trace] } : {}),
                       **(record[:named_traces] ? { named_traces: record[:named_traces] } : {}) },
           observed: { processes: processes&.any? ? processes : nil, http: record[:http_count].to_i.positive? ? record[:http_count] : nil,
+                      **(record[:page_http_count] ? { page_http: record[:page_http_count] } : {}),
                       files: record[:files], unmeasured: [], **(record[:mcp_count] ? { mcp: record[:mcp_count] } : {}),
                       **(record.key?(:program_log) ? { program_log: record[:program_log] } : {}),
                       **(record.key?(:events) ? { events: record[:events] } : {}) },

@@ -67,14 +67,14 @@ measured there, not that nothing happened):
   what it was given), and `env` (how its environment differed from the runner's: each
   name, with a value only when it is an existing absolute path, a decimal integer, or
   a boolean, else its `hidden_bytes`).
-- `http` counts the requests the step sent. Each is a line in `http.jsonl` with
-  its method, URL, status, request body, and response body. A line marked
-  `after_step_end` started after the record was written, so the record does not
-  count it; the run summary names it and its file. A body marked `incomplete`
-  was still arriving when nukadoko stopped waiting; one with an `error` failed
-  on its own. A line's `traceparent` is the value the request went out with,
-  nukadoko's or the step's own, and `traceparent_sent_to` the origins that
-  received it; nukadoko's value names the id the program's log lines carry.
+- `http` counts the requests the step's own code sent, and `page_http` the lines its
+  pages wrote (`via: "page"`): `http: null` with `page_http` is normal for a browser
+  step. Each is a line in `http.jsonl` with its method, URL, status, and bodies. A
+  line marked `after_step_end` started after the record was written, so the record
+  does not count it; the run summary names it and its file. A body marked `incomplete`
+  was still arriving when nukadoko stopped waiting; one with an `error` failed on its
+  own. A line's `traceparent` is the value the request went out with, nukadoko's or the
+  step's own, and `traceparent_sent_to` the origins that received it.
 - `program_log.services` counts each service's lines, in `program-log.<service>.txt`
   (late ones in `program-log-late.<service>.txt`): what it did for this step.
   `lines: 0` with `stamped` above 0 is explained by the run summary's line

@@ -8397,7 +8397,8 @@ its scenario record's id, so either record leads to the other.
   any Then judged. A claim step that read a page has `judged_view` for that
   moment (see "What the pages showed").
 - `observed` holds what the tool saw the execution reach, one key per
-  channel: `processes`, `http`, `files`, and `unmeasured`, `mcp` when
+  channel: `processes`, `http`, `files`, and `unmeasured`, `page_http`
+  when the step's pages wrote a line to its http.jsonl, `mcp` when
   the step sent an MCP call through `measureMcp`, and, when the
   run has a system URL, `program_log`, and `events` when a service of
   the system's program names `{events}` or the system is at a `url`.
@@ -8567,14 +8568,22 @@ its scenario record's id, so either record leads to the other.
   `node:https`, or a Playwright request context (the `request` fixture,
   `page.request`, `context.request`). Each is one line of the step's
   http.jsonl (`evidence.http`, below), with its bodies. A page's own
-  traffic is not counted: the browser sent it, and its http.jsonl lines
-  and the trace already hold it. A request context the step's code
+  traffic is not counted here: the browser sent it, and
+  `observed.page_http` counts its lines. A request context the step's code
   creates itself (`request.newContext()` from `playwright`, as a compat
   World may) sends from the step's own process, so its requests are
   lines with `via: "node:http"` or `"node:https"`. A request the step's
   code starts after its record was written is not counted here: its line
   is still written to that step's http.jsonl, with `"after_step_end":
   true`.
+- `observed.page_http` counts the lines of the step's http.jsonl that
+  its pages wrote (`via: "page"`, `evidence.http` below), once the
+  responses that had arrived when the record was built are written. It
+  is absent when there were none. A browser step whose page did all the
+  talking reads `http: null` and `page_http` above 0: the step's own
+  code sent nothing, and the page's requests were measured. A response
+  that arrives after the record was written still lands in that step's
+  http.jsonl, and is not counted here.
 - `observed.program_log` is the step's slice of the program's log, `{
   "trace_id", "lines", "file", "stamped" }`, or `null` for a system at a `url`, whose
   log nukadoko does not read; it is absent when the run has no system URL

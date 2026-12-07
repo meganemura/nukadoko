@@ -1250,6 +1250,7 @@ module Nukadoko
         processes = record[:processes]
         # run.json keeps the record's observed without file content, so it stays small.
         entry[:observed] = { processes: processes&.any? ? processes : nil, http: record[:http_count]&.positive? ? record[:http_count] : nil,
+                             **(record[:page_http_count] ? { page_http: record[:page_http_count] } : {}),
                              files: record[:files]&.map { _1.except(:content) }, unmeasured: [],
                              **(record[:mcp_count] ? { mcp: record[:mcp_count] } : {}),
                              **(record.key?(:program_log) ? { program_log: record[:program_log] } : {}),
@@ -1669,8 +1670,12 @@ module Nukadoko
             record[:attachments_total] = total if total
           end
           record.delete(:required_env) if record[:required_env] && record[:required_env].empty?
-          # A page's own traffic is in http.jsonl and the trace, not counted as the step's.
+          # A page's own traffic is in http.jsonl and the trace, not counted as
+          # the step's: `page_http` counts its lines, so a browser step whose
+          # page did all the talking does not read as one that measured nothing.
           record[:http_count] = log.count { _1[:via] != "page" }
+          page_http = log.count { _1[:via] == "page" }
+          record[:page_http_count] = page_http if page_http.positive?
           underneath = Underneath.of_record(record[:page_events], log, nil, record[:http_omitted])
           record[:underneath] = underneath if underneath
           File.write(File.join(dir, "http.jsonl"), "#{log.map { JSON.generate(secrets.redact(_1)) }.join("\n")}\n") if log.any?

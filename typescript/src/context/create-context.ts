@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { APIRequestContext, BrowserContextOptions, Page } from "playwright";
@@ -54,6 +55,7 @@ import { MissingEnvError, PartNotDeclaredError, ReadOnlyMutatingPartError, Resul
 import { createEvidenceCollector, type EvidenceSnapshot } from "./evidence.js";
 import { createScratchCollector } from "./scratch.js";
 import { wrapRequestContextWithLogging } from "./http-log.js";
+import { pageLineCount } from "./page-http-log.js";
 import { createHttpLogFailedCollector } from "./http-log-failed.js";
 import { createHttpOmittedCollector } from "./http-omitted.js";
 import { type AfterStepEnd, createObservedCollector, finalizeOpenRequests } from "./observed.js";
@@ -1501,7 +1503,8 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
 
   async function observedSnapshot(): Promise<ObservedCounts> {
     await observed.flush();
-    const counts = observed.snapshot(scratch.allDirs());
+    const pageHttp = await pageHttpCount();
+    const counts = { ...observed.snapshot(scratch.allDirs()), ...(pageHttp > 0 ? { page_http: pageHttp } : {}) };
     observed.close();
     const boundaryTrace = observed.boundaryTrace();
     if (boundaryTrace === undefined) return counts;
@@ -1518,6 +1521,26 @@ export function createStepContext(options: CreateStepContextOptions): StepContex
       ...(programLogs.size === 0 ? {} : { program_log: { trace_id: boundaryTrace.traceId, stamped: boundaryTrace.stamped, services: Object.fromEntries(logSlices) } }),
       ...(eventsSlice !== undefined ? { events: eventsSlice } : options.programLog === null ? { events: null } : {}),
     };
+  }
+
+  // The page's lines of this boundary's http.jsonl, counted once every
+  // response that already arrived is written: the record is built now, so
+  // a response that arrives later lands in the file but not in the count,
+  // as a late request of the step's own code is not in `observed.http`.
+  // A response whose request started in an earlier boundary is written to
+  // that boundary's file (page-http-log.ts), so every page line here is
+  // this boundary's own.
+  async function pageHttpCount(): Promise<number> {
+    if (contexts.size === 0) return 0;
+    for (const opened of contexts.values()) await opened.handle.flushPageHttpLog();
+    const file = path.join(boundaryDir, "http.jsonl");
+    if (!existsSync(file)) return 0;
+    try {
+      return pageLineCount(await readFile(file, "utf8"));
+    } catch {
+      // Measurement must not break the step; the lines stay in the file.
+      return 0;
+    }
   }
 
   function usedSnapshot(): UsedEntryWithResult[] {

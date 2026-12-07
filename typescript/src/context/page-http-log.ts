@@ -190,3 +190,23 @@ function sentToFields(traceparent: string | null | undefined, url: string): Pick
   const origin = originOf(url);
   return traceparent === null || traceparent === undefined ? {} : { traceparent, traceparent_sent_to: origin === undefined ? [] : [origin] };
 }
+
+/** How many lines of an http.jsonl text this module wrote (`via: "page"`):
+ * the step record's `observed.page_http`. `observed.http` counts only the
+ * lines the step's own code sent, so a browser step whose page did all the
+ * talking reads `http: null`; this count is what keeps that from reading
+ * as "nothing measured". A line that does not parse is not one this module
+ * wrote, and is not counted. */
+export function pageLineCount(text: string): number {
+  let count = 0;
+  for (const line of text.split("\n")) {
+    if (line.trim() === "") continue;
+    try {
+      const entry: unknown = JSON.parse(line);
+      if (typeof entry === "object" && entry !== null && (entry as { via?: unknown }).via === "page") count += 1;
+    } catch {
+      // Not a line of ours: see the doc comment above.
+    }
+  }
+  return count;
+}

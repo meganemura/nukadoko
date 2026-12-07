@@ -8,6 +8,12 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Added
 
+- A step record's `observed` gains `page_http`: how many lines of the
+  step's http.jsonl its pages wrote (`via: "page"`), absent when there
+  were none, and run.json's copy of `observed` carries it too.
+  `observed.http` still counts only what the step's own code sent, so a
+  browser step whose page did all the talking reads `http: null` with
+  `page_http` above 0, which no longer looks like nothing was measured.
 - `nuka init --allure` writes `allurerc.mjs` and the empty
   `.nukadoko/export/allure-results/`, as the TypeScript engine does: the
   Allure 3 config maps each failure kind's label to the category name

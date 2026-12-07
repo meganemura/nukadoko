@@ -703,7 +703,8 @@ module Nukadoko
         scenario_record_id: nil, run_id: nil, started_at: record[:started_at], finished_at: record[:finished_at],
         evidence: { dir: File.join(".nukadoko", "do", id), screenshots: [] },
         observed: { processes: processes&.any? ? processes : nil,
-                    http: record[:http_count]&.positive? ? record[:http_count] : nil, files: nil, unmeasured: [],
+                    http: record[:http_count]&.positive? ? record[:http_count] : nil,
+                    **(record[:page_http_count] ? { page_http: record[:page_http_count] } : {}), files: nil, unmeasured: [],
                     **(record.key?(:program_log) ? { program_log: record[:program_log] } : {}), **(record.key?(:events) ? { events: record[:events] } : {}) },
         mutates: record[:mutates], **(used.any? ? { used: used } : {}), **(record[:events_late] ? { events_late: record[:events_late] } : {}),
         **(record[:claim_records] ? { claims: record[:claim_records], observation: record[:observation] || "observed", attempts: 1, **Engine::RunRecord.read_fields(record) } : {}) }

@@ -142,6 +142,7 @@ const process = z.looseObject({
 const observed = z.looseObject({
   processes: z.array(process).nullable(),
   http: z.number().int().nullable(),
+  page_http: z.number().int().optional(),
   mcp: z.number().int().optional(),
   websocket: z.number().int().optional(),
   files: z

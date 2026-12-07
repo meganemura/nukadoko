@@ -8,7 +8,7 @@ import type { BrowserContext, Request, Response } from "playwright";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHttpLogFailedCollector } from "../src/context/http-log-failed.js";
 import { createHttpOmittedCollector } from "../src/context/http-omitted.js";
-import { subscribePageHttpLogging } from "../src/context/page-http-log.js";
+import { pageLineCount, subscribePageHttpLogging } from "../src/context/page-http-log.js";
 
 // Responsibility: a page request's http.jsonl line belongs to the step that
 // sent it. `observed` counts the request when it starts
@@ -186,5 +186,22 @@ describe("subscribePageHttpLogging", () => {
       const lost = writable.filter((ok) => !ok).length;
       expect(failed.snapshot()).toBe(lost === 0 ? undefined : lost);
       expect(await readLines(path.join(good, "http.jsonl"))).toHaveLength(writable.length - lost);
+    }));
+});
+
+describe("pageLineCount", () => {
+  // observed.page_http: the count is the page's lines and no others,
+  // whatever the step's own code and the page wrote around them, in any
+  // order, with blank or unreadable lines among them.
+  it("counts exactly the lines written with via: page", () =>
+    hegel.test((tc) => {
+      const kinds = tc.draw(gs.arrays(gs.sampledFrom(["page", "request", "fetch", "net/http", "blank", "broken"]), { maxSize: 12 }));
+      const text = kinds
+        .map((kind, index) =>
+          kind === "blank" ? "" : kind === "broken" ? `{"via":"page"` : JSON.stringify({ method: "GET", url: `http://127.0.0.1/${index}`, status: 200, via: kind }),
+        )
+        .join("\n");
+      const ended = tc.draw(gs.booleans()) ? `${text}\n` : text;
+      expect(pageLineCount(ended)).toBe(kinds.filter((kind) => kind === "page").length);
     }));
 });

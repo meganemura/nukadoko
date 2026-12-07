@@ -7,6 +7,7 @@ import { runCli } from "../src/cli/run-cli.js";
 import {
   copyFixtureToTempDir,
   createCaptureSink,
+  latestRunDir,
   removeTempDir,
   stepRecordDir,
   stripRunProgressLines,
@@ -36,7 +37,7 @@ const PIXEL_GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
 interface StoredStepRecord {
   status: string;
   evidence: { dir: string; http?: string };
-  observed: { processes: unknown };
+  observed: { processes: unknown; http: number | null; page_http?: number };
   http_omitted?: Record<string, number>;
 }
 
@@ -170,6 +171,11 @@ describe("page-issued traffic on http.jsonl and http_omitted", () => {
     // The asset drop is never silent: http_omitted names what got left out.
     expect(stepRecord.http_omitted).toEqual({ image: 1, stylesheet: 1, script: 1 });
 
+    // The step's own code sent one request; its page wrote the other two
+    // lines, and page_http counts those without changing what http means.
+    expect(stepRecord.observed.http).toBe(1);
+    expect(stepRecord.observed.page_http).toBe(2);
+
     // The raw token must appear nowhere: not in stdout, not in http.jsonl or
     // record.json on disk (the same three-exits check tests/secrets.test.ts
     // already runs).
@@ -211,6 +217,14 @@ describe("page-issued traffic on http.jsonl and http_omitted", () => {
     expect(httpLines.filter((line) => line.via === "page")).toHaveLength(2);
     expect(httpLines.filter((line) => line.via === "request")).toHaveLength(1);
     expect(stepRecord.http_omitted).toEqual({ image: 1, stylesheet: 1, script: 1 });
+    expect(stepRecord.observed.http).toBe(1);
+    expect(stepRecord.observed.page_http).toBe(2);
+
+    // run.json keeps the record's observed counts, page_http among them.
+    const runJson = JSON.parse(await readFile(path.join(latestRunDir(rootDir), "run.json"), "utf8")) as {
+      scenarios: { steps: { observed: { http: number | null; page_http?: number } }[] }[];
+    };
+    expect(runJson.scenarios[0]?.steps[0]?.observed).toMatchObject({ http: 1, page_http: 2 });
   });
 
   it("a step whose page leaves nothing out carries no http_omitted key", async () => {
@@ -226,6 +240,10 @@ describe("page-issued traffic on http.jsonl and http_omitted", () => {
     expect(stepRecord.status).toBe("passed");
     expect(stepRecord.http_omitted).toBeUndefined();
     expect(Object.keys(stepRecord)).not.toContain("http_omitted");
+    // Its code sent nothing, so http is null, while the page's one line is
+    // still counted: null here does not mean nothing was measured.
+    expect(stepRecord.observed.http).toBeNull();
+    expect(stepRecord.observed.page_http).toBe(1);
 
     // The lone document response is still recorded, via: "page".
     const lines = await readHttpJsonl(rootDir, stepRecord.evidence.dir);

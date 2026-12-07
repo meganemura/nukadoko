@@ -403,7 +403,9 @@ describe("createStepContext / ctx.page(): page traffic in http.jsonl", () => {
         `${baseURL}/`,
       );
 
-      expect(await observedSnapshot()).toEqual({ processes: null, http: null, files: null, unmeasured: [] });
+      // The step's own code sent nothing, so `http` stays null; the page's
+      // two lines are `page_http`.
+      expect(await observedSnapshot()).toEqual({ processes: null, http: null, files: null, unmeasured: [], page_http: 2 });
 
       const { evidence } = await dispose();
       // Both the navigation (`document`) and the in-page `fetch` land on
