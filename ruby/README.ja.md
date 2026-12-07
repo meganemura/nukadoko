@@ -1,5 +1,7 @@
 # nukadoko の Ruby 版
 
+[![Gem Version](https://img.shields.io/gem/v/nukadoko?logo=rubygems)](https://rubygems.org/gems/nukadoko)
+
 [nukadoko](../README.ja.md) の Ruby のエンジンです。
 Gherkin のステップに型付きの契約を付け、シナリオのまちがいを実行前に見つけます。
 TypeScript 版と同じ feature ファイルを読み、同じ判定を返す必要があります。

@@ -1,6 +1,7 @@
 # nukadoko
 
 [![npm version](https://img.shields.io/npm/v/nukadoko?logo=npm)](https://www.npmjs.com/package/nukadoko)
+[![Gem Version](https://img.shields.io/gem/v/nukadoko?logo=rubygems)](https://rubygems.org/gems/nukadoko)
 
 > Implementations are generated now. What checks them cannot be. Typed step
 > contracts checked before anything runs, step records the tool measured,

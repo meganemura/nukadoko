@@ -1,5 +1,8 @@
 # nukadoko
 
+[![npm version](https://img.shields.io/npm/v/nukadoko?logo=npm)](https://www.npmjs.com/package/nukadoko)
+[![Gem Version](https://img.shields.io/gem/v/nukadoko?logo=rubygems)](https://rubygems.org/gems/nukadoko)
+
 > 実装は、いま生成されるようになった。
 > それを検査するものは、そうであってはならない。
 > 自然言語の受け入れ基準と、実際に走ったものとのあいだをつなぐ、何かが走る前に検査される型付き step の契約、ツールが計測する step record、そして証跡となる run サマリ。
