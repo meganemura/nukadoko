@@ -26,6 +26,19 @@ Each release's notes come from the section below whose heading starts with `## [
   other X11 or Wayland systems, a run with neither `DISPLAY` nor
   `WAYLAND_DISPLAY` set is refused with `headed-no-display` before
   anything runs, rather than failing at the first page.
+- A token the program issues at run time can be kept out of the records,
+  as in the TypeScript engine. `Nukadoko.secret(name, value)` registers
+  it and returns it: from that call on, every file of the run and stderr
+  write it as `{{secret.NAME}}`, and the step's own files written before
+  the call are redacted again when its record is written.
+  `secrets: { redactFields: [...] }` in the config does the same for the
+  string value of each named JSON key or form field in an http.jsonl
+  body, written `{{secret.field:NAME}}`. An earlier step's files are not
+  rewritten, and a `--concurrency` worker passes each value to the
+  parent, which writes the system's `program.log`.
+  `Nukadoko.secret` raises for a value shorter than 4 characters, and an
+  invalid `redactFields` entry is refused as `config-invalid`.
+
 - `nuka init --allure` writes `allurerc.mjs` and the empty
   `.nukadoko/export/allure-results/`, as the TypeScript engine does: the
   Allure 3 config maps each failure kind's label to the category name
@@ -60,6 +73,9 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- A config whose `secrets.public` and `secrets.redact` name the same
+  key is refused with `config-invalid` by every command, `nuka check`
+  included; `nuka check` stopped with an uncaught error before.
 - A key listed in `secrets.redact` whose tracked env file holds a
   placeholder and whose untracked env file holds the real value had only
   the placeholder redacted, so the real value a step sent (a form body,

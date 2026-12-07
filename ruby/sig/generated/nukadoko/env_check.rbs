@@ -18,6 +18,11 @@ module Nukadoko
       # : () -> void
       def self.validate!: () -> void
 
+      # The body fields whose values join the run's secrets
+      # (RunSecrets); an entry that is not a name is left to validate!.
+      # : () -> Array[String]
+      def self.redact_fields: () -> Array[String]
+
       # : (Symbol) -> Array[String]
       def self.keys: (Symbol) -> Array[String]
 

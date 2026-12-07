@@ -18,11 +18,25 @@ module Nukadoko
       # refused before anything reads it.
       #: () -> void
       def self.validate!
+        fields = Nukadoko.config_options.dig(:secrets, :redactFields)
+        unless fields.nil? || (fields.is_a?(Array) && fields.all? { (_1.is_a?(String) || _1.is_a?(Symbol)) && !_1.to_s.empty? })
+          raise Refusal.new("config-invalid",
+                            %(#{CONFIG} is invalid: secrets.redactFields must be a list of field names, each a non-empty string, and it is #{JSON.generate(fields)}))
+        end
+
         both = keys(:public) & keys(:redact)
         return if both.empty?
 
         raise Refusal.new("config-invalid",
                           %(#{CONFIG} is invalid: secrets.public and secrets.redact both name "#{both.first}": that is two opposite instructions (demote vs. promote) for the same key; remove it from one of the two lists.))
+      end
+
+      # The body fields whose values join the run's secrets
+      # (RunSecrets); an entry that is not a name is left to validate!.
+      #: () -> Array[String]
+      def self.redact_fields
+        fields = Nukadoko.config_options.dig(:secrets, :redactFields)
+        fields.is_a?(Array) ? fields.select { _1.is_a?(String) || _1.is_a?(Symbol) }.map(&:to_s).reject(&:empty?) : []
       end
 
       #: (Symbol) -> Array[String]

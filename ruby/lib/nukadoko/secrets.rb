@@ -239,6 +239,8 @@ module Nukadoko
       # the values.
       #: (?Hash[String, String] | Array[[String, String]], ?Array[String]) -> void
       def initialize(values = {}, keep = [])
+        @merged = nil #: Secrets?
+        @merged_version = nil #: Integer?
         @pairs = values.to_a.uniq
         @values = @pairs.to_h
         @keep = keep.uniq
@@ -259,7 +261,27 @@ module Nukadoko
       end
 
       #: () -> bool
-      def empty? = @pairs.empty?
+      def empty? = @pairs.empty? && RunSecrets.pairs.empty?
+
+      # This set with the values the run registered while it ran
+      # (RunSecrets), or itself when none is. Every redaction goes through
+      # it, so a value a step learned reaches the surfaces that took this
+      # set before the step ran. The copy is kept until the list changes.
+      #: () -> Secrets
+      def effective
+        return self if RunSecrets.pairs.empty?
+        return @merged if @merged && @merged_version == RunSecrets.version
+
+        @merged_version = RunSecrets.version
+        @merged = Merged.new(@pairs + RunSecrets.pairs, @keep)
+      end
+
+      # The copy `effective` makes, which already holds the registered
+      # values, so it redacts with its own pairs alone.
+      class Merged < Secrets
+        #: () -> Secrets
+        def effective = self
+      end
 
       # Both sets: a tree's pass redacts with head's secrets as well as its
       # own, since the tree's config must not decide which of head's values
@@ -269,13 +291,15 @@ module Nukadoko
 
       # Every loaded value, each once.
       #: () -> Array[String]
-      def shown_values = @pairs.map(&:last).uniq
+      def shown_values = effective.pairs.map(&:last).uniq
 
       # A copy of `value` with every secret spelling in its strings and
       # keys written as its token. Two keys that redact to one would lose
       # a subtree, so that raises.
       #: (untyped) -> untyped
       def redact(value)
+        merged = effective
+        return merged.redact(value) unless merged.equal?(self)
         return value unless @pattern
 
         case value
@@ -299,6 +323,9 @@ module Nukadoko
       # written as its token outside the id.
       #: (String) -> String
       def redact_string(text)
+        merged = effective
+        return merged.redact_string(text) unless merged.equal?(self)
+
         pattern = @pattern
         return text unless pattern
 

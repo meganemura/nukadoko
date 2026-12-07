@@ -46,10 +46,19 @@ module Nukadoko
       # : (Float) -> Integer
       def self.since: (Float) -> Integer
 
+      # The longest body whose `secrets.redactFields` fields are read: the
+      # TypeScript engine reads twice the kept text, and parses no body
+      # longer than that, so the two engines find the same fields.
+      FIELDS_WINDOW: untyped
+
       # A body as http.jsonl keeps it: its text, at most 16 KiB, and its
-      # size; none when there was none.
-      # : (Symbol, String?) -> Hash[Symbol, untyped]
-      def self.body: (Symbol, String?) -> Hash[Symbol, untyped]
+      # size; none when there was none. Every body http.jsonl keeps comes
+      # through here, so the value of a `secrets.redactFields` field joins
+      # the run's secrets (RunSecrets) before the line is redacted;
+      # `fields: false` keeps a value that is not an HTTP body (an MCP
+      # call's params) out of that, as the TypeScript engine does.
+      # : (Symbol, String?, ?fields: bool) -> Hash[Symbol, untyped]
+      def self.body: (Symbol, String?, ?fields: bool) -> Hash[Symbol, untyped]
     end
 
     # Opened only for a step whose body names page or context, as in the

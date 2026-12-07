@@ -161,7 +161,7 @@ module Nukadoko
 
       #: (untyped) -> Hash[Symbol, untyped]
       def self.kept(value)
-        Request.body(:value, JSON.generate(value))[:value] || { text: "", bytes: 0 }
+        Request.body(:value, JSON.generate(value), fields: false)[:value] || { text: "", bytes: 0 }
       rescue JSON::GeneratorError
         { unread: "not JSON text" }
       end

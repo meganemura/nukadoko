@@ -111,9 +111,15 @@ module Nukadoko
 
       begin
         Nukadoko.load_project(@project)
+        # The secrets lists are refused here, as the TypeScript engine
+        # refuses an invalid config when it loads, for every command.
+        Engine::EnvCheck.validate!
       rescue Engine::Refusal => e
         return refuse(e)
       end
+      # The values a run learns while it runs start empty for each
+      # invocation, and keep for every pass (RunSecrets).
+      Engine::RunSecrets.start(Engine::EnvCheck.redact_fields)
       steps = Nukadoko.load_steps(File.join(@project, "features", "steps"))
       problems = []
       # nuka check with targets reads those feature files alone, and
@@ -548,6 +554,7 @@ module Nukadoko
         $stderr.puts ["note", "events-late", "-", message].join("\t"), "  fix: #{Engine::Codes.fix("events-late")}"
       end
       written = run.redact(do_record(record, id, step, given, origins, used, environment))
+      run.redact_written(dir)
       File.write(File.join(dir, "record.json"), JSON.pretty_generate(written))
       $stdout.puts JSON.pretty_generate(written)
       record[:status] == "passed" ? 0 : 1

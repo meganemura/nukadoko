@@ -388,6 +388,11 @@ module Nukadoko
       # : (untyped) -> untyped
       def redact: (untyped) -> untyped
 
+      # The step's own files under `dir`, redacted with what the run
+      # registered while it ran (WrittenFiles).
+      # : (String) -> void
+      def redact_written: (String) -> void
+
       private
 
       # A value as a record stores it: JSON has no NaN or Infinity, and

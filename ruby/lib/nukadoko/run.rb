@@ -619,6 +619,7 @@ module Nukadoko
             worker = open.find { _1[:reader] == reader } #: Hash[Symbol, untyped]
             kind, *value = Marshal.load(reader)
             if kind == :line then @out.puts value.first
+            elsif kind == :secret then RunSecrets.add(value[0].to_s, value[1].to_s)
             elsif kind == :teardown then process_teardown_failed(value.first)
             else
               scenario = by_key.fetch(value[0])
@@ -641,6 +642,11 @@ module Nukadoko
       def play_as_worker(number, list, environment, roles, system, pipe)
         @worker = number
         @out = WorkerOut.new(pipe)
+        # A value a step here registers, or a redactFields field carries,
+        # goes to the parent too: it writes the system's program.log, and
+        # redacts it with its own list (RunSecrets). The value crosses the
+        # pipe only, never a file.
+        RunSecrets.listen { |name, value| Marshal.dump([:secret, name, value], pipe) }
         @records = nil
         @process_fixtures = FixtureCache.new
         @browser = browser_of(system)
@@ -1522,6 +1528,11 @@ module Nukadoko
       #: (untyped) -> untyped
       def redact(value) = secrets.redact(value)
 
+      # The step's own files under `dir`, redacted with what the run
+      # registered while it ran (WrittenFiles).
+      #: (String) -> void
+      def redact_written(dir) = WrittenFiles.redact(dir, secrets)
+
       private
 
       # A value as a record stores it: JSON has no NaN or Infinity, and
@@ -1691,6 +1702,7 @@ module Nukadoko
             record[:actions_truncated] = traced[:truncated] if traced[:truncated]
           end
           measure(step, record, dir) if record[:claim_records]
+          WrittenFiles.redact(dir, secrets)
           File.write(File.join(dir, "record.json"), JSON.pretty_generate(secrets.redact(@step_file ? @step_file.(record) : record)))
         end
         record

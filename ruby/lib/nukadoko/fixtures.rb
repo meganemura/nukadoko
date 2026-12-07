@@ -52,13 +52,24 @@ module Nukadoko
       #: (Float) -> Integer
       def self.since(started) = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
 
+      # The longest body whose `secrets.redactFields` fields are read: the
+      # TypeScript engine reads twice the kept text, and parses no body
+      # longer than that, so the two engines find the same fields.
+      FIELDS_WINDOW = 2 * BODY_TEXT
+
       # A body as http.jsonl keeps it: its text, at most 16 KiB, and its
-      # size; none when there was none.
-      #: (Symbol, String?) -> Hash[Symbol, untyped]
-      def self.body(name, bytes)
+      # size; none when there was none. Every body http.jsonl keeps comes
+      # through here, so the value of a `secrets.redactFields` field joins
+      # the run's secrets (RunSecrets) before the line is redacted;
+      # `fields: false` keeps a value that is not an HTTP body (an MCP
+      # call's params) out of that, as the TypeScript engine does.
+      #: (Symbol, String?, ?fields: bool) -> Hash[Symbol, untyped]
+      def self.body(name, bytes, fields: true)
         return {} if bytes.nil? || bytes.empty?
 
         raw = bytes.b
+        whole = raw.dup.force_encoding("UTF-8")
+        RunSecrets.from_body(whole) if fields && raw.bytesize <= FIELDS_WINDOW && whole.valid_encoding?
         text = raw.byteslice(0, BODY_TEXT).to_s.force_encoding("UTF-8")
         text = text.scrub("") if raw.bytesize > BODY_TEXT
         return { name => { bytes: raw.bytesize, binary: true } } unless text.valid_encoding?
