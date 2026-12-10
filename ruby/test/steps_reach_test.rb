@@ -42,7 +42,7 @@ class StepsReachTest < Minitest::Test
   def test_the_step_env_of_a_service_leaves_out_the_variable_that_names_the_events_file
     service = E::Service.new(
       name: "main", code: { kind: "tree" }, root: ".", dir: ".", base_url: nil, port: nil, pid: nil,
-      log: E::ProgramLog.new("program.log", nil), env: { "TOKEN" => "t", "EXECUTION_EVENTS" => "/tmp/events-1/events.jsonl" },
+      log: E::ProgramLog.new("program.log", E::Secrets.new), env: { "TOKEN" => "t", "EXECUTION_EVENTS" => "/tmp/events-1/events.jsonl" },
       events_path: "/tmp/events-1/events.jsonl", commands: [], timings: {}, places: {}, listed: {}, tables: nil, error: nil
     )
     assert_equal({ "TOKEN" => "t" }, E::Program.step_env(service))
@@ -52,7 +52,7 @@ class StepsReachTest < Minitest::Test
     recorded = []
     release = E::Reach.declare("url", "staging")
     error = assert_raises(Nukadoko::CommandRefused) do
-      E::Processes.collect(recorded) { E::Reach.at('in step "the-data-is-loaded"') { Nukadoko.run_command("echo", "hello") } }
+      E::Processes.collect(recorded) { E::Reach.at('in step "the-data-is-loaded"') { Nukadoko.run_command("echo", ["hello"]) } }
     end
     assert_equal "command-refused", error.code
     assert_equal "staging", error.environment
@@ -67,7 +67,7 @@ class StepsReachTest < Minitest::Test
 
   def test_a_refusal_outside_a_step_says_where_it_was_called_all_the_same
     release = E::Reach.declare("url", "staging")
-    error = assert_raises(Nukadoko::CommandRefused) { Nukadoko.run_command("echo", "hello") }
+    error = assert_raises(Nukadoko::CommandRefused) { Nukadoko.run_command("echo", ["hello"]) }
     assert_includes error.message, "Nukadoko.run_command is refused in code that runs with the scenarios:"
   ensure
     release&.call
@@ -75,7 +75,7 @@ class StepsReachTest < Minitest::Test
 
   def test_a_system_that_declares_any_starts_the_command
     release = E::Reach.declare("any", "scratch")
-    result = Nukadoko.run_command("echo", "hello")
+    result = Nukadoko.run_command("echo", ["hello"])
     assert_equal 0, result[:exitCode]
   ensure
     release&.call
