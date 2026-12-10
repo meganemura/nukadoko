@@ -78,7 +78,8 @@ class PropertiesTest < Minitest::Test
     end
   end
   O = Nukadoko::Engine::Order
-  Item = Struct.new(:uri, :line)
+
+  def scenario_at(uri, line) = Nukadoko::Engine::Scenario.new(uri, line, line, "a scenario", [], [], [], nil, nil, false)
 
   # A shuffled order is the whole selection sorted by its own keys, so a part
   # of it runs in the order the whole gave it, and each file stays together.
@@ -86,7 +87,7 @@ class PropertiesTest < Minitest::Test
     check do |tc|
       seed = tc.draw(integers(min_value: 0, max_value: O::MAX_SEED))
       uris = tc.draw(arrays(text(alphabet: "abc/", min_size: 1, max_size: 4), min_size: 1, max_size: 4)).uniq
-      all = uris.flat_map { |uri| tc.draw(arrays(integers(min_value: 1, max_value: 40), min_size: 1, max_size: 4)).uniq.map { Item.new(uri, _1) } }
+      all = uris.flat_map { |uri| tc.draw(arrays(integers(min_value: 1, max_value: 40), min_size: 1, max_size: 4)).uniq.map { scenario_at(uri, _1) } }
       part = all.select { tc.draw(booleans) }
       order = { kind: "shuffled", seed: seed }
       whole = O.arrange(all, order)
