@@ -233,7 +233,7 @@ module Nukadoko
       end
 
       #: (Hash[Symbol, untyped], Place, Array[String], Integer, ?^(Place) -> String) -> Side
-      def self.side_of(read, base, rest, skip, name = method(:name_of))
+      def self.side_of(read, base, rest, skip, name = method(:name_of).to_proc)
         place = place_at(base, rest.join("."))
         if read[:refused]
           return Side.new(place: place, found: { unjudged: refusal_reason(base, read[:refused].merge(at: read[:refused][:at].drop(skip))) })
@@ -244,7 +244,7 @@ module Nukadoko
       end
 
       #: (Array[String], Inputs, ?^(Place) -> String) -> Side
-      def self.arg_side(segments, inputs, name = method(:name_of))
+      def self.arg_side(segments, inputs, name = method(:name_of).to_proc)
         head, *rest = segments
         side_of(read_at(inputs.args, segments), arg_place(head.to_s, inputs), rest, 1, name)
       end
