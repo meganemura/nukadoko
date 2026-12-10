@@ -76,7 +76,7 @@ module Nukadoko
         counts
       end
 
-      #: (Hash[Symbol, untyped]) -> Array[Hash[String, untyped]]
+      #: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
       def paths_of(scenario) = scenario[:steps].filter_map { _1[:path] }
 
       #: (String?, String, String) -> String

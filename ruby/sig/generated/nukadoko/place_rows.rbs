@@ -16,8 +16,8 @@ module Nukadoko
       # : (Array[Hash[Symbol, untyped]]) -> Hash[Symbol, Integer]
       def self?.counts_of: (Array[Hash[Symbol, untyped]]) -> Hash[Symbol, Integer]
 
-      # : (Hash[Symbol, untyped]) -> Array[Hash[String, untyped]]
-      def self?.paths_of: (Hash[Symbol, untyped]) -> Array[Hash[String, untyped]]
+      # : (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
+      def self?.paths_of: (Hash[Symbol, untyped]) -> Array[Hash[Symbol, untyped]]
 
       # : (String?, String, String) -> String
       def self?.flag_key: (String?, String, String) -> String
