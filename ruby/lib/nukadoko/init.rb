@@ -50,7 +50,7 @@ module Nukadoko
       # between runs keeps the history. Allure creates it on its first write.
       ALLURE_HISTORY = ".nukadoko/export/allure-history.jsonl"
       
-      #: (String, out: IO, err: IO, ?allure: bool) -> void
+      #: (String, out: IO | StringIO, err: IO | StringIO, ?allure: bool) -> void
       def initialize(project, out:, err:, allure: false)
         @project = project
         @allure = allure

@@ -48,8 +48,8 @@ module Nukadoko
       # between runs keeps the history. Allure creates it on its first write.
       ALLURE_HISTORY: ::String
 
-      # : (String, out: IO, err: IO, ?allure: bool) -> void
-      def initialize: (String, out: IO, err: IO, ?allure: bool) -> void
+      # : (String, out: IO | StringIO, err: IO | StringIO, ?allure: bool) -> void
+      def initialize: (String, out: IO | StringIO, err: IO | StringIO, ?allure: bool) -> void
 
       # The exit code, or a Refusal when a config file exists.
       # : () -> (Integer | Refusal)

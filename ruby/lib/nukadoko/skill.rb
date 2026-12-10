@@ -21,7 +21,7 @@ module Nukadoko
       File.directory?(staged) ? staged : File.expand_path("../../../skills", here)
     end
 
-    #: (IO, IO) -> Integer
+    #: (IO | StringIO, IO | StringIO) -> Integer
     def print_path(out, err)
       found = dir
       unless File.directory?(found)

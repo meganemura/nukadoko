@@ -12,7 +12,7 @@ module Nukadoko
     VALUED = %w[--format --out --base --repeat --concurrency --order --proof-runs --args --pattern --description --feature --command --request --from --cwd --body --argv
                 --run --by --because --walk --timeout].freeze
 
-    #: (Array[String], ?project: String, ?out: IO) -> void
+    #: (Array[String], ?project: String, ?out: IO | StringIO) -> void
     def initialize(argv, project: Dir.pwd, out: $stdout)
       @command, *rest = argv
       @words = rest.dup

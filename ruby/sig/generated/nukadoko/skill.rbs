@@ -14,7 +14,7 @@ module Nukadoko
     # : () -> String
     def self?.dir: () -> String
 
-    # : (IO, IO) -> Integer
-    def self?.print_path: (IO, IO) -> Integer
+    # : (IO | StringIO, IO | StringIO) -> Integer
+    def self?.print_path: (IO | StringIO, IO | StringIO) -> Integer
   end
 end
