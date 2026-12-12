@@ -11,11 +11,13 @@
 module Nukadoko
   module Engine
     class Poll
-      INTERVAL: ::Float
+      INTERVAL_MS: ::Integer
+
+      INTERVAL: untyped
 
       # `sides` gives the claim inputs of one reading (Claims.judge).
-      # : (Hash[Symbol, untyped], Array[Hash[Symbol, untyped]], Hash[Symbol, untyped], ?(^(untyped) -> ClaimSides::Inputs)?) -> void
-      def initialize: (Hash[Symbol, untyped], Array[Hash[Symbol, untyped]], Hash[Symbol, untyped], ?(^(untyped) -> ClaimSides::Inputs)?) -> void
+      # : (Hash[Symbol, untyped], Array[Hash[Symbol, untyped]], Hash[Symbol, untyped], ?(^(untyped) -> ClaimSides::Inputs)?, ?step_timeout_ms: Integer?) -> void
+      def initialize: (Hash[Symbol, untyped], Array[Hash[Symbol, untyped]], Hash[Symbol, untyped], ?(^(untyped) -> ClaimSides::Inputs)?, ?step_timeout_ms: Integer?) -> void
 
       # A reading whose observe raised is kept with the first line of the
       # error, and the poll reads again; only a last reading that raised

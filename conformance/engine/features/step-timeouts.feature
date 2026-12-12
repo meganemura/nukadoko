@@ -22,6 +22,10 @@ Feature: a step that takes too long fails as timed out
         "message": "Step \"brief-wait\" timed out after 100ms (the step's own timeout)"
       }
       """
+    And the run.json at "scenarios[3].steps[0].error.kind" is
+      """
+      "claim_broken"
+      """
 
   Scenario: nuka steps shows a step's own timeout
     Given the project "timeouts"

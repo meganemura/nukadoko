@@ -27,8 +27,8 @@ class PollTest < Minitest::Test
   def test_a_poll_that_never_holds_stops_at_its_timeout
     _, record = poll(%w[running], timeout_ms: 300)
     assert_equal "timeout", record[:poll][:stop]
-    # 100 ms apart within 300 ms: the last reading starts before the timeout.
-    assert_includes 2..3, record[:poll][:readings]
+    # The last pause may be shorter so a reading can start at the timeout.
+    assert_includes 2..4, record[:poll][:readings]
   end
 end
 
@@ -46,6 +46,24 @@ class PollRecordTest < Minitest::Test
     assert_equal({ readings: 2, stop: "held", conditions: [] }, record[:poll])
     assert_equal [1, 2], record[:readings].map { _1[:attempt] }
     assert_equal [["done"], ["done"]], record[:readings].map { _1[:actuals] }
+  end
+
+  def test_a_first_hold_near_the_deadline_cannot_pass_by_itself
+    calls = 0
+    value, record = run_poll(timeout_ms: 1) { { status: (calls += 1) == 1 ? "done" : "running" } }
+    assert_equal "running", value[:status]
+    assert_equal [true, false], record[:readings].map { _1[:holds] }
+  end
+
+  def test_a_step_deadline_is_not_an_observation_to_retry
+    calls = 0
+    assert_raises(Nukadoko::Engine::Run::StepTimeout) do
+      run_poll do
+        calls += 1
+        raise Nukadoko::Engine::Run::StepTimeout
+      end
+    end
+    assert_equal 1, calls
   end
 
   def test_a_reading_that_raised_is_kept_and_the_poll_reads_again

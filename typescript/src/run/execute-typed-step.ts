@@ -920,6 +920,9 @@ async function runClaimStep(input: RunValidatedStepInput, step: ClaimStep): Prom
   // starts in time and is judged, where a poll longer than the step would
   // always end in the deadline, with no reading judged.
   const pollTimeout = deadline.ms === undefined ? poll.timeout_ms : Math.max(0, Math.min(poll.timeout_ms, deadline.ms - POLL_INTERVAL_MS));
+  // Fixture setup can take longer than the reserve. Start the judging
+  // budget with the poll's own timer, before the first observation.
+  stepBudget = budgetFrom(Date.now());
   let polled: { readonly last: Reading; readonly attempts: number; readonly stop: PollStop };
   try {
     polled = await runWithTimeout(

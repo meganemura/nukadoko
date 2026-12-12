@@ -48,8 +48,8 @@ module Nukadoko
 
       # Why a poll whose claim broke stopped, on the failure's first line,
       # so a reading that settled is never mistaken for the timeout passing.
-      # : (singleton(Step), Hash[Symbol, untyped]) -> String
-      def self?.poll_end: (singleton(Step), Hash[Symbol, untyped]) -> String
+      # : (Hash[Symbol, untyped]) -> String
+      def self?.poll_end: (Hash[Symbol, untyped]) -> String
 
       # A declared claim or settled condition as one line, as `nuka
       # describe` writes it: `status not-equal "running"`.

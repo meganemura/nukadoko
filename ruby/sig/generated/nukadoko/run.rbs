@@ -409,6 +409,9 @@ module Nukadoko
       class StepTimeout < StandardError
       end
 
+      # : (singleton(Step)) -> Integer
+      def step_timeout_ms: (singleton(Step)) -> Integer
+
       # Runs the step's body under its own timeout, or the config's
       # stepTimeout. Ruby's Timeout stops the body where it is, which the
       # TypeScript engine cannot do; either way the step is failed and the

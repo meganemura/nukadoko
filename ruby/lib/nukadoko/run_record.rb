@@ -128,17 +128,17 @@ module Nukadoko
 
       # Why a poll whose claim broke stopped, on the failure's first line,
       # so a reading that settled is never mistaken for the timeout passing.
-      #: (singleton(Step), Hash[Symbol, untyped]) -> String
-      def poll_end(step, record)
+      #: (Hash[Symbol, untyped]) -> String
+      def poll_end(record)
         poll = record[:poll]
         return "" if poll.nil? || poll[:conditions].empty? || poll[:stop] == "held"
 
         conditions = poll[:conditions].join(" and ")
         attempts = record[:readings].size
         if poll[:stop] == "settled"
-          "; the poll stopped on reading #{attempts}, before its #{step.poll[:timeout_ms]} ms timeout, since readings #{attempts - 1} and #{attempts} settled (#{conditions})"
+          "; the poll stopped on reading #{attempts}, before its #{record[:poll_timeout_ms]} ms timeout, since readings #{attempts - 1} and #{attempts} settled (#{conditions})"
         else
-          "; the poll read until its #{step.poll[:timeout_ms]} ms timeout, and no two consecutive readings settled (#{conditions})"
+          "; the poll read until its #{record[:poll_timeout_ms]} ms timeout, and no two consecutive readings settled (#{conditions})"
         end
       end
 

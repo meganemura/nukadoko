@@ -1555,13 +1555,16 @@ module Nukadoko
       # A step past its deadline fails as timed out, naming the knob that set it.
       class StepTimeout < StandardError; end
 
+      #: (singleton(Step)) -> Integer
+      def step_timeout_ms(step) = step.timeout || Nukadoko.config_options.fetch(:stepTimeout, DEFAULT_STEP_TIMEOUT_MS)
+
       # Runs the step's body under its own timeout, or the config's
       # stepTimeout. Ruby's Timeout stops the body where it is, which the
       # TypeScript engine cannot do; either way the step is failed and the
       # scenario moves on.
       #: (singleton(Step), Hash[Symbol, untyped]) { (Numeric) -> untyped } -> untyped
       def within_deadline(step, record, &)
-        ms = step.timeout || Nukadoko.config_options.fetch(:stepTimeout, DEFAULT_STEP_TIMEOUT_MS)
+        ms = step_timeout_ms(step)
         where = step.timeout ? "the step's own timeout" : "stepTimeout in nukadoko.config.rb; raise it, or give this step its own timeout"
         Timeout.timeout(ms / 1000.0, StepTimeout, %(Step "#{step.step_name}" timed out after #{ms}ms (#{where})), &)
       rescue StepTimeout
@@ -1773,7 +1776,11 @@ module Nukadoko
           # A reading with a page open is timed, so the record can say what the page had received by then.
           read = (plain = read; -> { @browser.reading(&plain) }) if own[:page] || own[:context]
           observed = begin
-            step.poll ? Poll.new(step.poll, step.claims, args, sides).call(record, &read) : read.()
+            if step.poll
+              Poll.new(step.poll, step.claims, args, sides, step_timeout_ms: step_timeout_ms(step)).call(record, &read)
+            else
+              read.()
+            end
           rescue StandardError => e
             raise unless observes && !step.poll
 
@@ -1814,7 +1821,7 @@ module Nukadoko
 
           message = RunRecord.broken_message(record[:claim_records])
           first, *rest = message.split("\n", -1)
-          message = ["#{first}#{RunRecord.poll_end(step, record)}", *rest].join("\n")
+          message = ["#{first}#{RunRecord.poll_end(record)}", *rest].join("\n")
           # A claim nukadoko could not judge is never the criterion failing, so
           # it decides the kind even when another claim broke.
           unjudged = record[:claim_records].any? { _1[:outcome] == "unjudged" }

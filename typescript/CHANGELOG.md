@@ -9,6 +9,8 @@ just until 0.1.
 
 ### Fixed
 
+- The deadline for judging a poll now starts when the poll starts. Time spent setting up fixtures could leave its last reading unjudged.
+
 - `nuka run` now selects a scenario by line even when its feature path contains a line break.
 
 ## 0.31.0 — 2026-12-08
