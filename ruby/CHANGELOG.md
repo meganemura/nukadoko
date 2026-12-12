@@ -8,6 +8,9 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- The gem's RBS now declares the five step registration methods that the
+  compat DSL defines dynamically, from `Given` through `But`.
+
 - A browser step's http.jsonl and `observed.page_http` could miss a
   request its page sent when Playwright reported the response after the
   step's own call returned, as a fetch the page awaited can be. A step now

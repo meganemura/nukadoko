@@ -227,3 +227,24 @@ jobs:
       - name: Report gaps between the types and the code
         run: bundle exec typegap || [ $? -eq 1 ]
         working-directory: ruby
+
+  ruby-scarp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: ruby
+      - run: bundle exec rbs-inline --output=sig/generated lib
+        working-directory: ruby
+      - run: gem install scarp --version 0.1.0 --no-document
+      - name: Check with Scarp using the bundle's signatures
+        working-directory: ruby
+        run: |
+          SCARP_RBS_DIR="$(bundle info rbs --path)"
+          SCARP_GEM_PATH="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+          export SCARP_RBS_DIR SCARP_GEM_PATH
+          scarp check

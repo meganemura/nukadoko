@@ -5,6 +5,17 @@ module Nukadoko
   # `files` is there when the run measured what changed under its cwd.
   type command_result = { exitCode: Integer?, signal: String?, stdout: String, stderr: String, ?files: untyped }
 
+  module Compat
+    module Dsl
+      # The pattern determines which captures the step body receives.
+      def Given: (String | Regexp, ?{}?) { (*untyped) -> void } -> void
+      def When: (String | Regexp, ?{}?) { (*untyped) -> void } -> void
+      def Then: (String | Regexp, ?{}?) { (*untyped) -> void } -> void
+      def And: (String | Regexp, ?{}?) { (*untyped) -> void } -> void
+      def But: (String | Regexp, ?{}?) { (*untyped) -> void } -> void
+    end
+  end
+
   module Engine
     class Request
       def get: (String, ?data: untyped, ?body: String?, ?headers: Hash[String, String]) -> Response
