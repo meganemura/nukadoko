@@ -113,7 +113,8 @@ module Nukadoko
 
         location = found.first.location
         bytes = text.b
-        "#{bytes.byteslice(0, location.start_offset)}#{bytes.byteslice(location.end_offset..)}".force_encoding(text.encoding)
+        bytes[location.start_offset...location.end_offset] = ""
+        bytes.force_encoding(text.encoding)
       end
     end
   end

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "hegel"
 require "nukadoko"
 require "tmpdir"
 
@@ -7,6 +8,8 @@ require "tmpdir"
 # change to it alone leaves the config's mapping as it was, and a project
 # that still holds a program file of an earlier release is refused.
 class ProjectProgramTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
   P = Nukadoko::Engine::ProjectProgram
 
   def config(program) = %(Nukadoko.config(\n  browser: { headless: true },\n  program: -> { #{program} },\n)\n)
@@ -22,6 +25,19 @@ class ProjectProgramTest < Minitest::Test
   def test_a_change_beside_the_program_changes_the_mapping_text
     one = config("{}")
     refute_equal P.mapping_text(one), P.mapping_text(one.sub("headless: true", "headless: false"))
+  end
+
+  def test_byte_offsets_keep_multibyte_text_on_both_sides
+    words = sampled_from(["雪", "🗾", "é", "e\u0301"])
+    Hegel.test(verbosity: :quiet) do |tc|
+      before = "# #{tc.draw(words)}\nNukadoko.config(program: "
+      program = %(-> { { env: { SITE: "#{tc.draw(words)}" } } })
+      after = ") # #{tc.draw(words)}\n"
+      text = (before + program + after).freeze
+      mapping = P.mapping_text(text)
+      assert_equal before + after, mapping
+      assert_equal text.encoding, mapping.encoding
+    end
   end
 
   def test_two_program_keys_leave_the_text_whole

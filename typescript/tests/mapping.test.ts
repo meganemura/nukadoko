@@ -123,6 +123,15 @@ describe("configFileMappingText", () => {
       expect(configFileMappingText(file(one), (0, eval)(one))).toBe(configFileMappingText(file(two), (0, eval)(two)));
     }));
 
+  it("keeps multibyte text on both sides of a program with multibyte text", () =>
+    hegel.test((tc) => {
+      const words = gs.sampledFrom(["雪", "🗾", "é", "e\u0301"]);
+      const before = `/* ${tc.draw(words)} */ export default { program: `;
+      const program = `() => ({ env: { SITE: "${tc.draw(words)}" } })`;
+      const after = ` }; /* ${tc.draw(words)} */`;
+      expect(configFileMappingText(before + program + after, (0, eval)(program))).toBe(before + after);
+    }));
+
   it("keeps what lies beside the program", () =>
     hegel.test((tc) => {
       const program = tc.draw(programs);
