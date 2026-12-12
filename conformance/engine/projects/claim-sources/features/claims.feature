@@ -6,3 +6,4 @@ Feature: claims a check can judge before the run
     And the item has no secret
     And each tag of the item is a string
     And the item is itself
+    And each listed colour is a string

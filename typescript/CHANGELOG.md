@@ -9,6 +9,8 @@ just until 0.1.
 
 ### Fixed
 
+- `nuka check` now reports `claim-path-unknown` for missing keys reached through `at` on a value from an earlier step, including arrays and their `each` items. A path after a `view` still depends on the value at run time.
+
 - An environment that gives a service the fixed port of a later service now fails validation before either starts.
 
 - ARIA snapshot comparisons now read only printed properties. A property named `constructor` or `__proto__` could cause a missing-property comparison to throw or disappear.

@@ -458,8 +458,7 @@ export function checkClaimSources(pickle: Pickle, vocabulary: Vocabulary, match:
     // The schema a from path ends in, reporting a path the producer does
     // not return; `null` when the path is not a from path, is unresolved,
     // or ends in a schema this module cannot read.
-    const checkFromPath = (label: string, path: string): z.ZodTypeAny | null => {
-      const segments = pathSegments(path);
+    const checkFromPath = (label: string, path: string, segments = pathSegments(path)): z.ZodTypeAny | null => {
       if (segments === null || !fromKeys.has(segments[0]!)) return null;
       const producer = producerOf(segments[0]!);
       if (producer === null) return null;
@@ -584,15 +583,16 @@ export function checkClaimSources(pickle: Pickle, vocabulary: Vocabulary, match:
         return;
       }
       const readPath = readSegmentsOf(claim.actual, claim.view, claim.at);
-      argsDrop(`${label}.actual`, readPlaceText(claim.actual, claim.view, claim.at), readPath);
-      const actualSchema = checkFromPath(`${label}.actual`, claim.actual);
+      const readText = readPlaceText(claim.actual, claim.view, claim.at);
+      argsDrop(`${label}.actual`, readText, readPath);
+      const actualSchema = checkFromPath(`${label}.actual`, readText, readPath);
       const actualSource = fromKeys.has(pathSegments(claim.actual)?.[0] ?? "") ? "from" : "observe";
       const top = placeOf(actualSource, claim.actual, producerOf, lineOf);
       const actual = top === null ? null : shapedPlace(top, claim.view, claim.at, claim.count);
       if (isEachClaim(claim)) {
         const eachAt = claim.view === undefined ? (claim.at === undefined ? [] : pathSegments(claim.at)) : null;
-        if (eachAt !== null) notAnArray(label, "reads each item of", claim.actual, eachAt, claim.at === undefined ? claim.actual : `${claim.actual} at ${claim.at}`);
-        if (actualSchema !== null && claim.view === undefined && claim.at === undefined) {
+        if (eachAt !== null) notAnArray(label, "reads each item of", claim.actual, eachAt, readText);
+        if (actualSchema !== null && eachAt !== null) {
           checkItemPaths(stepName, label, claim, actualSchema, report);
           const entries: readonly [string, ItemClaim, boolean][] = [
             ...(claim.each.where ?? []).map((item, itemIndex): [string, ItemClaim, boolean] => [`${label}.each.where[${itemIndex}]`, item, true]),
@@ -600,9 +600,11 @@ export function checkClaimSources(pickle: Pickle, vocabulary: Vocabulary, match:
           ];
           for (const [itemLabel, item, where] of entries) {
             const inside = item.view === undefined ? itemSegmentsOf(item) : null;
-            const named = inside === null || inside.length === 0 ? "each item" : `${inside.join(".")} of each item`;
-            if (inside !== null) strippedField(itemLabel, item, claim.actual, ["0", ...inside], `${named} of ${claim.actual}`, where);
-            if (inside !== null && item.count === true) notAnArray(itemLabel, "counts the items of", claim.actual, ["0", ...inside], `${named} of ${claim.actual}`);
+            if (inside === null) continue;
+            const named = inside.length === 0 ? "each item" : `${inside.join(".")} of each item`;
+            const path = [...eachAt, "0", ...inside];
+            strippedField(itemLabel, item, claim.actual, path, `${named} of ${readText}`, where);
+            if (item.count === true) notAnArray(itemLabel, "counts the items of", claim.actual, path, `${named} of ${readText}`);
           }
         }
         const items: readonly [string, ItemClaim][] = [
@@ -616,7 +618,7 @@ export function checkClaimSources(pickle: Pickle, vocabulary: Vocabulary, match:
           // args schema parsed.
           const inItem = claim.view === undefined && readPath !== null ? readSegmentsOf(item.actual, item.view, item.at) : null;
           if (inItem !== null) {
-            argsDrop(`${itemLabel}.actual`, `${readPlaceText(item.actual ?? "the item", item.view, item.at)} of each item of ${claim.actual}`, [...readPath!, "0", ...inItem]);
+            argsDrop(`${itemLabel}.actual`, `${readPlaceText(item.actual ?? "the item", item.view, item.at)} of each item of ${readText}`, [...readPath!, "0", ...inItem]);
           }
           noteExpectedFrom(itemLabel, item.expected);
           const itemSegments = item.actual === undefined ? [] : (pathSegments(item.actual) ?? null);
@@ -679,7 +681,9 @@ export function checkClaimSources(pickle: Pickle, vocabulary: Vocabulary, match:
 function readSegmentsOf(path: string | undefined, view: ClaimView | undefined, at: string | undefined): readonly string[] | null {
   const segments = path === undefined ? [] : pathSegments(path);
   if (segments === null) return null;
-  return view === undefined && at !== undefined ? [...segments, ...at.split(".")] : segments;
+  if (view !== undefined || at === undefined) return segments;
+  const tail = pathSegments(at);
+  return tail === null ? null : [...segments, ...tail];
 }
 
 /** How a message names the place `readSegmentsOf` reads. */
@@ -811,16 +815,17 @@ function checkItemPaths(
     ...(claim.each.where ?? []).map((item, index): [string, ItemClaim] => [`${label}.each.where[${index}]`, item]),
     ...claim.each.claims.map((item, index): [string, ItemClaim] => [`${label}.each.claims[${index}]`, item]),
   ];
+  const list = readPlaceText(claim.actual, claim.view, claim.at);
   for (const [itemLabel, item] of items) {
-    if (item.actual === undefined) continue;
-    const segments = pathSegments(item.actual);
+    const segments = readSegmentsOf(item.actual, item.view, item.at);
     if (segments === null) continue;
     const walk = walkSchema(element.schema, segments);
     if (walk.kind !== "missing") continue;
     const has = walk.keys === null ? "" : walk.keys.length === 0 ? ", which has no keys" : `, which has ${walk.keys.join(", ")}`;
+    const read = readPlaceText(item.actual ?? "the item", item.view, item.at);
     report(
       "claim-path-unknown",
-      `Step "${stepName}"'s ${itemLabel}.actual reads "${item.actual}" on each item of ${claim.actual}, and an item has nothing at "${segments[walk.at]}"${has}. ` +
+      `Step "${stepName}"'s ${itemLabel}.actual reads "${read}" on each item of ${list}, and an item has nothing at "${segments[walk.at]}"${has}. ` +
         "The value would be undefined, so the claim would always break",
     );
   }

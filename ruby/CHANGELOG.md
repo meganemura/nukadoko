@@ -8,6 +8,8 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- `nuka check` now reports `claim-path-unknown` for missing keys reached through `at` on a value from an earlier step, including arrays and their `each` items. A path after a `view` still depends on the value at run time.
+
 - `nuka check` reports a non-real poll timeout as an invalid step and keeps checking the remaining steps. A complex number previously stopped the check with `NoMethodError`.
 
 - `nuka check` now reads only a fixture's own block when it looks for command calls and unmeasured MCP transports. A helper written after the fixture could previously add a note to it.

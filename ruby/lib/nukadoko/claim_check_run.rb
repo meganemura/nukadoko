@@ -8,6 +8,18 @@ module Nukadoko
   module Engine
     # One claim step on one line.
     class ClaimCheck::Run
+      # @rbs!
+      #   @step: singleton(Step)
+      #   @claims: Array[Hash[Symbol, untyped]]
+      #   @captures: Hash[String, untyped]
+      #   @resolved: Array[[singleton(Step), Hash[String, untyped]]?]
+      #   @lines: Array[Integer]
+      #   @index: Integer
+      #   @from_keys: Array[String]
+      #   @producers: Hash[String, ClaimCheck::Producer?]
+      #   @found: Array[[String, String]]
+      #   @not_observe: Array[[String, ClaimCheck::Place]]
+
       #: (singleton(Step), Array[Hash[Symbol, untyped]], Hash[String, untyped], Array[[singleton(Step), Hash[String, untyped]]?], Array[Integer], Integer) -> void
       def initialize(step, claims, captures, resolved, lines, index)
         @step = step
@@ -16,10 +28,10 @@ module Nukadoko
         @resolved = resolved
         @lines = lines
         @index = index
-        @from_keys = step.from.keys.map(&:to_s) #: Array[String]
-        @producers = {} #: Hash[String, ClaimCheck::Producer?]
-        @found = [] #: Array[[String, String]]
-        @not_observe = [] #: Array[[String, ClaimCheck::Place]]
+        @from_keys = step.from.keys
+        @producers = {}
+        @found = []
+        @not_observe = []
       end
 
       #: () -> Array[[String, String]]
@@ -49,9 +61,8 @@ module Nukadoko
       # The type a from path ends in, reporting a path the producer does
       # not return; nil when the path is not a from path, is unresolved,
       # or ends in a type this module cannot read.
-      #: (String, String) -> untyped
-      def from_path(label, path)
-        segments = ClaimCheck.segments_of(path)
+      #: (String, String, ?Array[String]?) -> untyped
+      def from_path(label, path, segments = ClaimCheck.segments_of(path))
         producer = from_producer(segments&.first) or return nil
         upstream = [producer.key, *segments.to_a.drop(1)]
         walked = ClaimCheck.walk(producer.step.returns, upstream)
@@ -191,8 +202,9 @@ module Nukadoko
       def claim_issues(claim, label)
         actual = claim[:actual].to_s
         read_path = ClaimCheck.read_segments(actual, claim[:view], claim[:at]&.to_s)
-        args_drop("#{label}.actual", ClaimCheck.read_text(actual, claim[:view], claim[:at]&.to_s), read_path)
-        actual_schema = from_path("#{label}.actual", actual)
+        read_text = ClaimCheck.read_text(actual, claim[:view], claim[:at])
+        args_drop("#{label}.actual", read_text, read_path)
+        actual_schema = from_path("#{label}.actual", read_text, read_path)
         source = @from_keys.include?(ClaimCheck.segments_of(actual)&.first.to_s) ? "from" : "observe"
         top = place(source, actual)
         actual_place = top && ClaimCheck.shaped(top, claim[:view], claim[:at], claim[:count])
@@ -213,17 +225,19 @@ module Nukadoko
       #: (Hash[Symbol, untyped], String, String, Array[String]?, untyped, String, ClaimCheck::Place?) -> void
       def each_issues(claim, label, actual, read_path, actual_schema, source, actual_place)
         each_at = claim[:view].nil? ? (claim[:at].nil? ? [] : ClaimCheck.segments_of(claim[:at].to_s)) : nil
-        not_an_array(label, "reads each item of", actual, each_at, claim[:at].nil? ? actual : "#{actual} at #{claim[:at]}") if each_at
+        list = ClaimCheck.read_text(actual, claim[:view], claim[:at])
+        not_an_array(label, "reads each item of", actual, each_at, list) if each_at
         entries = each_entries(label, claim)
-        if !actual_schema.nil? && claim[:view].nil? && claim[:at].nil?
-          item_paths(label, claim, actual_schema)
+        if !actual_schema.nil? && each_at
+          item_paths(label, claim, actual_schema, list)
           entries.each do |item_label, item, where|
             inside = item[:view].nil? ? ClaimCheck.item_segments(item) : nil
             next unless inside
 
             named = inside.empty? ? "each item" : "#{inside.join(".")} of each item"
-            stripped(item_label, item, actual, ["0", *inside], "#{named} of #{actual}", where)
-            not_an_array(item_label, "counts the items of", actual, ["0", *inside], "#{named} of #{actual}") if item[:count] == true
+            path = [*each_at, "0", *inside]
+            stripped(item_label, item, actual, path, "#{named} of #{list}", where)
+            not_an_array(item_label, "counts the items of", actual, path, "#{named} of #{list}") if item[:count] == true
           end
         end
         entries.each do |item_label, item, _where|
@@ -233,7 +247,7 @@ module Nukadoko
           in_item = claim[:view].nil? && read_path ? ClaimCheck.read_segments(item[:actual]&.to_s, item[:view], item[:at]&.to_s) : nil
           if in_item && read_path
             text = ClaimCheck.read_text(item[:actual]&.to_s || "the item", item[:view], item[:at]&.to_s)
-            args_drop("#{item_label}.actual", "#{text} of each item of #{actual}", [*read_path, "0", *in_item])
+            args_drop("#{item_label}.actual", "#{text} of each item of #{list}", [*read_path, "0", *in_item])
           end
           note_expected_from(item_label, expected)
           item_path = item[:actual].nil? ? [] : ClaimCheck.segments_of(item[:actual].to_s)
@@ -249,15 +263,13 @@ module Nukadoko
       end
 
       # Item paths of an each against the array's item type.
-      #: (String, Hash[Symbol, untyped], untyped) -> void
-      def item_paths(label, claim, array_type)
+      #: (String, Hash[Symbol, untyped], untyped, String) -> void
+      def item_paths(label, claim, array_type, list)
         element = ClaimCheck.walk(array_type, ["0"])
         return unless element.key?(:schema)
 
         each_entries(label, claim).each do |item_label, item, _where|
-          next if item[:actual].nil?
-
-          segments = ClaimCheck.segments_of(item[:actual].to_s) or next
+          segments = ClaimCheck.read_segments(item[:actual], item[:view], item[:at]) or next
           walked = ClaimCheck.walk(element[:schema], segments)
           next unless walked[:missing]
 
@@ -265,7 +277,8 @@ module Nukadoko
                 elsif walked[:keys].empty? then ", which has no keys"
                 else ", which has #{walked[:keys].join(", ")}"
                 end
-          report("claim-path-unknown", %(#{item_label}.actual reads "#{item[:actual]}" on each item of #{claim[:actual]}, and an item has nothing at "#{segments[walked[:missing]]}"#{has}. ) +
+          read = ClaimCheck.read_text(item[:actual] || "the item", item[:view], item[:at])
+          report("claim-path-unknown", %(#{item_label}.actual reads "#{read}" on each item of #{list}, and an item has nothing at "#{segments[walked[:missing]]}"#{has}. ) +
                                        "The value would be undefined, so the claim would always break")
         end
       end

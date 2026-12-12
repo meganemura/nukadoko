@@ -43,7 +43,7 @@ module Nukadoko
       def segments_of(path)
         return [] if path.nil?
 
-        parts = path.to_s.split(".", -1)
+        parts = path.split(".", -1)
         parts.all? { !_1.empty? } && !parts.empty? ? parts : nil
       end
 
@@ -104,10 +104,15 @@ module Nukadoko
       #: (untyped) -> Array[String]?
       def non_array_nouns(type)
         case type
-        in [:nullable, inner] then (nouns = non_array_nouns(inner)) && (nouns | ["null"])
-        in [:enum, _] then ["a string"]
-        in Schema then ["an object"]
-        in Symbol then NOUNS[type] && [NOUNS.fetch(type)]
+        when Array
+          return nil unless type.size == 2
+
+          case type.first
+          when :nullable then (nouns = non_array_nouns(type.last)) && (nouns | ["null"])
+          when :enum then ["a string"]
+          end
+        when Schema then ["an object"]
+        when Symbol then NOUNS[type] && [NOUNS.fetch(type)]
         else nil
         end
       end
@@ -142,7 +147,10 @@ module Nukadoko
       #: (String?, String?, String?) -> Array[String]?
       def read_segments(path, view, at)
         segments = segments_of(path) or return nil
-        view.nil? && at ? [*segments, *at.to_s.split(".")] : segments
+        return segments if view || at.nil?
+
+        tail = segments_of(at)
+        tail && [*segments, *tail]
       end
 
       #: (String, String?, String?) -> String
@@ -158,7 +166,7 @@ module Nukadoko
       #: (Place, String?, String?, bool?) -> Place
       def shaped(place, view, at, count)
         place = Place.new(origin: place.origin, segments: [*place.segments, "##{view}"], text: "#{place.text} as #{view}") if view
-        place = Place.new(origin: place.origin, segments: [*place.segments, *at.to_s.split(".")], text: "#{place.text} at #{at}") unless at.nil? || at.to_s.empty?
+        place = Place.new(origin: place.origin, segments: [*place.segments, *at.split(".", -1)], text: "#{place.text} at #{at}") unless at.nil? || at.empty?
         count ? Place.new(origin: place.origin, segments: [*place.segments, "#count"], text: "the count of #{place.text}") : place
       end
 
@@ -170,7 +178,11 @@ module Nukadoko
         return false unless a.origin == b.origin
 
         size = [a.segments.size, b.segments.size].min
-        a.segments.first(size).zip(b.segments.first(size)).all? { |x, y| x == y || (x == ANY && y.to_s.match?(INDEX)) || (y == ANY && x.to_s.match?(INDEX)) }
+        size.times.all? do |index|
+          x = a.segments.fetch(index)
+          y = b.segments.fetch(index)
+          x == y || (x == ANY && y.match?(INDEX)) || (y == ANY && x.match?(INDEX))
+        end
       end
     end
   end

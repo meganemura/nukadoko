@@ -7,6 +7,26 @@ module Nukadoko
   module Engine
     # One claim step on one line.
     class ClaimCheck::Run
+      @step: singleton(Step)
+
+      @claims: Array[Hash[Symbol, untyped]]
+
+      @captures: Hash[String, untyped]
+
+      @resolved: Array[[ singleton(Step), Hash[String, untyped] ]?]
+
+      @lines: Array[Integer]
+
+      @index: Integer
+
+      @from_keys: Array[String]
+
+      @producers: Hash[String, ClaimCheck::Producer?]
+
+      @found: Array[[ String, String ]]
+
+      @not_observe: Array[[ String, ClaimCheck::Place ]]
+
       # : (singleton(Step), Array[Hash[Symbol, untyped]], Hash[String, untyped], Array[[singleton(Step), Hash[String, untyped]]?], Array[Integer], Integer) -> void
       def initialize: (singleton(Step), Array[Hash[Symbol, untyped]], Hash[String, untyped], Array[[ singleton(Step), Hash[String, untyped] ]?], Array[Integer], Integer) -> void
 
@@ -27,8 +47,8 @@ module Nukadoko
       # The type a from path ends in, reporting a path the producer does
       # not return; nil when the path is not a from path, is unresolved,
       # or ends in a type this module cannot read.
-      # : (String, String) -> untyped
-      def from_path: (String, String) -> untyped
+      # : (String, String, ?Array[String]?) -> untyped
+      def from_path: (String, String, ?Array[String]?) -> untyped
 
       # : (String, String, ClaimCheck::Producer, Hash[Symbol, untyped], Array[String]) -> String
       def missing: (String, String, ClaimCheck::Producer, Hash[Symbol, untyped], Array[String]) -> String
@@ -75,8 +95,8 @@ module Nukadoko
       def each_issues: (Hash[Symbol, untyped], String, String, Array[String]?, untyped, String, ClaimCheck::Place?) -> void
 
       # Item paths of an each against the array's item type.
-      # : (String, Hash[Symbol, untyped], untyped) -> void
-      def item_paths: (String, Hash[Symbol, untyped], untyped) -> void
+      # : (String, Hash[Symbol, untyped], untyped, String) -> void
+      def item_paths: (String, Hash[Symbol, untyped], untyped, String) -> void
 
       # An observe that receives a value an expected from reads, or the
       # value an actual from reads when the claim takes its expected

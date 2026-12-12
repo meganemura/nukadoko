@@ -18,6 +18,7 @@ import {
   literalStatement,
   NUMBER_WORDS,
   numberOfWord,
+  pathSegments,
   pollProblem,
   SETTLED_COMPARES,
   type SettledCondition,
@@ -929,6 +930,19 @@ const placeGen: Generator<ClaimPlace> = gs.composite((tc) => ({
 }));
 
 describe("canonical places", () => {
+  it("rejects empty segments and keeps an indexed path separate from a sibling with the same prefix", () =>
+    hegel.test((tc) => {
+      const index = String(tc.draw(gs.integers({ minValue: 0, maxValue: 100 })));
+      const name = tc.draw(gs.sampledFrom(["name", "色", "01"]));
+      const tail = `${index}.${name}`;
+      expect(pathSegments(tail)).toEqual([index, name]);
+      expect(pathSegments(tc.draw(gs.sampledFrom(["", `.${tail}`, `${tail}.`, `${index}..${name}`])))).toBeNull();
+      const item = { origin: "line:4", segments: ["entries", ANY_INDEX, name] };
+      expect(placesOverlap(item, { origin: item.origin, segments: ["entries", index] })).toBe(true);
+      expect(placesOverlap(item, { origin: item.origin, segments: ["entries", `0${index}`] })).toBe(false);
+      expect(placesOverlap(item, { origin: item.origin, segments: ["entries", index, `${name}s`] })).toBe(false);
+    }));
+
   it("samePlace is reflexive and symmetric, and two same places overlap", () =>
     hegel.test((tc) => {
       const a = tc.draw(placeGen);
