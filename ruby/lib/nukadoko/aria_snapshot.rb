@@ -297,25 +297,23 @@ module Nukadoko
       def yaml_number_text(text)
         return "NaN" if text.match?(/\.nan\z/i)
         return text.start_with?("-") ? "-Infinity" : "Infinity" if text.match?(/\.inf\z/i)
-        return text[2..].to_s.to_i(8).to_s if text.start_with?("0o")
-        return text[2..].to_s.to_i(16).to_s if text.start_with?("0x")
 
-        js_number(text.to_f)
+        # YAML's octal and hexadecimal scalars go through the same
+        # binary64 rounding as decimal ones in the TypeScript engine.
+        js_number(text.start_with?("0o", "0x") ? Integer(text, 0).to_f : text.to_f)
       end
 
       # A float as JavaScript's Number#toString writes it: its shortest
-      # digits, as a plain number from 1e-7 to 1e21, and with an exponent
-      # outside that.
+      # digits, as a plain number from 1e-6 up to (but excluding) 1e21,
+      # and with an exponent outside that range.
       #: (Float) -> String
       def js_number(number)
         return "0" if number.zero?
+        return number.to_s unless number.finite?
 
-        shown = number.abs.to_s
-        mantissa, exponent = shown.include?("e") ? shown.split("e") : [shown, nil]
-        whole, fraction = mantissa.to_s.split(".")
-        whole = whole.to_s
-        fraction = fraction.to_s
-        if exponent
+        mantissa, _, exponent = number.abs.to_s.partition("e")
+        whole, _, fraction = mantissa.partition(".")
+        if !exponent.empty?
           digits = whole + fraction
           point = whole.size + exponent.to_i
         elsif whole == "0"
@@ -768,7 +766,7 @@ module Nukadoko
         contain, deeper = children_reading(expected, deep)
         unless contain
           expected.children.each_with_index do |child, index|
-            at = node.children[index]
+            at = node.children.fetch(index, nil)
             return { kind: :missing, expected: child, inside: node } if at.nil?
             if scores.of(child, at, deeper).zero?
               return { kind: :unmatched, expected: child, inside: node, nearest: { node: at, relation: :at_place }, after: index.zero? ? nil : node.children[index - 1], place: [at] }
@@ -785,7 +783,7 @@ module Nukadoko
         inside = node.equal?(root) ? nil : node
         _, pairs = scores.aligned(expected.children, node.children)
         expected.children.each_with_index do |child, index|
-          at = pairs[index]
+          at = pairs.fetch(index, nil)
           if at.nil?
             # Every earlier child is paired, so the place starts after the
             # previous one's pair and ends before the next sibling's.

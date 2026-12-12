@@ -128,8 +128,8 @@ module Nukadoko
       def self?.yaml_number_text: (String) -> String
 
       # A float as JavaScript's Number#toString writes it: its shortest
-      # digits, as a plain number from 1e-7 to 1e21, and with an exponent
-      # outside that.
+      # digits, as a plain number from 1e-6 up to (but excluding) 1e21,
+      # and with an exponent outside that range.
       # : (Float) -> String
       def self?.js_number: (Float) -> String
 

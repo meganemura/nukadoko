@@ -123,3 +123,23 @@ Feature: nuka judges an ARIA snapshot claim as the TypeScript engine does
       """
       "claim_broken"
       """
+
+  Scenario: the check shows the number YAML reads from a large hexadecimal value
+    Given the project "claim-aria" in a git repository
+    When the file "features/numbers.feature" reads
+      """
+      Feature: a numeric label
+
+        Scenario: a number that needs quotes
+          When the page holds
+            ```
+            <p>0x20000000000001</p>
+            ```
+          Then the page shows the node '- paragraph: 0x20000000000001'
+      """
+    And nuka runs "check features/numbers.feature --json"
+    Then it exits with 1
+    And the check reports
+      """
+      error claim-aria-snapshot-unreadable features/numbers.feature:8 Step "page-shows-node"'s claims[0].expected is args.tree, which this line's capture fills, and the expected ARIA snapshot does not read: line 1 has the text 0x20000000000001, which YAML reads as 9007199254740992: put the text in quotes, "0x20000000000001", to state it as written, so the claim would break whatever the page shows
+      """

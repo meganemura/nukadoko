@@ -83,9 +83,12 @@ module Nukadoko
       # How many nodes of an expected tree fit under an actual node, for
       # each pairing, kept so the alignment counts each pair once.
       class Scores
+        # @rbs!
+        #   @memo: Hash[bool, Hash[Node, Hash[Node, Integer]]]
+
         #: () -> void
         def initialize
-          @memo = { false => {}.compare_by_identity, true => {}.compare_by_identity } #: Hash[bool, Hash[Node, Hash[Node, Integer]]]
+          @memo = { false => {}.compare_by_identity, true => {}.compare_by_identity }
         end
 
         # The nodes of `expected`'s tree that fit under `actual`, `expected`
@@ -94,10 +97,7 @@ module Nukadoko
         #: (Node, Node, bool) -> Integer
         def of(expected, actual, deep)
           by_actual = (@memo.fetch(deep)[expected] ||= {}.compare_by_identity)
-          cached = by_actual[actual]
-          return cached if cached
-
-          by_actual[actual] = compute(expected, actual, deep)
+          by_actual.fetch(actual) { by_actual[actual] = compute(expected, actual, deep) }
         end
 
         # The in-order pairing of expected children with actual children
@@ -142,7 +142,7 @@ module Nukadoko
           contain, deeper = AriaSnapshot.children_reading(expected, deep)
           return own + aligned(expected.children, children).first if contain
 
-          own + expected.children.each_with_index.sum { |child, index| (at = children[index]) ? of(child, at, deeper) : 0 }
+          own + expected.children.each_with_index.sum { |child, index| (at = children.fetch(index, nil)) ? of(child, at, deeper) : 0 }
         end
       end
     end

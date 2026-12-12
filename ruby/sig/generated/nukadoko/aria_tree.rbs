@@ -117,6 +117,8 @@ module Nukadoko
       # How many nodes of an expected tree fit under an actual node, for
       # each pairing, kept so the alignment counts each pair once.
       class Scores
+        @memo: Hash[bool, Hash[Node, Hash[Node, Integer]]]
+
         # : () -> void
         def initialize: () -> void
 

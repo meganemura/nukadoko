@@ -20,6 +20,17 @@ import {
 // word for word, the snapshot Playwright 1.61.1's `ariaSnapshot()`
 // printed for a small room page.
 
+it("reports the rounded YAML number and preserves the same digits in quotes", () =>
+  hegel.test((tc) => {
+    const rounded = 2n ** 53n + 4n * BigInt(tc.draw(gs.integers({ minValue: 1, maxValue: 999 })));
+    const number = rounded + BigInt(tc.draw(gs.sampledFrom([-1, 1])));
+    for (const text of [`0x${number.toString(16)}`, `0o${number.toString(8)}`, number.toString()]) {
+      const quoted = `- paragraph: "${text}"`;
+      expect(judgeSnapshots(quoted, `- paragraph: ${text}`)).toEqual({ broken: expect.stringContaining(`which YAML reads as ${rounded}:`) });
+      expect(judgeSnapshots(quoted, quoted)).toEqual({ fits: true });
+    }
+  }));
+
 it("only matches a property the snapshot actually prints", () =>
   hegel.test((tc) => {
     const prop = tc.draw(gs.sampledFrom(["url", "constructor", "__proto__", "toString"]));

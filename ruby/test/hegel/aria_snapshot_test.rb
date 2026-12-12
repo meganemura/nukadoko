@@ -19,6 +19,44 @@ class AriaSnapshotTest < Minitest::Test
   STATES = ["", " [checked]", " [disabled]", " [level=2]", " [expanded]"].freeze
   TEXTS = %w[one two Hello].freeze
 
+  def test_the_number_yaml_reads_and_the_text_quotes_preserve
+    check do |tc|
+      # Halfway between two binary64 values, the one with an even
+      # significand wins, whichever base the line used.
+      rounded = 2**53 + 4 * tc.draw(integers(min_value: 1, max_value: 999))
+      number = rounded + tc.draw(sampled_from([-1, 1]))
+
+      ["0x#{number.to_s(16)}", "0o#{number.to_s(8)}", number.to_s].each do |text|
+        line = "- paragraph: #{text}"
+        assert_includes A.expected_problem(line).last, "which YAML reads as #{rounded}:"
+        quoted = "- paragraph: #{JSON.generate(text)}"
+        assert_equal({ fits: true }, A.judge(quoted, quoted))
+      end
+    end
+  end
+
+  def test_number_spelling_at_the_exponent_boundaries
+    { "1e-7" => "1e-7", "1e-6" => "0.000001", "1e20" => "100000000000000000000", "1e21" => "1e+21",
+      "5e-324" => "5e-324", "-0" => "0", "1e309" => "Infinity" }.each do |text, shown|
+      assert_equal shown, A.yaml_number_text(text)
+    end
+  end
+
+  def test_a_node_pair_keeps_separate_scores_for_ordered_and_exact_children
+    check do |tc|
+      role = tc.draw(sampled_from(ROLES - ["link"]))
+      actual = A.read_actual("- main:\n  - link\n  - #{role}").children.first
+      expected = A.read_expected("- main:\n  - #{role}").first
+      scores = A::Scores.new
+      2.times do
+        assert_equal 2, scores.of(expected, actual, false)
+        assert_equal 1, scores.of(expected, actual, true)
+      end
+      strict = "- main:\n  - /children: equal\n  - link\n  - #{role}"
+      assert_includes A.difference("- main:\n  - link", strict), "expected line 4 (#{role}) fits no child"
+    end
+  end
+
   def test_missing_properties_and_siblings_name_the_place_to_edit
     check do |tc|
       prop = tc.draw(sampled_from(%w[url constructor __proto__ toString]))
