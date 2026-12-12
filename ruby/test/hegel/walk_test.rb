@@ -2,6 +2,10 @@
 
 require "hegel"
 require "nukadoko"
+require "nukadoko/cli"
+require "nukadoko/walk_step"
+require "stringio"
+require "tmpdir"
 
 # Properties of a walk as data: whatever events arrive, a walk never moves
 # back to an earlier pause and ends once; and repeating a `nuka step`
@@ -75,6 +79,31 @@ class WalkTest < Minitest::Test
                 end
       end
       assert_equal 1, writes
+    end
+  end
+
+  def test_only_whole_pause_numbers_reach_the_walk
+    Dir.mktmpdir do |project|
+      walk = Nukadoko::Engine::WalkFiles.open(project, "features/a.feature:3")
+      walk.begin(run_facts)
+      check do |tc|
+        n = tc.draw(integers(min_value: 1, max_value: 999))
+        valid = tc.draw(sampled_from([n.to_s, "#{n}.0", "#{n}0e-1", "0x#{n.to_s(16)}", "0b#{n.to_s(2)}", "0o#{n.to_s(8)}"]))
+        invalid = tc.draw(sampled_from(["#{n}_0", "#{n}.5", "0", "Infinity", "1e999", "0x", "1x"]))
+        [valid, invalid].each do |word|
+          out = StringIO.new
+          command = ["step", "next", word, "--walk", "1.0", "--timeout", "0", "--json"]
+          assert_equal 2, Nukadoko::CLI.new(command, project: project, out: out).call
+          finding = JSON.parse(out.string).fetch("findings").fetch(0)
+          if word == valid
+            assert_equal "pause-not-current", finding.fetch("code")
+            assert_includes finding.fetch("message"), "pause #{n} is not"
+          else
+            assert_equal "invalid-value", finding.fetch("code")
+          end
+        end
+      end
+      refute File.exist?(File.join(project, run_facts.fetch(:run_dir), "answers"))
     end
   end
 

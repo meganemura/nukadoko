@@ -14,11 +14,11 @@ module Nukadoko
 
       @action: String?
 
-      @pause: String?
+      @pause: Float?
 
-      @walk: String?
+      @walk: Float?
 
-      @timeout: String?
+      @timeout: Float?
 
       @json: bool
 
@@ -38,9 +38,17 @@ module Nukadoko
 
       private
 
-      # A whole number of 1 or more, as the command line gave it, or nil.
-      # : (String?) -> Integer?
-      def whole: (String?) -> Integer?
+      # TypeScript reads these arguments as JavaScript numbers before
+      # asking whether a walk or pause is a whole number. Thus 1e2 is
+      # pause 100, but Ruby's digit separator in 1_0 must not answer 10.
+      # : (String?) -> Float?
+      def number: (String?) -> Float?
+
+      # : (Numeric) -> String
+      def shown: (Numeric) -> String
+
+      # : (Float?) -> Integer?
+      def whole: (Float?) -> Integer?
 
       # : () -> Hash[Symbol, untyped]
       def call_of: () -> Hash[Symbol, untyped]

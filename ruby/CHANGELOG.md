@@ -8,6 +8,8 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- `nuka step` reads walk numbers, pause numbers and timeouts as the TypeScript engine does. For example, `1e2` names pause 100 and `1_0` is refused instead of answering pause 10.
+
 - A complex number in a numeric field now fails schema validation as its JSON string would, before integer or bounds checks can raise.
 - `Schema#dropped` skips absent optional arrays and objects when reporting undeclared keys.
 

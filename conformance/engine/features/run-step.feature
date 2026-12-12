@@ -254,3 +254,25 @@ Feature: nuka run --step walks one scenario a step at a time
       "finished"
       """
     And the started nuka exits with 1
+
+  Scenario: a walk and a pause are read as whole numbers before looking for the walk
+    Given the project "chain"
+    When nuka runs 'step next 1e2 --walk 1.0 --timeout 0 --json'
+    Then it exits with 2
+    And the findings are "walk-not-found"
+    When nuka runs 'step next 1_0 --walk 1 --timeout 0 --json'
+    Then it exits with 2
+    And the stop is
+      """
+      severity: refused
+      code: invalid-value
+      message: nuka step next needs the number of the pause it answers, a whole number of 1 or more (got NaN)
+      fix: Correct the flag's value as the message says.
+      do: nuka step wait
+      """
+    When nuka runs 'step wait --timeout 0_0 --json'
+    Then it exits with 2
+    And the envelope at "findings[0].message" is
+      """
+      "--timeout must be a number of seconds, 0 or more (got NaN)."
+      """

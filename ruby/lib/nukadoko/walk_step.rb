@@ -16,9 +16,9 @@ module Nukadoko
       # @rbs!
       #   @project: String
       #   @action: String?
-      #   @pause: String?
-      #   @walk: String?
-      #   @timeout: String?
+      #   @pause: Float?
+      #   @walk: Float?
+      #   @timeout: Float?
       #   @json: bool
       #   @out: IO | StringIO
       #   @err: IO | StringIO
@@ -30,9 +30,9 @@ module Nukadoko
       def initialize(project, rest, options, json:, out:, err: $stderr)
         @project = project
         @action = rest[0]
-        @pause = rest[1]
-        @walk = options["--walk"]&.last
-        @timeout = options["--timeout"]&.last
+        @pause = number(rest[1])
+        @walk = number(options["--walk"]&.last)
+        @timeout = number(options["--timeout"]&.last)
         @json = json
         @out = out
         @err = err
@@ -48,9 +48,9 @@ module Nukadoko
         call = call_of
         return refuse(command, "invalid-value", call[:refused], run: "nuka step wait") if call[:refused]
 
-        timeout = @timeout.nil? ? DEFAULT_TIMEOUT : Float(@timeout, exception: false)
-        if timeout.nil? || !timeout.finite? || timeout.negative?
-          return refuse(command, "invalid-value", "--timeout must be a number of seconds, 0 or more (got #{@timeout}).")
+        timeout = @timeout || DEFAULT_TIMEOUT
+        if !timeout.finite? || timeout.negative?
+          return refuse(command, "invalid-value", "--timeout must be a number of seconds, 0 or more (got #{shown(timeout)}).")
         end
 
         result = Engine::WalkFiles.step_call(@project, call, timeout)
@@ -70,22 +70,43 @@ module Nukadoko
 
       private
 
-      # A whole number of 1 or more, as the command line gave it, or nil.
-      #: (String?) -> Integer?
-      def whole(word)
-        number = word && Integer(word, 10, exception: false)
-        number if number && number >= 1
+      # TypeScript reads these arguments as JavaScript numbers before
+      # asking whether a walk or pause is a whole number. Thus 1e2 is
+      # pause 100, but Ruby's digit separator in 1_0 must not answer 10.
+      #: (String?) -> Float?
+      def number(word)
+        return nil unless word
+
+        text = word.strip
+        return 0.0 if text.empty?
+        return Float::NAN if text.include?("_")
+        return Integer(text, 0, exception: false)&.to_f || Float::NAN if text.match?(/\A0[xob]/i)
+        return Float::INFINITY if %w[Infinity +Infinity].include?(text)
+        return -Float::INFINITY if text == "-Infinity"
+        return Float::NAN unless text.match?(/\A[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\z/)
+
+        Float(text.sub(/\.(?=[eE]|\z)/, ""))
+      end
+
+      #: (Numeric) -> String
+      def shown(value) = value.finite? ? JsJson.generate(value) : value.to_s
+
+      #: (Float?) -> Integer?
+      def whole(value)
+        value.to_i if value && value.finite? && value >= 1 && value == value.floor
       end
 
       #: () -> Hash[Symbol, untyped]
       def call_of
-        walk = whole(@walk)
-        return { refused: "--walk needs the number of a walk, a whole number of 1 or more (got #{@walk})" } if @walk && walk.nil?
+        given_walk = @walk
+        walk = whole(given_walk)
+        return { refused: "--walk needs the number of a walk, a whole number of 1 or more (got #{shown(given_walk)})" } if given_walk && walk.nil?
         return walk ? { kind: "wait", walk: walk } : { kind: "wait" } if @action == "wait"
 
-        pause = whole(@pause)
+        given_pause = @pause
+        pause = whole(given_pause)
         unless pause
-          return { refused: "nuka step #{@action} needs the number of the pause it answers, a whole number of 1 or more#{@pause.nil? ? "" : " (got #{@pause})"}" }
+          return { refused: "nuka step #{@action} needs the number of the pause it answers, a whole number of 1 or more#{given_pause.nil? ? "" : " (got #{shown(given_pause)})"}" }
         end
         # An answer without its walk could reach a walk that replaced the
         # one the person was shown.
