@@ -55,7 +55,8 @@ export interface FeatureTarget {
 // Matches a trailing `:<digits>` and nothing else, so a feature path itself
 // is never mistaken for carrying a line number (there is no legitimate
 // `.feature` path ending in `:123` on its own).
-const LINE_SUFFIX_PATTERN = /^(.+):(\d+)$/;
+// POSIX file names can contain line breaks.
+const LINE_SUFFIX_PATTERN = /^(.+):(\d+)$/s;
 
 export function parseFeatureTarget(featureArg: string): FeatureTarget {
   const match = LINE_SUFFIX_PATTERN.exec(featureArg);

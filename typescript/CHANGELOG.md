@@ -7,6 +7,10 @@ just until 0.1.
 
 ## Unreleased
 
+### Fixed
+
+- `nuka run` now selects a scenario by line even when its feature path contains a line break.
+
 ## 0.31.0 — 2026-12-08
 
 ### Added

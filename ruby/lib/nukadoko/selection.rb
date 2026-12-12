@@ -38,6 +38,9 @@ module Nukadoko
     end
 
     class Selection
+      # A path can include a line break. A bare :3 has no path before
+      # the colon, so it names a file rather than a line in a directory.
+      LINE_SUFFIX = /\A(.+):(\d+)\z/m
       TAG = /\A(not )?(@\S+)\z/
 
       # `whole_files` are the files a target named whole and --tag left
@@ -56,7 +59,7 @@ module Nukadoko
         whole = []
         named = targets.empty? ? [features_dir] : targets
         named.each { add(_1, whole, lines) }
-        line_target = named.find { _1.match?(/:\d+\z/) }
+        line_target = named.find { _1.match?(LINE_SUFFIX) }
         if @tags.any? && line_target
           raise Refusal.new("invalid-value", "--tag selects among whole files, and #{JSON.generate(line_target)} already names one scenario",
                             fix: "Drop --tag to run that scenario, or drop the :line to select by tag in its file.")
@@ -110,9 +113,9 @@ module Nukadoko
 
       #: (String, Array[String], Hash[String, Array[Integer]]) -> void
       def add(target, whole, lines)
-        parsed = target.match(/\A(.*?)(?::(\d+))?\z/) #: MatchData
-        path = parsed[1].to_s
-        line = parsed[2]
+        parsed = LINE_SUFFIX.match(target)
+        path = parsed ? parsed[1].to_s : target
+        line = parsed && parsed[2]
         absolute = File.expand_path(path, @project)
         if File.directory?(absolute)
           if line

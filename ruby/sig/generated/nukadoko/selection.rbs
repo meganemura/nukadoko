@@ -27,6 +27,10 @@ module Nukadoko
     end
 
     class Selection
+      # A path can include a line break. A bare :3 has no path before
+      # the colon, so it names a file rather than a line in a directory.
+      LINE_SUFFIX: ::Regexp
+
       TAG: ::Regexp
 
       # `whole_files` are the files a target named whole and --tag left

@@ -98,3 +98,9 @@ Feature: nuka run takes feature files, file:line selections, and directories
       """
       features/good.feature:3 default passed
       """
+
+  Scenario: digits after a colon without a path name a missing file
+    Given the project "tagged"
+    When nuka runs "run :3 --json"
+    Then it exits with 2
+    And it stops with "target-not-found"

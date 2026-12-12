@@ -8,6 +8,8 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- `nuka run` now keeps line breaks in feature paths and reads a bare `:3` as a file name. Previously it could crash on the former and report a line on the current directory for the latter.
+
 - An `is-a url` claim now rejects Unicode separators anywhere in a URL and accepts only ASCII letters in the scheme, as the TypeScript engine does. A non-breaking space in a path or query could previously pass the claim.
 
 - The Ruby CLI's RBS accepts the same `StringIO` output stream when it
