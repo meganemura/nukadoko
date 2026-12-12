@@ -17,7 +17,8 @@ class PollTest < Minitest::Test
   end
 
   def test_only_finite_real_timeouts_in_the_timer_range_are_allowed
-    step = Nukadoko::Step.dup
+    step = Class.new(Nukadoko::Step)
+    Nukadoko::Step.registry.delete(step)
     step.define_method(:observe) { {} }
     definition = Nukadoko::Engine::Definition.new(step)
     Hegel.test(verbosity: :quiet) do |tc|

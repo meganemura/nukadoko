@@ -11,6 +11,20 @@ import { returnsDropped } from "../src/step/returns-dropped.js";
 // tests/claim-steps-run.test.ts.
 
 describe("what a step's returns dropped from the value its code returned", () => {
+  it("has no dropped keys for omitted optional arrays and objects", () =>
+    hegel.test((tc) => {
+      const schema = z.object({
+        rows: z.array(z.object({ kind: z.enum(["open", "done"]), scores: z.array(z.number().int().positive()) })).nullable().optional(),
+        tags: z.array(z.string()).optional(),
+        metadata: z.object({ title: z.string() }).optional(),
+      });
+      const row = { kind: tc.draw(gs.sampledFrom(["open", "done"])), scores: [tc.draw(gs.integers({ minValue: 1, maxValue: 99 }))] };
+      const value = tc.draw(gs.sampledFrom([{}, { rows: null }, { rows: [] }, { rows: [row] }]));
+      expect(returnsDropped(schema, value, schema.parse(value))).toEqual([]);
+      const extra = { rows: [{ ...row, extra: 1 }] };
+      expect(returnsDropped(schema, extra, schema.parse(extra))).toEqual([{ at: ["rows", "0"], keys: ["extra"] }]);
+    }));
+
   // Weighted toward a z.object, the one schema that drops a key.
   const CONTAINERS = ["object", "object", "object", "strictObject", "looseObject", "array", "array", "record", "renamingRecord", "passOn", "transform", "union"] as const;
   const OBJECT_WRAPPERS = ["optional", "nullable", "readonly", "default", "catch", "prefault"] as const;

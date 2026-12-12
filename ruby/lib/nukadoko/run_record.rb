@@ -146,11 +146,11 @@ module Nukadoko
       # describe` writes it: `status not-equal "running"`.
       #: (Hash[Symbol, untyped]) -> String
       def describe_comparison(claim)
-        expected = case claim[:expected]
-                   in String => key then key
-                   in { from: key } then "from #{key}"
-                   in { observe: key } then "observe #{key}"
-                   in { literal: value } then JsJson.generate(value)
+        source = claim[:expected]
+        expected = if source.is_a?(String) then source
+                   elsif source.key?(:from) then "from #{source[:from]}"
+                   elsif source.key?(:observe) then "observe #{source[:observe]}"
+                   else JsJson.generate(source.fetch(:literal))
                    end
         "#{"count of " if claim[:count]}#{claim[:actual]}#{" as #{claim[:view]}" if claim[:view]}#{" at #{claim[:at]}" if claim[:at]} " \
           "#{claim[:compare]} #{expected}#{" as #{claim[:expected_view]}" if claim[:expected_view]}"
@@ -315,12 +315,17 @@ module Nukadoko
       # reads as the sentence did.
       #: (Hash[Symbol, untyped], Hash[String, String], Hash[String, String?], Array[String]) -> [String, String?]
       def expected_origin(declared, origins, texts, patterns)
-        case declared[:expected]
-        in String => key then [place(origins.fetch(key, "sentence:#{key}"), declared[:expected_view], nil), texts[key]]
-        in { from: String => key } then [origins.fetch(key, "sentence:#{key}"), nil]
-        in { observe: String => path } then ["observe:#{path}", nil]
-        in { literal: value } then (words = Literal.stated_by_all(patterns, value) || "unstated"
-                                    ["literal:#{words}", words])
+        source = declared[:expected]
+        if source.is_a?(String)
+          [place(origins.fetch(source, "sentence:#{source}"), declared[:expected_view], nil), texts[source]]
+        elsif source.key?(:from)
+          key = source[:from]
+          [origins.fetch(key, "sentence:#{key}"), nil]
+        elsif source.key?(:observe)
+          ["observe:#{source[:observe]}", nil]
+        else
+          words = Literal.stated_by_all(patterns, source.fetch(:literal)) || "unstated"
+          ["literal:#{words}", words]
         end
       end
 

@@ -14,6 +14,8 @@
 # `negative: true` (< 0).
 module Nukadoko
   class Schema
+    @data_class: Data::_DataClass?
+
     # The value of `default` when the field declares none.
     NONE: untyped
 
@@ -99,8 +101,8 @@ module Nukadoko
 
     # Reuses a field another step declared, so two contracts that must agree
     # on one shape are written once: `field :created, AnItemExists.returns[:body]`.
-    # : (Symbol, Field, ?String?) -> void
-    def field: (Symbol, Field, ?String?) -> void
+    # : (Symbol | String, Field, ?String?) -> void
+    def field: (Symbol | String, Field, ?String?) -> void
 
     # : (Symbol | String) -> Field?
     def []: (Symbol | String) -> Field?
@@ -112,11 +114,11 @@ module Nukadoko
     # : (Array[String]) -> Schema
     def without: (Array[String]) -> Schema
 
-    # : () -> untyped
-    def data_class: () -> untyped
+    # : () -> Data::_DataClass
+    def data_class: () -> Data::_DataClass
 
-    # : (Hash[String, untyped]) -> untyped
-    def load: (Hash[String, untyped]) -> untyped
+    # : (Hash[String, untyped]) -> Data
+    def load: (Hash[String, untyped]) -> Data
 
     # Every way `value` departs from the schema, as `path: problem` lines in
     # zod's words, so a step fails with the text the TypeScript engine gives.
@@ -130,6 +132,12 @@ module Nukadoko
     # depth, with string keys. Assumes `problems` found none.
     # : (Hash[untyped, untyped]) -> Hash[String, untyped]
     def strip: (Hash[untyped, untyped]) -> Hash[String, untyped]
+
+    # A field is a scalar, a nested schema or a tuple whose first
+    # element identifies its kind. Only checked items carry a third
+    # element, the bounds to apply after the item type passes.
+    # : (Object) -> Symbol?
+    def self.type_kind: (Object) -> Symbol?
 
     # : (untyped, untyped) -> untyped
     def self.strip_type: (untyped, untyped) -> untyped
@@ -215,8 +223,8 @@ module Nukadoko
 
     private
 
-    # : (Symbol, untyped, String?, ?null: bool, ?optional: bool, ?default: untyped, **untyped) -> void
-    def add: (Symbol, untyped, String?, ?null: bool, ?optional: bool, ?default: untyped, **untyped) -> void
+    # : (Symbol | String, untyped, String?, ?null: bool, ?optional: bool, ?default: untyped, **untyped) -> void
+    def add: (Symbol | String, untyped, String?, ?null: bool, ?optional: bool, ?default: untyped, **untyped) -> void
 
     # : (String?, Symbol | String) -> String
     def join: (String?, Symbol | String) -> String

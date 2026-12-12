@@ -15,6 +15,9 @@
 # `negative: true` (< 0).
 module Nukadoko
   class Schema
+    # @rbs!
+    #   @data_class: Data::_DataClass?
+
     # The value of `default` when the field declares none.
     NONE = Object.new.freeze
 
@@ -81,8 +84,9 @@ module Nukadoko
     # `min:` and `max:` bound the item count.
     #: (Symbol, ?String?, ?of: untyped, ?each: Hash[Symbol, untyped], **untyped) ?{ () [self: Schema] -> void } -> void
     def array(name, description = nil, of: nil, each: {}, **options, &block)
+      raise ArgumentError, "array :#{name} needs of: or a block that declares its items" if !block && of.nil?
+
       item = block ? Schema.build(&block) : of
-      raise ArgumentError, "array :#{name} needs of: or a block that declares its items" if item.nil?
 
       unknown = each.keys - CHECKS
       raise ArgumentError, "array :#{name} each: takes #{CHECKS.join(", ")}, not #{unknown.join(", ")}" if unknown.any?
@@ -92,7 +96,7 @@ module Nukadoko
 
     # Reuses a field another step declared, so two contracts that must agree
     # on one shape are written once: `field :created, AnItemExists.returns[:body]`.
-    #: (Symbol, Field, ?String?) -> void
+    #: (Symbol | String, Field, ?String?) -> void
     def field(name, other, description = nil) = fields << other.with(name: name.to_sym, description: description || other.description)
 
     #: (Symbol | String) -> Field?
@@ -105,12 +109,12 @@ module Nukadoko
     #: (Array[String]) -> Schema
     def without(names) = Schema.new(fields.reject { names.include?(_1.name.to_s) })
 
-    #: () -> untyped
+    #: () -> Data::_DataClass
     def data_class
       @data_class ||= fields.empty? ? Data.define : Data.define(*fields.map(&:name))
     end
 
-    #: (Hash[String, untyped]) -> untyped
+    #: (Hash[String, untyped]) -> Data
     def load(hash)
       data_class.new(**fields.to_h { |field| [field.name, hash.fetch(field.name.to_s) { field.default? ? field.default : (field.optional ? nil : hash.fetch(field.name.to_s)) }] })
     end
@@ -156,13 +160,29 @@ module Nukadoko
       kept
     end
 
+    # A field is a scalar, a nested schema or a tuple whose first
+    # element identifies its kind. Only checked items carry a third
+    # element, the bounds to apply after the item type passes.
+    #: (Object) -> Symbol?
+    def self.type_kind(type)
+      case type
+      when Schema then :object
+      when :string, :number, :integer, :boolean, :unknown then type
+      when Array
+        case type.first
+        when :nullable, :array, :enum then type.first if type.size == 2
+        when :checked then :checked if type.size == 3
+        end
+      end
+    end
+
     #: (untyped, untyped) -> untyped
     def self.strip_type(type, value)
-      case type
-      in [:nullable, inner] then value.nil? ? nil : strip_type(inner, value)
-      in [:array, item] then value.map { strip_type(item, _1) }
-      in [:checked, inner, _] then strip_type(inner, value)
-      in Schema then type.strip(value)
+      case type_kind(type)
+      when :nullable then value.nil? ? nil : strip_type(type[1], value)
+      when :array then value.map { strip_type(type[1], _1) }
+      when :checked then strip_type(type[1], value)
+      when :object then type.strip(value)
       else value
       end
     end
@@ -173,7 +193,10 @@ module Nukadoko
     def dropped(value, path = nil)
       hash = value.transform_keys(&:to_s)
       names = fields.map { _1.name.to_s }
-      (hash.keys - names).map { join(path, _1) } + fields.flat_map { Schema.dropped_type(_1.type, hash[_1.name.to_s], join(path, _1.name)) }
+      (hash.keys - names).map { join(path, _1) } + fields.flat_map do |field|
+        key = field.name.to_s
+        hash.key?(key) ? Schema.dropped_type(field.type, hash[key], join(path, key)) : []
+      end
     end
 
     # The keys the schema dropped, one entry per place that dropped any:
@@ -191,22 +214,22 @@ module Nukadoko
 
     #: (untyped, untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.drops_type(type, value, at)
-      case type
-      in [:nullable, inner] then value.nil? ? [] : drops_type(inner, value, at)
-      in [:array, item] then value.is_a?(Array) ? value.each_with_index.flat_map { drops_type(item, _1, [*at, _2.to_s]) } : []
-      in [:checked, inner, _] then drops_type(inner, value, at)
-      in Schema then type.drops(value, at)
+      case type_kind(type)
+      when :nullable then value.nil? ? [] : drops_type(type[1], value, at)
+      when :array then value.is_a?(Array) ? value.each_with_index.flat_map { drops_type(type[1], _1, [*at, _2.to_s]) } : []
+      when :checked then drops_type(type[1], value, at)
+      when :object then type.drops(value, at)
       else []
       end
     end
 
     #: (untyped, untyped, String) -> Array[String]
     def self.dropped_type(type, value, path)
-      case type
-      in [:nullable, inner] then value.nil? ? [] : dropped_type(inner, value, path)
-      in [:array, item] then value.each_with_index.flat_map { dropped_type(item, _1, "#{path}[#{_2}]") }
-      in [:checked, inner, _] then dropped_type(inner, value, path)
-      in Schema then type.dropped(value, path)
+      case type_kind(type)
+      when :nullable then value.nil? ? [] : dropped_type(type[1], value, path)
+      when :array then value.each_with_index.flat_map { dropped_type(type[1], _1, "#{path}[#{_2}]") }
+      when :checked then dropped_type(type[1], value, path)
+      when :object then type.dropped(value, path)
       else []
       end
     end
@@ -224,6 +247,7 @@ module Nukadoko
       when String then "string"
       when true, false then "boolean"
       when Float then value.nan? ? "NaN" : "number"
+      when Complex then "string" # Its JSON representation.
       when Numeric then "number"
       when Array then "array"
       else "object"
@@ -236,23 +260,25 @@ module Nukadoko
     #: (untyped, untyped, String) -> Array[String]
     def self.type_problems(type, value, path)
       problem =
-        case type
-        in :string then invalid("string", value) unless value.is_a?(String)
-        in :boolean then invalid("boolean", value) unless [true, false].include?(value)
-        in :number then invalid("number", value) unless value.is_a?(Numeric) && value.finite?
-        in :integer then integer_problem(value)
-        in :unknown then nil
-        in [:nullable, inner] then return value.nil? ? [] : type_problems(inner, value, path)
-        in [:enum, values]
+        case type_kind(type)
+        when :string then invalid("string", value) unless value.is_a?(String)
+        when :boolean then invalid("boolean", value) unless [true, false].include?(value)
+        when :number then invalid("number", value) unless value.is_a?(Numeric) && value.real? && value.finite?
+        when :integer then integer_problem(value)
+        when :unknown then nil
+        when :nullable then return value.nil? ? [] : type_problems(type[1], value, path)
+        when :enum
+          values = type[1]
           "Invalid option: expected one of #{values.map { JSON.generate(_1) }.join("|")}" unless values.include?(value.is_a?(Symbol) ? value.to_s : value)
-        in [:array, item]
+        when :array
           return ["#{path}: #{invalid("array", value)}"] unless value.is_a?(Array)
 
-          return value.each_with_index.flat_map { |v, i| type_problems(item, v, "#{path}.#{i}") }
-        in [:checked, inner, checks]
-          found = type_problems(inner, value, path)
-          return found.empty? ? check_problems(checks, value, path) : found
-        in Schema then return value.is_a?(Hash) ? type.problems(value, path) : ["#{path}: #{invalid("object", value)}"]
+          return value.each_with_index.flat_map { |v, i| type_problems(type[1], v, "#{path}.#{i}") }
+        when :checked
+          found = type_problems(type[1], value, path)
+          return found.empty? ? check_problems(type[2], value, path) : found
+        when :object then return value.is_a?(Hash) ? type.problems(value, path) : ["#{path}: #{invalid("object", value)}"]
+        else raise NoMatchingPatternError, type.inspect
         end
       problem ? ["#{path}: #{problem}"] : []
     end
@@ -285,7 +311,7 @@ module Nukadoko
     # zod's int: a finite whole number within Number.MAX_SAFE_INTEGER.
     #: (untyped) -> String?
     def self.integer_problem(value)
-      return invalid("number", value) unless value.is_a?(Numeric) && value.finite?
+      return invalid("number", value) unless value.is_a?(Numeric) && value.real? && value.finite?
       return "Invalid input: expected int, received number" unless value == value.floor
       return "Too big: expected int to be <=#{SAFE}" if value > SAFE
 
@@ -318,18 +344,19 @@ module Nukadoko
     # As z.toJSONSchema writes it, bounds included and in its key order.
     #: (untyped, ?bool, ?Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
     def self.json_type(type, output = false, checks = {})
-      case type
-      in :string then { type: "string", **length_bounds(checks, :minLength, :maxLength) }
-      in :boolean then { type: "boolean" }
-      in :integer
+      case type_kind(type)
+      when :string then { type: "string", **length_bounds(checks, :minLength, :maxLength) }
+      when :boolean then { type: "boolean" }
+      when :integer
         { type: "integer", **number_bounds(checks, -SAFE, SAFE) }
-      in :number then { type: "number", **number_bounds(checks, nil, nil) }
-      in :unknown then {}
-      in [:nullable, inner] then nullable_json_type(json_type(inner, output, checks))
-      in [:enum, values] then { type: "string", enum: values }
-      in [:array, item] then { **length_bounds(checks, :minItems, :maxItems), type: "array", items: json_type(item, output) }
-      in [:checked, inner, own] then json_type(inner, output, own)
-      in Schema then type.json_schema(root: false, output: output)
+      when :number then { type: "number", **number_bounds(checks, nil, nil) }
+      when :unknown then {}
+      when :nullable then nullable_json_type(json_type(type[1], output, checks))
+      when :enum then { type: "string", enum: type[1] }
+      when :array then { **length_bounds(checks, :minItems, :maxItems), type: "array", items: json_type(type[1], output) }
+      when :checked then json_type(type[1], output, type[2])
+      when :object then type.json_schema(root: false, output: output)
+      else raise NoMatchingPatternError, type.inspect
       end
     end
 
@@ -373,23 +400,24 @@ module Nukadoko
 
     #: (untyped) -> String
     def self.rbs_type(type)
-      case type
-      in :string then "String"
-      in :boolean then "bool"
-      in :integer then "Integer"
-      in :number then "Numeric"
-      in :unknown then "untyped"
-      in [:nullable, inner] then "(#{rbs_type(inner)})?"
-      in [:enum, values] then values.map(&:inspect).join(" | ")
-      in [:array, item] then "Array[#{rbs_type(item)}]"
-      in [:checked, inner, _] then rbs_type(inner)
-      in Schema then type.fields.empty? ? "Hash[Symbol, untyped]" : type.rbs_record
+      case type_kind(type)
+      when :string then "String"
+      when :boolean then "bool"
+      when :integer then "Integer"
+      when :number then "Numeric"
+      when :unknown then "untyped"
+      when :nullable then "(#{rbs_type(type[1])})?"
+      when :enum then type[1].map(&:inspect).join(" | ")
+      when :array then "Array[#{rbs_type(type[1])}]"
+      when :checked then rbs_type(type[1])
+      when :object then type.fields.empty? ? "Hash[Symbol, untyped]" : type.rbs_record
+      else raise NoMatchingPatternError, type.inspect
       end
     end
 
     private
 
-    #: (Symbol, untyped, String?, ?null: bool, ?optional: bool, ?default: untyped, **untyped) -> void
+    #: (Symbol | String, untyped, String?, ?null: bool, ?optional: bool, ?default: untyped, **untyped) -> void
     def add(name, type, description, null: false, optional: false, default: NONE, **checks)
       unknown = checks.keys - CHECKS
       raise ArgumentError, ":#{name} takes null:, optional:, default:, #{CHECKS.map { "#{_1}:" }.join(", ")}, not #{unknown.map { "#{_1}:" }.join(", ")}" if unknown.any?

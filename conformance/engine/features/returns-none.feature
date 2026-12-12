@@ -20,3 +20,12 @@ Feature: a step with no returns keeps nothing, and refuses a key it would lose
       """
       "returns validation failed: this step declares no returns, so extra would be dropped from the step record; declare returns with that key, or stop returning it"
       """
+
+  Scenario: a non-real result fails integer validation
+    Given the project "returns-none"
+    When nuka runs 'do nonreal-result --args {}'
+    Then it exits with 1
+    And the envelope at "error.message" is
+      """
+      "returns validation failed: count: Invalid input: expected number, received string"
+      """

@@ -8,6 +8,9 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- A complex number in a numeric field now fails schema validation as its JSON string would, before integer or bounds checks can raise.
+- `Schema#dropped` skips absent optional arrays and objects when reporting undeclared keys.
+
 - `nuka check` now reports `claim-path-unknown` for missing keys reached through `at` on a value from an earlier step, including arrays and their `each` items. A path after a `view` still depends on the value at run time.
 
 - `nuka check` reports a non-real poll timeout as an invalid step and keeps checking the remaining steps. A complex number previously stopped the check with `NoMethodError`.

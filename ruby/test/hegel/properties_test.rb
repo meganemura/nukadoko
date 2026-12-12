@@ -56,6 +56,63 @@ class PropertiesTest < Minitest::Test
     end
   end
 
+  def test_omitted_collections_have_no_dropped_keys
+    schema = Nukadoko::Schema.build do
+      array :rows, optional: true, null: true do
+        enum :kind, %i[open done]
+        integers :scores, each: { positive: true }
+      end
+      array :tags, of: :string, optional: true
+      object(:metadata, optional: true) { string :title }
+    end
+    check do |tc|
+      score = tc.draw(integers(min_value: 1, max_value: 99))
+      row = { "kind" => tc.draw(sampled_from(%w[open done])), "scores" => [score] }
+      value = tc.draw(sampled_from([{}, { "rows" => nil }, { "rows" => [] }, { "rows" => [row] }]))
+      assert_empty schema.problems(value)
+      assert_empty schema.dropped(value)
+      assert_empty schema.drops(value)
+      assert_equal value, schema.strip(value)
+      assert_equal ["rows[0].extra"], schema.dropped("rows" => [row.merge("extra" => score)])
+      assert_same schema.data_class, schema.load(value).class
+    end
+  end
+
+  def test_numeric_schema_rejects_a_complex_number_before_testing_bounds
+    schema = Nukadoko::Schema.build do
+      number :n, positive: true
+      integer :count
+    end
+    check do |tc|
+      n = tc.draw(integers(min_value: 1, max_value: 99))
+      assert_empty schema.problems({ n: n, count: n })
+      value = Complex(n, tc.draw(integers(min_value: 0, max_value: 9)))
+      assert_equal ["n", "count"].map { "#{_1}: Invalid input: expected number, received string" },
+                   schema.problems({ n: value, count: value })
+    end
+  end
+
+  def test_comparison_labels_keep_the_source_of_each_expected_value
+    record = Nukadoko::Engine::RunRecord
+    check do |tc|
+      key = tc.draw(text(alphabet: "abc", min_size: 1, max_size: 6))
+      literal = tc.draw(sampled_from([nil, true, false]))
+      word = JSON.generate(literal)
+      variants = [
+        [key, key, ["sentence:#{key}", "captured"]],
+        [{ from: key }, "from #{key}", ["step:#{key}", nil]],
+        [{ observe: key }, "observe #{key}", ["observe:#{key}", nil]],
+        [{ literal: literal }, word, ["literal:#{word}", word]]
+      ]
+      variants.each do |expected, label, origin|
+        comparison = { actual: "status", compare: "equal", expected: expected }
+        origins = expected.is_a?(String) ? {} : { key => "step:#{key}" }
+        assert_equal "status equal #{label}", record.describe_comparison(comparison)
+        assert_equal origin, record.expected_origin(comparison, origins, { key => "captured" }, ["status is #{word}"])
+      end
+    end
+  end
+
   def test_a_string_capture_reads_back_what_the_line_quotes
     pattern = Nukadoko::Engine::Pattern.new("a todo titled {title:string} is added")
     check do |tc|

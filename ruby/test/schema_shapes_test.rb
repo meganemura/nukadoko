@@ -74,6 +74,11 @@ class SchemaShapesTest < Minitest::Test
     assert_includes SCHEMA.rbs_record, "def: Numeric"
   end
 
+  def test_an_array_needs_an_item_type_or_a_block
+    error = assert_raises(ArgumentError) { Nukadoko::Schema.build { array :items } }
+    assert_equal "array :items needs of: or a block that declares its items", error.message
+  end
+
   def test_unknown_option_is_refused
     error = assert_raises(ArgumentError) { Nukadoko::Schema.build { string :x, minimum: 1 } }
     assert_includes error.message, "minimum:"

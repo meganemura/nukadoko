@@ -14,11 +14,18 @@ require "time"
 module Nukadoko
   module Engine
     class Poll
+      # @rbs!
+      #   @timeout_ms: Numeric
+      #   @settled: Array[Hash[Symbol, untyped]]
+      #   @claims: Array[Hash[Symbol, untyped]]
+      #   @args: Hash[Symbol | String, untyped]
+      #   @sides: (^(untyped) -> ClaimSides::Inputs)?
+
       INTERVAL_MS = 100
       INTERVAL = INTERVAL_MS / 1000.0
 
       # `sides` gives the claim inputs of one reading (Claims.judge).
-      #: (Hash[Symbol, untyped], Array[Hash[Symbol, untyped]], Hash[Symbol, untyped], ?(^(untyped) -> ClaimSides::Inputs)?, ?step_timeout_ms: Integer?) -> void
+      #: ({ timeout_ms: Numeric, ?settled: Array[Hash[Symbol, untyped]]? }, Array[Hash[Symbol, untyped]], Hash[Symbol | String, untyped], ?(^(untyped) -> ClaimSides::Inputs)?, ?step_timeout_ms: Integer?) -> void
       def initialize(options, claims, args, sides = nil, step_timeout_ms: nil)
         # Leave one interval for the step to judge its last reading, even
         # when the requested poll would run past the step's own deadline.
@@ -35,9 +42,9 @@ module Nukadoko
       # fails the step with that error.
       #: (Hash[Symbol, untyped]) { () -> untyped } -> untyped
       def call(record)
-        deadline = monotonic + @timeout_ms / 1000.0
-        readings = []
-        stop = nil
+        deadline = monotonic + @timeout_ms.fdiv(1000)
+        readings = [] #: Array[Hash[Symbol, untyped]]
+        stop = nil #: String?
         begin
           loop do
             readings << read(readings.size + 1) { yield }
