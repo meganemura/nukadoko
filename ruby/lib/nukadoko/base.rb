@@ -142,15 +142,15 @@ module Nukadoko
         ref_config_text = File.exist?(ref_config) ? File.read(ref_config) : nil
         @mapping = compare_mapping(head_files, ref_files, base_project, head_program, ref_program)
 
-        wanted = selected.map { @changes[_1] }
+        wanted = selected.filter_map { @changes.fetch(_1, nil) }
         # A change with no new or changed criterion, a refactor among them,
         # is the one whose paths a reader most wants compared: an unchanged
         # criterion that did the same at the base is its evidence. So the
         # base system is made for paths alone too, when head's program writes
         # the events they are read from. Its unchanged rows are no cells, so
         # they move no verdict.
-        base_needed = wanted.any? { %w[changed new].include?(_1&.dig(:change)) } || (@paths_wanted && wanted.any?)
-        old_needed = wanted.any? { _1&.dig(:change) == "unchanged" && (@mapping[:changed] || _1[:retagged] || _1[:renamed_from]) }
+        base_needed = wanted.any? { %w[changed new].include?(_1[:change]) } || (@paths_wanted && !selected.empty?)
+        old_needed = wanted.any? { _1[:change] == "unchanged" && (@mapping[:changed] || _1[:retagged] || _1[:renamed_from]) }
         write_old_tree(head_files, ref_files) if old_needed
         if base_needed
           overlay_base_tree(head_files, ref_files, ref_program && ref_config_text)

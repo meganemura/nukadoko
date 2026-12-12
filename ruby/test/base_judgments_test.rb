@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "nukadoko"
+require "tmpdir"
 
 # Under --base, which judgment a read cites the base already held, and
 # which the change brought: the same entry is the base's, and one judged
@@ -34,5 +35,34 @@ class BaseJudgmentsTest < Minitest::Test
 
   def test_an_unread_base_file_leaves_the_reads_unmarked
     assert_equal [[nil]], in_base(J.with_base_judgments([row(ENTRY)], ->(_) {}))
+  end
+end
+
+# A selected path can have no row in the criteria comparison. It still
+# needs a base for a path comparison, but never an old mapping on its own.
+class BasePreparationTest < Minitest::Test
+  B = Nukadoko::Engine::Base
+
+  def test_a_path_with_no_criterion_and_an_unavailable_commit
+    Dir.mktmpdir do |project|
+      assert B.git(project, "init", "-q").last
+      assert B.git(project, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-m", "base").last
+      Dir.mktmpdir do |dir|
+        options = { project: project, ref: "HEAD", run_dir: dir, selected: [["features/missing.feature", 3]],
+                    targets: nil, envs: [], head_program: nil, paths_wanted: true }
+        base = B.new(**options, commit: B.resolve(project, "HEAD"))
+        begin
+          assert File.directory?(base.base_root)
+          assert_nil base.old_root
+        ensure
+          base.cleanup
+        end
+
+        error = assert_raises(Nukadoko::Engine::Refusal) { B.new(**options, commit: "missing") }
+        assert_equal "base-git-failed", error.code
+        assert_includes error.message, "--base HEAD"
+        refute Dir.exist?(File.join(dir, "trees"))
+      end
+    end
   end
 end

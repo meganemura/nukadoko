@@ -80,8 +80,9 @@ module Nukadoko
         paths = [] #: Array[String]
         processes.each_with_index do |process, index|
           files = process[:files]
-          unwalked = dir && (files[:skipped] || []).find { dir.start_with?(_1) }
-          return { label: label, unjudged: "#{dir} is inside #{unwalked}, which process #{index + 1} of #{of} did not walk, so the list is empty whatever it did" } if unwalked
+          if dir && (unwalked = (files[:skipped] || []).find { dir.start_with?(_1) })
+            return { label: label, unjudged: "#{dir} is inside #{unwalked}, which process #{index + 1} of #{of} did not walk, so the list is empty whatever it did" }
+          end
 
           changes(entry).each do |change|
             (files[change.to_sym] || []).each { |path| paths << path if dir.nil? || (path.start_with?(dir) && path != dir) }

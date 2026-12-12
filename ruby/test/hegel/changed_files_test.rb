@@ -41,6 +41,19 @@ class ChangedFilesPropertiesTest < Minitest::Test
     end
   end
 
+  def test_a_skipped_directory_names_both_paths_only_when_selected
+    check do |tc|
+      skipped = tc.draw(sampled_from(%w[src/ notes/]))
+      path = "#{skipped}nested"
+      process = draw_process(tc)
+      process[:files][:skipped] = [skipped]
+      source = { of: "write@3", record: { step_record_id: "step-1", processes: [process] } }
+      assert_includes C.side({ under: path }, source)[:unjudged], "#{path}/ is inside #{skipped}, which process 1 of write@3"
+      assert C.side({}, source).key?(:paths)
+      assert C.side({ under: "srcs" }, source).key?(:paths)
+    end
+  end
+
   def test_a_process_not_walked_whole_gives_no_list
     check do |tc|
       processes = Array.new(tc.draw(integers(min_value: 1, max_value: 3))) { draw_process(tc) }
