@@ -2,10 +2,10 @@
 
 [![npm version](https://img.shields.io/npm/v/nukadoko?logo=npm)](https://www.npmjs.com/package/nukadoko)
 
-[nukadoko](https://github.com/meganemura/nukadoko/blob/main/README.ja.md) の TypeScript のエンジンです。
-Gherkin のステップに TypeScript で型付きの契約を付け、シナリオのまちがいを実行前に見つけます。
-Ruby 版と同じ feature ファイルを読み、同じ判定を返す必要があります。
-[`conformance/`](https://github.com/meganemura/nukadoko/blob/main/conformance/README.md) のケースがそれを確かめます。
+[nukadoko](https://github.com/meganemura/nukadoko/blob/main/README.ja.md) の TypeScript エンジンです。
+Gherkin の step に対する型付きの契約を TypeScript で記述し、実行前に scenario の誤りを検出します。
+Ruby 版と同じ feature ファイルを読み込み、同じ判定を返すことが求められます。
+[`conformance/`](https://github.com/meganemura/nukadoko/blob/main/conformance/README.md) のテストケースで両者の一致を検証します。
 feature ファイル、クレーム、実行、ステップ記録、判定が何かは両方のエンジンで同じです。
 それは[プロジェクトの README](https://github.com/meganemura/nukadoko/blob/main/README.ja.md) と[ドキュメントサイト](https://meganemura.github.io/nukadoko/ja/)に一度だけ書いてあります。
 このページには TypeScript 版だけに要ることを書きます。

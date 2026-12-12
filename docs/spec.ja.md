@@ -1,21 +1,22 @@
 # nukadoko 仕様
 
-> nukadoko(あなたの Gherkin のための生きたぬか床): 型付きの step、step record、そして agent-first な CLI。
+> nukadoko は Gherkin を育てる生きたぬか床です。
+> 型付き step、step record、agent が使いやすいよう設計した CLI を提供します。
 
 > 原文は spec.md。
 > 相違があれば原文が正。
 
 Status: M1(engine core)実装済み(`steps`/`describe`/`do`/`run`/`check`/`init`/`scaffold`、environment、secret)。
 M2(compat、後述)も実装済み(`nukadoko/compat`、typed World の計測、移行ガイド)。
-実世界での検証ゲートは、いまや両方とも実行済みです。
-typed step を実際の feature ファイルに対して起草したゲートと、compat の扉を実際の cucumber-js の glue に対して監査したゲートです(後述)。
+実際のプロジェクトを使った 2 つの検証も完了しました。
+実際の feature ファイルをもとに型付き step の下書きを作成し、既存の cucumber-js の glue を使って compat による移行方法を検証しました（後述）。
 まだ 0.x で、M3 以降のうち Allure の result と messages ストリームはどちらも実装済み(`nuka report` が描き出します)であり、M5 の両方の skill も実装済みです。
 `nuka check` における compat gap 検出(migration skill 自身の前提条件)も実装済みで(docs/typescript/doors.ja.md の「Compat steps(移行の扉)」と docs/typescript/migration.ja.md の「ダッシュボードは `nuka check`」を参照)、M1-M5 を締めくくります。
 
 ## nukadoko とは
 
 nukadoko は Gherkin を実行する agent-first のエンジンです。
-人間は、feature ファイルと型付き step 定義という耐久性のある成果物を書き、CI が投稿する run サマリとともに pull request でレビューします。
+人は継続して使う feature ファイルと型付き step 定義を作成し、CI が投稿する run サマリとともに pull request でレビューします。
 agent はそれらの成果物を実行します。
 実行系は agent の試行錯誤のループを支えます。
 すべての step は型付きの契約を持ち、CLI から単独で実行できます。
@@ -24,7 +25,7 @@ shell アクセスを持つ agent はどんなファイルでも書けるため�
 ここでの違いは、誰も agent に record の作成を頼む必要がなかったことです(詳しくは「Out of scope」を参照)。
 
 Agent-first は設計上の制約であり、スローガンではありません。
-agent は介助なしにループ全体を完了できなければなりません。
+agent が人の手を借りずに一連の作業を完了できることが要件です。
 agent は語彙を発見し(`nuka steps --json`)、契約を読みます(`nuka describe`、スキーマは JSON Schema です)。
 次に、1 つの step を実行します(`nuka do`、step record は stdout に出力され、意味のある exit code を返します)。
 その後、バリデーション済みの結果を読み、次の呼び出しを決めます。
@@ -4964,17 +4965,15 @@ nukadoko は各 pickle の step をコミットされた pattern と照合して
 その場合も、以下で述べる実行時の拒否は変わらず働きます。
 数秒で終わらなければならないゲートと `additionalFeatureDirs` のためには、`nuka check` が別のコマンドとして残ります。
 
-`nuka run` は 0 個以上の対象を受け取ります。
-対象が無ければ `featuresDir` を実行します。
-これは `nuka check` が既定で辿るディレクトリです(`additionalFeatureDirs` は含みません。
-それを読むのは `nuka check` だけです)。
-各対象には feature ファイル、`ファイル:行`、ディレクトリのいずれかを指定できます。
-`.md` で終わるパスは名指しで拒否されます。
-nukadoko は scenario を `.feature` ファイルからだけ読むからです。
+`nuka run` には実行対象を複数指定できます。
+省略した場合は `nuka check` が既定で走査する `featuresDir` を対象にします。
+`additionalFeatureDirs` を読むのは `nuka check` だけです。
+対象は feature ファイル、`file:line` 形式の行指定、ディレクトリのいずれかです。
+nukadoko は `.feature` ファイルからのみ scenario を読み取るため、`.md` で終わるパスを指定すると、そのパスを示して拒否します。
 ディレクトリは再帰的に走査され、その下の `.feature` ファイルが選ばれます。
 どの深さでも、走査は `node_modules` と `.` で始まるディレクトリ(`.git`、`.nukadoko`、`.vscode` など)をスキップします。
 これは step discovery がスキップするディレクトリと同じです。
-このスキップは何も報告しません。
+スキップしても通知はありません。
 それらのディレクトリの中の `.feature` ファイルは、チェックされず、実行もされません。
 選ばれたファイルは重複を除いた 1 つの集合になり、ファイル全体の指定は、そのファイルに対する行指定を含みます。
 ファイルは実パスで区別します。
@@ -7282,7 +7281,7 @@ default export が無いファイル、または default export が Promise で�
 
 この feature の走査は、`featuresDir` でも、各 `additionalFeatureDirs` エントリでも、`nuka run` に渡したディレクトリでも、どの深さでも `node_modules` と `.` で始まるディレクトリをスキップします。
 step discovery も同じディレクトリをスキップします。
-その中にある `.feature` ファイルは `nuka check` にも `nuka run` にも含まれず、このスキップは何も報告しません。
+その中にある `.feature` ファイルは `nuka check` にも `nuka run` にも含まれず、スキップしても通知はありません。
 
 `browserType` は `page` fixture が起動する Playwright のエンジンを選びます: `"chromium"`(デフォルト)、`"firefox"`、`"webkit"` のいずれかです。
 これは `browser` の中のフィールドではなく、別のキーです。

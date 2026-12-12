@@ -3,9 +3,9 @@
 > 原文は tutorial.md。
 > 相違があれば原文が正。
 
-このチュートリアルは空のディレクトリから始まり、green で走る scenario で終わります。
+このチュートリアルでは、空のディレクトリから始めて、最初の scenario を作成し、実行が成功するまでを体験します。
 Ruby のプロジェクトでも TypeScript のプロジェクトでも使えます。
-2 つのエンジンで違うところは、それぞれのラベルの下に分けて示します。
+手順が異なる場合は、エンジン名を付けて別々に説明します。
 
 ## 作るもの
 
@@ -14,11 +14,12 @@ Ruby のプロジェクトでも TypeScript のプロジェクトでも使えま
 名前なしの `greet` は stderr に `greet: a name is required` を出力し、1 で終了します。
 
 それぞれの場合に 1 つずつ、2 つの scenario を書きます。
-scenario は、feature ファイルの中の行の並びです。
-step は、1 つの行の裏にあるコードです。
+scenario は feature ファイルに書いた一連の行で構成されます。
+各行に対応する処理を記述したコードが step です。
 step はプログラムを実行することも、claim を置くこともできます。
-claim は、run が計測した値と、行が与える値を比べるもので、nukadoko がそれを確かめます。
-以下の節は、インストール、書く、check、scaffold、実行、record を読む、claim を壊す、片づける、の順に進みます。
+claim では、run で計測した値とその行で指定した値を nukadoko が比較します。
+インストール後に scenario を書き、check と scaffold を経て実行します。
+続いて record を読み、意図的に claim を失敗させてから後片付けをします。
 
 次のどちらかが必要です。
 
@@ -358,7 +359,7 @@ failed	scenario-failed	features/greet.feature:3	greets by name: claim broken: "H
 
 ## 注記を片づける
 
-run は green ですが、`nuka check` はどちらのエンジンでもまだ 7 つの注記を出力し、0 で終了します。
+run は成功していますが、`nuka check` はどちらのエンジンでもまだ 7 つの注記を出力し、0 で終了します。
 `step-description-todo` の注記は、scaffold が書いた `TODO` の description がまだ残っている step を名指します。
 `schema-field-undescribed` の注記は、description のないフィールドを持つ step を名指します。
 Ruby のプロジェクトでは、`output-is` についての 2 つの注記は次のとおりです。

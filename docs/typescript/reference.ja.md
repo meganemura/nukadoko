@@ -2,13 +2,14 @@
 
 > 原文は reference.md。
 
-npm パッケージで step、fixture、config をどう書くかをまとめます。
-feature ファイル、claim、run、record の意味はどちらのエンジンでも同じで、[spec](../spec.ja.md) に一度だけ書いてあります。
-[Ruby エンジンのページ](../ruby/reference.ja.md) は同じ見出しを同じ順に並べているので、2 つを並べて読めます。
+npm パッケージでの step、fixture、config の書き方を説明します。
+feature ファイル、claim、run、record の意味は両エンジンで共通です。
+定義は [spec](../spec.ja.md) にまとめています。
+[Ruby エンジンのページ](../ruby/reference.ja.md) も見出しと順序が同じなので、対応する項目を比較しながら読めます。
 
 ## インストールとコマンド
 
-Node は 22 系なら 22.18 以降、それ以外なら 23.6 以降が要ります。
+Node は 22 系なら 22.18 以降、それ以外なら 23.6 以降が必要です。
 `.ts` ファイルをフラグなしで実行できる版です。
 nukadoko は devDependency で、プロジェクトは `npx nuka` で実行します。
 

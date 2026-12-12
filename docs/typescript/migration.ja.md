@@ -3,10 +3,12 @@
 > 原文は migration.md。
 > 相違があれば原文が正。
 
-既存の cucumber-js スイートを Playwright に対して実行しているチーム向けで、feature ファイルと step の定義は `features/` 配下にあります(cucumber-js 自身のレイアウト規約であり、nukadoko のデフォルトでもあります)。
-書き換えは不要です: 目標は、スイートを変更せずに nukadoko の harness 上で実行し、その後は自分のペースで一部ずつ昇格させることです。
+このガイドは、既存の cucumber-js スイートで Playwright を使っているチーム向けです。
+feature ファイルと step 定義は `features/` 配下にあることを前提とします。
+これは cucumber-js の配置規約で、nukadoko の既定の配置でもあります。
+まず既存のスイートをそのまま nukadoko の harness で実行し、その後、自分のペースで少しずつ型付き step に昇格させます。
 既存のスイートは CommonJS のこともあります(自分の `package.json` に `"type": "module"` が無い場合)。
-この扉はそこでも動きます。
+この移行方法は CommonJS にも対応しています。
 nukadoko の設定と step ファイルの両方で、`.ts` の代わりに `.mts` を使います(下の Stage 0)。
 以下の各段階の実際に取得したコマンド出力を伴う完全な実例については、[examples/migration](https://github.com/meganemura/nukadoko/tree/main/typescript/examples/migration) を参照してください。
 
@@ -277,7 +279,8 @@ compat の step は claim を宣言できず、compat の扉はその動作を�
   1 つの壊れたファイル自身の step が語彙から消えることは、それ以外の方法だと無関係な undefined step の山にしか見えません。
   まず import の失敗を直してください。
   抑え込まれていた findings は、そのファイルが問題なく import できるようになった時点で、本物の `undefined-step` エラーとして再び現れます。
-- step record は実行時に同じ話を語ります: スイートがより多く typed step に昇格し、その読み手が `from` 経由でそれを読むようになるにつれて(キー名で表せない読みは `resultOf`)、`system`(compat の step のみ)と `declared` が縮んでいきます。
+- 移行の進み具合は実行時の step record でも確認できます。
+  型付き step への昇格が進み、利用側が `from`（キー名だけで指定できない場合は `resultOf`）で値を読むようになると、`world`（compat の step のみ）と `declared` の項目が減っていきます。
 
 ## 戻り道
 

@@ -3,19 +3,17 @@
 > 原文は web-app.md。
 
 [チュートリアル](tutorial.ja.md) はコマンドラインのプログラムをテストします。
-このページは、サーバであるプログラムのためのものです。
-HTTP API、ブラウザの中のページ、Rails アプリがそれにあたります。
-nukadoko がサーバをどう起動するか、step がどうやってサーバに届くか、各 step record が何を残すかを示します。
+このページでは、HTTP API、ブラウザで開くページ、Rails アプリなど、サーバとして動作するプログラムをテストします。
+nukadoko がサーバを起動する仕組み、step からサーバにアクセスする方法、各 step record に残る情報を説明します。
 step と config の組はどれも、両方のエンジンで実行しました。
 Rails の節は Ruby エンジンだけを使います。
 
 ## テスト対象のプログラム
 
 このページのテスト対象のプログラムは、小さな todo の API、[typescript/examples/todo/app/server.ts](https://github.com/meganemura/nukadoko/blob/main/typescript/examples/todo/app/server.ts) です。
-todo をメモリに持ち、`--port` が指定するポートで待ち受けます。
-ほかのルートもありますが、`GET /todos`、`POST /todos`、`GET /todos/<id>`、`PATCH /todos/<id>` に答えます。
-また、リクエストごとに 1 行を書きます。
-その行は `traceparent` ヘッダで始まります。
+todo をメモリ上に保存し、`--port` が指定するポートで待ち受けます。
+ほかのルートもありますが、`GET /todos`、`POST /todos`、`GET /todos/<id>`、`PATCH /todos/<id>` に応答します。
+リクエストごとに `traceparent` ヘッダで始まるログを 1 行出力します。
 これは、step が送る各リクエストに nukadoko が付ける trace id です。
 
 <!-- engine: neither -->

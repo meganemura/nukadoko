@@ -2,10 +2,10 @@
 
 [![Gem Version](https://img.shields.io/gem/v/nukadoko?logo=rubygems)](https://rubygems.org/gems/nukadoko)
 
-[nukadoko](../README.ja.md) の Ruby のエンジンです。
-Gherkin のステップに型付きの契約を付け、シナリオのまちがいを実行前に見つけます。
-TypeScript 版と同じ feature ファイルを読み、同じ判定を返す必要があります。
-[`../conformance/`](../conformance/README.md) のケースがそれを確かめます。
+[nukadoko](../README.ja.md) の Ruby エンジンです。
+Gherkin の step に対する型付きの契約を Ruby で記述し、実行前に scenario の誤りを検出します。
+TypeScript 版と同じ feature ファイルを読み込み、同じ判定を返すことが求められます。
+[`../conformance/`](../conformance/README.md) のテストケースで両者の一致を検証します。
 
 状態: `conformance/engine/` のすべてのシナリオを通します。
 これらのシナリオは、`nuka` の各コマンドを両方のエンジンに対して実行します。

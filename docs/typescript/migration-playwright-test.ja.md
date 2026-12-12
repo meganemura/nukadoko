@@ -4,11 +4,12 @@
 > 相違があれば原文が正。
 
 まだ cucumber-js も Gherkin も使っていないプロジェクト向けです。
-Playwright Test に対して直接書かれたスイートには、差し替える import そのものがありません: そのテストは `test("...", async ({ page }) => {...})` であり、リダイレクトする glue レイヤーもありません。
-[docs/typescript/migration.ja.md](migration.ja.md) はもう一方の扉、cucumber-js から始まる扉を扱っています。
-そちらがあなたのスイートでなければ、ここから始めてください。
+Playwright Test で直接書いたテストは `test("...", async ({ page }) => {...})` という形を取ります。
+差し替えられる import や、接続先を切り替えられる glue 層はありません。
+[docs/typescript/migration.ja.md](migration.ja.md) では cucumber-js からの移行を扱います。
+cucumber-js を使っていなければ、このページから始めてください。
 
-nukadoko 自身のインストールと設定は、どちらの扉を使っても同じであり、その手順のどこにも cucumber 固有のものはありません。
+nukadoko のインストールと設定はどちらの移行方法でも共通で、cucumber 固有の操作はありません。
 パッケージをインストールし、プロジェクトルートから `nuka init` を実行してください。
 `nuka init` は `nukadoko.config.ts` を書きます。
 CommonJS のプロジェクト(`package.json` に `"type": "module"` が無い場合で、既存のスイートはこうなっていることもあります)では `nukadoko.config.mts` を書きます。

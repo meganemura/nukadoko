@@ -2,13 +2,14 @@
 
 > 原文は reference.md。
 
-`nukadoko` gem で step、fixture、config をどう書くかをまとめます。
-feature ファイル、claim、run、record の意味はどちらのエンジンでも同じで、[spec](../spec.ja.md) に一度だけ書いてあります。
-[TypeScript エンジンのページ](../typescript/reference.ja.md) は同じ見出しを同じ順に並べているので、2 つを並べて読めます。
+`nukadoko` gem での step、fixture、config の書き方を説明します。
+feature ファイル、claim、run、record の意味は両エンジンで共通です。
+定義は [spec](../spec.ja.md) にまとめています。
+[TypeScript エンジンのページ](../typescript/reference.ja.md) も見出しと順序が同じなので、対応する項目を比較しながら読めます。
 
 ## インストールとコマンド
 
-Ruby 3.4 以降が要ります。
+Ruby 3.4 以降が必要です。
 テスト対象のプロジェクトの Gemfile に gem を足し、`bundle exec nuka` で実行します。
 
 ```ruby

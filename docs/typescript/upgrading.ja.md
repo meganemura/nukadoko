@@ -3,13 +3,13 @@
 > 原文は upgrading.md。
 > 相違があれば原文が正。
 
-すでに nukadoko の上で動いているプロジェクトが、新しいリリースへ移る場合の文書です。
-cucumber-js のスイートから来た場合は、代わりに [docs/typescript/migration.ja.md](migration.ja.md) を参照してください。
-その扉と、このアップグレードは、別の読者に向けた別の問いです。
+このガイドでは、すでに nukadoko を使っているプロジェクトを新しいバージョンにアップグレードする手順を説明します。
+cucumber-js のスイートから初めて移行する場合は [docs/typescript/migration.ja.md](migration.ja.md) を参照してください。
+既存の利用者向けのアップグレードと、新規導入時の移行では、必要な作業が異なります。
 
 ## 毎回のアップグレードの仕方
 
-ここはリリースごとに変わりません。
+次の手順はどのリリースでも共通です。
 
 - **完了条件は `nuka check` が green になることであり、`tsc` が通ることではありません。**
   step は `tsc` のもとで型として完全に正当なまま、`nuka check` に拒否されることがあります。
@@ -1760,7 +1760,7 @@ Allure のレポート構造には 1 つの破壊的変更があります。
 なぜそう変わったかは [CHANGELOG.md](https://github.com/meganemura/nukadoko/blob/main/typescript/CHANGELOG.md) の `## 0.1.0` にあります。
 
 - **型付き step の `run` は、`ctx` ではなく fixture bag を取るようになりました。**
-  step が `ctx` から読んでいたものをすべて、分割代入された第一引数に集めてください(`run({ page, section }, args)`)。
+  step が `ctx.foo` のように参照していたプロパティはすべて、`run({ page, section }, args)` のように第 1 引数の分割代入で受け取ってください。
   `page` / `request` の前にある `await` と、呼び出しの丸括弧を外してください。
   どちらも今は値であり、関数ではありません。
   このための codemod は同梱されていません。

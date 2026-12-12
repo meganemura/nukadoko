@@ -3,8 +3,8 @@
 > 原文は guide.md。
 > 相違があれば原文が正。
 
-[README](../README.ja.md) は、nukadoko が何かを述べ、最初の scenario をたどり、run がどう判定されるかを説明し、1 つの step で CI に載せます。
-このガイドは、nukadoko を使うプロジェクトが出会う残りのことをまとめます。
+[README](../README.ja.md) では、nukadoko の概要、最初の scenario の実行方法、run の判定方法、CI に 1 ステップで組み込む方法を説明しています。
+このガイドでは、プロジェクトで nukadoko を使う際に必要になる、さらに詳しい手順を紹介します。
 設計そのものは [spec.ja.md](spec.ja.md) にあります。
 
 - [An HTTP API](#an-http-api) と [Calling the program with fetch](#calling-the-program-with-fetch)
@@ -20,8 +20,7 @@
 
 **HTTP API**
 
-テスト対象のプログラムは、config の `program` に書きます。
-プログラムの起動のしかたを返す関数です。
+config の `program` に、テスト対象のプログラムの起動方法を返す関数を指定します。
 nukadoko は run ごとに専用の空いているポートでそれを起動し、応答するまで待ち、すべての step の request をそこへ送り、シナリオの後に止めます:
 
 ```ruby

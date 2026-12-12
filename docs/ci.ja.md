@@ -1,8 +1,10 @@
 # CI で nukadoko を実行する
 
-これはレシピであって要件ではありません。
-`nuka check` と `nuka run` は普通の CLI コマンドで、すべてが保たれていれば `0` で終了し、何かが壊れた瞬間に非ゼロで終了します([README.md](../README.ja.md#running-this-in-ci) と [docs/spec.ja.md](spec.ja.md#cli-summary) の「CLI summary」を参照)。
-だからどの CI システムからでも呼び出せます。
+ここで紹介するのは CI の設定例です。
+この構成をそのまま使う必要はありません。
+`nuka check` と `nuka run` は通常の CLI コマンドです。
+すべての条件を満たすと `0` で終了し、問題があればその時点で 0 以外の終了コードを返します([README.md](../README.ja.md#running-this-in-ci) と [docs/spec.ja.md](spec.ja.md#cli-summary) の「CLI summary」を参照)。
+このため、どの CI システムからでも呼び出せます。
 このページが埋めるのは 2 行の抜粋には書けないものです。
 すなわち、丸ごと 2 つの workflow ファイル(CLI や API のプロジェクトのための 1 つの job と、ブラウザのプロジェクトの workflow)、CircleCI の config にした Ruby のブラウザの workflow、そのうち 3 行が存在する理由、そして `npx playwright test` から来たプロジェクトが自分の手で足す必要があり、`nuka run` が自分では決してやらない 4 つのことです。
 

@@ -1,8 +1,9 @@
 # リリースする
 
-npm パッケージはディレクトリ `typescript/` です。
-このページの `package.json` はすべて `typescript/package.json` で、`npm` のコマンドはすべてそこで実行します。
-gem は `ruby/` で、その節は最後にあります。
+npm パッケージは `typescript/` ディレクトリにあります。
+このページで `package.json` は `typescript/package.json` を指します。
+`npm` コマンドはすべて `typescript/` で実行してください。
+`ruby/` にある gem のリリース手順は最後の節で説明します。
 
 nukadoko はすでに npm にあります。
 リリースは npm パッケージと、`package.json` の version に `v` を付けた git tag です。
@@ -127,10 +128,10 @@ Environment と trusted publisher は、2026-09-23 の時点で既に設定済�
    Playwright の Chromium をインストールし(`npm ci` はブラウザを入れず、スイートはそれを起動します)、`npm run build`、`npm run typecheck`、`npm test`、`npm run selftest`、`npm run pack-check`、`node scripts/skill-examples.ts` を実行し、追跡されているファイルが変わっていれば拒否します。
    `dist/` は `.gitignore` に入っているので、新しいビルド出力は想定どおりであり、pack されるのもそれです。
    そのあと `npm publish` を実行します。
-   action は commit id にピンされ、`ci.yml` と同じです。
-   このリポジトリは設定でそのピンを要求していて、tag は実行前に拒否されます。
+   `ci.yml` と同様、各 action は `uses: action@<40-hex> # vX.Y.Z` の形式でコミット SHA の全 40 桁を指定して固定します。
+   このリポジトリでは `sha_pinning_required` が有効なので、タグで指定するとジョブの開始前に拒否されます。
    パッケージの `engines` は `^22.18.0 || >=23.6.0` のままです。
-   Node 24 は publish ジョブであって、`nuka` を動かす人への新しい要件ではありません。
+   Node 24 を使うのは公開ジョブで、`nuka` の実行要件は変わりません。
 
 6. workflow の `release` ジョブが、`npm publish` のあとに GitHub release を作ります。
    `typescript/CHANGELOG.md` は、publish ジョブが checkout した commit から読みます。
