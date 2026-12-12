@@ -1,0 +1,190 @@
+{
+  "check": [],
+  "vocabulary": [
+    {
+      "name": "is-url",
+      "patterns": [
+        "the {entry:word} entry is a url"
+      ],
+      "description": "Read a link from the directory and check its spelling",
+      "mutates": false,
+      "claims": [
+        {
+          "actual": "link",
+          "compare": "is-a",
+          "expected": {
+            "literal": "url"
+          }
+        }
+      ],
+      "poll": false,
+      "needs": [],
+      "needs_browser": false,
+      "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string",
+            "description": "The directory entry"
+          }
+        },
+        "required": [
+          "entry"
+        ],
+        "additionalProperties": false
+      },
+      "returns": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "default": {},
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "feature": "features/links.feature",
+      "line": 8,
+      "environment": "default",
+      "status": "passed",
+      "role": "required",
+      "steps": [
+        {
+          "line": 4,
+          "step": "is-url",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "feature": "features/links.feature",
+      "line": 9,
+      "environment": "default",
+      "status": "failed",
+      "role": "required",
+      "steps": [
+        {
+          "line": 4,
+          "step": "is-url",
+          "status": "failed"
+        }
+      ]
+    },
+    {
+      "feature": "features/links.feature",
+      "line": 10,
+      "environment": "default",
+      "status": "failed",
+      "role": "required",
+      "steps": [
+        {
+          "line": 4,
+          "step": "is-url",
+          "status": "failed"
+        }
+      ]
+    },
+    {
+      "feature": "features/links.feature",
+      "line": 11,
+      "environment": "default",
+      "status": "failed",
+      "role": "required",
+      "steps": [
+        {
+          "line": 4,
+          "step": "is-url",
+          "status": "failed"
+        }
+      ]
+    },
+    {
+      "feature": "features/links.feature",
+      "line": 12,
+      "environment": "default",
+      "status": "failed",
+      "role": "required",
+      "steps": [
+        {
+          "line": 4,
+          "step": "is-url",
+          "status": "failed"
+        }
+      ]
+    }
+  ],
+  "verdict": "failed",
+  "table": [
+    {
+      "feature": "features/links.feature",
+      "line": 8,
+      "verdict": "held",
+      "cells": [
+        {
+          "environment": "default",
+          "role": "required",
+          "outcome": "pass",
+          "runs": 1
+        }
+      ]
+    },
+    {
+      "feature": "features/links.feature",
+      "line": 9,
+      "verdict": "failed",
+      "cells": [
+        {
+          "environment": "default",
+          "role": "required",
+          "outcome": "fail",
+          "line": 4,
+          "runs": 1
+        }
+      ]
+    },
+    {
+      "feature": "features/links.feature",
+      "line": 10,
+      "verdict": "failed",
+      "cells": [
+        {
+          "environment": "default",
+          "role": "required",
+          "outcome": "fail",
+          "line": 4,
+          "runs": 1
+        }
+      ]
+    },
+    {
+      "feature": "features/links.feature",
+      "line": 11,
+      "verdict": "failed",
+      "cells": [
+        {
+          "environment": "default",
+          "role": "required",
+          "outcome": "fail",
+          "line": 4,
+          "runs": 1
+        }
+      ]
+    },
+    {
+      "feature": "features/links.feature",
+      "line": 12,
+      "verdict": "failed",
+      "cells": [
+        {
+          "environment": "default",
+          "role": "required",
+          "outcome": "fail",
+          "line": 4,
+          "runs": 1
+        }
+      ]
+    }
+  ]
+}

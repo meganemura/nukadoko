@@ -787,6 +787,11 @@ describe("compares", () => {
       expect(holds(await compare("is-a", `ftp://${host}.example/${route}`, "url"))).toBe(false);
       expect(holds(await compare("is-a", `/${route}`, "url"))).toBe(false);
       expect(holds(await compare("is-a", `http:${host}.example`, "url"))).toBe(false);
+      expect(holds(await compare("is-a", `http\u017f://${host}.example`, "url"))).toBe(false);
+      expect(holds(await compare("is-a", `${url}?q=a%20b`, "url"))).toBe(true);
+      const gap = tc.draw(gs.sampledFrom(["\u00a0", "\u1680", "\u2003", "\u2028", "\u2029", "\u202f", "\u205f", "\u3000"]));
+      const prefix = tc.draw(gs.sampledFrom(["/", "?key=", "#"]));
+      expect(holds(await compare("is-a", `${url}${prefix}a${gap}b`, "url"))).toBe(false);
       // C0 and C1 controls, and format characters a reader cannot see: a
       // zero-width space, a mark, a word joiner, a byte order mark, a soft
       // hyphen.

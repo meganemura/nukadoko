@@ -505,7 +505,7 @@ function isTimestamp(value: unknown): boolean {
 // character (C0 and C1), or format character (a zero-width space, a word
 // joiner, a byte order mark) may appear, since a reader cannot see one.
 function isUrl(value: unknown): boolean {
-  if (typeof value !== "string" || !/^https?:\/\//i.test(value) || /[\s\p{Cc}\p{Cf}]/u.test(value)) return false;
+  if (typeof value !== "string" || !/^https?:\/\//i.test(value) || /[\p{Z}\p{Cc}\p{Cf}]/u.test(value)) return false;
   try {
     const { protocol } = new URL(value);
     return protocol === "http:" || protocol === "https:";

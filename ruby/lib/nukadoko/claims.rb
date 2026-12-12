@@ -294,10 +294,13 @@ end
       # fragment can hold anything, as a browser takes them.
       #: (untyped) -> bool
       def self.url?(value)
-        return false unless value.is_a?(String) && value.match?(%r{\Ahttps?://}i) && !value.match?(/[\s\p{Cc}\p{Cf}]/)
+        # Unicode case folding would also take a long s in the scheme.
+        # Separators include non-breaking spaces that Ruby's \s misses.
+        return false unless value.is_a?(String) && !value.match?(/[\p{Z}\p{Cc}\p{Cf}]/)
 
-        rest = value.sub(%r{\Ahttps?:[/\\]*}i, "")
-        authority = rest[%r{\A[^/\\?#]*}].to_s
+        authority = value[%r{\A[Hh][Tt][Tt][Pp][Ss]?://[/\\]*([^/\\?#]*)}, 1]
+        return false unless authority
+
         at = authority.rindex("@")
         host_port = at ? authority[(at + 1)..].to_s : authority
         host, port = split_host_port(host_port)
@@ -623,7 +626,7 @@ end
           return { reason: "has-fields compares two objects, and compares #{article(a_type)} with #{article(e_type)}" } unless a_type == "object" && e_type == "object"
 
           empty = fieldless_object(expected)
-          return { reason: "has-fields has an expected object with no field#{" at #{empty.join(".")}" if empty&.any?}, which every object holds" } if empty
+          return { reason: "has-fields has an expected object with no field#{" at #{empty.join(".")}" if empty.any?}, which every object holds" } if empty
 
           { holds: field_misfit(actual, expected).nil? }
         when "greater-than", "at-least", "less-than", "at-most"

@@ -18,6 +18,18 @@ class UrlTest < Minitest::Test
   HOSTS = ["example.com", "例え.jp", "[::1]", "127.0.0.1", "0x7f.1", "xn--r8jz45g.例え", "a..b"].freeze
   TAILS = ["/", "?", "#", "/a{b}", "#c|d", "/パス", "?q=%zz", "\\x", "/;=~!$&'()*+,"].freeze
 
+  def test_a_separator_breaks_a_url_even_outside_its_host
+    check do |tc|
+      host = tc.draw(sampled_from(HOSTS))
+      gap = tc.draw(sampled_from([0x20, 0xa0, 0x1680, *(0x2000..0x200a), 0x2028, 0x2029, 0x202f, 0x205f, 0x3000]))
+      prefix = tc.draw(sampled_from(["/", "?key=", "#"]))
+      base = "HTTPS://#{host}#{prefix}"
+      refute C.url?("#{base}a#{gap.chr(Encoding::UTF_8)}b")
+      assert C.url?("#{base}a%20b")
+      refute C.url?("http\u017f://#{host}/")
+    end
+  end
+
   def test_answers_for_any_text
     check do |tc|
       text = "#{tc.draw(sampled_from(%w[http:// https:// HTTP:// http:///]))}#{Array.new(tc.draw(integers(min_value: 0, max_value: 8))) { tc.draw(sampled_from(PIECES)) }.join}"

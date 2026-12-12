@@ -1,0 +1,7 @@
+{
+  "encoded": "HTTPS://example.org/雪?q=a%20b",
+  "nonbreaking": "https://example.org/a\u00a0b",
+  "ideographic": "https://example.org/?q=a\u3000b",
+  "separator": "https://example.org/#a\u2028b",
+  "lookalike": "http\u017f://example.org/"
+}
