@@ -12,9 +12,9 @@ class FixtureCheckTest < Minitest::Test
       one = '{ |use| use.("雪") }'
       two = 'do |use| use.(Nukadoko.run_command("echo")) end'
       text = "Nukadoko.fixture(:quiet) #{one}#{gap}Nukadoko.fixture('command') #{two}#{gap}def helper = :other"
-      blocks = Nukadoko::Engine::Check.fixture_blocks(Prism.parse(text).value)
-      assert_equal one, blocks.fetch([1, "quiet"]).slice
-      assert_equal two, blocks.fetch([1 + gap.count("\n"), "command"]).slice
+      blocks = Nukadoko::Engine::Check.fixture_blocks(text)
+      assert_equal one, blocks.fetch([1, "quiet"])
+      assert_equal two, blocks.fetch([1 + gap.count("\n"), "command"])
     end
   end
 end

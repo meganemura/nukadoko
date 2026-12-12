@@ -312,16 +312,16 @@ module Nukadoko
       #: () -> Hash[Symbol, String]
       def fixture_sources
         @fixture_sources ||= begin
-          files = {} #: Hash[String, Hash[[Integer, String?], Prism::Node]]
+          files = {} #: Hash[String, Hash[[Integer, String?], String]]
           sources = {} #: Hash[Symbol, String]
           Nukadoko.project_fixtures.each_value do |fixture|
             at = fixture.block.source_location
             next unless at && File.file?(at[0])
 
             file, line = at
-            blocks = files[file] ||= Check.fixture_blocks(Prism.parse_file(file).value)
+            blocks = files[file] ||= Check.fixture_blocks(File.read(file))
             block = blocks[[line, fixture.name.to_s]] || blocks[[line, nil]]
-            sources[fixture.name] = block.slice if block
+            sources[fixture.name] = block if block
           end
           sources
         end
@@ -330,8 +330,8 @@ module Nukadoko
       # Two declarations may start on the same line. Match literal
       # fixture names first, and keep a line lookup for a block passed
       # by reference, such as a lambda or a method.
-      #: (Prism::Node) -> Hash[[Integer, String?], Prism::Node]
-      def self.fixture_blocks(root)
+      #: (String) -> Hash[[Integer, String?], String]
+      def self.fixture_blocks(source)
         blocks = {} #: Hash[[Integer, String?], Prism::Node]
         walk = lambda do |node|
           if node.is_a?(Prism::CallNode) && node.name == :fixture
@@ -345,8 +345,8 @@ module Nukadoko
           end
           node.compact_child_nodes.each { walk.(_1) }
         end
-        walk.(root)
-        blocks
+        walk.(Prism.parse(source).value)
+        blocks.transform_values(&:slice)
       end
 
       UNMEASURED = /Client\.new\(\s*transport:\s*((?:::)?(?:[A-Z]\w*::)*(?:Stdio|HTTP))\.new\b/

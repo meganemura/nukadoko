@@ -124,8 +124,8 @@ module Nukadoko
       # Two declarations may start on the same line. Match literal
       # fixture names first, and keep a line lookup for a block passed
       # by reference, such as a lambda or a method.
-      # : (Prism::Node) -> Hash[[Integer, String?], Prism::Node]
-      def self.fixture_blocks: (Prism::Node) -> Hash[[ Integer, String? ], Prism::Node]
+      # : (String) -> Hash[[Integer, String?], String]
+      def self.fixture_blocks: (String) -> Hash[[ Integer, String? ], String]
 
       UNMEASURED: ::Regexp
 
