@@ -93,4 +93,6 @@ The system is ready once `ready` answers 2xx within `timeout_ms` (default 60000)
 - `bundle exec bin/test` runs the unit tests and the Hegel property tests under `test/hegel/`. The gem needs Ruby 3.4 or later.
 - `bundle exec rbs-inline --output=sig/generated lib` writes the signatures from the `#:` and `# @rbs` comments in `lib/`, and `bundle exec steep check` checks `lib/` against them. Commit what rbs-inline writes. `sig/nukadoko.rbs` holds what rbs-inline cannot write, and `sig-deps/` the parts of other gems that ship no signature.
 
-[日本語](README.ja.md)
+---
+
+[Japanese](README.ja.md)

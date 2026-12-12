@@ -67,4 +67,6 @@ The commands and their flags are the same as the Ruby engine's, except `nuka sig
 
 The engine lives in `typescript/` of the repository. [CONTRIBUTING.md](https://github.com/meganemura/nukadoko/blob/main/CONTRIBUTING.md) has the setup and the commands.
 
-[日本語](README.ja.md)
+---
+
+[Japanese](README.ja.md)
