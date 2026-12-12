@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
+require "hegel"
 require "nukadoko"
 
 class PollTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
   CLAIMS = [{ actual: "status", compare: "equal", expected: { literal: "done" } }].freeze
   SETTLED = [{ actual: "status", compare: "not-equal", expected: { literal: "running" } }].freeze
 
@@ -11,6 +14,21 @@ class PollTest < Minitest::Test
     queue = readings.dup
     value = Nukadoko::Engine::Poll.new({ timeout_ms: timeout_ms, settled: settled }, CLAIMS, {}).call(record) { { status: queue.size > 1 ? queue.shift : queue.first } }
     [value, record]
+  end
+
+  def test_only_finite_real_timeouts_in_the_timer_range_are_allowed
+    step = Nukadoko::Step.dup
+    step.define_method(:observe) { {} }
+    definition = Nukadoko::Engine::Definition.new(step)
+    Hegel.test(verbosity: :quiet) do |tc|
+      limit = Nukadoko::Engine::Definition::MAX_TIMEOUT_MS
+      valid = tc.draw(sampled_from([0.5, 1, limit]))
+      invalid = tc.draw(sampled_from([Complex(valid, 1), Float::NAN, Float::INFINITY, 0, -1, limit + 1, "1", nil]))
+      step.poll(timeout_ms: valid)
+      assert_nil definition.send(:poll_problem)
+      step.poll(timeout_ms: invalid)
+      assert_includes definition.send(:poll_problem), "poll must be false or"
+    end
   end
 
   def test_one_holding_reading_is_not_enough

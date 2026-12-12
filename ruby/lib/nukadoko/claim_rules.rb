@@ -233,12 +233,12 @@ module Nukadoko
           expected = claim[:expected]
           return if !expected.is_a?(Hash) || literal
 
-          key, what = if expected.key?(:from) then ["from", "a value a step returned"]
-                      elsif expected.key?(:observe) then ["observe", "a value observe read"]
+          key, what = if expected.key?(:from) then [:from, "a value a step returned"]
+                      elsif expected.key?(:observe) then [:observe, "a value observe read"]
+                      else return
                       end
-          return unless key
 
-          refuse(%(#{label}.expected reads { #{key}: #{describe(expected[key.to_sym])} }, #{what}, and fits-text reads each "..." line, each "[..]", and each "[..:name]" of its expected text as a stand-in, so a value that holds one lets text nobody stated fit. ) +
+          refuse(%(#{label}.expected reads { #{key}: #{describe(expected[key])} }, #{what}, and fits-text reads each "..." line, each "[..]", and each "[..:name]" of its expected text as a stand-in, so a value that holds one lets text nobody stated fit. ) +
                  "Take the expected text from the sentence: a docstring, a capture, or a literal")
         when "is-a"
           return unless literal
@@ -247,7 +247,9 @@ module Nukadoko
           refuse("#{label}.expected is the literal #{describe(literal[:literal])}, and is-a names one of the kinds #{Claims::VALUE_KINDS.join(", ")}, so the claim always breaks. State one of them in the pattern's fixed words") unless kind
 
           view = claim[:view]
-          made = view.nil? || !claim[:at].nil? ? nil : VIEW_MAKES[view]
+          return if view.nil? || !claim[:at].nil?
+
+          made = VIEW_MAKES[view]
           return if made.nil? || KIND_JSON_TYPES[kind.downcase] != made
 
           instead = made == "string" ? "Name a kind a string may not be, such as uuid, date, timestamp, or url, or claim the value itself" : "Claim what its items are with each, or claim the value itself"

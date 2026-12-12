@@ -195,13 +195,17 @@ module Nukadoko
         "timeout must be a whole number of milliseconds greater than 0 and at most #{MAX_TIMEOUT_MS}; got #{ClaimRules.describe(timeout)}"
       end
 
+      #: (Object) -> bool
+      def valid_poll_timeout?(timeout)
+        timeout.is_a?(Numeric) && timeout.real? && timeout.finite? && timeout.positive? && timeout <= MAX_TIMEOUT_MS
+      end
+
       #: () -> String?
       def poll_problem
         poll = @step.poll
         return nil if poll.nil? || poll == false
 
-        timeout = poll.is_a?(Hash) ? poll[:timeout_ms] : nil
-        unless poll.is_a?(Hash) && (poll.keys - %i[timeout_ms settled]).empty? && timeout.is_a?(Numeric) && (!timeout.is_a?(Float) || timeout.finite?) && timeout.positive? && timeout <= MAX_TIMEOUT_MS
+        unless poll.is_a?(Hash) && (poll.keys - %i[timeout_ms settled]).empty? && valid_poll_timeout?(poll[:timeout_ms])
           return "poll must be false or { timeout_ms, settled? } with a number of milliseconds greater than 0 and at most #{MAX_TIMEOUT_MS}; got #{ClaimRules.describe(poll)}"
         end
         return "poll re-runs observe, and the step has no observe. Values from earlier steps do not change between readings" unless @observe
