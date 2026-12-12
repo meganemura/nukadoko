@@ -265,6 +265,9 @@ Feature: greet
 nuka run
 ```
 
+<details>
+<summary>成功時と失敗時の出力、実行結果のサマリ</summary>
+
 ```text
 scenario 1/1  features/greet.feature:4  greets by name
   step 1/2  passed  0.1s  I run greet with "Ada"
@@ -328,6 +331,8 @@ Each line is one claim of a Then: the actual value and where it came from, how i
 - `features/greet.feature:6` the output says "Hi, Ada!"
   - "Hello, Ada!" (from:run-greet@5.stdout as text) equal "Hi, Ada!" (sentence:text) broken; measured: observed.processes[0].stdout of step-20261024-123634-plgs
 ```
+
+</details>
 
 CI では、ユニットテストの横に同じ `nuka run` の 1 行を加えるだけです([docs/ci.ja.md](docs/ci.ja.md) に workflow 全体があります)。
 
@@ -464,7 +469,6 @@ error	from-order-violation	features/chain.feature:11	Step "archive-project"'s fr
 
 この 2 つのケースは一例にすぎません。
 `nuka check --codes` は、既知の finding code を 1 行の説明つきで一覧にし、「何を捕まえられるか」に答えます。
-この README には、新しい code が増えると古くなる件数を書きません。
 
 1 つの step を単独で実行するために scenario は必要なく、実行後に何が残るかを確認できます。
 結果は pass/fail の 1 行ではなく、step record です。
@@ -518,26 +522,11 @@ step がその種類のことを何もしなかったキーは `null` です。
 
 **CI で実行する**
 
-`nuka check` と `nuka run` はどちらもスクリプトから呼べます。
-すべてが保たれていれば `0` で終了し、問題があれば非ゼロで終了します。
-そのため、どちらのコマンドもパイプラインへ普通の 1 step として組み込めます。
-以下は抜粋です。
-[docs/ci.ja.md](docs/ci.ja.md) には、完全な workflow 群と、`npx playwright test` から移るプロジェクトが手作業で追加することが多い 4 項目があります。
+`nuka run` は選択した scenario を実行前に検査し、エラーがあれば終了コード 1 で停止します。
+PR でブラウザを起動せずに検査だけを行うには、`nuka check` を使います。
+対象を指定しない場合、`nuka check` は `additionalFeatureDirs` も検査しますが、`nuka run` はそこにある scenario を実行しません。
 
-```yaml
-# excerpt from a CI workflow
-- run: npm run test:scenarios      # nuka run: checks, then executes featuresDir, writes step records
-```
-
-step は 1 つで足ります。
-`nuka run` は、選んだ scenario について `nuka check` が報告する内容を報告し、error が 1 つでもあれば何も実行せずに `1` で終了します。
-そのため、失敗しかありえない scenario にブラウザや数分を払うことはありません。
-`--no-check` はこの check を飛ばし、そうした scenario をそれでも実行します。
-run が遅いときは、`nuka check` を単独で速い PR ゲート(数秒、ブラウザ不要)として置き、`nuka run` は merge や deploy の側に残してください。
-このゲートは run と同じファイルやディレクトリを名指しでき(`nuka check features/checkout`)、run が止まるはずの error を報告します。
-対象を渡さない `nuka check` は `additionalFeatureDirs` も対象にしますが、対象を渡さない `nuka run` はそれを含みません。
-
-scenario の並列実行、繰り返し、順序のシャッフル、1 回の run での複数の environment、基点のコミットとの比較、そして nukadoko が通るまで step をリトライしない理由は、[CI runs in depth](docs/guide.ja.md#ci-runs-in-depth) にあります。
+[CI の設定例](docs/ci.ja.md)と[並列実行や複数環境での実行方法](docs/guide.ja.md#ci-runs-in-depth)を参照してください。
 
 ## Agent-first is a design constraint, not a slogan
 
@@ -689,10 +678,6 @@ step の間、プログラムは何に対しても開いていたからです。
 Ruby のエンジンは同じ feature ファイルを読み、[conformance/](https://github.com/meganemura/nukadoko/blob/main/conformance/README.md) のすべてのケースと scenario を通ります。
 まだ実行できないものは [ruby/README.ja.md](https://github.com/meganemura/nukadoko/blob/main/ruby/README.ja.md) にあります。
 未実装なのは、AI 支援によるグルーの変換です(詳しくは [roadmap](docs/spec.ja.md#ロードマップ) を参照してください)。
-
-メンテナンスは 1 人が公開の場で行っています。
-この README で数字を伴う主張はすべて計測済みです。
-推測にとどまるものについては、本文がその旨を書きます。
 
 ## Where to go next
 

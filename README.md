@@ -279,6 +279,9 @@ Run it:
 nuka run
 ```
 
+<details>
+<summary>Passing and failing runs with the generated summary</summary>
+
 ```text
 scenario 1/1  features/greet.feature:4  greets by name
   step 1/2  passed  0.1s  I run greet with "Ada"
@@ -341,6 +344,8 @@ Each line is one claim of a Then: the actual value and where it came from, how i
 - `features/greet.feature:6` the output says "Hi, Ada!"
   - "Hello, Ada!" (from:run-greet@5.stdout as text) equal "Hi, Ada!" (sentence:text) broken; measured: observed.processes[0].stdout of step-20261024-123634-plgs
 ```
+
+</details>
 
 In CI it is one more line beside the unit tests, the same `nuka run`
 ([docs/ci.md](docs/ci.md) has the whole workflow).
@@ -492,8 +497,7 @@ error	from-order-violation	features/chain.feature:11	Step "archive-project"'s fr
 
 These two cases are only examples. `nuka check --codes` answers "what can
 this catch?" by listing every known finding code with a one-line
-description. This README does not use a count that would become stale when
-a code is added.
+description.
 
 Running one step by itself requires no scenario and shows what remains
 afterward. The result is a step record, not a pass/fail line.
@@ -551,33 +555,11 @@ evidence.
 
 ## Running this in CI
 
-`nuka check` and `nuka run` are both scriptable. Each exits with `0` when
-everything holds and with a nonzero value when something is wrong. Either
-command can therefore run as an ordinary pipeline step. The example below
-is an excerpt. [docs/ci.md](docs/ci.md) contains complete workflows and
-the four items that projects moving from `npx playwright test` usually add
-manually.
+`nuka run` checks the selected scenarios before executing them and exits with status 1 on a check error.
+Use `nuka check` for a fast PR check without a browser.
+With no target, `nuka check` also covers `additionalFeatureDirs`, which `nuka run` skips by default.
 
-```yaml
-# excerpt from a CI workflow
-- run: npm run test:scenarios      # nuka run: checks, then executes featuresDir, writes step records
-```
-
-One step is enough. `nuka run` reports what `nuka check` reports for the
-scenarios it selected and exits `1` before executing anything when one is an
-error, so a scenario that can only fail never costs a browser or minutes.
-`--no-check` skips that check to run such a scenario anyway. When the run
-is slow, put `nuka check` on its own as the fast PR gate (seconds, no
-browser) and keep `nuka run` for merge or deploy. The gate can name the
-same files or directories the run does (`nuka check features/checkout`),
-and reports the errors that run would stop on; with no target,
-`nuka check` also covers `additionalFeatureDirs`, which `nuka run` with no
-target leaves out.
-
-Running scenarios in parallel, repeating them, shuffling their order,
-several environments in one run, comparing with a base commit, and why
-nukadoko never retries a step until it passes are in
-[CI runs in depth](docs/guide.md#ci-runs-in-depth).
+See the [CI workflows](docs/ci.md) and [guide to parallel runs and multiple environments](docs/guide.md#ci-runs-in-depth).
 
 ## Agent-first is a design constraint, not a slogan
 
@@ -782,10 +764,6 @@ The Ruby engine reads the same feature files and passes every case and
 scenario in [conformance/](https://github.com/meganemura/nukadoko/blob/main/conformance/README.md); what it does not run yet
 is in [ruby/README.md](https://github.com/meganemura/nukadoko/blob/main/ruby/README.md). Not implemented: an AI-assisted
 glue converter. See the [roadmap](docs/spec.md#roadmap).
-
-Maintenance is one person working in the open. Every claim in this README
-that carries a number was measured; where something was only reasoned
-about, the text says so.
 
 ## Where to go next
 
