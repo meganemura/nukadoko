@@ -94,3 +94,32 @@ Feature: nuka judges an ARIA snapshot claim as the TypeScript engine does
       nuka run features/trees.feature:23
       ```
       """
+
+  Scenario: only properties the snapshot prints can satisfy a property claim
+    Given the project "claim-aria" in a git repository
+    When the file "features/properties.feature" reads
+      """
+      Feature: printed properties
+
+        Scenario Outline: the heading lacks the property
+          When the page holds
+            ```
+            <h1>Room 7</h1>
+            ```
+          Then the page shows the node '- /<name>: Room'
+
+          Examples:
+            | name        |
+            | constructor |
+            | __proto__   |
+      """
+    And nuka runs "run features/properties.feature --json"
+    Then it exits with 1
+    And the run.json at "scenarios[0].steps[1].error.kind" is
+      """
+      "claim_broken"
+      """
+    And the run.json at "scenarios[1].steps[1].error.kind" is
+      """
+      "claim_broken"
+      """

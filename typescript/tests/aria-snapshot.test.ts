@@ -20,6 +20,17 @@ import {
 // word for word, the snapshot Playwright 1.61.1's `ariaSnapshot()`
 // printed for a small room page.
 
+it("only matches a property the snapshot actually prints", () =>
+  hegel.test((tc) => {
+    const prop = tc.draw(gs.sampledFrom(["url", "constructor", "__proto__", "toString"]));
+    const role = tc.draw(gs.sampledFrom(ROLES));
+    const tree = `- ${role}:\n  - /${prop}: Room`;
+    expect(judgeSnapshots(tree, tree)).toEqual({ fits: true });
+    expect(snapshotDifference(`- ${role}`, tree)).toContain(`which has no /${prop}`);
+    expect(snapshotDifference("", `- ${role}`)).toContain(`expected line 1 (${role})`);
+    expect(snapshotDifference(`- main:\n  - button\n  - ${role}`, "- main:\n  - /children: equal\n  - button")).toContain(`${role} (actual line 3)`);
+  }));
+
 /** A tree as the generator builds it, before it is printed. */
 interface Tree {
   role: string;

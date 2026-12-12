@@ -471,6 +471,12 @@ function applyState(states: Record<string, unknown>, state: string, value: strin
   }
 }
 
+// A snapshot can name any property. Only printed properties participate
+// in matching, including names also found on Object.prototype.
+function properties<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>;
+}
+
 function expectedChildren(
   items: readonly Item[],
   container: { children: ExpectedNode[]; props: Record<string, ExpectedText>; childrenMode?: ChildrenMode; firstProp?: Item },
@@ -504,7 +510,7 @@ function expectedChildren(
       container.children.push(roleNode(item, parsed, [{ kind: "text", text: expectedText(text), line: item.line, source: item.source }]));
       continue;
     }
-    const node = { kind: "role" as const, ...parsed, props: {} as Record<string, ExpectedText>, children: [] as ExpectedNode[], line: item.line, source: item.source } as {
+    const node = { kind: "role" as const, ...parsed, props: properties<ExpectedText>(), children: [] as ExpectedNode[], line: item.line, source: item.source } as {
       kind: "role";
       role: string;
       name: string;
@@ -521,7 +527,7 @@ function expectedChildren(
 }
 
 function roleNode(item: Item, key: { readonly role: string; readonly name: string; readonly states: ExpectedStates }, children: ExpectedNode[]): ExpectedNode {
-  return { kind: "role", ...key, props: {}, children, line: item.line, source: item.source };
+  return { kind: "role", ...key, props: properties<ExpectedText>(), children, line: item.line, source: item.source };
 }
 
 /** What a docstring reads as: the node the matching searches for (a
@@ -532,7 +538,7 @@ export type ExpectedSnapshot = { readonly root: ExpectedNode; readonly named: nu
 /** The tree a docstring states. Pure. */
 export function readExpectedSnapshot(text: string): ExpectedSnapshot {
   try {
-    const top: { children: ExpectedNode[]; props: Record<string, ExpectedText>; childrenMode?: ChildrenMode; firstProp?: Item } = { children: [], props: {} };
+    const top: { children: ExpectedNode[]; props: Record<string, ExpectedText>; childrenMode?: ChildrenMode; firstProp?: Item } = { children: [], props: properties<ExpectedText>() };
     expectedChildren(readItems(text), top);
     // One node at the top is searched for alone, anywhere in the tree;
     // several are searched for together, as children of one node, which
@@ -620,7 +626,7 @@ function actualChildren(items: readonly Item[], container: { children: ActualNod
   for (const item of items) {
     const key = item.key.text;
     if (item.value === undefined && item.children === undefined) {
-      container.children.push({ kind: "role", ...actualKey(key, item.line), props: {}, children: [], line: item.line, source: item.source });
+      container.children.push({ kind: "role", ...actualKey(key, item.line), props: properties<string>(), children: [], line: item.line, source: item.source });
       continue;
     }
     if (key === "text" || key.startsWith("/")) {
@@ -629,7 +635,7 @@ function actualChildren(items: readonly Item[], container: { children: ActualNod
       else container.props[key.slice(1)] = item.value.text;
       continue;
     }
-    const node = { kind: "role" as const, ...actualKey(key, item.line), props: {} as Record<string, string>, children: [] as ActualNode[], line: item.line, source: item.source };
+    const node = { kind: "role" as const, ...actualKey(key, item.line), props: properties<string>(), children: [] as ActualNode[], line: item.line, source: item.source };
     if (item.value !== undefined) node.children.push({ kind: "text", text: item.value.text, line: item.line, source: item.source });
     else actualChildren(item.children!, node);
     container.children.push(node);
@@ -644,7 +650,7 @@ export type ActualSnapshot = { readonly root: ActualRole } | { readonly problem:
  * spells: the printer quotes every text YAML would read otherwise. Pure. */
 export function readActualSnapshot(text: string): ActualSnapshot {
   try {
-    const root = { kind: "role" as const, role: FRAGMENT, name: "", states: {}, props: {} as Record<string, string>, children: [] as ActualNode[], line: 0, source: "the snapshot" };
+    const root = { kind: "role" as const, role: FRAGMENT, name: "", states: {}, props: properties<string>(), children: [] as ActualNode[], line: 0, source: "the snapshot" };
     actualChildren(readItems(text), root);
     return { root };
   } catch (error) {

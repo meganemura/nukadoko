@@ -9,6 +9,8 @@ just until 0.1.
 
 ### Fixed
 
+- ARIA snapshot comparisons now read only printed properties. A property named `constructor` or `__proto__` could cause a missing-property comparison to throw or disappear.
+
 - The deadline for judging a poll now starts when the poll starts. Time spent setting up fixtures could leave its last reading unjudged.
 
 - `nuka run` now selects a scenario by line even when its feature path contains a line break.

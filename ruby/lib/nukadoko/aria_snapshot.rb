@@ -487,7 +487,7 @@ module Nukadoko
         # several are searched for together, as children of one node, which
         # a property at the top describes.
         single = top.children.size == 1 && [nil, "contain"].include?(top.children_mode)
-        prop = first_prop[:item]
+        prop = first_prop.fetch(:item, nil)
         if single && prop
           raise problem_at(prop.line, "states #{prop.key.text} at the top of a list that names one node, so it describes no node: put it under the node it describes")
         end
@@ -777,7 +777,7 @@ module Nukadoko
             found = explain_at(scores, child, at, deeper, root)
             return found if found
           end
-          extra = node.children[expected.children.size]
+          extra = node.children.fetch(expected.children.size, nil)
           return extra && { kind: :extra, expected: expected, actual: node, extra: extra }
         end
         # A fragment's best place may be the top of the snapshot, whose list
@@ -789,7 +789,7 @@ module Nukadoko
           if at.nil?
             # Every earlier child is paired, so the place starts after the
             # previous one's pair and ends before the next sibling's.
-            previous = pairs[index - 1]
+            previous = pairs.fetch(index - 1, nil)
             later = (index + 1...expected.children.size).find { pairs.key?(_1) }
             from = (previous || -1) + 1
             place = later ? node.children[from...pairs.fetch(later)] : node.children[from..]

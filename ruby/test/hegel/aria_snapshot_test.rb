@@ -19,6 +19,20 @@ class AriaSnapshotTest < Minitest::Test
   STATES = ["", " [checked]", " [disabled]", " [level=2]", " [expanded]"].freeze
   TEXTS = %w[one two Hello].freeze
 
+  def test_missing_properties_and_siblings_name_the_place_to_edit
+    check do |tc|
+      prop = tc.draw(sampled_from(%w[url constructor __proto__ toString]))
+      role = tc.draw(sampled_from(ROLES))
+      tree = "- #{role}:\n  - /#{prop}: Room"
+      assert_equal({ fits: true }, A.judge(tree, tree))
+      assert_includes A.difference("- #{role}", tree), "which has no /#{prop}"
+      assert_includes A.difference("", "- #{role}"), "expected line 1 (#{role})"
+      assert_includes A.difference("- main:\n  - link", "- main:\n  - button\n  - link"), "expected line 2 (button)"
+      actual = "- main:\n  - button\n  - #{role}"
+      assert_includes A.difference(actual, "- main:\n  - /children: equal\n  - button"), "#{role} (actual line 3)"
+    end
+  end
+
   # A tree as nested [key, children] pairs, a text as a String.
   def tree(tc, depth)
     count = tc.draw(integers(min_value: 1, max_value: 3))
