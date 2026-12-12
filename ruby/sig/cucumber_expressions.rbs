@@ -1,0 +1,8 @@
+# Pattern::Registry inherits this class. cucumber-cucumber-expressions
+# ships no RBS, so a consumer needs the name even without sig-deps/.
+module Cucumber
+  module CucumberExpressions
+    class ParameterTypeRegistry
+    end
+  end
+end

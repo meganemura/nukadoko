@@ -212,6 +212,9 @@ jobs:
         working-directory: ruby
       - run: git add --intent-to-add sig && git diff --exit-code sig
         working-directory: ruby
+      - name: Validate the gem's signatures without development stubs
+        run: bundle exec rbs -r nukadoko validate
+        working-directory: ruby
       - run: bundle exec steep check
         working-directory: ruby
       # A file Steep cannot type check at all gets no diagnostic, so `steep

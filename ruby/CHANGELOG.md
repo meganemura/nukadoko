@@ -8,6 +8,10 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- The gem now ships its RBS library manifest. Projects can resolve the
+  superclasses of the pattern registry and the measured MCP transport
+  without the engine's development stubs.
+
 - The gem's RBS now declares the five step registration methods that the
   compat DSL defines dynamically, from `Given` through `But`.
 
