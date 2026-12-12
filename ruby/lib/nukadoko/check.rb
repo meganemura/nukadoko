@@ -358,8 +358,11 @@ module Nukadoko
             keys[claim[:expected].to_s] ||= label if claim[:expected].is_a?(String)
             next
           end
-          items = (Array(each[:where]).each_with_index.map { |item, i| ["#{label}.each.where[#{i}]", item] } +
-                  Array(each[:claims]).each_with_index.map { |item, i| ["#{label}.each.claims[#{i}]", item] }) #: Array[[String, Hash[Symbol, untyped]]]
+          items = Array(each[:where]).each_with_index.map do |item, i|
+            ["#{label}.each.where[#{i}]", item] #: [String, Hash[Symbol, untyped]]
+          end + Array(each[:claims]).each_with_index.map do |item, i|
+            ["#{label}.each.claims[#{i}]", item] #: [String, Hash[Symbol, untyped]]
+          end
           items.each { |item_label, item| keys[item[:expected].to_s] ||= item_label if item[:expected].is_a?(String) }
         end
         step.patterns.flat_map { |pattern| pattern.scan(Pattern::NAMED).map { [pattern, *Array(_1).map(&:to_s)] } }.each do |pattern, key, type|
