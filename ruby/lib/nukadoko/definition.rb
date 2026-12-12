@@ -10,13 +10,17 @@
 module Nukadoko
   module Engine
     class Definition
+      # @rbs!
+      #   @step: singleton(Step)
+      #   @observe: bool
+
       # setTimeout's own limit, which a poll's timeout cannot pass.
       MAX_TIMEOUT_MS = 2_147_483_647
 
       #: (singleton(Step)) -> void
       def initialize(step)
         @step = step
-        @observe = step.method_defined?(:observe) #: bool
+        @observe = step.method_defined?(:observe)
       end
 
       #: () -> Array[String]
@@ -167,19 +171,16 @@ module Nukadoko
           patterns: @step.patterns, args_keys: fields.map { _1.name.to_s },
           string_args: fields.select { _1.type == :string }.map { _1.name.to_s },
           from_keys: @step.from.keys.map(&:to_s), capture_keys: @step.patterns.flat_map { Pattern.new(_1).keys }.uniq,
-          observe: @observe, files: @step.files.is_a?(Hash) ? @step.files.keys : [],
-          events: @step.events.is_a?(Hash) ? @step.events.keys : [], events_sentence: events_sentence
+          observe: @observe, files: @step.files.keys,
+          events: @step.events.keys, events_sentence: events_sentence
         )
       end
 
       # Each value the step's selections take from the sentence.
       #: () -> Array[Hash[Symbol, String]]
       def events_sentence
-        events = @step.events
-        return [] unless events.is_a?(Hash)
-
-        events.flat_map do |key, entry|
-          count = entry.is_a?(Hash) ? Events::Selection.normalize(entry[:count] || entry["count"]) : nil
+        @step.events.flat_map do |key, entry|
+          count = Events::Selection.normalize(entry[:count] || entry["count"])
           Events::Selection.sentence_values(count).map { { key: key, field: _1[:field].to_s, name: _1[:name].to_s } }
         end
       end

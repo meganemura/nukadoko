@@ -38,6 +38,16 @@ module Nukadoko
     FIXTURES = %w[baseURL base_url call context env evidence page pageAs page_as poll request requireEnv require_env resultOf result_of scratch section services setupResult setup_result].freeze
 
     class Check
+      # @rbs!
+      #   @systems: Array[Hash[Symbol, untyped]] | false | nil
+      #   @full: bool
+      #   @steps: Array[singleton(Step)]
+      #   @scenarios: Array[Scenario]
+      #   @conditions: Array[String]?
+      #   @fixture_sources: Hash[Symbol, String]?
+      #   @unbound_steps: Array[singleton(Step)]?
+      #   @poll_reported: Hash[singleton(Step), bool]
+
       attr_reader :findings #: Array[Finding]
       attr_reader :usable #: Array[singleton(Step)]
 
@@ -54,6 +64,7 @@ module Nukadoko
         @scenarios = scenarios
         @conditions = conditions
         @findings = []
+        @poll_reported = {}
         # With no step file no line can ever match, so every line would read
         # as undefined; one finding says why instead.
         if !features
@@ -151,8 +162,8 @@ module Nukadoko
       def pattern_problem(step, pattern)
         head = %(Step "#{step.step_name}" pattern "#{pattern}")
         keys = []
-        open = pattern.index(Pattern::OPEN)
-        while open
+        offset = 0
+        while (open = pattern.index(Pattern::OPEN, offset))
           close = pattern.index("}", open)
           return ["unterminated-capture", %(#{head}: Pattern has an unterminated "{" starting at: #{pattern[open..]})] unless close
 
@@ -162,7 +173,7 @@ module Nukadoko
           return ["invalid-capture-key", %(#{head}: Parameter "{#{token}}" has an invalid name "#{key}": must match [a-zA-Z_][a-zA-Z0-9_]*)] unless key.match?(KEY)
 
           keys << key
-          open = pattern.index(Pattern::OPEN, close + 1)
+          offset = close + 1
         end
         repeated = keys.tally.select { _2 > 1 }.keys.first
         return ["duplicate-capture-key", %(#{head} binds key "#{repeated}" more than once)] if repeated
@@ -333,6 +344,7 @@ module Nukadoko
       #: (String) -> Hash[[Integer, String?], String]
       def self.fixture_blocks(source)
         blocks = {} #: Hash[[Integer, String?], Prism::Node]
+        # @type var walk: ^(Prism::Node) -> void
         walk = lambda do |node|
           if node.is_a?(Prism::CallNode) && node.name == :fixture
             name = node.arguments&.arguments&.first
@@ -558,14 +570,15 @@ module Nukadoko
         return if names.empty?
 
         counting = "#{names.size == 1 ? "step" : "steps"} #{producer_names(names)} #{names.size == 1 ? "counts" : "count"} execution events"
-        if @systems.nil?
+        systems = @systems
+        unless systems
           findings << Finding.new("warning", "events-unread", CONFIG, nil, nil,
                                   "#{counting}, and #{CONFIG} has no program, so no system starts and nukadoko reads no execution events: each claim on a count is unjudged (system-unread)",
                                   %(Add program: to #{CONFIG} with serve, the command that starts the program, and {events} in env, such as program: -> { { serve: { command: "bin/rails server -p {port}" }, env: { "EXECUTION_EVENTS" => "{events}" } } }.), nil)
           return
         end
         named = services_counted(bound)
-        @systems.each do |system|
+        systems.each do |system|
           # A key that names a service the system does not have counts the
           # lines of nothing, whatever the program writes.
           services = system[:services] || []
@@ -787,6 +800,7 @@ module Nukadoko
 
         config = CONFIG
         state = Hash.new(:white)
+        # @type var visit: ^(Symbol, Array[Symbol]) -> void
         visit = lambda do |name, stack|
           state[name] = :gray
           stack.push(name)
@@ -794,7 +808,7 @@ module Nukadoko
             next unless fixtures.key?(dep) && dep != name
 
             if state[dep] == :gray
-              cycle = [*stack.drop(stack.index(dep)), dep]
+              cycle = [*stack.drop_while { _1 != dep }, dep]
               findings << Finding.new("error", "fixture-cycle", config, nil, nil, "fixture dependency cycle: #{cycle.join(" -> ")}", Codes.fix("fixture-cycle"), nil)
             elsif state[dep] == :white
               visit.(dep, stack)
@@ -988,13 +1002,16 @@ module Nukadoko
       def part_cycles
         done = []
         cycles = []
+        # @type var visit: ^(singleton(Step), Array[singleton(Step)]) -> void
         visit = lambda do |step, stack|
           stack += [step]
           step.parts.each do |part|
             next unless @steps.include?(part)
 
-            if stack.include?(part) then cycles << stack.drop(stack.index(part)) + [part]
-            elsif !done.include?(part) then visit.(part, stack)
+            if (start = stack.index(part))
+              cycles << stack.drop(start) + [part]
+            elsif !done.include?(part)
+              visit.(part, stack)
             end
           end
           done << step
@@ -1162,7 +1179,7 @@ module Nukadoko
       #: (singleton(Step)) -> void
       def check_poll(step)
         return unless step.claims && step.method_defined?(:observe) && step.poll.nil?
-        return if (@poll_reported ||= {}).key?(step)
+        return if @poll_reported.key?(step)
 
         @poll_reported[step] = true
         return unless reaches_browser?(step.bag)
@@ -1302,10 +1319,10 @@ module Nukadoko
         field = step.args[key] or return nil
         type = field.type
         kind = case type
-               in Schema then "object"
-               in [:array, *] then "array"
-               in :number | :integer then "number"
-               in :boolean then "boolean"
+               when Schema then "object"
+               when Array then type.first == :array ? "array" : type.to_s
+               when :number, :integer then "number"
+               when :boolean then "boolean"
                else type.to_s
                end
         if line.table && type == :string

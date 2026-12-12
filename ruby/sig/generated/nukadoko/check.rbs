@@ -44,6 +44,22 @@ module Nukadoko
     FIXTURES: untyped
 
     class Check
+      @systems: Array[Hash[Symbol, untyped]] | false | nil
+
+      @full: bool
+
+      @steps: Array[singleton(Step)]
+
+      @scenarios: Array[Scenario]
+
+      @conditions: Array[String]?
+
+      @fixture_sources: Hash[Symbol, String]?
+
+      @unbound_steps: Array[singleton(Step)]?
+
+      @poll_reported: Hash[singleton(Step), bool]
+
       attr_reader findings: Array[Finding]
 
       attr_reader usable: Array[singleton(Step)]
