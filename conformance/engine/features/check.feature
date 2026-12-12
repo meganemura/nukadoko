@@ -122,3 +122,15 @@ Feature: nuka check says what is wrong before anything runs
     When nuka runs "check --json"
     Then it exits with 0
     And the findings are "scenario-without-then mcp-transport-unmeasured"
+
+  Scenario: a helper after a fixture adds no command or unmeasured transport to its body
+    Given the project "fixture-check"
+    When nuka runs "check --json"
+    Then it exits with 0
+    And the findings are "mcp-transport-unmeasured steps-reach-command"
+
+  Scenario: false as the service of an event count is not an omitted service
+    Given the project "event-service-invalid"
+    When nuka runs "check --json"
+    Then it exits with 1
+    And the findings are "step-file-import-failed undefined-step-check-suppressed"

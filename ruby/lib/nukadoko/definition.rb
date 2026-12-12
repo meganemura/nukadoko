@@ -84,9 +84,11 @@ module Nukadoko
           end
           return "events.#{key}.of names one step twice" if candidates.uniq.size != candidates.size
 
-          service = entry[:service] || entry["service"]
-          unless service.nil? || (service.is_a?(String) && service.match?(SERVICE_NAME))
-            return %(events.#{key}.service must be the name of a service of the program: lowercase letters, digits, "_", or "-")
+          if entry.key?(:service) || entry.key?("service")
+            service = entry.fetch(:service) { entry["service"] }
+            unless service.is_a?(String) && service.match?(SERVICE_NAME)
+              return %(events.#{key}.service must be the name of a service of the program: lowercase letters, digits, "_", or "-")
+            end
           end
 
           problems = Events::Selection.problems(Events::Selection.normalize(entry[:count] || entry["count"]), "events.#{key}.count")

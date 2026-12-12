@@ -8,6 +8,9 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- `nuka check` now reads only a fixture's own block when it looks for command calls and unmeasured MCP transports. A helper written after the fixture could previously add a note to it.
+- An event count that specifies `service: false` or `service: nil` now fails the same validation as other invalid service names. Omit the key to count every service.
+
 - An environment that gives a service the fixed port of a later service now fails validation before either starts.
 
 - A selected path still gets a base for path comparisons when it has no matching row in the criteria comparison.

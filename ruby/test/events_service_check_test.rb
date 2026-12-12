@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "hegel"
 require "minitest/autorun"
 require "nukadoko"
 
@@ -24,6 +25,8 @@ class WroteNothingAnywhere < Nukadoko::Step
 end
 
 class EventsServiceCheckTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
   E = Nukadoko::Engine
 
   SERVED = { name: "default", kind: "serve", events: true, setup: false, steps_reach: "any", services: %w[web billing] }.freeze
@@ -32,6 +35,23 @@ class EventsServiceCheckTest < Minitest::Test
     check = E::Check.new([step], [], systems: systems)
     check.send(:check_events_systems, [step])
     check.findings
+  end
+
+  def test_a_service_must_be_a_name_when_the_key_is_present
+    Hegel.test(verbosity: :quiet) do |tc|
+      field = tc.draw(sampled_from([:service, "service"]))
+      name = tc.draw(sampled_from([false, nil, "", "billing", "other"]))
+      step = BillingWroteNothing.dup
+      entry = step.events.fetch("writes").except(:service).merge(field => name)
+      step.events(writes: entry)
+      problems = E::Definition.new(step).problems
+      if %w[billing other].include?(name)
+        assert_empty problems
+        assert_equal(name == "billing" ? [] : ["events-service-unknown"], findings(step, [SERVED]).map(&:code))
+      else
+        assert_includes problems.first, "events.writes.service must be the name of a service"
+      end
+    end
   end
 
   def test_a_service_no_service_of_the_system_has_is_an_error_that_names_the_ones_it_has

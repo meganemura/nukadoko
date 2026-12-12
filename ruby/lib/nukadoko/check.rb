@@ -298,22 +298,55 @@ module Nukadoko
           findings << Finding.new("note", "mcp-transport-unmeasured", step.file, nil, step.step_name,
                                   Check.unmeasured_message(%(Step "#{step.step_name}"), classes), UNMEASURED_FIX, nil)
         end
-        fixtures = [] #: Array[[Symbol, String, Integer]]
-        Nukadoko.project_fixtures.each_value do |fixture|
-          at = fixture.block.source_location
-          fixtures << [fixture.name, at[0], at[1]] if at
-        end
-        fixtures.each do |name, file, line|
-          next unless File.exist?(file)
-
-          ends = fixtures.filter_map { |_, other, start| start if other == file && start > line }.min
-          lines = File.readlines(file)[(line - 1)...(ends ? ends - 1 : nil)] || []
-          classes = Check.transports_built_in_new(lines.join)
+        fixture_sources.each do |name, source|
+          classes = Check.transports_built_in_new(source)
           next if classes.empty?
 
           findings << Finding.new("note", "mcp-transport-unmeasured", CONFIG, nil, nil,
                                   Check.unmeasured_message(%(Fixture "#{name}"), classes), UNMEASURED_FIX, nil)
         end
+      end
+
+      # A fixture can be followed by unrelated helpers, even when it is
+      # the last one in the file. Read only the block the project gave us.
+      #: () -> Hash[Symbol, String]
+      def fixture_sources
+        @fixture_sources ||= begin
+          files = {} #: Hash[String, Hash[[Integer, String?], Prism::Node]]
+          sources = {} #: Hash[Symbol, String]
+          Nukadoko.project_fixtures.each_value do |fixture|
+            at = fixture.block.source_location
+            next unless at && File.file?(at[0])
+
+            file, line = at
+            blocks = files[file] ||= Check.fixture_blocks(Prism.parse_file(file).value)
+            block = blocks[[line, fixture.name.to_s]] || blocks[[line, nil]]
+            sources[fixture.name] = block.slice if block
+          end
+          sources
+        end
+      end
+
+      # Two declarations may start on the same line. Match literal
+      # fixture names first, and keep a line lookup for a block passed
+      # by reference, such as a lambda or a method.
+      #: (Prism::Node) -> Hash[[Integer, String?], Prism::Node]
+      def self.fixture_blocks(root)
+        blocks = {} #: Hash[[Integer, String?], Prism::Node]
+        walk = lambda do |node|
+          if node.is_a?(Prism::CallNode) && node.name == :fixture
+            name = node.arguments&.arguments&.first
+            block = node.block
+            if block.is_a?(Prism::BlockNode) && (name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode))
+              blocks[[block.location.start_line, name.unescaped]] = block
+            end
+          elsif node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode)
+            blocks[[node.location.start_line, nil]] ||= node
+          end
+          node.compact_child_nodes.each { walk.(_1) }
+        end
+        walk.(root)
+        blocks
       end
 
       UNMEASURED = /Client\.new\(\s*transport:\s*((?:::)?(?:[A-Z]\w*::)*(?:Stdio|HTTP))\.new\b/
@@ -370,15 +403,17 @@ module Nukadoko
           end
           items.each { |item_label, item| keys[item[:expected].to_s] ||= item_label if item[:expected].is_a?(String) }
         end
-        step.patterns.flat_map { |pattern| pattern.scan(Pattern::NAMED).map { [pattern, *Array(_1).map(&:to_s)] } }.each do |pattern, key, type|
-          label = keys[key.to_s]
-          next unless label && transformed.include?(type.to_s)
+        step.patterns.each do |pattern|
+          pattern.scan(Pattern::NAMED).each do |key, type|
+            label = keys[key]
+            next unless label && transformed.include?(type)
 
-          findings << Finding.about_step("error", "claim-expected-transformed", step,
-                                         %(Step "#{step.step_name}"'s #{label}.expected is args.#{key}, and its pattern "#{pattern}" fills it with the parameter type {#{type}}, ) +
-                                         "whose transformer rewrites the line's text before the claim reads it, so code would decide what the claim compares. " \
-                                         "Capture #{key} with a type that has no transformer, such as {#{key}:string}, and read it with expected_view if it needs one",
-                                         Codes.fix("claim-expected-transformed"))
+            findings << Finding.about_step("error", "claim-expected-transformed", step,
+                                           %(Step "#{step.step_name}"'s #{label}.expected is args.#{key}, and its pattern "#{pattern}" fills it with the parameter type {#{type}}, ) +
+                                           "whose transformer rewrites the line's text before the claim reads it, so code would decide what the claim compares. " \
+                                           "Capture #{key} with a type that has no transformer, such as {#{key}:string}, and read it with expected_view if it needs one",
+                                           Codes.fix("claim-expected-transformed"))
+          end
         end
       end
 
@@ -498,12 +533,13 @@ module Nukadoko
       #: (Array[singleton(Step)]) -> Array[Hash[Symbol, String]]
       def services_counted(bound)
         counted = {} #: Hash[String, Hash[Symbol, String]]
-        bound.select { _1.claims && _1.events.is_a?(Hash) }.each do |step|
+        # Only steps whose events have passed Definition#events_problem bind.
+        bound.select(&:claims).each do |step|
           step.events.each do |key, entry|
-            service = entry.is_a?(Hash) ? (entry[:service] || entry["service"]) : nil
+            service = entry[:service] || entry["service"]
             next unless service.is_a?(String)
 
-            counted["#{step.step_name}\u0000#{key}"] = { step_name: step.step_name, key: key.to_s, service: service.to_s }
+            counted["#{step.step_name}\u0000#{key}"] = { step_name: step.step_name, key: key, service: service }
           end
         end
         counted.values
@@ -518,7 +554,7 @@ module Nukadoko
       # says it once.
       #: (Array[singleton(Step)]) -> void
       def check_events_systems(bound)
-        names = bound.select { _1.claims && _1.events.is_a?(Hash) && _1.events.any? }.map(&:step_name)
+        names = bound.select { _1.claims && _1.events.any? }.map(&:step_name)
         return if names.empty?
 
         counting = "#{names.size == 1 ? "step" : "steps"} #{producer_names(names)} #{names.size == 1 ? "counts" : "count"} execution events"
@@ -636,21 +672,9 @@ module Nukadoko
         needed = closed_bag(steps.flat_map(&:bag)).select { fixtures.key?(_1) }
         return if needed.empty?
 
-        places = [] #: Array[[Symbol, String, Integer]]
-        fixtures.each_value do |fixture|
-          at = fixture.block.source_location
-          places << [fixture.name, at[0], at[1]] if at
-        end
+        sources = fixture_sources
         needed.each do |name|
-          place = places.find { _1.first == name }
-          next unless place
-
-          _, file, line = place
-          next unless File.exist?(file)
-
-          ends = places.filter_map { |_, other, start| start if other == file && start > line }.min
-          lines = File.readlines(file)[(line - 1)...(ends ? ends - 1 : nil)] || []
-          next unless Check.calls_run_command?(lines.join)
+          next unless Check.calls_run_command?(sources.fetch(name, ""))
 
           findings << Finding.new("note", "steps-reach-command", CONFIG, nil, nil,
                                   Check.command_message(%(fixture "#{name}"), url_only), COMMAND_FIX, nil)

@@ -116,6 +116,17 @@ module Nukadoko
       # : () -> void
       def check_unmeasured_mcp: () -> void
 
+      # A fixture can be followed by unrelated helpers, even when it is
+      # the last one in the file. Read only the block the project gave us.
+      # : () -> Hash[Symbol, String]
+      def fixture_sources: () -> Hash[Symbol, String]
+
+      # Two declarations may start on the same line. Match literal
+      # fixture names first, and keep a line lookup for a block passed
+      # by reference, such as a lambda or a method.
+      # : (Prism::Node) -> Hash[[Integer, String?], Prism::Node]
+      def self.fixture_blocks: (Prism::Node) -> Hash[[ Integer, String? ], Prism::Node]
+
       UNMEASURED: ::Regexp
 
       UNMEASURED_FIX: ::String

@@ -200,7 +200,7 @@ describe("defineStep's events", () => {
   });
 
   it("refuses a service that is not the shape of a service's name, and takes one that is", () => {
-    for (const service of [1, "", "Billing", "bill.ing", "bill ing"]) {
+    for (const service of [false, null, 1, "", "Billing", "bill.ing", "bill ing"]) {
       expect(claimStep({ writes: { of: producer, count: WRITES, service } })).toThrow(
         'defineStep events.writes.service must be the name of a service of the program: lowercase letters, digits, "_", or "-".',
       );
