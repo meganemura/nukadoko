@@ -2089,6 +2089,8 @@ has nothing at profile`, or `, since from:a@3.body is undefined` for a
 say the same. `nuka check` reads each `from` path against the producing
 step's `returns` schema and reports a path that schema does not declare
 (`claim-path-unknown`), because such a claim could only ever break.
+This check follows `at` into nested values, including array elements and the items of `each`.
+After a `view` transforms a value, the remaining path is checked at run time.
 A `from` entry's key reads one level of the producer's result, so a
 dotted key such as `nested.list` names one key, not a path: name
 `nested` in `from` and read `list` under it in the claim's path.

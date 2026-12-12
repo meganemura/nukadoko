@@ -1760,7 +1760,9 @@ record のラベルは、`view`、`at`、`count` を含めて、場所全体を�
 `from:a@3.body.profile.name is undefined, since from:a@3.body has nothing at profile` のようになり、`from` の値そのものがないときは `, since from:a@3.body is undefined` で終わります。
 期待値の側と要素の claim も同じことを述べます。
 `nuka check` は、各 `from` のパスを値を返す step の `returns` スキーマと照らし合わせ、スキーマが宣言していないパスを報告します(`claim-path-unknown`)。
-そのような claim は、成り立たないことしかありえないからです。
+そのような claim は必ず失敗するためです。
+この検査では `at` で指定したパスをたどり、配列の要素や `each` で取り出した各項目の中まで調べます。
+`view` で値を変換した後のパスは実行時に検査します。
 `from` の項目のキーは、値を返す step の結果を一段だけ読みます。
 そのため `nested.list` のようにドットを含むキーは、パスではなく一つのキーを名指しします。
 `from` には `nested` を書き、その下の `list` は claim のパスで読みます。
