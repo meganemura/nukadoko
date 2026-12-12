@@ -36,7 +36,21 @@ module Nukadoko
 
       # The run's side of one walk.
       class Handle
-        attr_reader number: untyped
+        @project: String
+
+        @dir: String
+
+        @state: Hash[Symbol, untyped]
+
+        @announce: (^(String) -> void)?
+
+        @pauses: Array[Hash[Symbol, untyped]]
+
+        @run_dir: String?
+
+        @ended: bool
+
+        attr_reader number: Integer
 
         # : (String, String, Integer, Hash[Symbol, untyped], (^(String) -> void)?) -> void
         def initialize: (String, String, Integer, Hash[Symbol, untyped], (^(String) -> void)?) -> void
@@ -62,6 +76,9 @@ module Nukadoko
         def end: (Hash[Symbol, untyped]) -> void
 
         private
+
+        # : (String?) -> String?
+        def kept_file: (String?) -> String?
 
         # : (Hash[Symbol, untyped]) -> void
         def apply: (Hash[Symbol, untyped]) -> void

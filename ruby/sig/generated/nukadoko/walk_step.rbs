@@ -10,7 +10,23 @@
 module Nukadoko
   class CLI
     class Walked
-      ACTIONS: untyped
+      @project: String
+
+      @action: String?
+
+      @pause: String?
+
+      @walk: String?
+
+      @timeout: String?
+
+      @json: bool
+
+      @out: IO | StringIO
+
+      @err: IO | StringIO
+
+      ACTIONS: Array[String]
 
       DEFAULT_TIMEOUT: ::Integer
 

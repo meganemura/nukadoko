@@ -74,7 +74,7 @@ class WalkTest < Minitest::Test
                 else state
                 end
       end
-      assert_operator writes, :<=, 1
+      assert_equal 1, writes
     end
   end
 

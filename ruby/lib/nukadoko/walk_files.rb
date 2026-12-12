@@ -37,7 +37,16 @@ module Nukadoko
 
       # The run's side of one walk.
       class Handle
-        attr_reader :number
+        # @rbs!
+        #   @project: String
+        #   @dir: String
+        #   @state: Hash[Symbol, untyped]
+        #   @announce: (^(String) -> void)?
+        #   @pauses: Array[Hash[Symbol, untyped]]
+        #   @run_dir: String?
+        #   @ended: bool
+
+        attr_reader :number #: Integer
 
         #: (String, String, Integer, Hash[Symbol, untyped], (^(String) -> void)?) -> void
         def initialize(project, dir, number, state, announce)
@@ -63,18 +72,19 @@ module Nukadoko
         # views of the open page.
         #: (Hash[Symbol, untyped]) { (String, String) -> Array[Hash[Symbol, untyped]] } -> String
         def pause_after(facts)
-          raise "a walk pauses only after it began" unless @run_dir
+          run_dir = @run_dir
+          raise "a walk pauses only after it began" unless run_dir
 
           k = facts[:step]
           recorded_as = "pauses/#{k}"
-          pause_dir = File.join(@project, @run_dir, "pauses", k.to_s)
+          pause_dir = File.join(@project, run_dir, "pauses", k.to_s)
           FileUtils.mkdir_p(pause_dir)
           views = yield(pause_dir, recorded_as)
           pause = { pause: k, of: facts[:of], line: facts[:line], text: facts[:text], step: facts[:step_name], status: facts[:status], record: facts[:record],
                     **(facts[:failure] ? { failure: facts[:failure] } : {}), remaining: facts[:remaining], paused_at: WalkFiles.now, views: views }
           apply(kind: "paused", pause: pause)
           @announce&.call(Walk.pause_lines(@number, pause))
-          answer_path = File.join(WalkFiles.answers_dir(@project, @run_dir), "#{k}.json")
+          answer_path = File.join(WalkFiles.answers_dir(@project, run_dir), "#{k}.json")
           answer = WalkFiles.wait_answer(answer_path)
           @pauses << { pause: k, line: facts[:line], step_record_id: facts[:step_record_id], paused_at: pause[:paused_at],
                        answered_at: answer[:answered_at], answer: answer[:answer], views: views }
@@ -86,10 +96,9 @@ module Nukadoko
         # files that are there when it is written.
         #: () -> Hash[Symbol, untyped]
         def record
-          there = ->(file) { file && @run_dir && File.exist?(File.join(@project, @run_dir, file)) ? file : nil }
           pauses = @pauses.map do |entry|
-            views = entry[:views].map { _1.merge(screenshot: there.(_1[:screenshot]), aria: there.(_1[:aria])) }
-            http = there.("pauses/#{entry[:pause]}/http.jsonl")
+            views = entry[:views].map { _1.merge(screenshot: kept_file(_1[:screenshot]), aria: kept_file(_1[:aria])) }
+            http = kept_file("pauses/#{entry[:pause]}/http.jsonl")
             http ? entry.merge(views: views, http: http) : entry.merge(views: views)
           end
           { pauses: pauses }
@@ -110,6 +119,12 @@ module Nukadoko
         end
 
         private
+
+        #: (String?) -> String?
+        def kept_file(file)
+          run_dir = @run_dir
+          file if file && run_dir && File.exist?(File.join(@project, run_dir, file))
+        end
 
         #: (Hash[Symbol, untyped]) -> void
         def apply(event)
@@ -213,13 +228,15 @@ module Nukadoko
       #: (String, String) -> bool
       def link_whole(target, text)
         aside = "#{target}.#{Process.pid}.#{SecureRandom.uuid}.tmp"
-        File.write(aside, text)
-        File.link(aside, target)
-        true
-      rescue Errno::EEXIST
-        false
-      ensure
-        File.unlink(aside) if aside && File.exist?(aside)
+        begin
+          File.write(aside, text)
+          File.link(aside, target)
+          true
+        rescue Errno::EEXIST
+          false
+        ensure
+          File.unlink(aside) if File.exist?(aside)
+        end
       end
 
       #: (String) -> void
@@ -350,9 +367,9 @@ module Nukadoko
       def live_run(project)
         path = File.join(state_dir(project), STATE_FILE)
         read = read_state(path)
-        20.times do
-          break unless read[:unreadable]
-
+        retries = 20
+        while read[:unreadable] && retries.positive?
+          retries -= 1
           sleep 0.05
           read = read_state(path)
         end
@@ -369,7 +386,7 @@ module Nukadoko
       def answers_of(project, seen, target)
         return {} if seen[:state] == "none"
 
-        state = seen[:state] == "gone" ? seen[:last] : seen #: Hash[Symbol, untyped]
+        state = seen[:state] == "gone" ? seen[:last] : seen
         return {} if state[:state] == "starting" || state[:number] != target
 
         run_dir = state[:run_dir] #: String?

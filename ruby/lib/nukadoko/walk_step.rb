@@ -13,7 +13,17 @@ require "json"
 module Nukadoko
   class CLI
     class Walked
-      ACTIONS = %w[wait next stop].freeze
+      # @rbs!
+      #   @project: String
+      #   @action: String?
+      #   @pause: String?
+      #   @walk: String?
+      #   @timeout: String?
+      #   @json: bool
+      #   @out: IO | StringIO
+      #   @err: IO | StringIO
+
+      ACTIONS = %w[wait next stop].freeze #: Array[String]
       DEFAULT_TIMEOUT = 90
 
       #: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO, ?err: IO | StringIO) -> void
@@ -31,7 +41,7 @@ module Nukadoko
       #: () -> Integer
       def call
         command = "step #{@action}"
-        unless ACTIONS.include?(@action)
+        unless @action && ACTIONS.include?(@action)
           return refuse(command, "invalid-arguments", "nuka step needs one of wait, next, or stop#{@action ? " (got #{@action})" : ""}", run: "nuka step wait")
         end
 

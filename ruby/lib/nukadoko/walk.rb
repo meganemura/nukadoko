@@ -67,7 +67,9 @@ module Nukadoko
           return { state: "ended", **starts, **run, end: event[:end], ended_at: event[:at], reached: reached }
         end
         case [state[:state], event[:kind]]
-        when %w[starting begun] then return { state: "running", **starts, **event[:run].slice(*RUN_KEYS), after: 0 }
+        when %w[starting begun]
+          run = event[:run] #: Hash[Symbol, untyped]
+          return { state: "running", **starts, **run.slice(*RUN_KEYS), after: 0 }
         when %w[running paused]
           return { state: "paused", **starts, **state.slice(*RUN_KEYS), pause: event[:pause] } if event[:pause][:pause] > state[:after]
         when %w[paused answered]
@@ -210,7 +212,7 @@ module Nukadoko
         return not_current(call, target, seen) if number_of(seen) != target
         return { kind: "report", seen: seen } if seen[:state] == "gone"
 
-        given = answers[call[:pause]]
+        given = answers.fetch(call[:pause], nil)
         if given && given != call[:answer]
           ended = seen[:state] == "ended" ? ", and walk #{target} #{standing(seen)}" : ""
           return { kind: "refuse", code: "pause-answered", message: "pause #{call[:pause]} was already answered #{given}#{ended}, so this #{call[:answer]} changes nothing",
