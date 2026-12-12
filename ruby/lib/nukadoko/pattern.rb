@@ -70,7 +70,10 @@ module Nukadoko
         end
       end
 
-      NAMED = /\{([A-Za-z_][\w-]*):([\w-]+)\}/
+      # A pair of backslashes quotes itself. Only an odd one left over
+      # quotes the brace. Keep the pairs in the expression sent to Cucumber.
+      OPEN = /(?<!\\)(?:\\\\)*\K\{/
+      NAMED = /#{OPEN}([A-Za-z_]\w*):([^}]*)\}/
       BUILT_IN = Registry.new.parameter_types.map(&:name).freeze #: Array[String]
 
       # The registry every pattern of the loaded project reads: the built-in
@@ -119,13 +122,17 @@ module Nukadoko
         end
       end
 
+      # The empty type in {key:} is Cucumber's anonymous string capture.
+      #: (String) -> String
+      def self.strip_names(source) = source.gsub(NAMED, '{\2}')
+
       attr_reader :source, :keys
 
       #: (String) -> void
       def initialize(source)
         @source = source
         @keys = source.scan(NAMED).map { Array(_1).first.to_s }
-        @expression = CE::CucumberExpression.new(source.gsub(NAMED, '{\2}'), Pattern.registry)
+        @expression = CE::CucumberExpression.new(Pattern.strip_names(source), Pattern.registry)
       end
 
       #: (String) -> Hash[String, untyped]?

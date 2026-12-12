@@ -40,6 +40,10 @@ module Nukadoko
         def initialize: () -> void
       end
 
+      # A pair of backslashes quotes itself. Only an odd one left over
+      # quotes the brace. Keep the pairs in the expression sent to Cucumber.
+      OPEN: ::Regexp
+
       NAMED: ::Regexp
 
       BUILT_IN: Array[String]
@@ -67,6 +71,10 @@ module Nukadoko
       # group, as the JavaScript package does.
       # : (Array[Hash[Symbol, untyped]]) -> void
       def self.configure: (Array[Hash[Symbol, untyped]]) -> void
+
+      # The empty type in {key:} is Cucumber's anonymous string capture.
+      # : (String) -> String
+      def self.strip_names: (String) -> String
 
       attr_reader source: untyped
 

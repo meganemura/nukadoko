@@ -51,6 +51,15 @@ describe("duplicateCaptureKeys", () => {
 });
 
 describe("stripCaptureNames", () => {
+  it("only binds keys at unescaped opening braces", () =>
+    hegel.test((tc) => {
+      const count = tc.draw(gs.integers({ minValue: 0, maxValue: 12 }));
+      const prefix = "\\".repeat(count);
+      const pattern = stripCaptureNames(`${prefix}{name:int} then {text:}`);
+      expect(pattern.strippedPattern).toBe(`${prefix}${count % 2 ? "{name:int}" : "{int}"} then {}`);
+      expect(pattern.captures.map(({ key }) => key)).toEqual(count % 2 ? ["text"] : ["name", "text"]);
+    }));
+
   it("only throws its declared pattern errors for arbitrary strings", () =>
     hegel.test((tc) => {
       const kind = tc.draw(gs.integers({ minValue: 0, maxValue: 3 }));

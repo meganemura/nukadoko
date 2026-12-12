@@ -20,6 +20,7 @@ Feature: nuka check says what is wrong before anything runs
       error duplicate-capture-key features/steps/paired.* Step "paired" pattern "I pair {a:int} and {a:int}" binds key "a" more than once
       error duplicate-pattern features/steps/go-b.* Multiple patterns normalize to the same text "I go {int}": go-a ("I go {a:int}"), go-b ("I go {b:int}")
       error expects-tag-malformed features/mistakes.feature:25 @expects:bogus does not read as @expects:status=<500-599>, @expects:error=<class>, or @expects:page-error=<name>, so it accepts nothing
+      error invalid-capture-key features/steps/dotted.* Step "dotted" pattern "I read {item.id:int}": Parameter "{item.id:int}" has an invalid name "item.id": must match [a-zA-Z_][a-zA-Z0-9_]*
       error then-without-claims features/mistakes.feature:9 Step "press" is bound in Then position and runs instead of declaring claims. A Then judges through claims (docs/spec.md "Claims"); a step that only reads or records a value belongs in a Given or When
       error unknown-parameter-type features/steps/painted.* Step "painted" pattern "I paint it {c:color}": This Cucumber Expression has a problem at column 12:
 
@@ -29,6 +30,7 @@ Feature: nuka check says what is wrong before anything runs
       Please register a ParameterType for 'color' This project's registered parameter types are: bigdecimal, biginteger, byte, double, float, int, long, short, string, word.
       error unnamed-capture features/steps/unnamed.* Step "unnamed" pattern "I count {int}": Parameter "{int}" has no name; every parameter in a pattern must be written {key:type} (docs/spec.md "Typed steps")
       error unterminated-capture features/steps/unterminated.* Step "unterminated" pattern "I start {n:int": Pattern has an unterminated "{" starting at: {n:int
+      note pattern-unbound features/steps/dotted.* Step "dotted" declares a pattern, but no feature line under the scanned directories (features) binds it. It has no place in any scenario right now.
       note pattern-unbound features/steps/go-a.* Step "go-a" declares a pattern, but no feature line under the scanned directories (features) binds it. It has no place in any scenario right now.
       note pattern-unbound features/steps/go-b.* Step "go-b" declares a pattern, but no feature line under the scanned directories (features) binds it. It has no place in any scenario right now.
       note pattern-unbound features/steps/never-used.* Step "never-used" declares a pattern, but no feature line under the scanned directories (features) binds it. It has no place in any scenario right now.

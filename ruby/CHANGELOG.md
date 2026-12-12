@@ -10,6 +10,8 @@ Each release's notes come from the section below whose heading starts with `## [
 
 - A selected path still gets a base for path comparisons when it has no matching row in the criteria comparison.
 
+- Checking and running a pattern now agree on escaped opening braces and named captures of the anonymous type (`{key:}`). A dot in a capture key is reported at that key.
+
 - A poll now leaves time before the step deadline to judge its final reading. A single passing reading needs confirmation, and an observation interrupted by the step deadline is never retried.
 
 - `nuka run` now keeps line breaks in feature paths and reads a bare `:3` as a file name. Previously it could crash on the former and report a line on the current directory for the latter.

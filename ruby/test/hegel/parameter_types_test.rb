@@ -18,6 +18,16 @@ class ParameterTypesTest < Minitest::Test
 
   NAMES = %w[priority dueDay word int spare string].freeze
 
+  def test_only_unescaped_braces_bind_keys
+    check do |tc|
+      count = tc.draw(integers(min_value: 0, max_value: 12))
+      prefix = "\\" * count
+      pattern = "#{prefix}{name:int} then {text:}"
+      assert_equal "#{prefix}#{count.odd? ? "{name:int}" : "{int}"} then {}", E::Pattern.strip_names(pattern)
+      assert_equal(count.odd? ? ["text"] : %w[name text], E::Pattern.new(pattern).keys)
+    end
+  end
+
   def test_a_list_registers_exactly_when_no_name_is_taken
     check do |tc|
       names = tc.draw(arrays(sampled_from(NAMES), max_size: 4))

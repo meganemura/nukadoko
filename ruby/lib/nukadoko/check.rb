@@ -151,34 +151,35 @@ module Nukadoko
       def pattern_problem(step, pattern)
         head = %(Step "#{step.step_name}" pattern "#{pattern}")
         keys = []
-        rest = pattern.gsub(/\./, "")
-        open = rest.index("{")
+        open = pattern.index(Pattern::OPEN)
         while open
-          close = rest.index("}", open)
-          return ["unterminated-capture", %(#{head}: Pattern has an unterminated "{" starting at: #{rest[open..]})] unless close
+          close = pattern.index("}", open)
+          return ["unterminated-capture", %(#{head}: Pattern has an unterminated "{" starting at: #{pattern[open..]})] unless close
 
-          token = rest[open + 1...close].to_s
-          key, type = token.split(":", 2)
-          return ["unnamed-capture", %(#{head}: Parameter "{#{token}}" has no name; every parameter in a pattern must be written {key:type} (docs/spec.md "Typed steps"))] unless type
-          return ["invalid-capture-key", %(#{head}: Parameter "{#{token}}" has an invalid name "#{key}": must match [a-zA-Z_][a-zA-Z0-9_]*)] unless key.to_s.match?(KEY)
+          token = pattern[open + 1...close].to_s
+          key, separator, = token.partition(":")
+          return ["unnamed-capture", %(#{head}: Parameter "{#{token}}" has no name; every parameter in a pattern must be written {key:type} (docs/spec.md "Typed steps"))] if separator.empty?
+          return ["invalid-capture-key", %(#{head}: Parameter "{#{token}}" has an invalid name "#{key}": must match [a-zA-Z_][a-zA-Z0-9_]*)] unless key.match?(KEY)
 
           keys << key
-          open = rest.index("{", close)
+          open = pattern.index(Pattern::OPEN, close + 1)
         end
         repeated = keys.tally.select { _2 > 1 }.keys.first
         return ["duplicate-capture-key", %(#{head} binds key "#{repeated}" more than once)] if repeated
 
-        Pattern.new(pattern)
-        nil
-      rescue Cucumber::CucumberExpressions::UndefinedParameterTypeError => e
-        types = Pattern.registry.parameter_types.map(&:name).reject(&:empty?).sort
-        ["unknown-parameter-type", "#{head}: #{e.message} This project's registered parameter types are: #{types.join(", ")}."]
-      rescue StandardError => e
-        ["pattern-syntax-error", "#{head}: #{e.message}"]
+        begin
+          Pattern.new(pattern)
+          nil
+        rescue Cucumber::CucumberExpressions::UndefinedParameterTypeError => e
+          types = Pattern.registry.parameter_types.map(&:name).reject(&:empty?).sort
+          ["unknown-parameter-type", "#{head}: #{e.message} This project's registered parameter types are: #{types.join(", ")}."]
+        rescue StandardError => e
+          ["pattern-syntax-error", "#{head}: #{e.message}"]
+        end
       end
 
       NUMBER_TYPES = %w[int float biginteger byte short long double].freeze
-      STRING_TYPES = %w[string word bigdecimal].freeze
+      STRING_TYPES = ["string", "word", "bigdecimal", ""].freeze
 
       # A capture hands the step a number or a string, and an args field of
       # the other kind can never hold it.
@@ -219,8 +220,9 @@ module Nukadoko
                                          "Give each field a description, so nuka steps and an agent can say what it means.")
         end
         step.patterns.flat_map { |pattern| capture_mismatches(step, pattern).map { [pattern, *_1] } }.each do |pattern, key, type, captured, held|
+          label = type.empty? ? "the anonymous type" : "{#{type}}"
           findings << Finding.new("error", "capture-type-mismatch", step.file, nil, step.step_name,
-                                  %(Step "#{step.step_name}" pattern "#{pattern}" binds key "#{key}" as {#{type}} (a #{captured}), but args declares "#{key}" as a #{held}),
+                                  %(Step "#{step.step_name}" pattern "#{pattern}" binds key "#{key}" as #{label} (a #{captured}), but args declares "#{key}" as a #{held}),
                                   "Make the capture type and the args field type agree: change the {key:type} in the pattern, or declare the field with the type the capture gives.", nil)
         end
         known = FIXTURES + Nukadoko.project_fixtures.keys.map(&:to_s)
@@ -250,7 +252,7 @@ module Nukadoko
       #: () -> void
       def check_duplicate_patterns
         owned = @usable.sort_by(&:file).flat_map { |step| step.patterns.map { |pattern| [step, pattern] } } #: Array[[singleton(Step), String]]
-        owned.group_by { |_, pattern| pattern.gsub(Pattern::NAMED) { "{#{Regexp.last_match(2)}}" } }.each do |text, group|
+        owned.group_by { |_, pattern| Pattern.strip_names(pattern) }.each do |text, group|
           next if group.size < 2
 
           last = group.last or next
@@ -269,9 +271,12 @@ module Nukadoko
                                   %(Step "#{step.step_name}" declares a pattern, but no feature line under the scanned directories (features) binds it. It has no place in any scenario right now.),
                                   Codes.fix("pattern-unbound"), nil)
         end
-        @usable.select { _1.description.to_s == "TODO: describe #{_1.step_name}" }.sort_by(&:file).each do |step|
+        @usable.sort_by(&:file).each do |step|
+          description = step.description
+          next unless description && description == "TODO: describe #{step.step_name}"
+
           findings << Finding.new("note", "step-description-todo", step.file, nil, step.step_name,
-                                  %(Step "#{step.step_name}" still has the description nuka scaffold wrote ("#{step.description}"); nuka steps and nuka describe show it to whoever picks a step, so say what the step does.),
+                                  %(Step "#{step.step_name}" still has the description nuka scaffold wrote ("#{description}"); nuka steps and nuka describe show it to whoever picks a step, so say what the step does.),
                                   Codes.fix("step-description-todo"), nil)
         end
       end
