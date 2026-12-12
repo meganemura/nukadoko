@@ -3,9 +3,8 @@
 [![npm version](https://img.shields.io/npm/v/nukadoko?logo=npm)](https://www.npmjs.com/package/nukadoko)
 [![Gem Version](https://img.shields.io/gem/v/nukadoko?logo=rubygems)](https://rubygems.org/gems/nukadoko)
 
-> 実装は、いま生成されるようになった。
-> それを検査するものは、そうであってはならない。
-> 自然言語の受け入れ基準と、実際に走ったものとのあいだをつなぐ、何かが走る前に検査される型付き step の契約、ツールが計測する step record、そして証跡となる run サマリ。
+> 実装を自動生成できる今でも、その実装を検証する仕組みまで自動生成に任せるわけにはいかない。
+> 自然言語で書かれた受け入れ基準と実際の実行内容を結び付けるのは、実行前に検査する型付きのステップ契約、ツールが計測した各ステップの記録、そして検証の根拠となる実行サマリーだ。
 
 > 原文は README.md。
 > 相違があれば原文が正。
