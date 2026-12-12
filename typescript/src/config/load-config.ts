@@ -160,7 +160,7 @@ export function isThenable(value: unknown): boolean {
 /** `issues` as one line, each unknown key with the known key it differs
  * from only by case. `root` is the schema the issues came from: the
  * config's, or the program's (src/config/load-program.ts). */
-export function formatIssues(issues: readonly z.core.$ZodIssue[], root: unknown = configSchema): string {
+export function formatIssues(issues: readonly z.core.$ZodIssue[], root: unknown = configSchema, prefix = ""): string {
   return issues
     .map((issue) => {
       if (issue.code === "unrecognized_keys") {
@@ -169,7 +169,7 @@ export function formatIssues(issues: readonly z.core.$ZodIssue[], root: unknown 
         return `unknown key(s): ${described}`;
       }
       const key = issue.path.length > 0 ? issue.path.join(".") : "(root)";
-      return `${key}: ${issue.message}`;
+      return `${prefix}${key}: ${issue.message}`;
     })
     .join("; ");
 }

@@ -1,0 +1,10 @@
+{
+  "primary": "shop",
+  "services": {
+    "shop": {},
+    "billing": { "serve": { "command": "billing", "port": 4000 } }
+  },
+  "environments": {
+    "staging": { "services": { "shop": { "serve": { "command": "shop", "port": 4000 } } } }
+  }
+}

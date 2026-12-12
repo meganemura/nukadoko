@@ -246,3 +246,15 @@ Feature: a system runs every service of the program
       """
     And the summary holds the line "| proven | `features/services.feature:3` shop asks billing | changed | pass | fail@5 (2 runs) |"
     And the summary holds the line "- service shop: checkout `../shop` at `<commit>`, the same for head and base"
+
+  Scenario: an environment takes the port of a service listed after it
+    Given the project "services-port"
+    When nuka runs "check --json"
+    Then it exits with 2
+    And the stop is
+      """
+      severity: refused
+      code: config-invalid
+      message: Invalid program at nukadoko.config.*: program.environments.staging.services.shop.serve.port: is 4000, which service billing takes too in system staging: two services cannot answer on one port; write port: "auto" for one of them
+      fix: Correct the fields the message names in nukadoko.config.*.
+      """

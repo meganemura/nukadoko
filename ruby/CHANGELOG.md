@@ -8,6 +8,8 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- An environment that gives a service the fixed port of a later service now fails validation before either starts.
+
 - A selected path still gets a base for path comparisons when it has no matching row in the criteria comparison.
 
 - Checking and running a pattern now agree on escaped opening braces and named captures of the anonymous type (`{key:}`). A dot in a capture key is reported at that key.

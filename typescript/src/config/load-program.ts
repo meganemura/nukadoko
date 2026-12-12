@@ -172,8 +172,8 @@ function validated(value: unknown, fileName: string, filePath: string, prefix = 
   if (!result.success) {
     // Messages name the file from the project root, where it is found, as
     // every path nukadoko prints does; the absolute path stays on the error.
-    const issues = formatIssues(result.error.issues, programSchema);
-    throw new ConfigError(`Invalid program at ${fileName}: ${prefix === "" ? issues : issues.replace(/(^|; )(?!unknown key)/g, `$1${prefix}`)}`, filePath, {
+    const issues = formatIssues(result.error.issues, programSchema, prefix);
+    throw new ConfigError(`Invalid program at ${fileName}: ${issues}`, filePath, {
       fix: `Correct the fields the message names in ${fileName}.`,
     });
   }

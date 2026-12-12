@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "hegel"
 require "minitest/autorun"
 require "tmpdir"
 require "nukadoko"
@@ -9,6 +10,8 @@ require "nukadoko"
 # roots a system needs before it builds. The TypeScript engine reads the
 # same program the same way (typescript/tests/program-schema.test.ts).
 class ProgramServicesTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
   E = Nukadoko::Engine
 
   def read(program) = E::ProgramShape.read(program, "nukadoko.config.rb")
@@ -67,6 +70,21 @@ class ProgramServicesTest < Minitest::Test
     staged = recipe({ primary: "shop", services: { shop: SERVED, crm: { external: true, url: "http://localhost:9" } } }).services.last
     assert_nil staged.root
     assert_equal [[], [], {}, "url"], [staged.build, staged.prepare, staged.env, staged.reach[:kind]]
+  end
+
+  def test_environment_ports_are_checked_against_inherited_ports_in_either_order
+    Hegel.test(verbosity: :quiet) do |tc|
+      port = tc.draw(sampled_from([nil, "auto", 4000, 4001]))
+      services = { a: {}, b: { serve: { command: "y", port: 4000 } } }
+      services = services.to_a.reverse.to_h if tc.draw(booleans)
+      serve = { command: "x", port: port }.compact
+      program = { primary: "a", services: services, environments: { e: { services: { a: { serve: serve } } } } }
+      if port == 4000
+        assert_includes refused(program), "program.environments.e.services.a.serve.port: is 4000, which service b takes too in system e"
+      else
+        assert read(program)
+      end
+    end
   end
 
   def test_the_shape_of_services_is_refused_where_it_is_wrong

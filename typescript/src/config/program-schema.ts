@@ -477,17 +477,27 @@ function servicesShaped(
   // top level makes is named once.
   const systems: [string, Record<string, EnvironmentServiceInput> | undefined][] = [["default", undefined], ...environments.map(([name, environment]): [string, Record<string, EnvironmentServiceInput> | undefined] => [name, environment.services ?? {}])];
   for (const [systemName, overlays] of systems) {
+    // Reserve inherited ports before checking any override, regardless
+    // of where the service appears in the build order.
     const taken = new Map<number, string>();
+    const toCheck = new Map<string, number>();
     for (const name of names) {
       const overlay = overlays !== undefined && Object.hasOwn(overlays, name) ? overlays[name] : undefined;
       const own = overlay !== undefined && (overlay.serve !== undefined || overlay.url !== undefined);
       const port = (own ? overlay.serve : services[name]!.serve)?.port;
       if (typeof port !== "number") continue;
+      if (overlays !== undefined && !own) {
+        if (!taken.has(port)) taken.set(port, name);
+      } else {
+        toCheck.set(name, port);
+      }
+    }
+    for (const [name, port] of toCheck) {
       const other = taken.get(port);
-      if (other !== undefined && (overlays === undefined || own)) {
+      if (other !== undefined) {
         ctx.addIssue({
           code: "custom",
-          path: overlays === undefined || !own ? ["services", name, "serve", "port"] : ["environments", systemName, "services", name, "serve", "port"],
+          path: overlays === undefined ? ["services", name, "serve", "port"] : ["environments", systemName, "services", name, "serve", "port"],
           message: `is ${port}, which service ${other} takes too in system ${systemName}: two services cannot answer on one port; write port: "auto" for one of them`,
         });
       }

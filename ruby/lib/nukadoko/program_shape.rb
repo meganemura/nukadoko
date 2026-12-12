@@ -193,7 +193,10 @@ module Nukadoko
       def self.ports_shared(services, environments, issues)
         systems = [["default", nil], *environments.map { |name, environment| [name, environment[:services].is_a?(Hash) ? environment[:services].transform_keys(&:to_s) : {}] }] #: Array[[String, Hash[String, untyped]?]]
         systems.each do |system, overlays|
+          # Reserve inherited ports before checking any override, regardless
+          # of where the service appears in the build order.
           taken = {} #: Hash[Integer, String]
+          to_check = {} #: Hash[String, Integer]
           services.each do |key, service|
             name = key.to_s
             overlay = overlays&.[](name)
@@ -202,9 +205,16 @@ module Nukadoko
             port = serve.is_a?(Hash) ? serve[:port] : nil #: untyped
             next unless port.is_a?(Integer)
 
+            if overlays && !own
+              taken[port] ||= name
+            else
+              to_check[name] = port
+            end
+          end
+          to_check.each do |name, port|
             other = taken[port]
-            if other && (overlays.nil? || own)
-              at = overlays.nil? || !own ? "services.#{name}.serve.port" : "environments.#{system}.services.#{name}.serve.port"
+            if other
+              at = overlays.nil? ? "services.#{name}.serve.port" : "environments.#{system}.services.#{name}.serve.port"
               issues << %(#{at}: is #{port}, which service #{other} takes too in system #{system}: two services cannot answer on one port; write port: "auto" for one of them)
             end
             taken[port] ||= name

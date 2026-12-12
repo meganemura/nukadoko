@@ -130,6 +130,17 @@ const optionalEnv = gs.oneOf(
 );
 const optionalReach = gs.sampledFrom([{}, { url: "http://top.example" }, { serve: { command: "serve" } }, { url: "http://env.example" }, { serve: { command: "serve-env" } }]);
 
+it("checks environment ports against inherited ports in either order", () =>
+  hegel.test((tc) => {
+    const port = tc.draw(gs.sampledFrom([undefined, "auto", 4000, 4001]));
+    const b = { serve: { command: "y", port: 4000 } };
+    const services = tc.draw(gs.booleans()) ? { a: {}, b } : { b, a: {} };
+    const serve = { command: "x", port };
+    const result = programSchema.safeParse({ primary: "a", services, environments: { e: { services: { a: { serve } } } } });
+    expect(result.success).toBe(port !== 4000);
+    if (!result.success) expect(result.error.issues.map((issue) => issue.path.join("."))).toEqual(["environments.e.services.a.serve.port"]);
+  }));
+
 describe("layerProgram", () => {
   it("takes each field from the environment when it writes one, merges env by key, and keeps serve and url one choice", () =>
     hegel.test((tc) => {
