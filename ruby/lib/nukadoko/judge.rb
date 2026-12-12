@@ -22,7 +22,7 @@ module Nukadoko
     class Judge
       RUNS = File.join(".nukadoko", "runs")
 
-      #: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO) -> void
+      #: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO) -> void
       def initialize(project, rest, options, json:, out:)
         @project = project
         @target = rest.first.to_s

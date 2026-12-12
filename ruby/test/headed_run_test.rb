@@ -9,9 +9,6 @@ require "tmpdir"
 # for, so no display is needed. The summary says a headed browser launched
 # and that a walk was headed.
 class HeadedRunTest < Minitest::Test
-  Service = Struct.new(:base_url)
-  System = Struct.new(:primary_service, :trace_origins)
-
   # Playwright's execution as far as Browser#launch reads it, keeping the
   # options it was given.
   class Launcher
@@ -31,7 +28,11 @@ class HeadedRunTest < Minitest::Test
       saved = Nukadoko.instance_variable_get(:@config)
       Nukadoko.instance_variable_set(:@config, config_browser ? { browser: config_browser } : {})
       run = Nukadoko::Engine::Run.new(dir, [], [], {}, environments: [], headed: headed)
-      run.send(:browser_of, System.new(Service.new("http://localhost:1"), []))
+      # A service at a fixed URL needs no server or child process.
+      options = Nukadoko::Engine::ProgramShape.read({ url: "http://localhost:1" }, "nukadoko.config.rb")
+      program = Nukadoko::Engine::Program.new(options)
+      system = program.start(program.environments.first, File.join(dir, "system"), dir)
+      run.send(:browser_of, system)
     ensure
       Nukadoko.instance_variable_set(:@config, saved)
     end

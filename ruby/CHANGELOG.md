@@ -8,6 +8,9 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- The Ruby CLI's RBS accepts the same `StringIO` output stream when it
+  delegates to `judge`, `step`, findings, and `run --records`.
+
 - The gem now ships its RBS library manifest. Projects can resolve the
   superclasses of the pattern registry and the measured MCP transport
   without the engine's development stubs.

@@ -14,8 +14,8 @@ module Nukadoko
 
       DEFAULT_TIMEOUT: ::Integer
 
-      # : (String, Array[String], Hash[String, Array[String]], json: bool, out: IO, ?err: IO) -> void
-      def initialize: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO, ?err: IO) -> void
+      # : (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO, ?err: IO | StringIO) -> void
+      def initialize: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO, ?err: IO | StringIO) -> void
 
       # : () -> Integer
       def call: () -> Integer

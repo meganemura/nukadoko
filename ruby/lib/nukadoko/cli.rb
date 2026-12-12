@@ -1179,7 +1179,7 @@ module Nukadoko
       text.to_s.gsub(/\s*[\r\n  ]\s*/, " ").tr("\t", " ")
     end
 
-    #: (Hash[Symbol, untyped], Array[untyped], String?, ?io: IO) -> void
+    #: (Hash[Symbol, untyped], Array[untyped], String?, ?io: IO | StringIO) -> void
     def emit(envelope, findings, command, io: @out)
       if @json
         @out.puts JSON.pretty_generate(envelope)

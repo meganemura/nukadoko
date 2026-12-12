@@ -16,7 +16,7 @@ module Nukadoko
       ACTIONS = %w[wait next stop].freeze
       DEFAULT_TIMEOUT = 90
 
-      #: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO, ?err: IO) -> void
+      #: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO, ?err: IO | StringIO) -> void
       def initialize(project, rest, options, json:, out:, err: $stderr)
         @project = project
         @action = rest[0]

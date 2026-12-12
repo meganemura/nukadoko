@@ -18,8 +18,8 @@ module Nukadoko
     class Judge
       RUNS: untyped
 
-      # : (String, Array[String], Hash[String, Array[String]], json: bool, out: IO) -> void
-      def initialize: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO) -> void
+      # : (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO) -> void
+      def initialize: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO) -> void
 
       # : () -> Integer
       def call: () -> Integer

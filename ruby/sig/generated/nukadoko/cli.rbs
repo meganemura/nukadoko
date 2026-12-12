@@ -239,8 +239,8 @@ module Nukadoko
     # : (untyped) -> String
     def one_line: (untyped) -> String
 
-    # : (Hash[Symbol, untyped], Array[untyped], String?, ?io: IO) -> void
-    def emit: (Hash[Symbol, untyped], Array[untyped], String?, ?io: IO) -> void
+    # : (Hash[Symbol, untyped], Array[untyped], String?, ?io: IO | StringIO) -> void
+    def emit: (Hash[Symbol, untyped], Array[untyped], String?, ?io: IO | StringIO) -> void
 
     # The counts after where the run wrote, as the TypeScript engine prints
     # them: the scenarios, then the control runs, then the criteria when a

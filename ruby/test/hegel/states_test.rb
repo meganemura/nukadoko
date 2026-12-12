@@ -15,14 +15,24 @@ class StatesPropertiesTest < Minitest::Test
 
   def check(&) = Hegel.test(test_cases: 300, verbosity: :quiet, &)
 
-  # A step as the walk reads it, without registering a class.
-  FakeStep = Data.define(:step_name, :patterns, :states, :claims, :parts, :args)
+  # Read real step declarations without adding these four steps to a
+  # project's vocabulary. Normally each name comes from its own file.
+  def self.step(name, wording)
+    step = Class.new(Nukadoko::Step)
+    Nukadoko::Step.registry.delete(step)
+    step.define_singleton_method(:step_name) { name }
+    step.pattern("{person:word} #{wording}")
+    step.args { string :person, "Who" }
+    step
+  end
 
-  PERSON = Nukadoko::Schema.build { string :person, "Who" }
-  SIGN_IN = FakeStep.new("sign-in", ["{person:word} signs in"], S::Declared.new([], [S::Use.new("signed-in", "person")], []), nil, [], PERSON)
-  SIGN_OUT = FakeStep.new("sign-out", ["{person:word} signs out"], S::Declared.new([], [], [S::Use.new("signed-in", "person")]), nil, [], PERSON)
-  OPEN = FakeStep.new("open", ["{person:word} opens a book"], S::Declared.new([S::Use.new("signed-in", "person")], [], []), nil, [], PERSON)
-  WAVE = FakeStep.new("wave", ["{person:word} waves"], S::Declared.new([], [], []), nil, [], PERSON)
+  SIGN_IN = step("sign-in", "signs in")
+  SIGN_IN.gives ["signed-in", :person]
+  SIGN_OUT = step("sign-out", "signs out")
+  SIGN_OUT.ends ["signed-in", :person]
+  OPEN = step("open", "opens a book")
+  OPEN.requires ["signed-in", :person]
+  WAVE = step("wave", "waves")
   STEPS = [SIGN_IN, SIGN_OUT, OPEN, WAVE].freeze
 
   def test_a_requiring_line_is_reported_exactly_when_its_holder_does_not_hold_the_state
