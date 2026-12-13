@@ -8,6 +8,10 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ### Fixed
 
+- `nuka scaffold --feature` no longer shares one stub between a When line and a Then line (or lines with different attachments) in the same `--feature` call.
+
+- `nuka step --help` now lists its subcommands (`wait`, `next`, `stop`), and `nuka step wait|next|stop --help` lists `--walk`, `--timeout`, and `--json`.
+
 - ARIA snapshot errors now show the same rounded number as the TypeScript engine for large unquoted hexadecimal and octal values. Quoted values keep their exact text.
 
 - `nuka step` reads walk numbers, pause numbers and timeouts as the TypeScript engine does. For example, `1e2` names pause 100 and `1_0` is refused instead of answering pause 10.

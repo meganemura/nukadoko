@@ -8,9 +8,42 @@
 module Nukadoko
   module CommandHelp
     # @rbs!
-    #   type entry = { usage: String, summary: String, flags: Array[[String, String]] }
+    #   type entry = { usage: String, summary: String, flags: Array[[String, String]], ?commands: Array[[String, String]] }
 
     JSON_FLAG = ["--json", "machine-readable output"].freeze #: [String, String]
+    STEP_COMMON_FLAGS = [
+      ["--timeout <s>", "seconds to wait for the walk to reach a pause or its end (default 90)"],
+      ["--json", "print the walk as one JSON document on stdout, and nothing on stderr"]
+    ].freeze #: Array[[String, String]]
+    SUBCOMMANDS = {
+      "step" => {
+        "wait" => {
+          usage: "nuka step wait",
+          summary: "wait for the walk nuka run --step records to pause or end, and print where it is",
+          flags: [
+            ["--walk <n>", "the walk to wait for, as a pause printed it; without it, the newest walk"],
+            *STEP_COMMON_FLAGS
+          ]
+        },
+        "next" => {
+          usage: "nuka step next <pause>",
+          summary: "answer a pause of the walk --walk names: run the next step",
+          flags: [
+            ["--walk <n>", "the walk whose pause this answers, as the pause printed it; required, so that the same command cannot answer a later walk"],
+            *STEP_COMMON_FLAGS
+          ]
+        },
+        "stop" => {
+          usage: "nuka step stop <pause>",
+          summary: "answer a pause of the walk --walk names: skip the steps left, and record the scenario as stopped; " \
+                   "after the last step or a failure no step is left, and the scenario keeps the status it ran to",
+          flags: [
+            ["--walk <n>", "the walk whose pause this answers, as the pause printed it; required, so that the same command cannot answer a later walk"],
+            *STEP_COMMON_FLAGS
+          ]
+        }
+      }
+    }.freeze #: Hash[String, Hash[String, entry]]
 
     COMMANDS = {
       "init" => {
@@ -106,7 +139,12 @@ module Nukadoko
           ["--use <record id>", "step record id whose result fills this step's from keys (repeatable)"]
         ]
       },
-      "step" => { usage: "nuka step", summary: "follow and answer a walk of nuka run --step, one pause at a time", flags: [] },
+      "step" => {
+        usage: "nuka step",
+        summary: "follow and answer a walk of nuka run --step, one pause at a time",
+        commands: SUBCOMMANDS.fetch("step").values.map { [_1[:usage], _1[:summary]] },
+        flags: []
+      },
       "clean" => {
         usage: "nuka clean",
         summary: "delete accumulated runs, do records, and what nuka report wrote under export/, in the state directory",
@@ -116,12 +154,18 @@ module Nukadoko
       "sig" => { usage: "nuka sig", summary: "write sig/nukadoko/steps.rbs, the RBS of each step's args and returns, for Steep", flags: [] }
     }.freeze #: Hash[String, entry]
 
-    #: (String) -> String
-    def self.text(command)
-      entry = COMMANDS.fetch(command)
+    #: (String, ?String?) -> String
+    def self.text(command, subcommand = nil)
+      entry = (subcommand && SUBCOMMANDS.dig(command, subcommand)) || COMMANDS.fetch(command)
+      lines = [entry[:usage], "", entry[:summary]]
+      if (commands = entry[:commands]) && commands.any?
+        command_width = commands.map { |usage, _| usage.length }.max || 0
+        lines.push("", "Commands:")
+        lines.concat(commands.map { |usage, summary| "  #{usage.ljust(command_width)}  #{summary}" })
+      end
       options = [["--help", "Show help"], *entry[:flags]] #: Array[[String, String]]
       width = options.map { |flag, _| flag.length }.max || 0
-      lines = [entry[:usage], "", entry[:summary], "", "Options:"]
+      lines.push("", "Options:")
       lines.concat(options.map { |flag, text| "  #{flag.ljust(width)}  #{text}" })
       "#{lines.join("\n")}\n"
     end

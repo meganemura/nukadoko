@@ -6,13 +6,17 @@
 # that says "the command's --help lists its flags" points at something that exists.
 module Nukadoko
   module CommandHelp
-    type entry = { usage: String, summary: String, flags: Array[[ String, String ]] }
+    type entry = { usage: String, summary: String, flags: Array[[ String, String ]], ?commands: Array[[ String, String ]] }
 
     JSON_FLAG: [ String, String ]
 
+    STEP_COMMON_FLAGS: Array[[ String, String ]]
+
+    SUBCOMMANDS: Hash[String, Hash[String, entry]]
+
     COMMANDS: Hash[String, entry]
 
-    # : (String) -> String
-    def self.text: (String) -> String
+    # : (String, ?String?) -> String
+    def self.text: (String, ?String?) -> String
   end
 end

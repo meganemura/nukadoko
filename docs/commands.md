@@ -22,7 +22,7 @@ npm run test:scenarios
 
 The rest of this page writes `nuka` without the launcher.
 
-`nuka --help` lists every command. `nuka <command> --help` prints the usage of one command, what it is for, and each flag it reads. `nuka step` is the exception: its flags are in the table of [nuka step](#nuka-step), and only the TypeScript engine prints them, under `nuka step wait --help`.
+`nuka --help` lists every command. `nuka <command> --help` prints the usage of one command, what it is for, and each flag it reads. `nuka step` is the exception: its flags are on its subcommands (`nuka step wait --help`, `nuka step next --help`, and `nuka step stop --help`) and in the table of [nuka step](#nuka-step).
 
 A feature file holds scenarios in plain words. Each line of a scenario is a step, and a step file holds the code that does what the line says. A run does the steps of each scenario. It keeps a record of each step, the step record. It also writes a short report of the run, the run summary. [Intent](intent.md) says why nukadoko works this way.
 

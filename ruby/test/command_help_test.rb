@@ -26,4 +26,18 @@ class CommandHelpTest < Minitest::Test
       Nukadoko::CommandHelp::COMMANDS.fetch(command)[:flags].each { |flag, _| assert_includes text, "  #{flag}", command }
     end
   end
+
+  def test_step_subcommands_print_their_flags
+    code, text = help("step", "--help")
+    assert_equal 0, code
+    assert_includes text, "Commands:"
+    %w[wait next stop].each { |sub| assert_includes text, "  nuka step #{sub}" }
+
+    %w[wait next stop].each do |sub|
+      sub_code, sub_text = help("step", sub, "--help")
+      assert_equal 0, sub_code, sub
+      assert sub_text.start_with?("nuka step #{sub}"), sub
+      %w[--walk --timeout --json --help].each { |flag| assert_includes sub_text, "  #{flag}", sub }
+    end
+  end
 end

@@ -93,7 +93,7 @@ module Nukadoko
         return refuse(Engine::Refusal.new("invalid-arguments", message, run: "nuka --help"))
       end
       if @words.include?("--help") && CommandHelp::COMMANDS.key?(@command)
-        @out.write(CommandHelp.text(@command))
+        @out.write(CommandHelp.text(@command, @rest.first))
         return 0
       end
       return refuse(Engine::Refusal.new("invalid-arguments", "Unknown argument: #{@unknown.first}")) if @unknown.any?

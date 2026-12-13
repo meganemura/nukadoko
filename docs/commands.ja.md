@@ -33,7 +33,7 @@ npm run test:scenarios
 `nuka --help` はすべてのコマンドを一覧にします。
 `nuka <command> --help` は 1 つのコマンドの使い方、そのコマンドが何のためにあるか、そして読む各フラグを出力します。
 `nuka step` は例外です。
-そのフラグは [nuka step](#nuka-step) の表にあり、出力するのは TypeScript エンジンの `nuka step wait --help` だけです。
+そのフラグはサブコマンドのヘルプ(`nuka step wait --help`、`nuka step next --help`、`nuka step stop --help`)と [nuka step](#nuka-step) の表にあります。
 
 feature ファイルは、ふつうの言葉で書いた scenario を持ちます。
 scenario の各行が step で、step ファイルは、その行が言うことをするコードを持ちます。
