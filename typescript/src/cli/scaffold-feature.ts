@@ -292,7 +292,6 @@ export async function runScaffoldFeature(options: RunScaffoldFeatureOptions): Pr
   for (const step of undefinedSteps) {
     if (!readingOf.has(step.text)) readingOf.set(step.text, inferPattern(step.text, registry));
   }
-  const targets = new Set(undefinedSteps.map(location));
   const notes: string[] = [];
   const planned = new Map<string, PlannedStub>();
   for (const group of byLine(undefinedSteps)) {
@@ -313,18 +312,18 @@ export async function runScaffoldFeature(options: RunScaffoldFeatureOptions): Pr
         `${where}: "${group[0]!.text}" reads as ${reading.readings.map((source) => JSON.stringify(source)).join(" or ")}, so the stub's pattern is the line as written, with no capture; put a {key:type} capture in it by hand`,
       );
     } else if (stripCaptureNames(pattern).captures.length > 0) {
-      // A line elsewhere that no step matches and that reads as this same
-      // pattern shares the stub when it also sits where this line does (a
-      // Then or not) and carries what it carries, since one stub is a claim
-      // step or not and takes one args shape. Any other line it matches
-      // would match two steps, or bind a stub that does not fit it.
+      // A line that no step matches and that reads as this same pattern
+      // shares the stub when it also sits where this line does (a Then or
+      // not) and carries what it carries, since one stub is a claim step or
+      // not and takes one args shape. Any other line it matches would match
+      // two steps, or bind a stub that does not fit it.
       const first = group[0]!;
       const other = projectLines.find((line) => {
         if (!matches(pattern, line.text, registry)) return false;
         if (matchPickleStepText(line.text, defined).stepNames.length > 0) return true;
         if (!readingOf.has(line.text)) readingOf.set(line.text, inferPattern(line.text, registry));
         if (readingOf.get(line.text)!.pattern !== pattern) return true;
-        return !targets.has(line.where) && (line.outcome !== (first.type === PickleStepType.OUTCOME) || line.attachment !== first.attachment);
+        return line.outcome !== (first.type === PickleStepType.OUTCOME) || line.attachment !== first.attachment;
       });
       if (other !== undefined) {
         if (texts.size > 1) {

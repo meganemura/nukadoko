@@ -287,6 +287,34 @@ describe("nuka scaffold --feature", () => {
     expect((await cli(rootDir, ["check"])).exitCode).toBe(0);
   });
 
+  it("does not share a stub between a When line and a Then line in the same file or directory call", async () => {
+    await writeFeature(rootDir, "when.feature", [
+      "Feature: when",
+      "  Scenario: one",
+      "    When the total is 3",
+    ]);
+    await writeFeature(rootDir, "then.feature", [
+      "Feature: then",
+      "  Scenario: one",
+      "    Then the total is 4",
+    ]);
+
+    const result = await cli(rootDir, ["scaffold", "--feature", "features"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("features/steps/the-total-is-3.ts\n");
+    expect(result.stderr).toContain(
+      'note: features/when.feature:3: "the total is {value:int}" would also match "the total is 4" (features/then.feature:3), so the stub\'s pattern is the line as written, with no capture\n',
+    );
+    expect(result.stderr).toContain(
+      'note: features/then.feature:3: "the total is {value:int}" would also match "the total is 3" (features/when.feature:3), so the stub\'s pattern is the line as written, with no capture\n',
+    );
+    expect(existsSync(path.join(rootDir, "features", "steps", "the-total-is.ts"))).toBe(false);
+    // The written When stub never produces claims-outside-then.
+    const checked = await cli(rootDir, ["check", "features/when.feature"]);
+    expect(checked.stdout).not.toContain("claims-outside-then");
+  });
+
   it("prints, for each stub, a single scaffold that writes the same bytes again", async () => {
     const feature = await writeFeature(rootDir, "greet.feature", GREET);
     const { stderr } = await cli(rootDir, ["scaffold", "--feature", feature]);

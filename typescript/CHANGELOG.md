@@ -9,6 +9,8 @@ just until 0.1.
 
 ### Fixed
 
+- `nuka scaffold --feature` no longer shares one stub between a When line and a Then line (or lines with different attachments) in the same `--feature` call. It keeps each line as written without captures instead of writing a Then stub that fails `nuka check` with `claims-outside-then`.
+
 - `nuka check` now reports `claim-path-unknown` for missing keys reached through `at` on a value from an earlier step, including arrays and their `each` items. A path after a `view` still depends on the value at run time.
 
 - An environment that gives a service the fixed port of a later service now fails validation before either starts.

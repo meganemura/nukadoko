@@ -845,7 +845,6 @@ module Nukadoko
         return [[], ["nothing to scaffold: every line in #{target} matches a step"]] if undefined.empty?
 
         project_lines = (@scenarios + selected).flat_map { |scenario| scenario.steps.map { ["#{scenario.uri}:#{_1.line}", _1] } }
-        targets = undefined.to_set { |scenario, line| "#{scenario.uri}:#{line.line}" }
         reading = undefined.map { _2.text }.uniq.to_h { [_1, Scaffold.infer(_1)] }
         notes = []
         planned = {}
@@ -863,20 +862,19 @@ module Nukadoko
             notes << %(#{where}: "#{texts.first}" reads as #{read[:readings].map { JSON.generate(_1) }.join(" or ")}, so the stub's pattern is the line as written, ) +
                      "with no capture; put a {key:type} capture in it by hand"
           elsif pattern.match?(NAMED)
-            # A line elsewhere that no step matches and that reads as this
-            # same pattern shares the stub when it also sits where this line
-            # does (a Then or not) and carries what it carries, since one
-            # stub is a claim step or not and takes one args shape. Any other
-            # line it matches would match two steps, or bind a stub that
-            # does not fit it.
+            # A line that no step matches and that reads as this same pattern
+            # shares the stub when it also sits where this line does (a Then
+            # or not) and carries what it carries, since one stub is a claim
+            # step or not and takes one args shape. Any other line it matches
+            # would match two steps, or bind a stub that does not fit it.
             matcher = Pattern.new(pattern)
             line = group.first[1]
-            other = project_lines.find do |at, candidate|
+            other = project_lines.find do |_at, candidate|
               text = candidate.text
               next false unless matcher.match(text)
 
               Engine.matches(usable, text).any? || (reading[text] ||= Scaffold.infer(text))[:pattern] != pattern ||
-                (!targets.include?(at) && (outcome?(candidate) != outcome?(line) || attachment_of(candidate) != attachment_of(line)))
+                outcome?(candidate) != outcome?(line) || attachment_of(candidate) != attachment_of(line)
             end
             if other
               if texts.size > 1

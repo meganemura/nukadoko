@@ -58,6 +58,20 @@ Feature: nuka scaffold writes a step that fails until someone implements it
       note: features/d.feature:5: a Then step's claim compares what the step reads with a value the line states, and this pattern captures none and holds no word that states one (no, none, nothing, neither, never, empty, once, twice, or a number word from zero to twelve), so no stub was written; state the value this line checks in the line, such as a number or a quoted text, and scaffold again
       """
 
+  Scenario: a When line and a Then line of the same shape in the same file do not share a stub
+    Given the project "scaffold-shared-line"
+    When nuka runs "scaffold --feature features/f.feature"
+    Then it exits with 0
+    And it prints
+      """
+      features/steps/the-count-is-3.*
+      note: features/f.feature:4: "the count is {value:int}" would also match "the count is 4" (features/f.feature:5), so the stub's pattern is the line as written, with no capture
+      note: features/f.feature:5: "the count is {value:int}" would also match "the count is 3" (features/f.feature:4), so the stub's pattern is the line as written, with no capture
+      note: features/f.feature:5: a Then step's claim compares what the step reads with a value the line states, and this pattern captures none and holds no word that states one (no, none, nothing, neither, never, empty, once, twice, or a number word from zero to twelve), so no stub was written; state the value this line checks in the line, such as a number or a quoted text, and scaffold again
+      next: redo a stub in place with its line below, adding --command, --request, --from, or --description; --replace overwrites the stub while nobody has edited it:
+        nuka scaffold the-count-is-3 --pattern 'the count is 3' --replace
+      """
+
   Scenario: a stub fails with its args until it is implemented
     Given the project "scaffold"
     When nuka runs "scaffold triple --pattern 'I triple {n:int}'"
