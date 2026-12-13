@@ -161,8 +161,14 @@ jobs:
   # with expected.json, then the Ruby engine runs the same case and must
   # agree.
   ruby-engine:
+    name: ruby-engine (Ruby ${{ matrix.ruby }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The gem's floor and the newest Ruby.
+        ruby: ["3.4", "4.0"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -178,7 +184,7 @@ jobs:
         working-directory: typescript
       - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
         with:
-          ruby-version: "3.4"
+          ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           working-directory: ruby
       - run: node conformance/run-ts.mjs
