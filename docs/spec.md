@@ -212,9 +212,8 @@ reports the file as `step-file-unsupported-extension`. This report prevents its
 definitions from resurfacing as unexplained `undefined-step` findings.
 
 Node loads the config and the step files itself, by type stripping: it
-replaces each type annotation with spaces and runs what is left, so the
-Node floor is the first release that does that without a flag (22.18 on the
-22 line, 23.6 otherwise). Four rules follow from it.
+replaces each type annotation with spaces and runs what is left, which Node
+24 and later do without a flag. Four rules follow from it.
 
 - A step file imports another by its own file name, `.ts` included
   (`import createProject from "./create-project.ts"`). That is the spelling
@@ -11317,7 +11316,7 @@ would be running against glue it never actually read.
   `@cucumber/cucumber-expressions`, `@cucumber/messages`,
   `allure-js-commons`, `playwright`, `zod`, `yargs` (CLI). TypeScript is
   loaded by Node's own type stripping, with no loader package: Node
-  `^22.18.0 || >=23.6.0`.
+  `>=24`.
 - When a format or protocol has an official SDK, nukadoko writes through it
   rather than reimplementing the format. Allure results go through
   allure-js-commons' reporter machinery; cucumber messages go through

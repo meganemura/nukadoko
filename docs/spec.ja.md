@@ -202,7 +202,7 @@ discovery は `.cjs` と `.cts` のファイルを特定しますが、インポ
 
 config と step ファイルは、Node 自身が型の除去で読み込みます。
 Node は型注釈を空白に置き換え、残りを実行します。
-そのため Node の下限は、これをフラグなしで行う最初のリリースです(22 系は 22.18、それ以外は 23.6)。
+Node 24 以降は、これをフラグなしで行います。
 ここから 4 つの規則が出てきます。
 
 - step ファイルは、別の step ファイルを `.ts` まで含めたファイル名で import します(`import createProject from "./create-project.ts"`)。
@@ -8962,7 +8962,7 @@ step record の `error.kind` は「Records」に一覧があります。
 
 - ランタイム依存: `@cucumber/gherkin`、`@cucumber/cucumber-expressions`、`@cucumber/messages`、`allure-js-commons`、`playwright`、`zod`、`yargs`(CLI)。
   TypeScript はローダーのパッケージを使わず、Node 自身の型の除去で読み込みます。
-  Node は `^22.18.0 || >=23.6.0`。
+  Node は `>=24`。
 - 形式やプロトコルに公式の SDK があるときは、nukadoko は形式を再実装せず、その SDK を通して書きます(allure-results は allure-js-commons の reporter 機構を、cucumber messages は `@cucumber/messages` を通して)。
   nukadoko 自身はその上の薄い写像層に留まります。
   公式機構の一部を上書きするのは、具体的な必要が現れたときに行う計測された判断であって、既定の選択ではありません。

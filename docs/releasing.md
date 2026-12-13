@@ -159,9 +159,8 @@ registers the trusted publisher.
    `npm publish`. Actions are pinned to a full-length commit SHA, written
    `uses: action@<40-hex> # vX.Y.Z`, the same way `ci.yml` is. This
    repository has `sha_pinning_required` enabled, so a tag would be
-   refused before the job ran. The package `engines` field stays
-   `^22.18.0 || >=23.6.0`. Node 24 is the publish job, not a new
-   requirement for people running `nuka`.
+   refused before the job ran. The package `engines` field is
+   `>=24`, the same line the publish job uses.
 
 6. The workflow's `release` job creates the GitHub release after
    `npm publish`. It reads `typescript/CHANGELOG.md` from the commit the publish

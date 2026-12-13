@@ -59,9 +59,8 @@ jobs:
       - run: npm run test:scenarios
 ```
 
-`node-version` can be any release nukadoko runs on: 22.18 or later on the
-22 line, or 23.6 or later, the releases that load a `.ts` file without a
-flag. 24 is the long-term-support line these files use. `ruby-version`
+`node-version` can be any release nukadoko runs on: 24 or later. 24 is
+the long-term-support line these files use. `ruby-version`
 can be 3.4 or later, the releases the gem runs on, and `bundler-cache:
 true` runs `bundle install` and caches the installed gems between runs.
 

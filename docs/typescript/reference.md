@@ -8,8 +8,7 @@ same order, so the two can be read side by side.
 
 ## Install and command
 
-Node 22.18 or later on the 22 line, or 23.6 or later: the releases that
-run a `.ts` file without a flag. nukadoko is a devDependency, and the
+Node 24 or later, which runs a `.ts` file without a flag. nukadoko is a devDependency, and the
 project runs it with `npx nuka`:
 
 ```sh

@@ -13,7 +13,7 @@ project with every file shown in full: see
 
 ## 1. Install nukadoko
 
-You need Node 22.18 or later on the 22 line, or 23.6 or later. Install
+You need Node 24 or later. Install
 nukadoko as a devDependency, pinned to one exact version:
 
 ```sh

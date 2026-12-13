@@ -61,8 +61,8 @@ Gherkin は、これが守るものではない。
 
 **インストール**
 
-Node 22 系なら 22.18 以降、それ以外は 23.6 以降が必要です(`package.json` の `engines.node` は `"^22.18.0 || >=23.6.0"`)。
-フラグなしで `.ts` ファイルを実行できる最初のリリースです。
+Node 24 以降が必要です(`package.json` の `engines.node` は `">=24"`)。
+Node 24 はフラグなしで `.ts` ファイルを実行できます。
 nukadoko は config と step ファイルを Node 自身の型の除去で読み込むので、TypeScript のローダーを別途インストールしません。
 nukadoko は devDependency です:
 

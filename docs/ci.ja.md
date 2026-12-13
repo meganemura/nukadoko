@@ -54,8 +54,7 @@ jobs:
       - run: npm run test:scenarios
 ```
 
-`node-version` には nukadoko が動くどのリリースでも指定できます。
-22 系なら 22.18 以降、それ以外は 23.6 以降で、フラグなしで `.ts` ファイルを読み込めるリリースです。
+`node-version` には nukadoko が動く 24 以降のどのリリースでも指定できます。
 これらのファイルでは長期サポートの系列である 24 を使います。
 `ruby-version` には、gem が動く 3.4 以降のリリースを指定できます。
 `bundler-cache: true` は `bundle install` を実行し、インストールした gem を workflow の実行をまたいでキャッシュします。
