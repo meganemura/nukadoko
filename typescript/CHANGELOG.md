@@ -7,6 +7,10 @@ just until 0.1.
 
 ## Unreleased
 
+### Changed
+
+- Node 24 or later is required (`engines.node` is `>=24`, was `^22.18.0 || >=23.6.0`). Node 22 is in maintenance. Migration: move to Node 24 or 26.
+
 ### Fixed
 
 - `nuka scaffold --feature` no longer shares one stub between a When line and a Then line (or lines with different attachments) in the same `--feature` call. It keeps each line as written without captures instead of writing a Then stub that fails `nuka check` with `claims-outside-then`.

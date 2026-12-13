@@ -9,7 +9,7 @@ This page is what only the TypeScript engine needs: how to install it, how a ste
 
 ## Install
 
-Node 22.18 or later on the 22 line, or 23.6 or later: the releases that run a `.ts` file without a flag.
+Node 24 or later. It runs a `.ts` file without a flag.
 nukadoko loads the config and the step files with Node's own type stripping, so it installs no TypeScript loader of its own.
 
 ```sh

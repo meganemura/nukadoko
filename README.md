@@ -66,9 +66,8 @@ exactly the parts this replaces.
 
 ## Install
 
-Node 22.18 or later on the 22 line, or 23.6 or later (`package.json`'s
-`engines.node` is `"^22.18.0 || >=23.6.0"`): the releases that run a `.ts`
-file without a flag. nukadoko loads the config and the step files with
+Node 24 or later (`package.json`'s `engines.node` is `">=24"`). Node 24
+runs a `.ts` file without a flag. nukadoko loads the config and the step files with
 Node's own type stripping, so it installs no TypeScript loader of its own.
 nukadoko is a devDependency:
 

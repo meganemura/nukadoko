@@ -9,7 +9,7 @@ feature ファイル、claim、run、record の意味は両エンジンで共通
 
 ## インストールとコマンド
 
-Node は 22 系なら 22.18 以降、それ以外なら 23.6 以降が必要です。
+Node 24 以降が必要です。
 `.ts` ファイルをフラグなしで実行できる版です。
 nukadoko は devDependency で、プロジェクトは `npx nuka` で実行します。
 

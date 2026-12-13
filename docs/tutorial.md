@@ -20,7 +20,7 @@ read the records, break a claim, and clean up.
 You need one of these:
 
 - Ruby 3.4 or later, with Bundler.
-- Node 22.18 or later on the 22 line, or Node 23.6 or later.
+- Node 24 or later.
 
 Every output block below is copied from a real run in an empty directory,
 with nukadoko 0.29.0 (npm) and 0.6.0 (gem). Run IDs, times, and

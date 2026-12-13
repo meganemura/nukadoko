@@ -130,8 +130,7 @@ Environment と trusted publisher は、2026-09-23 の時点で既に設定済�
    そのあと `npm publish` を実行します。
    `ci.yml` と同様、各 action は `uses: action@<40-hex> # vX.Y.Z` の形式でコミット SHA の全 40 桁を指定して固定します。
    このリポジトリでは `sha_pinning_required` が有効なので、タグで指定するとジョブの開始前に拒否されます。
-   パッケージの `engines` は `^22.18.0 || >=23.6.0` のままです。
-   Node 24 を使うのは公開ジョブで、`nuka` の実行要件は変わりません。
+   パッケージの `engines` は `>=24` で、公開ジョブと同じ系列です。
 
 6. workflow の `release` ジョブが、`npm publish` のあとに GitHub release を作ります。
    `typescript/CHANGELOG.md` は、publish ジョブが checkout した commit から読みます。
