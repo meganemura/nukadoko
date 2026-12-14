@@ -201,11 +201,13 @@ module Nukadoko
 
       #: (Node, Node) -> bool
       def self.ancestor?(ancestor, descendant)
-        node = descendant.parent
-        while node
-          return true if node.equal?(ancestor)
+        node = descendant.parent #: Node?
+        loop do
+          current = node
+          break unless current
+          return true if current.equal?(ancestor)
 
-          node = node.parent
+          node = current.parent
         end
         false
       end

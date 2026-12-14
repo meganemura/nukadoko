@@ -59,12 +59,15 @@ module Nukadoko
 
         captures = []
         rest = pattern.gsub(/\\./, "")
-        open = rest.index("{")
-        while open
-          close = rest.index("}", open)
-          return refusal(%(Refusing to scaffold: Pattern has an unterminated "{" starting at: #{rest[open..]})) unless close
+        open = rest.index("{") #: Integer?
+        loop do
+          current = open
+          break unless current
 
-          key, type = rest[open + 1...close].to_s.split(":", 2)
+          close = rest.index("}", current)
+          return refusal(%(Refusing to scaffold: Pattern has an unterminated "{" starting at: #{rest[current..]})) unless close
+
+          key, type = rest[current + 1...close].to_s.split(":", 2)
           return refusal(%(Refusing to scaffold: Parameter "{#{key}}" has no name; every parameter in a pattern must be written {key:type} (docs/spec.md "Typed steps"))) unless type
 
           captures << Capture.new(key.to_s, type)
@@ -265,9 +268,13 @@ module Nukadoko
       #: (String, String?, String?, String?, Array[Field], Array[Field]) -> Array[String]
       def self.command_lines(name, entry, cwd, argv, captured, chained)
         argv_words = captured.reject { _1.key == cwd }.map do |field|
-          next "*args.#{field.key}.split" if field.key == argv
-
-          field.kind == "string" ? "args.#{field.key}" : "args.#{field.key}.to_s"
+          if field.key == argv
+            "*args.#{field.key}.split"
+          elsif field.kind == "string"
+            "args.#{field.key}"
+          else
+            "args.#{field.key}.to_s"
+          end
         end
         unplaced = chained.reject { _1.key == cwd }
         guard = entry ? [] : [%(    raise #{ruby("fill in the entry point: #{file_of(name)}:4")} if CLI.include?(#{ruby(ENTRY_POINT_PLACEHOLDER)}))]
@@ -446,13 +453,15 @@ module Nukadoko
                    when Prism::StringNode then [path.unescaped]
                    when Prism::InterpolatedStringNode
                      path.parts.map do |part|
-                       next part.unescaped if part.is_a?(Prism::StringNode)
+                       if part.is_a?(Prism::StringNode)
+                         part.unescaped
+                       else
+                         inner = part.is_a?(Prism::EmbeddedStatementsNode) && part.statements&.body&.first
+                         receiver = inner.receiver if inner.is_a?(Prism::CallNode)
+                         return false unless inner.is_a?(Prism::CallNode) && receiver.is_a?(Prism::CallNode) && receiver.name == :args
 
-                       inner = part.is_a?(Prism::EmbeddedStatementsNode) && part.statements&.body&.first
-                       receiver = inner.receiver if inner.is_a?(Prism::CallNode)
-                       return false unless inner.is_a?(Prism::CallNode) && receiver.is_a?(Prism::CallNode) && receiver.name == :args
-
-                       inner.name
+                         inner.name
+                       end
                      end
                    else return false
                    end
@@ -513,8 +522,10 @@ module Nukadoko
       def self.literal_refusal(pattern, captures, attachment, chained = [])
         return nil if captures.any? || attachment
 
-        word, values = literal_words(pattern).first
-        return nil unless word
+        words = literal_words(pattern)
+        return nil if words.empty?
+
+        word, values = words[0]
 
         only = chained.size == 1 ? chained.first : nil
         return nil if only && word_literal(pattern, only.json)
@@ -557,6 +568,12 @@ module Nukadoko
       end
 
       # --- one stub ---
+
+      # @rbs @project: String
+      # @rbs @options: Hash[String, Array[String]]
+      # @rbs @rest: Array[String]
+      # @rbs @steps: Array[singleton(Step)]
+      # @rbs @scenarios: Array[Scenario]
 
       #: (String, Hash[String, Array[String]], Array[String], Array[singleton(Step)], Array[Scenario]) -> void
       def initialize(project, options, rest, steps, scenarios)
@@ -632,7 +649,8 @@ module Nukadoko
                                   "relative to the directory nuka runs in, or give --command no value to leave a TODO#{order}")
         end
 
-        pattern = @options["--pattern"].last
+        patterns = @options["--pattern"]
+        pattern = patterns.empty? ? nil : patterns[-1]
         captures = pattern ? Scaffold.read_pattern(pattern) : []
         return captures if captures.is_a?(Refusal)
 
@@ -777,7 +795,7 @@ module Nukadoko
             return Scaffold.refusal(%(Refusing to scaffold: #{step_name} does not return "#{key}"; #{named}), "step-inputs-invalid",
                                     fix: %(Add "#{key}" to returns in #{file} and #{return_it}.), **again)
           end
-          earlier = by_key[key]
+          earlier = by_key.fetch(key, nil)
           unless earlier
             by_key[key] = Chained.new(key, [producer.name.to_s], field.type)
             next
@@ -816,9 +834,13 @@ module Nukadoko
         end
 
         words = @argv_words.each_with_index.map do |word, index|
-          next "--argv=#{strings.first}" if word.start_with?("--argv=")
-
-          @argv_words[index - 1] == "--argv" && index.positive? ? strings.first.to_s : word
+          if word.start_with?("--argv=")
+            "--argv=#{strings.first}"
+          elsif @argv_words[index - 1] == "--argv" && index.positive?
+            strings.first.to_s
+          else
+            word
+          end
         end
         Scaffold.refusal("Refusing to scaffold: #{why}; its string captures are #{strings.join(", ")}", "invalid-arguments", run: ["nuka", "scaffold", *words].join(" "))
       end

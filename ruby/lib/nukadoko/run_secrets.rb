@@ -39,7 +39,7 @@ module Nukadoko
   # a value that is not a String (usually a field the response did not
   # have), and an ArgumentError for a value shorter than 4 characters, which
   # nukadoko never redacts. No message quotes the value.
-  #: (String | Symbol, String) -> String
+  #: (String | Symbol, untyped) -> String
   def self.secret(name, value)
     name = name.to_s
     unless name.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/)
@@ -57,6 +57,11 @@ module Nukadoko
 
   module Engine
     module RunSecrets
+      # @rbs self.@pairs: Array[[String, String]]
+      # @rbs self.@fields: Array[String]
+      # @rbs self.@version: Integer
+      # @rbs self.@listener: (^(String, String) -> void)?
+
       @pairs = [] #: Array[[String, String]]
       @fields = [] #: Array[String]
       @version = 0 #: Integer
@@ -97,7 +102,8 @@ module Nukadoko
       def self.add(name, value)
         return false if @pairs.include?([name, value])
 
-        @pairs += [[name, value]]
+        pair = [name, value] #: [String, String]
+        @pairs = @pairs + [pair]
         @version += 1
         @listener&.call(name, value)
         true

@@ -7,6 +7,8 @@
 module Nukadoko
   module Engine
     module Table
+      self.@proof_runs: Integer?
+
       PROOF_RUNS: ::Integer
 
       # : (Integer) -> Integer

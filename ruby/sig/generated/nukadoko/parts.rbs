@@ -12,6 +12,17 @@ module Nukadoko
       class Refused < StandardError
       end
 
+      @fixtures: Hash[Symbol, untyped]
+
+      @refuse: ^(untyped) -> String?
+
+      @stack: Array[singleton(Nukadoko::Step)]
+
+      @calls: Array[Hash[Symbol, untyped]]
+
+      @into: Array[Array[Hash[Symbol, untyped]]]
+
+      # : Array[Hash[Symbol, untyped]]
       attr_reader calls: untyped
 
       # : (singleton(Nukadoko::Step), Hash[Symbol, untyped], ?refuse: ^(untyped) -> String?) -> void
@@ -28,8 +39,8 @@ module Nukadoko
 
       private
 
-      # : (untyped, Hash[String, untyped], Hash[Symbol, untyped], String) -> untyped
-      def run: (untyped, Hash[String, untyped], Hash[Symbol, untyped], String) -> untyped
+      # : (singleton(Nukadoko::Step), Hash[String, untyped], Hash[Symbol, untyped], String) -> untyped
+      def run: (singleton(Nukadoko::Step), Hash[String, untyped], Hash[Symbol, untyped], String) -> untyped
     end
   end
 end

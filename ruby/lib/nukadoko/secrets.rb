@@ -232,6 +232,12 @@ module Nukadoko
       # and a short secret that happens to occur in one would otherwise
       # change the id a line of program.log carries, and the step it
       # belongs to.
+      # @rbs @merged: Secrets?
+      # @rbs @merged_version: Integer?
+      # @rbs @kept: Regexp?
+      # @rbs @replacements: Hash[String, String]
+      # @rbs @pattern: Regexp?
+
       #: Array[String]
       attr_reader :keep
 
@@ -270,7 +276,8 @@ module Nukadoko
       #: () -> Secrets
       def effective
         return self if RunSecrets.pairs.empty?
-        return @merged if @merged && @merged_version == RunSecrets.version
+        merged = @merged
+        return merged if merged && @merged_version == RunSecrets.version
 
         @merged_version = RunSecrets.version
         @merged = Merged.new(@pairs + RunSecrets.pairs, @keep)
@@ -334,8 +341,11 @@ module Nukadoko
         return text.gsub(pattern) { |found| @replacements.fetch(found, found) } if spans.empty?
 
         text.gsub(pattern) do |found|
-          token = @replacements[found]
-          token ? keeping(found, Regexp.last_match&.begin(0).to_i, spans, token) : found
+          if @replacements.key?(found)
+            keeping(found, Regexp.last_match&.begin(0).to_i, spans, @replacements.fetch(found))
+          else
+            found
+          end
         end
       end
 
@@ -382,9 +392,13 @@ module Nukadoko
       #: (String, Regexp, ?space: String?) -> String
       def encode(value, kept, space: nil)
         value.each_char.map do |char|
-          next space if space && char == " "
-
-          char.match?(kept) ? char : char.bytes.map { format("%%%02X", _1) }.join
+          if space && char == " "
+            space
+          elsif char.match?(kept)
+            char
+          else
+            char.bytes.map { format("%%%02X", _1) }.join
+          end
         end.join
       end
     end
@@ -395,27 +409,35 @@ module Nukadoko
     # A value split across two writes is not found, and a child process
     # that writes to the file descriptors itself is not seen.
     class RedactedOutput
+      # @rbs @to: IO | StringIO
+      # @rbs @secrets: Secrets
+
       #: [T] (Secrets) { () -> T } -> T
       def self.around(secrets)
         out = $stdout
         err = $stderr
-        writer = new(err, secrets)
-        $stdout = writer
-        $stderr = writer
-        yield
-      ensure
-        $stdout = out if out
-        $stderr = err if err
+        begin
+          writer = new(err, secrets) #: untyped
+          $stdout = writer
+          $stderr = writer
+          yield
+        ensure
+          $stdout = out
+          $stderr = err
+        end
       end
 
-      #: (untyped, Secrets) -> void
+      #: (IO | StringIO, Secrets) -> void
       def initialize(to, secrets)
         @to = to
         @secrets = secrets
       end
 
       #: (*untyped) -> Integer
-      def write(*parts) = @to.write(*parts.map { @secrets.redact_string(_1.to_s) })
+      def write(*parts)
+        redacted = parts.map { @secrets.redact_string(_1.to_s) }
+        @to.write(*redacted)
+      end
 
       #: (*untyped) -> nil
       def puts(*lines)

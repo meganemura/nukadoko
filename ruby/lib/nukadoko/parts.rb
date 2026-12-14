@@ -14,6 +14,13 @@ module Nukadoko
       # as broken rather than as a claim that did not hold.
       class Refused < StandardError; end
 
+      # @rbs @fixtures: Hash[Symbol, untyped]
+      # @rbs @refuse: ^(untyped) -> String?
+      # @rbs @stack: Array[singleton(Nukadoko::Step)]
+      # @rbs @calls: Array[Hash[Symbol, untyped]]
+      # @rbs @into: Array[Array[Hash[Symbol, untyped]]]
+
+      #: Array[Hash[Symbol, untyped]]
       attr_reader :calls
 
       #: (singleton(Nukadoko::Step), Hash[Symbol, untyped], ?refuse: ^(untyped) -> String?) -> void
@@ -55,7 +62,7 @@ module Nukadoko
 
       private
 
-      #: (untyped, Hash[String, untyped], Hash[Symbol, untyped], String) -> untyped
+      #: (singleton(Nukadoko::Step), Hash[String, untyped], Hash[Symbol, untyped], String) -> untyped
       def run(part, args, entry, started)
         nested = []
         fail_with = lambda do |kind, message|
@@ -70,8 +77,10 @@ module Nukadoko
 
         @stack << part
         @into << nested
+        value = nil #: untyped
         begin
-          value = part.new.run(**part.keywords(@fixtures.slice(*part.fixtures), part.inputs.load(args)))
+          kw = part.keywords(@fixtures.slice(*part.fixtures), part.inputs.load(args))
+          value = part.new.public_send(:run, **kw)
         rescue StandardError => e
           fail_with.("step_error", e.message) unless entry[:error]
           raise
@@ -86,9 +95,10 @@ module Nukadoko
           raise TypeError, message
         end
 
-        value = part.returns.strip(value) if part.returns
+        schema = part.returns
+        value = schema.strip(value) if schema
         entry.merge!(result: value, started_at: started, finished_at: Time.now.utc.iso8601(3), **(nested.any? ? { calls: nested } : {}))
-        part.returns ? part.returns.load(value) : value
+        schema ? schema.load(value) : value
       end
     end
   end

@@ -8,6 +8,8 @@
 module Nukadoko
   module Engine
     module Table
+      # @rbs self.@proof_runs: Integer?
+
       PROOF_RUNS = 2
 
       # A run's --proof-runs, read by every judgment of the one run this
@@ -41,9 +43,9 @@ module Nukadoko
       # `[:stopped, line]` for a walk a person stopped after that line.
       #: (Array[Array[untyped]]) -> Hash[Symbol, untyped]
       def self.cell(executions)
-        first = executions.first
-        return { outcome: "not-run", runs: 0 } if first.nil?
+        return { outcome: "not-run", runs: 0 } if executions.empty?
 
+        first = executions[0]
         if executions.uniq.size > 1
           line = executions.find { _1.first != :pass }&.at(1)
           { outcome: "flaky", line: line }

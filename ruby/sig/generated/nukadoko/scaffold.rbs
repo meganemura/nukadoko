@@ -239,6 +239,16 @@ module Nukadoko
       # : (String?, Array[Capture], Array[Field], Array[Field]) -> String?
       def self.type_refusal: (String?, Array[Capture], Array[Field], Array[Field]) -> String?
 
+      @scenarios: Array[Scenario]
+
+      @steps: Array[singleton(Step)]
+
+      @rest: Array[String]
+
+      @options: Hash[String, Array[String]]
+
+      @project: String
+
       # : (String, Hash[String, Array[String]], Array[String], Array[singleton(Step)], Array[Scenario]) -> void
       def initialize: (String, Hash[String, Array[String]], Array[String], Array[singleton(Step)], Array[Scenario]) -> void
 

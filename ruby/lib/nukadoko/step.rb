@@ -7,6 +7,25 @@
 # fixtures the body asks for.
 module Nukadoko
   class Step
+    # @rbs self.@file: String
+    # @rbs self.@registry: Array[singleton(Step)]?
+    # @rbs self.@pattern: String?
+    # @rbs self.@patterns: Array[String]?
+    # @rbs self.@description: String?
+    # @rbs self.@mutates: bool?
+    # @rbs self.@claims: Array[Hash[Symbol, untyped]]?
+    # @rbs self.@poll: untyped
+    # @rbs self.@timeout: untyped
+    # @rbs self.@files: untyped
+    # @rbs self.@events: untyped
+    # @rbs self.@requires: Array[untyped]?
+    # @rbs self.@gives: Array[untyped]?
+    # @rbs self.@ends: Array[untyped]?
+    # @rbs self.@parts: Array[singleton(Step)]?
+    # @rbs self.@args: Schema?
+    # @rbs self.@returns: Schema?
+    # @rbs self.@from: Hash[String, Array[untyped]]?
+
     class << self
       #: () -> String
       def file = @file
@@ -30,7 +49,7 @@ module Nukadoko
       # must capture the same keys, which nuka check holds them to.
       #: (*String | Array[String]) -> Array[String]
       def patterns(*texts)
-        return [*@pattern, *@patterns] if texts.empty?
+        return [@pattern, *(@patterns || [])].compact if texts.empty?
 
         @patterns = texts.flatten.freeze
       end
@@ -60,7 +79,7 @@ module Nukadoko
       # reads them as: `files written: { of: RunBuild, change: "added",
       # under: "src/" }`. nukadoko reads the list from that step's record,
       # never from what its code returned.
-      #: (Hash[Symbol | String, untyped]) -> Hash[String, untyped]
+      #: (untyped) -> untyped
       #: () -> Hash[String, untyped]
       def files(map = nil)
         return @files || {} unless map
@@ -73,7 +92,7 @@ module Nukadoko
       # kind: "db", op: %w[insert update delete other], committed: true } }`.
       # nukadoko reads the lines of that step's trace from the system's
       # events file, never from what its code returned.
-      #: (Hash[Symbol | String, untyped]) -> Hash[String, untyped]
+      #: (untyped) -> untyped
       #: () -> Hash[String, untyped]
       def events(map = nil)
         return @events || {} unless map

@@ -6,6 +6,42 @@
 # fixtures the body asks for.
 module Nukadoko
   class Step
+    self.@from: Hash[String, Array[untyped]]?
+
+    self.@returns: Schema?
+
+    self.@args: Schema?
+
+    self.@parts: Array[singleton(Step)]?
+
+    self.@ends: Array[untyped]?
+
+    self.@gives: Array[untyped]?
+
+    self.@requires: Array[untyped]?
+
+    self.@events: untyped
+
+    self.@files: untyped
+
+    self.@timeout: untyped
+
+    self.@poll: untyped
+
+    self.@claims: Array[Hash[Symbol, untyped]]?
+
+    self.@mutates: bool?
+
+    self.@description: String?
+
+    self.@patterns: Array[String]?
+
+    self.@pattern: String?
+
+    self.@registry: Array[singleton(Step)]?
+
+    self.@file: String
+
     # : () -> String
     def self.file: () -> String
 
@@ -59,9 +95,9 @@ module Nukadoko
     # reads them as: `files written: { of: RunBuild, change: "added",
     # under: "src/" }`. nukadoko reads the list from that step's record,
     # never from what its code returned.
-    # : (Hash[Symbol | String, untyped]) -> Hash[String, untyped]
+    # : (untyped) -> untyped
     # : () -> Hash[String, untyped]
-    def self.files: (Hash[Symbol | String, untyped]) -> Hash[String, untyped]
+    def self.files: (untyped) -> untyped
                   | () -> Hash[String, untyped]
 
     # The counts of an earlier step's execution events, by the key a
@@ -69,9 +105,9 @@ module Nukadoko
     # kind: "db", op: %w[insert update delete other], committed: true } }`.
     # nukadoko reads the lines of that step's trace from the system's
     # events file, never from what its code returned.
-    # : (Hash[Symbol | String, untyped]) -> Hash[String, untyped]
+    # : (untyped) -> untyped
     # : () -> Hash[String, untyped]
-    def self.events: (Hash[Symbol | String, untyped]) -> Hash[String, untyped]
+    def self.events: (untyped) -> untyped
                    | () -> Hash[String, untyped]
 
     # The states a line of this step needs held (`requires`), leaves

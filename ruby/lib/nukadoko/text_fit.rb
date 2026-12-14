@@ -28,16 +28,19 @@ module Nukadoko
         parts = []
         names = {}
         from = 0
-        open = line.index("[..")
-        while open
-          close = line.index("]", open + 3)
-          inner = close && line[(open + 3)...close]
+        open = line.index("[..") #: Integer?
+        loop do
+          current = open
+          break unless current
+
+          close = line.index("]", current + 3)
+          inner = close && line[(current + 3)...close]
           unless close && (inner == "" || (inner.to_s.start_with?(":") && inner.to_s[1..].to_s.match?(STAND_IN_NAME)))
-            open = line.index("[..", open + 1)
+            open = line.index("[..", current + 1)
             next
           end
           names[parts.size] = inner.to_s[1..] unless inner == ""
-          parts << line[from...open]
+          parts << line[from...current]
           from = close + 1
           open = line.index("[..", from)
         end
@@ -97,7 +100,7 @@ module Nukadoko
           starts = reach[:from] ? (reach[:from]...have.size).to_a : reach[:at]
           after = starts.select { _1 < have.size && parts_fit(line.parts, have[_1]) }.map { _1 + 1 }
           if after.empty?
-            return { fits: false, fitted: index, expected: want_lines[index], at: earliest + 1, **(have[earliest].nil? ? {} : { actual: have[earliest] }) }
+            return { fits: false, fitted: index, expected: want_lines[index], at: earliest + 1, **(earliest >= have.size ? {} : { actual: have[earliest] }) }
           end
 
           reach = { at: after }
