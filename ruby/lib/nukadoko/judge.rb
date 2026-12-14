@@ -22,6 +22,16 @@ module Nukadoko
     class Judge
       RUNS = File.join(".nukadoko", "runs")
 
+      # @rbs @project: String
+      # @rbs @target: String
+      # @rbs @run_name: String?
+      # @rbs @meets: bool
+      # @rbs @misses: bool
+      # @rbs @by: String?
+      # @rbs @because: String?
+      # @rbs @json: bool
+      # @rbs @out: IO | StringIO
+
       #: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO) -> void
       def initialize(project, rest, options, json:, out:)
         @project = project
@@ -40,7 +50,7 @@ module Nukadoko
         return refused("--meets and --misses say opposite things: give one") if @meets && @misses
 
         place = parse_target(@target) or return refused("#{@target} names no criterion: write it as <feature file>:<scenario line>")
-        verdict = (@meets && "meets") || (@misses && "misses")
+        verdict = @meets ? "meets" : (@misses ? "misses" : nil)
         if verdict && (@by.to_s.strip.empty? || @because.to_s.strip.empty?)
           return refused("a judgment needs --by, the judge's name, and --because, why the value meets or misses the sentence, in one sentence")
         end
@@ -127,7 +137,7 @@ module Nukadoko
       #: (Hash[Symbol, untyped], untyped) -> String?
       def record_disagrees(read, record)
         name = read[:record] || "the step record"
-        claims = record.is_a?(Hash) ? record["claims"] : nil
+        claims = (record.is_a?(Hash) ? record["claims"] : nil) #: untyped
         claim = (claims.is_a?(Array) ? claims[read[:claim]] : nil) #: untyped
         return "#{name} holds no value for claim #{read[:claim]}" unless claim.is_a?(Hash) && claim.key?("actual")
         return "#{name} records claim #{read[:claim]} as #{claim["outcome"]}, not for-judgment" unless claim["outcome"] == "for-judgment"

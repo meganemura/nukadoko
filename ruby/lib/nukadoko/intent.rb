@@ -131,12 +131,13 @@ module Nukadoko
       def term_of(text)
         return { bare: text } if FIELD.match?(text)
 
-        (1...text.size).each do |index|
+        range = 1...text.size
+        range.each do |index|
           op = OPS.find { text[index, _1.size] == _1 }
           next if op.nil?
 
           field = text[0, index].to_s
-          break unless FIELD.match?(field)
+          break range unless FIELD.match?(field)
 
           value = text[(index + op.size)..].to_s
           return { problem: "`#{text}` has no value after `#{op}`" } if value.empty?
@@ -210,7 +211,7 @@ module Nukadoko
           return problem.("a path keeps no database read, so `op=read` matches nothing")
         end
 
-        projection = projections.first
+        projection = projections.empty? ? nil : projections[0] #: String?
         read = { row: row, line: line, cells: cells, tags: tags, conditions: conditions, kind: kind, filters: filters, projection: projection }
         return read.merge(change: nil) if cells[:before].to_s.empty? && cells[:after].to_s.empty?
         return problem.("before and after are both empty, for no change, or both filled") if cells[:before].to_s.empty? || cells[:after].to_s.empty?
@@ -247,9 +248,10 @@ module Nukadoko
         end
 
         row = 0
-        ((start + 2)...lines.size).each do |index|
+        range = (start + 2)...lines.size
+        range.each do |index|
           cells = table_cells(lines.fetch(index))
-          break if cells.nil?
+          break range if cells.nil?
 
           row += 1
           if cells.size != HEADER.size

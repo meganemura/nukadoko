@@ -18,6 +18,24 @@ module Nukadoko
     class Judge
       RUNS: untyped
 
+      @out: IO | StringIO
+
+      @json: bool
+
+      @because: String?
+
+      @by: String?
+
+      @misses: bool
+
+      @meets: bool
+
+      @run_name: String?
+
+      @target: String
+
+      @project: String
+
       # : (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO) -> void
       def initialize: (String, Array[String], Hash[String, Array[String]], json: bool, out: IO | StringIO) -> void
 

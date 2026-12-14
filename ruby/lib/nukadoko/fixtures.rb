@@ -32,6 +32,8 @@ module Nukadoko
       # no program has none. An absolute URL, http or https, goes where it
       # names, so a step can call a third-party API and still have its
       # requests recorded.
+      # @rbs @base: URI::Generic?
+
       #: (String?) -> void
       def initialize(base_url)
         @base = base_url && URI(base_url)
@@ -82,6 +84,9 @@ module Nukadoko
         # whose body is meant to be wrong.
         define_method(verb) do |path, data: nil, body: nil, headers: {}|
           # @type self: Request
+          # @type var data: untyped
+          # @type var body: String?
+          # @type var headers: Hash[String, String]
           uri = target(path)
           klass = Net::HTTP.const_get(verb.capitalize)
           req = klass.new(uri, headers)
@@ -119,6 +124,26 @@ module Nukadoko
     # TypeScript engine. Requests the page sends are recorded by the engine's
     # own listener, and each step gets a trace chunk.
     class Browser
+      # @rbs @base_url: String?
+      # @rbs @launch_options: Hash[Symbol, untyped]
+      # @rbs @secrets: ^() -> Secrets
+      # @rbs @stamped: Array[String]
+      # @rbs @execution: untyped
+      # @rbs @browser: untyped
+      # @rbs @context: untyped
+      # @rbs @page: untyped
+      # @rbs @boundary: Trace::Boundary?
+      # @rbs @requests: Array[Hash[Symbol, untyped]]
+      # @rbs @by_request: Hash[Integer, Hash[Symbol, untyped]]
+      # @rbs @reading: [Float, Float]?
+      # @rbs @page_events: Hash[Symbol, [Integer, Array[Hash[Symbol, untyped]]]]?
+      # @rbs @http_omitted: Hash[String, Integer]?
+      # @rbs @held: untyped
+      # @rbs @named: Hash[String, Hash[Symbol, untyped]]?
+      # @rbs @step_named: Hash[String, [String, untyped]]?
+      # @rbs @page_stamps: Hash[[String, String], Array[String]]?
+      # @rbs @page_started: Hash[untyped, Float]?
+
       # `secrets` gives the run's loaded secrets when a screenshot is taken,
       # since an environment's env files are read after the browser is made.
       # `stamped` are the URLs of the system's services a page's request to
@@ -129,7 +154,9 @@ module Nukadoko
         @base_url = base_url
         @launch_options = launch_options
         @secrets = secrets
-        @stamped = stamped || [*base_url]
+        @stamped = stamped || (base_url ? [base_url] : [])
+        @requests = []
+        @by_request = {}
       end
 
       # Opaque, so a masked secret leaves no trace of its glyphs.
@@ -262,11 +289,13 @@ module Nukadoko
       #: [T] () { () -> T } -> T
       def reading
         started = monotonic
-        value = yield
-        @reading = [started, monotonic]
-        value
-      ensure
-        @reading ||= [started, monotonic] if started
+        begin
+          value = yield
+          @reading = [started, monotonic]
+          value
+        ensure
+          @reading = [started, monotonic] unless @reading
+        end
       end
 
       # A step's page events start empty, and so does its tally of the
@@ -348,7 +377,8 @@ module Nukadoko
           request = response.request
           type = request.resource_type
           unless PAGE_LOGGED_TYPES.include?(type)
-            @http_omitted[type] += 1 if @http_omitted
+            omitted = @http_omitted
+            omitted[type] += 1 if omitted
             next
           end
           started = page_started.delete(request)
@@ -367,9 +397,11 @@ module Nukadoko
       # the reading its claims were judged on, when a page was open.
       #: (String, String, ?aria_in_claims: bool) -> Hash[Symbol, untyped]
       def judged(dir, step_record_id, aria_in_claims: false)
-        return {} unless @page && @reading
+        reading = @reading
+        return {} unless @page && reading
 
-        started, ended = @reading
+        started = reading[0]
+        ended = reading[1]
         listed = []
         index = lambda do |entry|
           at = listed.index(entry) || (listed << entry).size - 1
@@ -578,7 +610,7 @@ module Nukadoko
                                          "starting with a letter or a digit: the name becomes part of evidence file names such as trace.<name>.zip."
         end
         asked = options&.to_h { |key, value| [key.to_sym, value] }&.compact
-        held = named[name]
+        held = named.fetch(name, nil)
         if held
           if asked && asked != held[:options]
             raise ContextOptionsConflictError, "pageAs(#{name.inspect}) already opened that context in this scenario with other options. " \
@@ -607,8 +639,10 @@ module Nukadoko
       def finish_named
         traces = [] #: Array[Hash[Symbol, String]]
         named.each do |name, held|
-          step_dir, listener = step_named[name]
-          next unless step_dir
+          pair = step_named.fetch(name, nil)
+          next unless pair
+
+          step_dir, listener = pair
 
           held[:page].off("response", listener)
           file = "trace.#{name}.zip"

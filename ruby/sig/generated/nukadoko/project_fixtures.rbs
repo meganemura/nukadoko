@@ -33,12 +33,18 @@ module Nukadoko
   # : (Symbol | String, ?scope: :scenario | :process) { (^(untyped) -> void, **untyped) -> void } -> Fixture
   def self.fixture: (Symbol | String, ?scope: :scenario | :process) { (^(untyped) -> void, **untyped) -> void } -> Fixture
 
+  self.@project_fixtures: Hash[Symbol, Fixture]?
+
   # : () -> Hash[Symbol, Fixture]
   def self.project_fixtures: () -> Hash[Symbol, Fixture]
 
   module Engine
     # One scope's built fixtures, torn down in reverse build order.
     class FixtureCache
+      @values: Hash[Symbol, untyped]
+
+      @fibers: Array[[ Symbol, Fiber ]]
+
       # : () -> void
       def initialize: () -> void
 

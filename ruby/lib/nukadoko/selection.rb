@@ -14,6 +14,9 @@ module Nukadoko
       attr_reader :code #: String
       attr_reader :severity #: String
 
+      # @rbs @fix: String?
+      # @rbs @run: String?
+
       # `fix` and `run` are this refusal's own way past it; without either,
       # the code's registry fix and the command's --help stand in.
       #: (String, String, ?severity: String, ?fix: String?, ?run: String?) -> void
@@ -50,6 +53,9 @@ module Nukadoko
       attr_reader :tag_selection #: Hash[Symbol, untyped]?
       attr_reader :whole_files #: Array[String]
       attr_reader :problems #: Array[FeatureProblem]
+
+      # @rbs @project: String
+      # @rbs @tags: Array[[bool, String]]
 
       #: (String, Array[String], Array[String], ?features_dir: String) -> void
       def initialize(project, targets, tags, features_dir: "features")

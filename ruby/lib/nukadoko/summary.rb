@@ -107,7 +107,10 @@ module Nukadoko
         location = THROW_LOCATION.match(line)
         if location && first + 2 < lines.size && CARETS.match?(lines[first + 2])
           error = first_visible_line(lines[(first + 3)..].join("\n"), join)
-          return location[1] ? "#{location[1]}: #{error}" : error if error
+          if error
+            loc = location[1] #: String?
+            return loc ? "#{loc}: #{error}" : error
+          end
         end
         if join && line.end_with?(":")
           after = first_visible_line(lines[(first + 1)..].join("\n"), false)
@@ -1184,7 +1187,7 @@ module Nukadoko
         lines = ["", heading, "", ["#{compared}#{not_compared.join}", *unread_text].join(" ")]
         lines.concat(unchanged_line(read, doc[:table][:rows].to_h { [place.(_1), _1[:change]] })) if base
         lines << "" if listed.any? && !base
-        shown_group = nil
+        shown_group = nil #: Integer?
         listed.first(PATHS_SHOWN).each do |item|
           criterion = item[:criterion]
           if base && group.(item) != shown_group

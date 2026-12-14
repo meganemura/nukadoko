@@ -55,6 +55,8 @@ module Nukadoko
   class Services
     include Enumerable[[ String, untyped ]]
 
+    @services: Hash[String, untyped]
+
     # : (Hash[String, untyped]) -> void
     def initialize: (Hash[String, untyped]) -> void
 
@@ -116,8 +118,8 @@ module Nukadoko
       # : () -> void
       def initialize: () -> void
 
-      # : [T] (?description: String?, ?timeout: Numeric?, ?interval: Numeric?) { () -> T? } -> T
-      def call: [T] (?description: String?, ?timeout: Numeric?, ?interval: Numeric?) { () -> T? } -> T
+      # : [T] (?description: String?, ?timeout: Numeric?, ?interval: Numeric?) ?{ () -> T? } -> T
+      def call: [T] (?description: String?, ?timeout: Numeric?, ?interval: Numeric?) ?{ () -> T? } -> T
 
       private
 
@@ -143,6 +145,16 @@ module Nukadoko
       NAMED_FILE: ::Regexp
 
       MAX_ATTACHMENTS: ::Integer
+
+      @dir: String
+
+      @reserved: Array[String]
+
+      @used: Hash[String, bool]
+
+      @attached: Array[Hash[Symbol, untyped]]
+
+      @paths: Array[Hash[Symbol, untyped]]
 
       # : (String, ?reserved: Array[String]) -> void
       def initialize: (String, ?reserved: Array[String]) -> void

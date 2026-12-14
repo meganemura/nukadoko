@@ -12,6 +12,10 @@ module Nukadoko
 
       attr_reader severity: String
 
+      @fix: String?
+
+      @run: String?
+
       # `fix` and `run` are this refusal's own way past it; without either,
       # the code's registry fix and the command's --help stand in.
       # : (String, String, ?severity: String, ?fix: String?, ?run: String?) -> void
@@ -44,6 +48,10 @@ module Nukadoko
       attr_reader whole_files: Array[String]
 
       attr_reader problems: Array[FeatureProblem]
+
+      @tags: Array[[ bool, String ]]
+
+      @project: String
 
       # : (String, Array[String], Array[String], ?features_dir: String) -> void
       def initialize: (String, Array[String], Array[String], ?features_dir: String) -> void

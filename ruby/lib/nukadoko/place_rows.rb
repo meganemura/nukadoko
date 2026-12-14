@@ -41,7 +41,7 @@ module Nukadoko
         scenarios.each do |scenario|
           next if scenario[:system]
 
-          index = index_of[[scenario[:feature], scenario[:line]]]
+          index = index_of.fetch([scenario[:feature], scenario[:line]], nil)
           next unless index
 
           visits.(scenario).each do |key, place, detail|
@@ -151,10 +151,11 @@ module Nukadoko
         end
         visits = ->(scenario) { served.(scenario).map { [key_of.(_1["method"], _1["route"]), nil, _1["status"]] } } #: ^(Hash[Symbol, untyped]) -> Array[[String, untyped, untyped]]
         reached = criteria_by_place(scenarios, rows, visits, ->(statuses) { { requests: statuses.size, statuses: statuses.uniq.sort } })
-        entries.map do |key, entry|
+        mapped = entries.map do |key, entry|
           criteria = reached.dig(key, :criteria) || []
           { **entry, handlers: entry[:handlers].sort, statuses: entry[:statuses].sort, criteria: criteria, counts: counts_of(criteria) }
-        end.sort_by { [_1[:route].nil? ? 1 : 0, _1[:route].to_s, _1[:method]] }
+        end #: Array[Hash[Symbol, untyped]]
+        mapped.sort_by { [_1[:route].nil? ? 1 : 0, _1[:route].to_s, _1[:method]] }
       end
     end
   end

@@ -29,12 +29,17 @@ module Nukadoko
     project_fixtures[name.to_sym] = Fixture.new(name.to_sym, scope, block)
   end
 
+  # @rbs self.@project_fixtures: Hash[Symbol, Fixture]?
+
   #: () -> Hash[Symbol, Fixture]
   def self.project_fixtures = (@project_fixtures ||= {})
 
   module Engine
     # One scope's built fixtures, torn down in reverse build order.
     class FixtureCache
+      # @rbs @values: Hash[Symbol, untyped]
+      # @rbs @fibers: Array[[Symbol, Fiber]]
+
       #: () -> void
       def initialize
         @values = {}

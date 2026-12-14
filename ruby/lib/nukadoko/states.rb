@@ -111,6 +111,8 @@ module Nukadoko
       class Index
         attr_reader :states #: Hash[String, Hash[Symbol, Array[untyped]]]
 
+        # @rbs @parts: Hash[singleton(Step), Array[String]]
+
         #: (Array[singleton(Step)]) -> void
         def initialize(steps)
           @states = {}
@@ -151,18 +153,20 @@ module Nukadoko
         def through_parts(step)
           found = [] #: Array[String]
           seen = [step]
-          visit = lambda do |current|
-            current.parts.each do |part|
-              next if seen.include?(part) || !(part.is_a?(Class) && part < Step)
-
-              seen << part
-              declared = part.states
-              found.concat([*declared.gives, *declared.ends].map(&:state)) if declared
-              visit.(part)
-            end
-          end
-          visit.(step)
+          visit_parts(step, seen, found)
           found.uniq
+        end
+
+        #: (singleton(Step), Array[singleton(Step)], Array[String]) -> void
+        def visit_parts(current, seen, found)
+          current.parts.each do |part|
+            next if seen.include?(part) || !(part.is_a?(Class) && part < Step)
+
+            seen << part
+            declared = part.states
+            found.concat([*declared.gives, *declared.ends].map(&:state)) if declared
+            visit_parts(part, seen, found)
+          end
         end
       end
 

@@ -62,6 +62,8 @@ module Nukadoko
   class Services
     include Enumerable #[[String, untyped]]
 
+    # @rbs @services: Hash[String, untyped]
+
     #: (Hash[String, untyped]) -> void
     def initialize(services)
       @services = services.freeze
@@ -129,7 +131,7 @@ module Nukadoko
         @entries = []
       end
 
-      #: [T] (?description: String?, ?timeout: Numeric?, ?interval: Numeric?) { () -> T? } -> T
+      #: [T] (?description: String?, ?timeout: Numeric?, ?interval: Numeric?) ?{ () -> T? } -> T
       def call(description: nil, timeout: nil, interval: nil, &block)
         raise ArgumentError, "poll needs a block that returns nil until the state exists" unless block
 
@@ -198,6 +200,12 @@ module Nukadoko
       PROCESS_FILE = /\Aprocess-[1-9][0-9]*\.((stdout|stderr|stdin)\.txt|json)\z/
       NAMED_FILE = /\A(?:trace\.[a-z0-9][a-z0-9-]{0,63}\.zip|final\.[a-z0-9][a-z0-9-]{0,63}\.png)\z/
       MAX_ATTACHMENTS = 100
+
+      # @rbs @dir: String
+      # @rbs @reserved: Array[String]
+      # @rbs @used: Hash[String, bool]
+      # @rbs @attached: Array[Hash[Symbol, untyped]]
+      # @rbs @paths: Array[Hash[Symbol, untyped]]
 
       #: (String, ?reserved: Array[String]) -> void
       def initialize(dir, reserved: [])

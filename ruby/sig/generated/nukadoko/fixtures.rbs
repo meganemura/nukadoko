@@ -31,10 +31,8 @@ module Nukadoko
     class Request
       attr_reader log: Array[Hash[Symbol, untyped]]
 
-      # `base_url` is the system's URL, which a path joins onto; a project with
-      # no program has none. An absolute URL, http or https, goes where it
-      # names, so a step can call a third-party API and still have its
-      # requests recorded.
+      @base: URI::Generic?
+
       # : (String?) -> void
       def initialize: (String?) -> void
 
@@ -65,6 +63,44 @@ module Nukadoko
     # TypeScript engine. Requests the page sends are recorded by the engine's
     # own listener, and each step gets a trace chunk.
     class Browser
+      @base_url: String?
+
+      @launch_options: Hash[Symbol, untyped]
+
+      @secrets: ^() -> Secrets
+
+      @stamped: Array[String]
+
+      @execution: untyped
+
+      @browser: untyped
+
+      @context: untyped
+
+      @page: untyped
+
+      @boundary: Trace::Boundary?
+
+      @requests: Array[Hash[Symbol, untyped]]
+
+      @by_request: Hash[Integer, Hash[Symbol, untyped]]
+
+      @reading: [ Float, Float ]?
+
+      @page_events: Hash[Symbol, [ Integer, Array[Hash[Symbol, untyped]] ]]?
+
+      @http_omitted: Hash[String, Integer]?
+
+      @held: untyped
+
+      @named: Hash[String, Hash[Symbol, untyped]]?
+
+      @step_named: Hash[String, [ String, untyped ]]?
+
+      @page_stamps: Hash[[ String, String ], Array[String]]?
+
+      @page_started: Hash[untyped, Float]?
+
       # `secrets` gives the run's loaded secrets when a screenshot is taken,
       # since an environment's env files are read after the browser is made.
       # `stamped` are the URLs of the system's services a page's request to

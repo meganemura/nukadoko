@@ -121,6 +121,8 @@ module Nukadoko
       class Index
         attr_reader states: Hash[String, Hash[Symbol, Array[untyped]]]
 
+        @parts: Hash[singleton(Step), Array[String]]
+
         # : (Array[singleton(Step)]) -> void
         def initialize: (Array[singleton(Step)]) -> void
 
@@ -135,6 +137,9 @@ module Nukadoko
 
         # : (singleton(Step)) -> Array[String]
         def through_parts: (singleton(Step)) -> Array[String]
+
+        # : (singleton(Step), Array[singleton(Step)], Array[String]) -> void
+        def visit_parts: (singleton(Step), Array[singleton(Step)], Array[String]) -> void
       end
 
       # Each line of the scenario as the walk reads it: the one step it
