@@ -62,6 +62,11 @@ module Nukadoko
       class Writer
         attr_reader :written #: Array[String]
 
+        # @rbs @dir: String
+        # @rbs @key: String
+        # @rbs @index: Integer
+        # @rbs @pending: Array[[String, String?, String?]]
+
         #: (String) -> void
         def initialize(dir)
           @dir = dir
@@ -367,7 +372,7 @@ module Nukadoko
           if separators && "=:".include?(char) && code < 128 then "\\#{char}"
           elsif code > 31 && code < 127
             char == " " && (key || leading) ? "\\ " : char == "\\" ? "\\\\" : char
-          elsif (named = { 9 => "\\t", 10 => "\\n", 12 => "\\f", 13 => "\\r" }[code]) then named
+          elsif (named = { 9 => "\\t", 10 => "\\n", 12 => "\\f", 13 => "\\r" }.fetch(code, nil)) then named
           elsif code < 160 || code >= 256 then format("\\u%04x", code)
           else char
           end

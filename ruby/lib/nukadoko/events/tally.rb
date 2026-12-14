@@ -114,6 +114,8 @@ module Nukadoko
 
       # The kinds a system's program has reported so far.
       class KindsSeen
+        # @rbs @seen: Hash[String, bool]
+
         #: () -> void
         def initialize
           @seen = {} #: Hash[String, bool]
@@ -131,6 +133,8 @@ module Nukadoko
       # kind is enough for its absence elsewhere to mean something. `note`
       # goes to none of them: each is noted where its own lines are read.
       class AnyKindsSeen
+        # @rbs @seen: Array[KindsSeen]
+
         #: (Array[KindsSeen]) -> void
         def initialize(seen)
           @seen = seen
@@ -145,6 +149,10 @@ module Nukadoko
 
       # Whether a db line's change persisted, from the lines noted so far.
       class CommitIndex
+        # @rbs @by_id: Hash[String, Symbol]
+        # @rbs @parents: Hash[String, [bool, untyped]]
+        # @rbs @repeated: Hash[String, bool]
+
         #: () -> void
         def initialize
           @by_id = {} #: Hash[String, Symbol]
@@ -187,7 +195,7 @@ module Nukadoko
               break
             end
             seen[after] = true
-            found = @by_id[after]
+            found = @by_id.fetch(after, nil)
             if found.nil?
               ends = :dangling
               break
@@ -205,7 +213,9 @@ module Nukadoko
               break
             end
             txs += 1
-            has_next, after = @parents.fetch(after, [false, nil])
+            parent = @parents.fetch(after, nil)
+            has_next = parent ? parent[0] : false
+            after = parent ? parent[1] : nil
           end
           if object.key?("committed")
             return "unknown" if %i[rolled_back ambiguous].include?(ends)
@@ -232,8 +242,14 @@ module Nukadoko
       # holds the commit chains of its own lines, since a `tx` of one
       # process holds no statement of another.
       class ServiceState
-        attr_accessor :lines, :unreadable, :unowned, :process_requests, :bare
-        attr_reader :kinds, :jobs, :commits
+        attr_accessor :lines #: Integer
+        attr_accessor :unreadable #: Integer
+        attr_accessor :unowned #: Integer
+        attr_accessor :process_requests #: Integer
+        attr_accessor :bare #: Integer
+        attr_reader :kinds #: Hash[String, Integer]
+        attr_reader :jobs #: Hash[String, [Integer, Integer]]
+        attr_reader :commits #: CommitIndex
 
         #: () -> void
         def initialize
@@ -250,6 +266,19 @@ module Nukadoko
 
       # One trace's lines, folded in each service's file order.
       class Tally
+        # @rbs @inputs: Hash[Symbol, untyped]
+        # @rbs @stamped: Hash[String, bool]
+        # @rbs @reported: Hash[String, bool]
+        # @rbs @process_spans: Hash[String, bool]
+        # @rbs @mcp_spans: Array[String]
+        # @rbs @selections: Array[Hash[Symbol, untyped]]
+        # @rbs @tables: Hash[String, Hash[Symbol, untyped]]
+        # @rbs @states: Hash[String, ServiceState]
+        # @rbs @counts: Array[Hash[Symbol, untyped]]
+        # @rbs @grouped: Array[Counted::Groups]
+        # @rbs @left_out: Array[Counted::Groups]
+        # @rbs @awaiting: Array[Array[[Hash[String, untyped], String, String]]]
+
         # `inputs`: `spans` (the span ids of the requests the step stamped,
         # by the service each went to), `spans_not_kept` (by service),
         # `processes` ("none", "ended", or "unbounded"), `process_spans`,
@@ -312,7 +341,9 @@ module Nukadoko
             elsif @process_spans.key?(span) then state.process_requests += 1
             end
           elsif line.kind == "job"
-            enqueues, performs = state.jobs.fetch(object["job_id"], [0, 0])
+            pair = state.jobs.fetch(object["job_id"], nil)
+            enqueues = pair ? pair[0] : 0
+            performs = pair ? pair[1] : 0
             state.jobs[object["job_id"]] = object["phase"] == "enqueue" ? [enqueues + 1, performs] : [enqueues, performs + 1]
           end
         end

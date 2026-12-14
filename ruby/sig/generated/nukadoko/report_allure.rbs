@@ -47,6 +47,14 @@ module Nukadoko
       class Writer
         attr_reader written: Array[String]
 
+        @pending: Array[[ String, String?, String? ]]
+
+        @index: Integer
+
+        @key: String
+
+        @dir: String
+
         # : (String) -> void
         def initialize: (String) -> void
 

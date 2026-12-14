@@ -86,6 +86,8 @@ module Nukadoko
 
         attr_reader last_stamp_at: Float?
 
+        @spans_kept: Integer
+
         # `origins` are the system's services with a URL, each with whether a
         # request there gets the step's traceparent.
         # : (String, Array[Hash[Symbol, untyped]]) -> void
@@ -163,6 +165,8 @@ module Nukadoko
         attr_reader prefix: String
 
         attr_reader service: String
+
+        @offset: Integer
 
         # : (String) -> String
         def self.slice_file: (String) -> String

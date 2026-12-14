@@ -97,7 +97,7 @@ module Nukadoko
             return ["#{where}.kind is #{JSON.generate(kind)}, a writer's own kind, whose fields the format does not define, so a count judges no line of it; count one of the kinds #{kinds}"]
           end
 
-          fields = KINDS[kind]
+          fields = KINDS.fetch(kind, nil)
           return ["#{where}.kind is #{JSON.generate(kind)}, which the execution events format does not define; its kinds are #{kinds}"] unless fields
 
           names = fields.select { |name, field| selectable?(name, field) || name == "committed" }.keys
@@ -105,7 +105,7 @@ module Nukadoko
           value.each do |name, selected|
             next if name == "kind"
 
-            field = fields[name]
+            field = fields.fetch(name, nil)
             unless field && (selectable?(name, field) || name == "committed")
               why = field.nil? ? "which kind #{kind} does not define" : "which holds a list, and a count selects by fields that hold one value"
               found << "#{where} names field #{JSON.generate(name)}, #{why}; the fields it selects by are #{names.join(", ")}"
@@ -162,17 +162,19 @@ module Nukadoko
           fields = KINDS.fetch(declared["kind"])
           found = [] #: Array[String]
           resolved = declared.to_h do |name, selected|
-            next [name, selected] if %w[kind committed].include?(name)
+            if %w[kind committed].include?(name)
+              [name, selected]
+            else
+              field = fields.fetch(name)
+              fill = lambda do |one|
+                next one unless sentence_value?(one)
 
-            field = fields.fetch(name)
-            fill = lambda do |one|
-              next one unless sentence_value?(one)
-
-              value = capture.(one["sentence"])
-              found << "#{where}.#{name} takes #{value.nil? ? "undefined" : shown(value)} from the sentence's capture #{JSON.generate(one["sentence"])}, which is not #{value_words(field)}" unless fits?(value, field)
-              value
+                value = capture.(one["sentence"])
+                found << "#{where}.#{name} takes #{value.nil? ? "undefined" : shown(value)} from the sentence's capture #{JSON.generate(one["sentence"])}, which is not #{value_words(field)}" unless fits?(value, field)
+                value
+              end
+              [name, selected.is_a?(Array) ? selected.map(&fill) : fill.(selected)]
             end
-            [name, selected.is_a?(Array) ? selected.map(&fill) : fill.(selected)]
           end
           found.any? ? { problems: found } : { selection: resolved }
         end

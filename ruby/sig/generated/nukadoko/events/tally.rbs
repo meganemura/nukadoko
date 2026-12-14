@@ -93,6 +93,8 @@ module Nukadoko
 
       # The kinds a system's program has reported so far.
       class KindsSeen
+        @seen: Hash[String, bool]
+
         # : () -> void
         def initialize: () -> void
 
@@ -108,6 +110,8 @@ module Nukadoko
       # kind is enough for its absence elsewhere to mean something. `note`
       # goes to none of them: each is noted where its own lines are read.
       class AnyKindsSeen
+        @seen: Array[KindsSeen]
+
         # : (Array[KindsSeen]) -> void
         def initialize: (Array[KindsSeen]) -> void
 
@@ -120,6 +124,12 @@ module Nukadoko
 
       # Whether a db line's change persisted, from the lines noted so far.
       class CommitIndex
+        @by_id: Hash[String, Symbol]
+
+        @parents: Hash[String, [ bool, untyped ]]
+
+        @repeated: Hash[String, bool]
+
         # : () -> void
         def initialize: () -> void
 
@@ -144,21 +154,21 @@ module Nukadoko
       # holds the commit chains of its own lines, since a `tx` of one
       # process holds no statement of another.
       class ServiceState
-        attr_accessor lines: untyped
+        attr_accessor lines: Integer
 
-        attr_accessor unreadable: untyped
+        attr_accessor unreadable: Integer
 
-        attr_accessor unowned: untyped
+        attr_accessor unowned: Integer
 
-        attr_accessor process_requests: untyped
+        attr_accessor process_requests: Integer
 
-        attr_accessor bare: untyped
+        attr_accessor bare: Integer
 
-        attr_reader kinds: untyped
+        attr_reader kinds: Hash[String, Integer]
 
-        attr_reader jobs: untyped
+        attr_reader jobs: Hash[String, [ Integer, Integer ]]
 
-        attr_reader commits: untyped
+        attr_reader commits: CommitIndex
 
         # : () -> void
         def initialize: () -> void
@@ -166,6 +176,30 @@ module Nukadoko
 
       # One trace's lines, folded in each service's file order.
       class Tally
+        @awaiting: Array[Array[[ Hash[String, untyped], String, String ]]]
+
+        @left_out: Array[Counted::Groups]
+
+        @grouped: Array[Counted::Groups]
+
+        @counts: Array[Hash[Symbol, untyped]]
+
+        @states: Hash[String, ServiceState]
+
+        @tables: Hash[String, Hash[Symbol, untyped]]
+
+        @selections: Array[Hash[Symbol, untyped]]
+
+        @mcp_spans: Array[String]
+
+        @process_spans: Hash[String, bool]
+
+        @reported: Hash[String, bool]
+
+        @stamped: Hash[String, bool]
+
+        @inputs: Hash[Symbol, untyped]
+
         # `inputs`: `spans` (the span ids of the requests the step stamped,
         # by the service each went to), `spans_not_kept` (by service),
         # `processes` ("none", "ended", or "unbounded"), `process_spans`,

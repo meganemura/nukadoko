@@ -43,6 +43,10 @@ module Nukadoko
       attr_reader :scenarios #: Array[Scenario]
       attr_reader :problems #: Array[String]
 
+      # @rbs @dir: String
+      # @rbs @project_root: String
+      # @rbs @root: String
+
       # The run in `dir`, or a Refusal that says why it cannot be read.
       #: (String, ?project_root: String) -> void
       def initialize(dir, project_root: Dir.pwd)
@@ -120,7 +124,10 @@ module Nukadoko
           gherkin = Gherkin #: untyped
           envelopes = gherkin.from_source(entry["path"], entry["source"], include_source: false, include_gherkin_document: true, include_pickles: true).to_a
           error = envelopes.find(&:parse_error)
-          next @problems << "#{entry["path"]} in sources.json does not parse: #{error.parse_error.message}" if error
+          if error
+            @problems << "#{entry["path"]} in sources.json does not parse: #{error.parse_error.message}"
+            next
+          end
 
           document = JSON.parse(envelopes.find(&:gherkin_document).gherkin_document.to_json)
           Feature.new(path: entry["path"], source: entry["source"], document: document,
@@ -138,7 +145,8 @@ module Nukadoko
 
           feature, pickle = pickles[[scenario[:feature], scenario[:line]]]
           unless feature && pickle
-            next @problems << "#{scenario[:feature]}:#{scenario[:line]} (#{scenario[:scenario_record_id]}) matches no scenario in sources.json"
+            @problems << "#{scenario[:feature]}:#{scenario[:line]} (#{scenario[:scenario_record_id]}) matches no scenario in sources.json"
+            next
           end
 
           records = {} #: Hash[String, Hash[String, untyped]?]

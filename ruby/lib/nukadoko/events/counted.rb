@@ -24,6 +24,9 @@ module Nukadoko
 
         # The lines a count matched, grouped as they are folded.
         class Groups
+          # @rbs @kind: String
+          # @rbs @lines: Hash[String, Integer]
+
           #: (String) -> void
           def initialize(kind)
             @kind = kind
@@ -40,7 +43,7 @@ module Nukadoko
             all = @lines.dup
             more.each { all[Counted.key_of(@kind, _1)] += 1 }
             names = GROUP_FIELDS.fetch(@kind)
-            all.sort { |(left_key, left), (right_key, right)| [right, left_key] <=> [left, right_key] }.map do |key, held|
+            all.sort { |(left_key, left), (right_key, right)| ([right, left_key] <=> [left, right_key]) || 0 }.map do |key, held|
               values = JSON.parse(key)
               { kind: @kind, fields: names.each_with_index.to_h { |name, index| [name, values[index]] }, lines: held }
             end

@@ -135,7 +135,7 @@ module Nukadoko
             tables = {} #: Hash[String, [String, Integer]]
             lines.each do |line, number|
               holds = line["holds"] || "state"
-              earlier = tables[line["table"]]
+              earlier = tables.fetch(line["table"], nil)
               if earlier.nil? then tables[line["table"]] = [holds, number]
               elsif earlier.first != holds
                 return { problem: "line #{number} says table #{JSON.generate(line["table"])} holds #{holds}, and line #{earlier.last} says it holds #{earlier.first}" }

@@ -20,6 +20,10 @@ module Nukadoko
 
         # The lines a count matched, grouped as they are folded.
         class Groups
+          @kind: String
+
+          @lines: Hash[String, Integer]
+
           # : (String) -> void
           def initialize: (String) -> void
 

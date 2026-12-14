@@ -65,6 +65,12 @@ module Nukadoko
 
       attr_reader problems: Array[String]
 
+      @root: String
+
+      @project_root: String
+
+      @dir: String
+
       # The run in `dir`, or a Refusal that says why it cannot be read.
       # : (String, ?project_root: String) -> void
       def initialize: (String, ?project_root: String) -> void

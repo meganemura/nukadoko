@@ -48,8 +48,9 @@ module Nukadoko
       #: (String, String) -> String?
       def self.id_in(line, prefix)
         text = line.downcase
-        at = text.index(prefix)
-        while at
+        at = text.index(prefix) #: Integer?
+        loop do
+          break unless at
           return nil if at + ID_LENGTH > text.size
 
           id = text[at, ID_LENGTH].to_s
@@ -114,6 +115,8 @@ module Nukadoko
         attr_reader :process_spans #: Array[String]
         attr_reader :mcp_spans #: Array[String]
         attr_reader :last_stamp_at #: Float?
+
+        # @rbs @spans_kept: Integer
 
         # `origins` are the system's services with a URL, each with whether a
         # request there gets the step's traceparent.
@@ -241,6 +244,8 @@ module Nukadoko
         attr_reader :prefix #: String
         attr_reader :service #: String
 
+        # @rbs @offset: Integer
+
         #: (String) -> String
         def self.slice_file(service) = "program-log.#{service}.txt"
 
@@ -262,10 +267,10 @@ module Nukadoko
 
         #: (String, Boundary) -> Hash[Symbol, untyped]
         def slice(dir, boundary)
-          kept = []
+          kept = [] #: Array[String]
           bytes = 0
           truncated = false
-          last_own = nil
+          last_own = nil #: Float?
           read = lambda do
             each_new_line do |line|
               next unless Trace.id_in(line, @prefix) == boundary.trace_id
@@ -294,7 +299,11 @@ module Nukadoko
           file = nil
           if lines.positive?
             text = +""
-            kept.each { |line| text.bytesize + line.bytesize + 1 > KEPT ? break : text << line << "\n" }
+            kept.each do |line|
+              break kept if text.bytesize + line.bytesize + 1 > KEPT
+
+              text << line << "\n"
+            end
             file = Log.slice_file(@service)
             File.write(File.join(dir, file), text)
           end
