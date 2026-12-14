@@ -113,6 +113,20 @@ module Nukadoko
 
       # One trace's lines, folded into its path in any order.
       class PathFold
+        @tally: Tally
+
+        @tables: Hash[String, Hash[Symbol, untyped]]
+
+        @own: Hash[Symbol, untyped]
+
+        @sent: Hash[String, Integer]
+
+        @requests: Array[[ Integer, Integer, Hash[String, untyped] ]]
+
+        @counted: Hash[String, Hash[Symbol, untyped]]
+
+        @maybe: Integer
+
         # : (Hash[Symbol, untyped], ?Hash[Symbol, untyped]) -> void
         def initialize: (Hash[Symbol, untyped], ?Hash[Symbol, untyped]) -> void
 

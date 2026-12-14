@@ -164,6 +164,8 @@ module Nukadoko
         attr_reader :lines #: Array[String]
         attr_reader :truncated #: bool
 
+        # @rbs @bytes: Integer
+
         #: () -> void
         def initialize
           @lines = []
@@ -203,14 +205,20 @@ module Nukadoko
         attr_reader :path #: String
         attr_reader :prefix #: String
 
+        # @rbs @made: [Integer, Integer, Integer]?
+        # @rbs @replaced: bool
+        # @rbs @kinds: KindsSeen
+        # @rbs @kinds_read: Integer
+
         #: (String, String, String) -> void
         def initialize(service, path, prefix)
           @service = service
           @path = path
           @prefix = prefix
-          @made = identity
-          @replaced = @made.nil?
-          @offset = @made ? @made[2] : 0
+          made = identity
+          @made = made
+          @replaced = made.nil?
+          @offset = made ? made[2] : 0
           # The service's kinds, read forward from the file's start the
           # first time a reading asks: earlier scenarios' lines say what
           # the program reports.
@@ -260,6 +268,10 @@ module Nukadoko
         # One per service whose file this reader reads, in the program's
         # order.
         attr_reader :systems #: Array[ServiceFile]
+
+        # @rbs @secrets: ^() -> Secrets
+        # @rbs @unread: Array[String]
+        # @rbs @producers: Hash[String, Hash[Symbol, untyped]]
 
         # `services` is each service of the system with a URL: `service` and
         # `path`, the file it appends its events to, or nil for a service

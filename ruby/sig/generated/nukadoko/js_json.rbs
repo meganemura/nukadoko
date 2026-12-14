@@ -51,6 +51,12 @@ module Nukadoko
     # Walks the text once and gives V8's message for the first place it is
     # no JSON, or nil.
     class Walk
+      @pos: Integer
+
+      @units: Array[Integer]
+
+      @text: String
+
       # : (String) -> void
       def initialize: (String) -> void
 

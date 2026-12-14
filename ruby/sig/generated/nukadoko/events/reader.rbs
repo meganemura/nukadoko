@@ -113,6 +113,8 @@ module Nukadoko
 
         attr_reader truncated: bool
 
+        @bytes: Integer
+
         # : () -> void
         def initialize: () -> void
 
@@ -133,6 +135,14 @@ module Nukadoko
         attr_reader path: String
 
         attr_reader prefix: String
+
+        @made: [ Integer, Integer, Integer ]?
+
+        @replaced: bool
+
+        @kinds: KindsSeen
+
+        @kinds_read: Integer
 
         # : (String, String, String) -> void
         def initialize: (String, String, String) -> void
@@ -166,6 +176,12 @@ module Nukadoko
         # One per service whose file this reader reads, in the program's
         # order.
         attr_reader systems: Array[ServiceFile]
+
+        @secrets: ^() -> Secrets
+
+        @unread: Array[String]
+
+        @producers: Hash[String, Hash[Symbol, untyped]]
 
         # `services` is each service of the system with a URL: `service` and
         # `path`, the file it appends its events to, or nil for a service

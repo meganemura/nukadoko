@@ -166,6 +166,14 @@ module Nukadoko
 
       # One trace's lines, folded into its path in any order.
       class PathFold
+        # @rbs @tally: Tally
+        # @rbs @tables: Hash[String, Hash[Symbol, untyped]]
+        # @rbs @own: Hash[Symbol, untyped]
+        # @rbs @sent: Hash[String, Integer]
+        # @rbs @requests: Array[[Integer, Integer, Hash[String, untyped]]]
+        # @rbs @counted: Hash[String, Hash[Symbol, untyped]]
+        # @rbs @maybe: Integer
+
         #: (Hash[Symbol, untyped], ?Hash[Symbol, untyped]) -> void
         def initialize(inputs, own = NO_OWN_READING)
           @tally = Tally.new(inputs.merge(selections: []))
