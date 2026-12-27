@@ -279,9 +279,8 @@ module Nukadoko
 
       #: () -> Array[Hash[String, String]]
       def hashes
-        # @type var header: Array[String]
-        # @type var body: Array[Array[String]]
-        header, *body = raw
+        header = raw.first || []
+        body = raw.drop(1)
         body.map { header.zip(_1).to_h }
       end
 
@@ -331,13 +330,9 @@ module Nukadoko
         @status = status
       end
 
-      # @rbs!
-      #   attr_reader name: String
-      #   attr_reader source_tag_names: Array[String]
-      #   attr_reader location: String?
-
-      # @rbs skip
-      attr_reader :name, :source_tag_names, :location
+      attr_reader :name #: String
+      attr_reader :source_tag_names #: Array[String]
+      attr_reader :location #: String?
       attr_accessor :status #: Symbol
 
       #: () -> bool

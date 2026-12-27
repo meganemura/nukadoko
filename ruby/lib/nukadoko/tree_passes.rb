@@ -80,10 +80,8 @@ module Nukadoko
       def call(executions)
         planned = @scenarios.to_h { [_1, plan(_1)] }
         found = {}
-        [["base", @base.base_root, @environments], ["old", @base.old_root, @old_environments]].each do |system, root, environments|
-          # @type var system: String
-          # @type var root: String?
-          # @type var environments: Array[Environment]
+        passes = [["base", @base.base_root, @environments], ["old", @base.old_root, @old_environments]] #: Array[[String, String?, Array[Environment]]]
+        passes.each do |system, root, environments|
           environments.each do |environment|
             rows = @scenarios.select { planned[_1][system.to_sym].include?(environment.name) }
             paths = system == "base" && @writes_events.(environment) ? @scenarios.select { !rows.include?(_1) && ran_required?(_1, environment) } : []
@@ -113,9 +111,8 @@ module Nukadoko
           end
         end
         @scenarios.to_h do |scenario|
-          cells = [["base", @environments], ["old", @old_environments]].flat_map do |system, environments|
-            # @type var system: String
-            # @type var environments: Array[Environment]
+          both = [["base", @environments], ["old", @old_environments]] #: Array[[String, Array[Environment]]]
+          cells = both.flat_map do |system, environments|
             environments.select { planned[scenario][system.to_sym].include?(_1.name) }.map { cell(scenario, system, _1, found[[scenario, system, _1.name]]) }
           end
           [scenario, cells]
@@ -145,10 +142,10 @@ module Nukadoko
       # which holds head's features, and at the ref's place in the old one.
       #: (String, Scenario) -> Array[untyped]
       def place(system, scenario)
-        # @type ivar @base: untyped
         return [scenario.uri, scenario.line] if system == "base"
 
-        @base.at(Criteria.key(scenario.uri, scenario.line)).values_at(:feature, :line)
+        place = @base.at(Criteria.key(scenario.uri, scenario.line)) #: Hash[Symbol, untyped]
+        place.values_at(:feature, :line)
       end
 
       #: (Scenario, String, Environment, Hash[Symbol, untyped]) -> Hash[Symbol, untyped]

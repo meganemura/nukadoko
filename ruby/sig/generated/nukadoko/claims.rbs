@@ -90,10 +90,8 @@ module Nukadoko
       # : (observed, observed) -> bool
       def self.same?: (observed, observed) -> bool
 
-      # : (Hash[untyped, observed]) -> Hash[String, observed]
       # : (observed) -> observed
-      def self.normal: (Hash[untyped, observed]) -> Hash[String, observed]
-                     | (observed) -> observed
+      def self.normal: (observed) -> observed
 
       # A pattern that backtracks gets this long before the claim is left unjudged.
       PATTERN_TIMEOUT: ::Float

@@ -99,7 +99,6 @@ module Nukadoko
       # takes the next line after it.
       #: (plain, ?bool) -> String?
       def first_visible_line(text, join = true)
-        # @type var lines: untyped
         lines = text.to_s.gsub(ANSI, "").split(/\r\n?|[\n\u2028\u2029]/)
         first = lines.index { !_1.strip.empty? }
         return nil unless first
@@ -107,14 +106,14 @@ module Nukadoko
         line = lines[first].strip
         location = THROW_LOCATION.match(line)
         if location && first + 2 < lines.size && CARETS.match?(lines[first + 2])
-          error = first_visible_line(lines[(first + 3)..].join("\n"), join)
+          error = first_visible_line(lines.drop(first + 3).join("\n"), join)
           if error
             loc = location[1] #: String?
             return loc ? "#{loc}: #{error}" : error
           end
         end
         if join && line.end_with?(":")
-          after = first_visible_line(lines[(first + 1)..].join("\n"), false)
+          after = first_visible_line(lines.drop(first + 1).join("\n"), false)
           return "#{line} #{after}" if after
         end
         line

@@ -49,8 +49,8 @@ module Nukadoko
         # : (plain) -> bool
         def self?.sentence_value?: (plain) -> bool
 
-        # : (plain) -> Array[untyped]
-        def self?.values_of: (plain) -> Array[untyped]
+        # : (plain) -> Array[plain]
+        def self?.values_of: (plain) -> Array[plain]
 
         # : (plain) -> bool
         def self?.reads_alone?: (plain) -> bool

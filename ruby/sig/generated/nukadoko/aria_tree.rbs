@@ -110,6 +110,14 @@ module Nukadoko
         # : (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, untyped], ?children: Array[Node], ?children_mode: String?, ?text: (String | ExpectedText)?) -> void
         def initialize: (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, untyped], ?children: Array[Node], ?children_mode: String?, ?text: (String | ExpectedText)?) -> void
 
+        # The text of a node of the page's tree, which is the string itself.
+        # : () -> String
+        def page_text: () -> String
+
+        # The text of a node a docstring names, in both its spellings.
+        # : () -> ExpectedText
+        def stated_text: () -> ExpectedText
+
         # : () -> bool
         def text?: () -> bool
       end

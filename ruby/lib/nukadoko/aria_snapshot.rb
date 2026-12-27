@@ -505,7 +505,7 @@ module Nukadoko
       # The nodes a list names that a page could lack: every role, and
       # every text that is not empty.
       #: (Array[Node]) -> Integer
-      def count_named(nodes) = nodes.sum { _1.text? ? (_1.text.normalized.empty? ? 0 : 1) : 1 + count_named(_1.children) } # steep:ignore
+      def count_named(nodes) = nodes.sum { _1.text? ? (_1.stated_text.normalized.empty? ? 0 : 1) : 1 + count_named(_1.children) }
 
       # A key as the snapshot prints it: a role, then a name as a JSON
       # string, or as it is when it starts and ends with a slash, then its
@@ -614,9 +614,7 @@ module Nukadoko
       # text.
       #: (Node, Node) -> bool
       def node_fits?(actual, expected)
-        # @type var actual: untyped
-        # @type var expected: untyped
-        return actual.text? && text_fits?(actual.text, expected.text) if expected.text?
+        return actual.text? && text_fits?(actual.page_text, expected.stated_text) if expected.text?
         return false if actual.text?
         return false if expected.role != FRAGMENT && expected.role != actual.role
         return false unless STATE_NAMES.all? { state_fits?(_1, actual.states, expected.states) }
@@ -681,11 +679,10 @@ module Nukadoko
       # which the line reads as part of the node it names.
       #: (Node) -> ExpectedText?
       def inline_text(expected)
-        # @type var only: untyped
         return nil if expected.text? || expected.children.size != 1
 
         only = expected.children.fetch(0)
-        only.text? && only.line == expected.line ? only.text : nil
+        only.text? && only.line == expected.line ? only.stated_text : nil
       end
 
       # Whether `actual` is the node an expected line names, its inline
@@ -695,7 +692,7 @@ module Nukadoko
         return false unless node_fits?(actual, expected)
 
         text = inline_text(expected)
-        text.nil? || actual.children.any? { _1.text? && text_fits?(_1.text, text) } # steep:ignore
+        text.nil? || actual.children.any? { _1.text? && text_fits?(_1.page_text, text) }
       end
 
       # The edit distance between two texts, each cut to its first 200
@@ -720,15 +717,13 @@ module Nukadoko
       # states, the earliest of equals; nil when none is of its role.
       #: (Node, Array[Node]) -> Node?
       def most_alike(expected, candidates)
-        # @type var expected: untyped
         best = nil #: Node?
         distance = Float::INFINITY #: Float | Integer
         candidates.each do |candidate|
-          # @type var candidate: untyped
           if expected.text?
             next unless candidate.text?
 
-            d = edit_distance(candidate.text, expected.text.normalized) #: Float | Integer
+            d = edit_distance(candidate.page_text, expected.stated_text.normalized) #: Float | Integer
           elsif expected.role == FRAGMENT
             next if candidate.text?
             next unless expected.props.keys.any? { candidate.props.key?(_1) }
@@ -739,7 +734,7 @@ module Nukadoko
 
             text = inline_text(expected)
             d = edit_distance(candidate.name, expected.name) +
-                (text.nil? ? 0 : (candidate.children.map { _1.text? ? edit_distance(_1.text, text.normalized) : text.normalized.size }.min || Float::INFINITY))
+                (text.nil? ? 0 : (candidate.children.map { _1.text? ? edit_distance(_1.page_text, text.normalized) : text.normalized.size }.min || Float::INFINITY))
           end
           if d < distance
             best = candidate

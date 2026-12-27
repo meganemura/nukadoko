@@ -72,7 +72,7 @@ module Nukadoko
         #: (plain) -> bool
         def sentence_value?(value) = value.is_a?(Hash) && value.keys == ["sentence"]
 
-        #: (plain) -> Array[untyped]
+        #: (plain) -> Array[plain]
         def values_of(value) = value.is_a?(Array) ? value : [value]
 
         #: (plain) -> bool
@@ -155,7 +155,8 @@ module Nukadoko
           return [] unless declared.is_a?(Hash)
 
           declared.flat_map do |field, selected|
-            values_of(selected).filter_map { |one| { field: field, name: one["sentence"] } if sentence_value?(one) && one["sentence"].is_a?(String) }
+            chosen = values_of(selected) #: Array[untyped]
+            chosen.filter_map { |one| { field: field, name: one["sentence"] } if sentence_value?(one) && one["sentence"].is_a?(String) }
           end
         end
 

@@ -131,12 +131,8 @@ module Nukadoko
 
       # @rbs @expression: Cucumber::CucumberExpressions::CucumberExpression
 
-      # @rbs!
-      #   attr_reader source: String
-      #   attr_reader keys: Array[String]
-
-      # @rbs skip
-      attr_reader :source, :keys
+      attr_reader :source #: String
+      attr_reader :keys #: Array[String]
 
       #: (String) -> void
       def initialize(source)

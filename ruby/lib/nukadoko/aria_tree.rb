@@ -76,6 +76,14 @@ module Nukadoko
           @source = source
         end
 
+        # The text of a node of the page's tree, which is the string itself.
+        #: () -> String
+        def page_text = text #: String
+
+        # The text of a node a docstring names, in both its spellings.
+        #: () -> ExpectedText
+        def stated_text = text #: ExpectedText
+
         #: () -> bool
         def text? = kind == :text
       end

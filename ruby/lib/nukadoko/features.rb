@@ -65,8 +65,8 @@ module Nukadoko
     # so on a scenario it would read as a rule in force while doing nothing.
     #: (Cucumber::Messages::GherkinDocument) -> Array[FeatureProblem]
     def self.serial_tags_on_scenarios(doc)
-      # @type var doc: untyped
-      scenarios = doc.feature.children.flat_map { |child| child.rule ? child.rule.children.filter_map(&:scenario) : [child.scenario].compact }
+      feature = doc.feature #: Cucumber::Messages::Feature
+      scenarios = feature.children.flat_map { |child| child.rule ? child.rule.children.filter_map(&:scenario) : [child.scenario].compact }
       scenarios.select { |scenario| scenario.tags.any? { _1.name == SERIAL_TAG } }.map do |scenario|
         FeatureProblem.new("serial-tag-on-scenario", doc.uri, scenario.location.line,
                            %(@nukadoko:serial on scenario "#{scenario.name}" has no effect: nuka run --concurrency reads @nukadoko:serial only from the Feature line. Move the tag there.))
@@ -77,9 +77,9 @@ module Nukadoko
     # an Examples table with no rows leaves the outline out of the run.
     #: (Cucumber::Messages::GherkinDocument) -> Array[FeatureProblem]
     def self.outlines_that_do_not_run(doc)
-      # @type var doc: untyped
-      outline = Gherkin::Dialect.for(doc.feature.language).scenario_outline_keywords
-      scenarios = doc.feature.children.flat_map { |child| child.rule ? child.rule.children.filter_map(&:scenario) : [child.scenario].compact }
+      feature = doc.feature #: Cucumber::Messages::Feature
+      outline = Gherkin::Dialect.for(feature.language).scenario_outline_keywords
+      scenarios = feature.children.flat_map { |child| child.rule ? child.rule.children.filter_map(&:scenario) : [child.scenario].compact }
       scenarios.flat_map do |scenario|
         if scenario.examples.empty?
           next [] unless outline.include?(scenario.keyword)
@@ -98,10 +98,10 @@ module Nukadoko
     def self.collect_lines(node, lines, background, headers, names)
       node.tags&.each { lines[_1.id] = _1.location.line }
       node.children.each do |child|
-        # @type var child: untyped
         # A rule's own children are RuleChild values, which hold a background or
         # a scenario and never another rule.
-        next collect_lines(child.rule, lines, background, headers, names) if child.respond_to?(:rule) && child.rule
+        rule = child.is_a?(Cucumber::Messages::FeatureChild) ? child.rule : nil
+        next collect_lines(rule, lines, background, headers, names) if rule
 
         scenario = child.scenario || child.background
         next unless scenario

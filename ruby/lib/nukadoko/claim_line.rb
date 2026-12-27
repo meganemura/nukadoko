@@ -141,7 +141,7 @@ module Nukadoko
 
         found = difference_in(actual, expected, []) or return nil
         # @type var expected: untyped
-        first = "first difference at #{difference_at(*found)}" # steep:ignore
+        first = "first difference at #{difference_at(found[0], found[1], found[2])}"
         actual.is_a?(Array) ? list_difference(actual, expected, first) : first
       end
 
@@ -251,7 +251,7 @@ module Nukadoko
         first = changed.first or return nil
         found = difference_in(actual[first[:actual]], expected[first[:expected]], []) or return nil
         item = first[:actual] == first[:expected] ? "item #{first[:actual]}" : "item #{first[:actual]} (expected item #{first[:expected]})"
-        where = "#{found[0].empty? ? "" : " at "}#{difference_at(*found)}" # steep:ignore
+        where = "#{found[0].empty? ? "" : " at "}#{difference_at(found[0], found[1], found[2])}"
         changed.size == 1 ? "#{item} changed#{where}" : "#{changed.size} items changed, first #{item}#{where}"
       end
 
