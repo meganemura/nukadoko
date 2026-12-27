@@ -6,23 +6,23 @@
 Gherkin の step に対する型付きの契約を TypeScript で記述し、実行前に scenario の誤りを検出します。
 Ruby 版と同じ feature ファイルを読み込み、同じ判定を返すことが求められます。
 [`conformance/`](https://github.com/meganemura/nukadoko/blob/main/conformance/README.md) のテストケースで両者の一致を検証します。
-feature ファイル、クレーム、実行、ステップ記録、判定が何かは両方のエンジンで同じです。
-それは[プロジェクトの README](https://github.com/meganemura/nukadoko/blob/main/README.ja.md) と[ドキュメントサイト](https://meganemura.github.io/nukadoko/ja/)に一度だけ書いてあります。
-このページには TypeScript 版だけに要ることを書きます。
-インストールのしかた、ステップの書き方、コマンドが足すものです。
+feature ファイル、claim、実行、step record、断定の定義は両方のエンジンで共通です。
+これらは[プロジェクトの README](https://github.com/meganemura/nukadoko/blob/main/README.ja.md) と[ドキュメントサイト](https://meganemura.github.io/nukadoko/ja/)にまとめて記載しています。
+このページでは TypeScript 版だけに当てはまる内容を説明します。
+インストール方法、step の書き方、コマンドが追加する項目です。
 
 ## インストール
 
-Node 24 以上が要ります。
+Node 24 以上が必要です。
 フラグなしで `.ts` ファイルを実行できます。
-nukadoko は config とステップのファイルを Node 自身の型の除去で読み込むので、TypeScript のローダーを自分では入れません。
+nukadoko は config と step ファイルを Node 自身の型の除去で読み込むので、独自に TypeScript のローダーをインストールすることはありません。
 
 ```sh
 npm install -D nukadoko
 ```
 
-ブラウザは入れません。
-Playwright は任意の peer dependency で、`page` か `request` を使うステップだけが必要とします。
+ブラウザはインストールされません。
+Playwright は任意の peer dependency で、`page` か `request` を使う step だけが必要とします。
 
 ```sh
 npm install -D -E playwright@1.63.0
@@ -30,16 +30,16 @@ npx playwright install chromium
 ```
 
 peer の範囲は `^1.61.1` なので、すでに新しい Playwright 1.x を使っているプロジェクトはそのバージョンのままで使えます。
-入っていないときは、何かを実行する前に `nuka check` がそのステップとこのインストールのコマンドを示します。
+Playwright が入っていないときは、何かを実行する前に `nuka check` が該当の step とこのインストールコマンドを示します。
 ほかのコマンドは `tsc` も含めてすべて動きます。
 Playwright を入れるまで、`page` と `request` の型は `any` です。
 
-`npx nuka init` は `nukadoko.config.ts`、空の `features/steps/`、`.nukadoko/` と `.env` ファイルの `.gitignore` の行を書きます。
+`npx nuka init` は `nukadoko.config.ts` と空の `features/steps/` を作成し、`.nukadoko/` と `.env` 用の行を `.gitignore` に追加します。
 
 ## ステップ
 
-`features/steps/` の下に 1 ファイル 1 ステップで書きます。
-ファイル名がステップ名です(`an-item-exists.ts` は `an-item-exists`)。
+`features/steps/` の下に 1 ファイル 1 step で記述します。
+ファイル名が step 名です(`an-item-exists.ts` は `an-item-exists`)。
 
 ```ts
 import { defineStep, z } from "nukadoko";
@@ -63,20 +63,20 @@ export default defineStep({
 ```
 
 - `args` と `returns` は zod のオブジェクトです。
-  `z` は `nukadoko` から再エクスポートされるので、プロジェクトが zod を自分で入れる必要はありません。
-- `run`(Then ステップでは `observe`)の第 1 引数は分割代入し、受け取る名前がそのステップの要るフィクスチャです。
-  `nuka check` は本体を呼ばずにそれを読みます。
-- `from: { body: [createItem, "body"] }` は、前のステップが返した値で args のキーを埋めます。
-  ステップは import するので、名前を変えると型エラーになります。
-- Then ステップは `claims` と、system を読む `observe` を宣言します。
-  クレームは nukadoko が判定します。
-- `nukadoko.config.ts` の `defineFixtures` はプロジェクトのフィクスチャを足し、`use()` は後片付けの始まりを示します。
+  `z` は `nukadoko` から再エクスポートされるので、プロジェクト独自に zod を入れる必要はありません。
+- `run`(Then step では `observe`)の第 1 引数は分割代入し、受け取る名前がその step に必要な fixture です。
+  `nuka check` は本体を呼ばずにそれを読み取ります。
+- `from: { body: [createItem, "body"] }` は、前の step が返した値で args のキーを埋めます。
+  step は import するので、名前を変えると型エラーになります。
+- Then step は `claims` と、system を読む `observe` を宣言します。
+  claim は nukadoko が判定します。
+- `nukadoko.config.ts` の `defineFixtures` はプロジェクトの fixture を追加し、`use()` は後片付けの始まりを示します。
 
 ## コマンド
 
 コマンドとフラグは Ruby 版と同じです。
 ただし `nuka sig` は gem にだけあります。
-両方のコマンドとフラグは[プロジェクトの README の表](https://github.com/meganemura/nukadoko/blob/main/README.ja.md#install)にあります。
+両エンジンのコマンドとフラグは[プロジェクトの README の表](https://github.com/meganemura/nukadoko/blob/main/README.ja.md#install)に記載されています。
 
 ## 開発
 

@@ -28,9 +28,9 @@ bundle exec nuka init
 
 ## 設定
 
-`nuka init` は `nukadoko.config.rb` を書きます。
+`nuka init` は `nukadoko.config.rb` を生成します。
 このファイルは `Nukadoko.config(...)` をキーワード引数で呼び、オプションの名前は TypeScript の config と同じです。
-`program` とプロジェクトの fixture はこのページの下にあります。
+`program` とプロジェクトの fixture はこのページの後述の節で説明します。
 `envFiles:` と `secrets:` は `env` fixture のため、`browser:` はブラウザの起動オプション、`stepTimeout:` は step が動いてよい時間(ミリ秒、既定は 20 分)、`parameterTypes:` は文の途中で値を読む parameter type のためのものです。
 
 ```ruby
@@ -41,7 +41,7 @@ Nukadoko.config(parameterTypes: [{ name: "priority", regexp: /高|低/, transfor
 
 `features/steps/` の下に、1 ファイルに 1 つの step を snake_case の名前で置きます。
 step の名前は、ファイル名の `_` を `-` にしたものです(`an_item_exists.rb` は `an-item-exists`)。
-ファイルは、名前を CamelCase にしたクラスを `Nukadoko::Step` を継承して定義します。
+ファイル内では、step 名を CamelCase にしたクラスを `Nukadoko::Step` のサブクラスとして定義します。
 
 ```ruby
 class AnItemExists < Nukadoko::Step
@@ -71,7 +71,7 @@ end
 どの言い方も同じキーをキャプチャしなければなりません(そうでなければ `alias-key-mismatch`)。
 `timeout 5000` は step 自身の `run` か `observe` の時間をミリ秒で区切ります。
 過ぎると `run_command` がまだ動かしているプログラムも止まり、step は `error.kind` が `timeout` で失敗します。
-指定がなければ config の `stepTimeout` が効きます。
+指定がなければ config の `stepTimeout` が適用されます。
 
 ```ruby
 class ItemCount < Nukadoko::Step
@@ -83,10 +83,10 @@ class ItemCount < Nukadoko::Step
 end
 ```
 
-`requires` は行の前に成り立っている必要がある state、`gives` は行のあとに成り立つ state、`ends` は行のあとに成り立たなくなる state を名指します。
-エントリは名前か、名前と、持ち主を区別する値を持つ args のキーの組です(`requires ["signed-in", :person]`)。
-`nuka check` は各 scenario をこれに沿ってたどり、state なしでしか着けない行に `state-missing` を報告します。
-`nuka run` はその scenario を、どの step も動かす前に断ります。
+`requires` は行の前に成り立っている必要がある state、`gives` は行のあとに成り立つ state、`ends` は行のあとに成り立たなくなる state を指定します。
+各エントリは state の名前、または名前と持ち主を区別する値が入った args キーの組です(`requires ["signed-in", :person]`)。
+`nuka check` は各 scenario をこれに沿ってたどり、必要な state がない状態でしか到達できない行に `state-missing` を報告します。
+`nuka run` はその scenario を、どの step も動かす前に拒否します。
 何を宣言するかは spec の「States」に書いてあります。
 
 `features/steps/` の下の `*.rb` は、`features/steps/lib/` の下の補助ファイルも含めてすべて読み込みます。
@@ -99,7 +99,7 @@ end
 nil を許すフィールドには `null: true`、キーがなくてもよいフィールドには `optional: true`、キーがないときに読む値には `default:` を付けます。
 `enum :outcome, %w[accepted refused]` は、その語だけを許します。
 `min:`、`max:`、`positive: true`、`negative: true` は、数の値、文字列の長さ、配列の要素数を、zod と同じメッセージで制限します。
-`nuka describe` は、各スキーマを TypeScript エンジンと同じ JSON Schema で出します。
+`nuka describe` は、各スキーマを TypeScript エンジンと同じ JSON Schema で出力します。
 
 ## キャプチャ、テーブル、doc string
 
@@ -116,13 +116,13 @@ Then の step は、`run` の代わりに `claims` と、system を読む `obser
 各 claim は nukadoko が判定します([spec](../spec.ja.md#claims) の「Claims」)。
 claim が比べる args のキーは、`observe` には渡りません。
 
-`files written: { of: RunBuild, change: "added", under: "src" }` は、前の step のコマンドが加えた、変えた、消したパスを名指しします。
+`files written: { of: RunBuild, change: "added", under: "src" }` は、前の step のコマンドが追加・変更・削除したパスを指定します。
 claim はそのキーを実際の値として読みます([spec](../spec.ja.md) の「前の step が変えたファイル」)。
-一覧はその step の record から、その step が走らせた各 `Nukadoko.run_command` から作られ、`run` が返したものからは作られません。
+一覧はその step の record(各 `Nukadoko.run_command` の実行記録)から作られ、`run` の返り値からは作られません。
 
 `events writes: { of: PlaceScore, count: { kind: "db", op: %w[insert update delete other], committed: true } }` は、前の step の実行イベントを数え、claim はそのキーを実際の値として読みます([spec](../spec.ja.md) の「実行イベントの数についての claim」)。
 数え方の値は、`table: { sentence: "table" }` のように文から取れます。
-`count` の隣に `service: "billing"` を書いたキーはそのサービスの行だけを数え、サービスを名指さないキーはすべてのサービスの行を数えます。
+`count` と並べて `service: "billing"` を指定したキーはそのサービスの行だけを数え、サービスを指定しないキーはすべてのサービスの行を数えます。
 step は claim を判定する前にその step の trace の行を読み、読んだものを record の `events_read` に残します。
 
 ## 連鎖(`from`)
@@ -148,11 +148,11 @@ end
 
 config の `Nukadoko.fixture` で、プロジェクトの fixture を足します。
 ブロックが値を渡して `use` を呼び、そのあとが後片付けです。
-必要な fixture はキーワード引数で挙げ、組み込みと同じ名前の fixture は、すべての step でその組み込みに置き換わります。
+必要な fixture はキーワード引数で指定し、組み込みと同じ名前の fixture は、すべての step でその組み込みに置き換わります。
 `scope: :process` は、1 つの environment の run 全体で 1 つの値を使い続けます。
 `use` はスコープがどう終わったかを `"passed"` か `"failed"` で返すので、後片付けで失敗の跡を残せます。
 後片付けが例外を出すと `fixture-teardown-failed` の警告になり、scenario の結果は変わりません。
-scenario の記録は、そのエラーを `teardown_errors` に残します。
+そのエラーは scenario record の `teardown_errors` に記録されます。
 
 ```ruby
 Nukadoko.fixture(:page) do |use, page:|
@@ -162,7 +162,7 @@ end
 ```
 
 MCP のクライアントを作る fixture は、その transport を `Nukadoko.measure_mcp` に通します。
-すると step が送るそれぞれの呼び出しが step の `mcp.jsonl` の 1 行になり、step の trace context を運びます(docs/spec.ja.md「MCP の呼び出し」)。
+これにより、step から送る各呼び出しが step record の `mcp.jsonl` に 1 行ずつ記録され、step の trace context を引き継ぎます(docs/spec.ja.md「MCP の呼び出し」)。
 
 ```ruby
 Nukadoko.fixture(:notes) do |use, base_url:|
@@ -185,7 +185,7 @@ end
 その `timeout:` の単位は秒で、step の `timeout` と `poll` の `timeout_ms` がミリ秒なのとは違います。
 `timeout: 120` は 2 分です。
 止めた実行には終了コードがないので、`Timeout::Error` を投げます。
-`Nukadoko.secret(name, value)` はプログラムが発行した token を登録して返し、それから後の run はその値を `{{secret.NAME}}` と書きます。
+`Nukadoko.secret(name, value)` はプログラムが発行した token を登録して返し、それ以降の run ではその値を `{{secret.NAME}}` として出力します。
 識別子でない名前と 4 文字未満の値には `ArgumentError` を、String でない値には `TypeError` を投げます([spec](../spec.ja.md#environmentsecret) の「Environment、secret」)。
 
 ## ポーリングと待ち
@@ -194,7 +194,7 @@ Then の step の `poll timeout_ms: 3000, settled: [...]` は、続けて 2 回�
 
 ## プログラム
 
-テスト対象のプログラムは config の `program:` で、プログラムの起動のしかたを返す lambda です。
+テスト対象のプログラムは config の `program:` に、プログラムの起動方法を返す lambda として指定します。
 
 ```ruby
 Nukadoko.config(
@@ -207,24 +207,24 @@ Nukadoko.config(
 `ready` が `timeout_ms` のうちに 2xx を返した時点で、system の準備ができたとみなします。
 コマンドは単語の Array か、空白で分ける String です。
 どちらもシェルを通さないので、シェルが要るプログラムは `["sh", "-c", "..."]` と書きます。
-プログラムが知らないキーは止めます。
-TypeScript エンジンが読んでこのエンジンがまだ読まないキー(下)も止めます。
-プログラムが起動しなかった system ではシナリオを 1 つも走らせず、実行は `program-start-failed` と system の `program.log` の終わりを示して失敗します。
+プログラム定義に未知のキーがあると実行を拒否します。
+TypeScript エンジンでは扱えても、Ruby エンジンではまだ対応していないキー(後述)も拒否します。
+プログラムが起動しなかった system では scenario を 1 つも実行せず、`program-start-failed` と system の `program.log` の末尾を表示して失敗します。
 
 system は TypeScript エンジンと同じ順に段階を進みます。
-`build`(実行ごとに tree ごと 1 回、どの system よりも前に走るコマンド)、`prepare`(system ごと 1 回、その env とプレースホルダで走るコマンド)、次に `serve` か `url`(nukadoko が起動しないプログラムの URL か、それを返す lambda)、最後に `setup`(system を受け取る lambda で、`name`、`root`、`dir`、`tree`、`url`、`port`、`env`、`services`、`conditions` を持つ)です。
+`build`(実行ごとに tree ごと 1 回、どの system よりも前に走るコマンド)、`prepare`(system ごと 1 回、その env とプレースホルダーで走るコマンド)、次に `serve` か `url`(nukadoko が起動しないプログラムの URL か、それを返す lambda)、最後に `setup`(system として `name`、`root`、`dir`、`tree`、`url`、`port`、`env`、`services`、`conditions` を含むオブジェクトを受け取る lambda)です。
 `setup` が返すものは JSON の値でなければならず、すべての step がそれを `setup_result` fixture として読みます。
-symbol のキーを持つ hash は、文字列のキーで読み返されます。
+symbol キーの Hash は、文字列キーに変換されて読み返されます。
 プログラムが `stepsReach: "url"` を宣言した system の step は、サービスの URL でだけプログラムに届くので、そこでは `Nukadoko.run_command` が `Nukadoko::CommandRefused` を投げます([spec](../spec.ja.md#steps-reachstep-が届く範囲) の「Steps reach(step が届く範囲)」)。
 コマンドは `{ command:, timeout_ms: }` とも書けます。
 `setup` と `url` の lambda も、`timeout_ms` 付きの `{ run: }` と `{ resolve: }` で書けます。
-失敗した段階や制限時間を過ぎた段階は system を止め、その段階の名前を示します。
+いずれかの段階が失敗したり持ち時間を過ぎたりすると system を停止し、該当する段階の名前を表示します。
 environment は `policy: "read-only"` を取り、mutates を宣言する step をすべて失敗にします。
-`version:` は String を返す lambda で、その値は run.json とすべての記録に `target_version` として入ります。
-system に値がないプレースホルダ(`serve` も `url` もない system の `{port}`、`build` の `{root}` 以外)は、`nuka check` で `program-placeholder-unfilled` になります。
+`version:` は String を返す lambda で、その値は run.json とすべての record に `target_version` として入ります。
+system に値がないプレースホルダー(`serve` も `url` もない system の `{port}`、`build` の `{root}` 以外)は、`nuka check` で `program-placeholder-unfilled` になります。
 `{system}` の以前の名前である `{world}` は、`program-placeholder-renamed` になります。
 
-nukadoko が起動する system のサービスのうち `{events}` を名指すものは、run ディレクトリの外に空のファイルを 1 つずつもらい、プログラムはそこに実行イベントを書き足します。
+nukadoko が起動する system のサービスのうち `{events}` を指定したサービスには、run ディレクトリの外に空のファイルが 1 つずつ割り当てられ、プログラムはそこに実行イベントを追記します。
 各 step の各サービスの行は record の隣に残り、`observed.events` の `services` にサービスごとに 1 つずつまとめられます。
 system が止まると、redact した各サービスの写しがそのサービスの `program.log` の隣に入ります([spec](../spec.ja.md) の「実行イベント」)。
 
@@ -234,7 +234,7 @@ cucumber-ruby のスイートは、step 定義とサポートファイルをそ�
 `features/` の下の `.rb` ファイルはすべて、cucumber-ruby と同じ順に読み込まれます。
 `features/support/env.rb`、`features/support/` の残り、そのほかのファイルの順です。
 `Given`、`When`、`Then`、`And`、`But`、`Before`、`After`、`AfterStep`、`BeforeAll`、`AfterAll`、`World`、`ParameterType` は、cucumber-ruby と同じくトップレベルにあります。
-型付き step のファイルも並んで読み込まれるので、1 つのシナリオで両方を使えます。
+型付き step のファイルも並んで読み込まれるので、1 つの scenario で両方を使えます。
 
 ```ruby
 World(BasketHelpers)
@@ -256,43 +256,43 @@ end
   Regexp のパターンは `/.../` と書きます。
   文字列は cucumber expression で、型付き step と同じ parameter type を読みます。
   step はオプションを取らず、オプションの Hash はファイルの読み込みで拒否されます。
-  `nuka steps` は `compat` として並べ、`nuka describe` は契約がないと言い、`nuka do` は拒否します(`compat-step-not-runnable`)。
+  `nuka steps` は `compat` として並べ、`nuka describe` は契約がないと報告し、`nuka do` は拒否します(`compat-step-not-runnable`)。
   1 つだけ動かすには `Nukadoko::Step` に昇格させます。
 - ブロックは、マッチした値を順に受け取り、そのあと行のテーブルか doc string を受け取ります。
   マッチで埋まらない引数があるブロックは、cucumber-ruby と同じく step を失敗させます。
   テーブルは `DataTable` で、`raw`、`rows`、`hashes`、`symbolic_hashes`、`rows_hash`、`transpose`、`cells_rows` があります。
   `diff!`、`map_headers!`、`map_column!` は、中途半端に動かさず拒否します。
   step record は、テーブルを生の行のまま残します。
-- シナリオごとに World が 1 つあり、そのhookと compat step が共有します。
+- scenario ごとに World が 1 つ用意され、その hook と compat step で共有します。
   `World(Module)` はモジュールを混ぜ込み、`World { MySystem.new }` はオブジェクトを作ります。
   名前空間つきの `World` は拒否します。
   インスタンス変数には包むアクセサがないので、このエンジンは World の読み書きを計測しません。
-  そのため compat step の record に `world` はありません。
+  そのため compat step の record には `world` は含まれません。
 - `step "text"` は、同じ World の上で別の compat step を動かします。
   その中身は、呼んだ step の record に入ります。
   Gherkin のテキストを渡す `steps` と `skip_this_scenario` は拒否します。
   nukadoko には pending という結果がないので、`pending` はエラーの種類 `unsupported` で step を失敗させます。
   `log` と `attach` は step record の `attachments` に入ります。
-- `open_page` と `open_request` は nukadoko が計測するページとリクエストを返すので、トレース、スクリーンショット、リクエストはその step のものになります。
+- `open_page` と `open_request` は nukadoko が計測するページとリクエストを返すので、trace、スクリーンショット、リクエストはその step のものになります。
   使えるのは step の中だけです。
-  glueが自分で始めた Capybara の `page` は、トレースなしで動きます。
-- `Before` と `After` はシナリオ(`name`、`source_tag_names`、`location`、`status`、`failed?`、`passed?`)を受け取り、`AfterStep` は step の結果とその行を受け取ります。
-  hookのタグは `@tag` か `not @tag` で、1 つのhookが挙げるタグはすべて成り立つ必要があります。
+  glue が独自に起動した Capybara の `page` は、trace なしで動作します。
+- `Before` と `After` は scenario(`name`、`source_tag_names`、`location`、`status`、`failed?`、`passed?`)を受け取り、`AfterStep` は step の結果とその行を受け取ります。
+  hook のタグは `@tag` か `not @tag` で、1 つの hook が挙げるタグはすべて成り立つ必要があります。
   それより広い式はエラー `unsupported-hook-tag-expression` です。
-  失敗した `Before` は、あとの `Before` hookを止め、すべての step を飛ばします。
+  失敗した `Before` は、あとの `Before` hook を止め、すべての step を飛ばします。
   `After` は逆順に、失敗のあとでも動きます。
-  `AfterStep` は始まった step のあとに毎回動き、その失敗は step 自身の失敗と同じくシナリオを止めます。
-  hookを 1 回動かすごとに、シナリオの record の `hooks` に 1 項目入ります。
-  hookはページを開きません。
-- `BeforeAll` と `AfterAll` は、環境ごとの 1 周に 1 回、World なしで、`--concurrency` のワーカーが fork する元のプロセスで動きます。
-  失敗はfinding `hook-failed` になり、失敗した `BeforeAll` のあとはシナリオを 1 つも動かしません。
+  `AfterStep` は始まった step のあとに毎回動き、その失敗は step 自身の失敗と同じく scenario を止めます。
+  hook を 1 回動かすごとに、scenario record の `hooks` に 1 項目入ります。
+  hook はページを開きません。
+- `BeforeAll` と `AfterAll` は、environment ごとの実行で 1 回ずつ、World なしで、`--concurrency` の worker が fork する親プロセスで実行されます。
+  失敗した場合は finding `hook-failed` となり、`BeforeAll` が失敗したあとは scenario を 1 つも実行しません。
 - `Around`、`InstallPlugin`、`AfterConfiguration` は、ファイルの読み込みで拒否します。
   例外を出したファイルは `step-file-import-failed` で、ほかのファイルは読み込まれます。
-- compat step は例外を出すかどうかで判定するので、Then の位置にあれば警告 `then-compat-step` になり、run.json はそのシナリオに `judged_by: "compat"` を付けます。
+- compat step は例外を出すかどうかで判定するので、Then の位置にあれば警告 `then-compat-step` になり、run.json はその scenario に `judged_by: "compat"` を付けます。
 
 ## 型とツール
 
-`nuka sig` は、各 step の args と returns の RBS を `sig/nukadoko/steps.rbs` に書きます。
+`nuka sig` は、各 step の args と returns の RBS を `sig/nukadoko/steps.rbs` に出力します。
 Steep を使うと、宣言していない args のキーを読む本体や、違う形を返す本体がエラーになります。
 
 ## このエンジンにないもの
