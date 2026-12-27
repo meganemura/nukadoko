@@ -19,8 +19,8 @@ bundle exec nuka check
 rake scenarios
 ```
 
-TypeScript のプロジェクトでは、`nuka` を npx を通して実行します。
-`nuka init` は `package.json` に `test:scenarios` スクリプトを足し、そのスクリプトが `nuka run` を実行します。
+TypeScript のプロジェクトでは、npx 経由で `nuka` を実行します。
+`nuka init` は `package.json` に `test:scenarios` スクリプトを追加し、そのスクリプトが `nuka run` を実行します。
 
 <!-- engine: typescript -->
 ```sh
@@ -28,60 +28,61 @@ npx nuka check
 npm run test:scenarios
 ```
 
-このページの残りでは、ランチャーを付けずに `nuka` と書きます。
+以降のセクションでは、ランチャーを付けずに `nuka` と表記します。
 
-`nuka --help` はすべてのコマンドを一覧にします。
-`nuka <command> --help` は 1 つのコマンドの使い方、そのコマンドが何のためにあるか、そして読む各フラグを出力します。
+`nuka --help` はすべてのコマンドを一覧表示します。
+`nuka <command> --help` は指定したコマンドの使い方、用途、受け付ける各フラグを出力します。
 `nuka step` は例外です。
-そのフラグはサブコマンドのヘルプ(`nuka step wait --help`、`nuka step next --help`、`nuka step stop --help`)と [nuka step](#nuka-step) の表にあります。
+そのフラグは各サブコマンドのヘルプ(`nuka step wait --help`、`nuka step next --help`、`nuka step stop --help`)と [nuka step](#nuka-step) の表に記載されています。
 
-feature ファイルは、ふつうの言葉で書いた scenario を持ちます。
-scenario の各行が step で、step ファイルは、その行が言うことをするコードを持ちます。
+feature ファイルには、自然言語で書いた scenario を記述します。
+scenario の各行が step にあたり、step ファイルには各行の内容を実行するコードを実装します。
 run は各 scenario の step を実行します。
-run は各 step の記録、step record を残します。
-また、run の短い報告、run サマリを書きます。
-nukadoko がなぜこう動くのかは [意図](intent.ja.md) に書いてあります。
+その際、各 step の記録である step record を残します。
+あわせて、run の概要をまとめた run サマリも生成します。
+nukadoko がこのように動作する理由は [意図](intent.ja.md) に記載されています。
 
-environment は、テスト対象のプログラムの 1 つの変種です。
-たとえば、ある機能をオンにしたサーバです。
-config が environment を宣言し、[Environment](spec.ja.md#environment) が規則を示します。
-対照は、scenario の condition が成り立たない environment での、その scenario の実行です。
-対照が run を失敗させることは決してありません。
-対照で Then が失敗すると、scenario はその違いを確かめられます。
-規則は [断定](spec.ja.md#断定) にあります。
+environment は、テスト対象のプログラムのバリエーションの 1 つです。
+たとえば、特定の機能を有効にしたサーバなどが該当します。
+environment は config で宣言します。
+規則は [Environment](spec.ja.md#environment) を参照してください。
+対照とは、scenario の condition が成り立たない environment でその scenario を実行することです。
+対照によって run が失敗することはありません。
+対照で Then が失敗すると、scenario はその差異を確かめられます。
+規則は [断定](spec.ja.md#断定) を参照してください。
 
-コマンドが `--json` を受け取るとき、stdout に 1 つの JSON 文書、envelope を出力し、stderr には何も出しません。
-そのフィールドは [envelope](spec.ja.md#envelope) にあります。
-すべてのコマンドの終了コードは [ストリームと終了コード](spec.ja.md#ストリームと終了コード) にあります。
+`--json` を受け取るコマンドは、stdout に 1 つの JSON ドキュメント(envelope)を出力し、stderr には何も出力しません。
+フィールドの詳細は [envelope](spec.ja.md#envelope) を参照してください。
+全コマンドの終了コードは [ストリームと終了コード](spec.ja.md#ストリームと終了コード) に記載されています。
 
-これが最初に読むページなら、次のどれかのページから始めてください。
+初めて読む場合は、次のいずれかのページから始めてください。
 
-- [最初の scenario](tutorial.ja.md) は、空のディレクトリから始めて、scenario が green になるまでループ全体を進めます。
-- [プロジェクトの配置](layout.ja.md) は、プロジェクトのファイルを一覧にし、それぞれのファイルに何を書くかを示します。
-- [scenario と step を書く](writing-scenarios.ja.md) は、feature ファイルとその裏にある step の書き方を示します。
-- [Web アプリをテストする](web-app.ja.md) は、テスト対象のプログラムを起動し、サーバやブラウザのページを動かす方法を示します。
+- [最初の scenario](tutorial.ja.md) では、空のディレクトリから始めて scenario が green になるまでの一連の流れを体験できます。
+- [プロジェクトの配置](layout.ja.md) では、プロジェクトを構成するファイルと、それぞれに記述する内容を紹介します。
+- [scenario と step を書く](writing-scenarios.ja.md) では、feature ファイルと、それを実行する step の書き方を解説します。
+- [Web アプリをテストする](web-app.ja.md) では、テスト対象のプログラムを起動し、サーバやブラウザのページを操作する方法を解説します。
 
-表はループの順に並んでいます。
-プロジェクトを準備し、step を書き、それを check し、scenario を実行し、結果を読みます。
+下の表は作業の流れに沿って並んでいます。
+プロジェクトの準備、step の作成、check、scenario の実行、結果の確認という順です。
 
 | コマンド | 使うとき |
 | --- | --- |
-| `nuka init` | プロジェクトで nukadoko を始めるとき。 |
-| `nuka scaffold` | feature の行に step がないとき、または新しい step ファイルがほしいとき。 |
-| `nuka check` | feature ファイル、step、config を変えて、何かを実行する前に何が間違っているかを知りたいとき。 |
-| `nuka run` | scenario を実行して、step record と run サマリを得たいとき。 |
-| `nuka report` | 終わった run を、Markdown、Allure results、cucumber-messages のストリームとしてもう一度ほしいとき。 |
-| `nuka verdict` | いちばん新しい run が今のファイルについてまだ正しいか、run のあとにファイルを変えたかを知りたいとき。 |
-| `nuka judge` | Then の行が人か agent に値の判断を求めていて、その値を見たいとき、または判断を記録したいとき。 |
-| `nuka steps` | feature の行を書く前に、存在する step の一覧がほしいとき。 |
-| `nuka describe` | 1 つの step の契約の全体がほしいとき。 |
-| `nuka do` | feature ファイルも scenario もなしに 1 つの step だけを試して、その step record を見たいとき。 |
-| `nuka step` | [`nuka run --step`](#nuka-run) で始めた run が各 step のあとで待っていて、続けるか止めるかを伝えたいとき。 |
-| `nuka clean` | nukadoko が古い run と書き出しを置くディレクトリ `.nukadoko/` から、それらを消したいとき。 |
-| `nuka skill` | このバージョンに同梱された agent の skill のパスがほしいとき。 |
-| `nuka sig` | (Ruby のみ)Steep を使っていて、各 step の RBS の型がほしいとき。 |
+| `nuka init` | プロジェクトで nukadoko を使い始めるとき。 |
+| `nuka scaffold` | feature の行に対応する step がないとき、または新しい step ファイルを作成したいとき。 |
+| `nuka check` | feature ファイル、step、config を変更したあと、実行前に問題がないか確認したいとき。 |
+| `nuka run` | scenario を実行して、step record と run サマリを取得したいとき。 |
+| `nuka report` | 完了した run を、Markdown、Allure results、または cucumber-messages のストリームとして再出力したいとき。 |
+| `nuka verdict` | 最新の run が現在のファイルに対してまだ有効か、run のあとに変更が加えられていないか確認したいとき。 |
+| `nuka judge` | Then の行が人または agent に値の判断を求めており、その値を確認したり判断を記録したりしたいとき。 |
+| `nuka steps` | feature の行を書く前に、既存の step の一覧を確認したいとき。 |
+| `nuka describe` | 1 つの step の契約全体を確認したいとき。 |
+| `nuka do` | feature ファイルや scenario を用意せずに 1 つの step だけを試して、step record を確認したいとき。 |
+| `nuka step` | [`nuka run --step`](#nuka-run) で開始した run が各 step のあとで一時停止しているときに、続行または中止を指示したいとき。 |
+| `nuka clean` | nukadoko が古い run や書き出しを保存する `.nukadoko/` から、それらを削除したいとき。 |
+| `nuka skill` | 現在のバージョンに同梱された agent の skill のパスを知りたいとき。 |
+| `nuka sig` | (Ruby のみ) Steep を使っていて、各 step の RBS の型を生成したいとき。 |
 
-`nuka sig` は Ruby エンジンにだけあります。
+`nuka sig` は Ruby エンジン専用のコマンドです。
 
 ## nuka init
 
@@ -93,50 +94,48 @@ nuka init [--allure]
 
 ### 何をするか
 
-`nuka init` はプロジェクトを nukadoko 用に準備します。
-config ファイル、空の `features/steps/` ディレクトリ、`.gitignore` の項目を書きます。
-scenario を実行するコマンドも足します。
-Rake のタスクか npm のスクリプトです。
-そのあと、`nuka check` と同じ check をします。
-stderr の最後の行は `llms.txt` を名指しします。
-このファイルはインストールしたパッケージの中にあり、nukadoko の使い方を agent に伝えます。
-config ファイルがすでにあると、`nuka init` は拒否し、何も書きません。
+`nuka init` はプロジェクトを nukadoko 用にセットアップします。
+config ファイル、空の `features/steps/` ディレクトリ、`.gitignore` のエントリを作成します。
+また、scenario を実行するコマンド(Rake タスクまたは npm スクリプト)も追加します。
+その後、`nuka check` と同じ check を実行します。
+stderr の最終行では `llms.txt` が案内されます。
+このファイルはインストール済みのパッケージに含まれており、agent に nukadoko の使い方を伝えます。
+config ファイルがすでに存在する場合、`nuka init` は実行を拒否し、何も書き込みません。
 
 ### フラグ
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--allure` | `nuka report --format allure` のために、`allurerc.mjs` と空の `.nukadoko/export/allure-results/` も書きます。root に `allurerc.*` がすでにあれば残し、そのことを stderr に書きます。 | オフ |
+| `--allure` | `nuka report --format allure` 向けに、`allurerc.mjs` と空の `.nukadoko/export/allure-results/` も作成します。ルートに `allurerc.*` がすでに存在する場合はそのまま残し、その旨を stderr に出力します。 | オフ |
 
 ### 書き込むもの
 
-- config ファイル:
+- config ファイル。
   Ruby では `nukadoko.config.rb` です。
-  TypeScript では、`package.json` に `"type": "module"` があれば `nukadoko.config.ts`、なければ `nukadoko.config.mts` です。
-  `.mts` のときは、step ファイルも `.mts` で書くようにと stderr の注記が伝えます。
-- 空の `features/steps/`。
-- `.gitignore`: `.nukadoko/`、`.env`、`.env.*`、`!.env.example` の行。
-- Ruby: Rakefile があってそのタスクを持たないとき、`Rakefile` に `scenarios` タスク。
-  Rakefile がなければ、Rakefile は書きません。
-- TypeScript: `package.json` に `test:scenarios` スクリプト。
-  すでにあれば書きません。
-- TypeScript で `tsconfig.json` があるとき: その `include` が step と config を含んでいなければ、それらを足します。
-  また、そのファイルにも、それが extends するファイルにも、`rewriteRelativeImportExtensions` と `allowImportingTsExtensions` のどちらも設定されていなければ、`compilerOptions` に `"rewriteRelativeImportExtensions": true` を足します。
-  `nuka init` が `tsconfig.json` を変えたときは、stdout もそれを一覧に載せます。
-- `--allure` のとき: `allurerc.mjs` と `.nukadoko/export/allure-results/`。
+  TypeScript では、`package.json` に `"type": "module"` があれば `nukadoko.config.ts`、なければ `nukadoko.config.mts` が作成されます。
+  `.mts` の場合は、step ファイルも `.mts` で作成するよう stderr の注記で案内されます。
+- 空の `features/steps/` ディレクトリ。
+- `.gitignore` に `.nukadoko/`、`.env`、`.env.*`、`!.env.example` の各行を追加します。
+- Ruby: `Rakefile` が存在し、`scenarios` タスクが未定義の場合にそのタスクを追加します。
+  `Rakefile` がなければ作成しません。
+- TypeScript: `package.json` に `test:scenarios` スクリプトがなければ追加します。
+- TypeScript で `tsconfig.json` がある場合、`include` に step と config が含まれていなければ追加します。
+  また、そのファイルにも extends 先のファイルにも `rewriteRelativeImportExtensions` と `allowImportingTsExtensions` のどちらも設定されていなければ、`compilerOptions` に `"rewriteRelativeImportExtensions": true` を追加します。
+  `tsconfig.json` を変更した場合は、stdout の出力にも含まれます。
+- `--allure` 指定時: `allurerc.mjs` と `.nukadoko/export/allure-results/` を作成します。
 
 ### 終了コード
 
-- `0`: プロジェクトを準備し、自己 check が通りました。
+- `0`: プロジェクトをセットアップし、自己 check が通りました。
 - `1`: 自己 check が失敗しました。
-  TypeScript エンジンでは、`features/steps/` の step ファイルが import できないと、`step-file-import-failed` で失敗します。
-  ファイルは先に書かれています。
-- `2`: 拒否し、何も書きませんでした。
-  たとえば、config ファイルがすでにあるとき(`config-exists`)です。
+  TypeScript エンジンでは、`features/steps/` の step ファイルが import できないと `step-file-import-failed` で失敗します。
+  ファイルは自己 check より先に作成されています。
+- `2`: 実行を拒否し、何も書き込みませんでした。
+  たとえば、config ファイルがすでに存在する場合(`config-exists`)です。
 
 ### 例
 
-`package.json` に `"type": "module"` があり(`npm pkg set type=module` で設定できます)、`tsconfig.json` のない新しい TypeScript のプロジェクトで:
+`package.json` に `"type": "module"` があり(`npm pkg set type=module` で設定可能)、`tsconfig.json` がない新しい TypeScript プロジェクトの例です。
 
 <!-- engine: typescript -->
 ```text
@@ -148,7 +147,7 @@ package.json
 next: read node_modules/nukadoko/llms.txt, written for an agent: the loop, every command, and every finding code
 ```
 
-Gemfile と空の Rakefile がある新しい Ruby のプロジェクトでは、stdout は次のとおりです。
+Gemfile と空の Rakefile がある新しい Ruby プロジェクトでは、stdout は次のようになります。
 
 <!-- engine: ruby -->
 ```text
@@ -159,14 +158,13 @@ features/steps
 Rakefile
 ```
 
-stdout には `nuka init` が書いたパスが出ます。
-`next:` の行は stderr に出ます。
-Ruby では、その行はインストールした gem の `llms.txt` を名指しします。
+stdout には `nuka init` が書き込んだパスが出力されます。
+`next:` の行は stderr に出力されます。
+Ruby では、この行にインストール済み gem の `llms.txt` のパスが示されます。
 
 ### よくある間違い
 
-- config のあるプロジェクトで、もう一度 `nuka init` を実行する。
-  `config-exists` で拒否されます。
+- config があるプロジェクトでもう一度 `nuka init` を実行した場合、`config-exists` で拒否されます。
 
   ```text
   refused	config-exists	-	Refusing to init: /path/to/project/nukadoko.config.ts already exists; nothing was written
@@ -174,11 +172,10 @@ Ruby では、その行はインストールした gem の `llms.txt` を名指�
     do: nuka check
   ```
 
-- `features/steps/` の step ファイルに、解決できない import がある。
-  TypeScript エンジンでは、自己 check が `step-file-import-failed` を報告し、1 で終了します。
-  import を直してから、`nuka check` を実行してください。
+- `features/steps/` の step ファイルに解決できない import がある場合、TypeScript エンジンでは自己 check が `step-file-import-failed` を報告し、終了コード 1 で終了します。
+  import を修正してから、`nuka check` を実行してください。
 
-全文: [CLI summary](spec.ja.md#cli-summary)。
+全文は [CLI summary](spec.ja.md#cli-summary) を参照してください。
 
 ## nuka scaffold
 
@@ -191,56 +188,54 @@ nuka scaffold --feature <path>
 
 ### 何をするか
 
-`nuka scaffold` は型付きの step ファイルを書きます。
-その step は、本体を書くまで "not implemented" で失敗するので、雛形がたまたま通ることはありません。
-`--pattern` は step が一致する行を決め、各 `{key:type}` のキャプチャは args のフィールドになります。
-`--then`、`--command`、`--request`、`--from` は、よくある場合のために完全な step を書くので、編集は要りません。
-`--feature` は、feature ファイルのうちどの step も一致しない行ごとに雛形を 1 つ書き、pattern はその行から読み取ります。
+`nuka scaffold` は型付きの step ファイルを生成します。
+生成された step は本体を実装するまで "not implemented" で失敗するため、雛形が意図せず通ることはありません。
+`--pattern` で一致させる行を指定すると、各 `{key:type}` のキャプチャが args のフィールドになります。
+`--then`、`--command`、`--request`、`--from` を組み合わせると、よくあるケースでは編集不要の完全な step が生成されます。
+`--feature` を指定すると、feature ファイル内でどの step にも一致しない行ごとに雛形を 1 つずつ生成し、pattern は行の内容から読み取ります。
 
 ### フラグ
 
-位置引数の `<name>` は、kebab-case の step の名前です。
-それがファイル名になります。
-`features/steps/<name>.ts`、またはダッシュをアンダースコアに変えた `features/steps/<name>.rb` です。
-`--feature` のときは省きます。
+位置引数の `<name>` には、kebab-case の step 名を指定します。
+この名前がファイル名になり、TypeScript では `features/steps/<name>.ts`、Ruby ではハイフンをアンダースコアに替えた `features/steps/<name>.rb` になります。
+`--feature` 指定時は省略します。
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--feature <path>` | feature ファイル、またはそれを入れたディレクトリ。`nuka check` が `undefined-step` と報告する行ごとに雛形を 1 つ書きます。名前もほかのフラグも一緒に渡しません。TypeScript はそれらを `invalid-arguments` で拒否し、Ruby は無視します。 | なし |
-| `--pattern <text>` | step が一致する feature の行のテキスト。各 `{key:type}` のキャプチャは args のフィールドになります。 | なし |
-| `--then` | Then の行のための claim の step を書きます。run の代わりに claim を持ち、行が述べる値と比べます。 | オフ |
-| `--command [<entry point>]` | scratch のディレクトリでプログラムを実行し、`exitCode`、`stdout`、`stderr` を返す When の step を書きます。エントリポイントはファイルでなければならず、`nuka` を実行するディレクトリからの相対パスか、絶対パスです。絶対パスは step にそのまま書かれます。エントリポイントがなければ、step は TODO を持ち、実行を拒否します。 | なし |
-| `--cwd <key>` | `--command` と一緒に使います。この args のキーが持つディレクトリでプログラムを実行します。 | scratch のディレクトリ |
-| `--argv <key>` | `--command` と一緒に使います。この文字列のキャプチャを空白で分けて、プログラムの引数にします。 | なし |
-| `--request "<METHOD> <path>"` | HTTP リクエストを 1 つ送り、`status` と `body` を返す When の step を書きます。 | なし |
-| `--body <key>` | `--request` と一緒に使います。この args のキーをリクエストのデータとして送ります。 | なし |
-| `--from <step>.<key>` | 前の step が返す値で args のキーを埋めます。繰り返せます。`--then` と、述べられた値が 1 つあるとき、claim はその 2 つを比べます。 | なし |
-| `--description <text>` | step の説明。これがないと、`--command` と `--request` は説明を書き、ほかの形は TODO を書きます。その TODO は `nuka check` が `step-description-todo` として注記します。 | TODO |
-| `--replace` | step ファイルが、scaffold が書いたものと 1 バイトも違わない間は、それを上書きします。ほかのファイルは拒否します。 | オフ |
+| `--feature <path>` | feature ファイル、またはそれらを格納したディレクトリ。`nuka check` が `undefined-step` と報告する行ごとに雛形を 1 つ生成します。step 名やほかのフラグは併用できません。TypeScript では `invalid-arguments` で拒否され、Ruby では無視されます。 | なし |
+| `--pattern <text>` | step が一致する feature 行のテキスト。各 `{key:type}` のキャプチャが args のフィールドになります。 | なし |
+| `--then` | Then の行向けの claim の step を生成します。run の代わりに claim を定義し、行に記述された値と比較します。 | オフ |
+| `--command [<entry point>]` | scratch のディレクトリでプログラムを実行し、`exitCode`、`stdout`、`stderr` を返す When の step を生成します。エントリポイントは、`nuka` を実行するディレクトリからの相対パスまたは絶対パスでファイルを指定します。絶対パスは step 内にそのまま保持されます。エントリポイントを省略すると TODO が残り、実行は拒否されます。 | なし |
+| `--cwd <key>` | `--command` と併用します。この args のキーで指定されたディレクトリでプログラムを実行します。 | scratch のディレクトリ |
+| `--argv <key>` | `--command` と併用します。この文字列キャプチャを空白で分割し、プログラムの引数として渡します。 | なし |
+| `--request "<METHOD> <path>"` | HTTP リクエストを 1 回送信し、`status` と `body` を返す When の step を生成します。 | なし |
+| `--body <key>` | `--request` と併用します。この args のキーをリクエストデータとして送信します。 | なし |
+| `--from <step>.<key>` | 前の step が返す値で args のキーを埋めます。複数回指定できます。`--then` と併用し、行に記述された値が 1 つある場合、claim はその 2 つを比較します。 | なし |
+| `--description <text>` | step の説明。省略すると、`--command` と `--request` では自動生成され、それ以外の形式では TODO が入ります。この TODO は `nuka check` が `step-description-todo` として注記します。 | TODO |
+| `--replace` | step ファイルが、scaffold の生成内容から 1 バイトも変更されていない場合にのみ上書きします。それ以外のファイルは拒否します。 | オフ |
 
 ### 書き込むもの
 
-step ごとに、`features/steps/` に step ファイルを 1 つ書きます。
-`--feature` のときは、新しい pattern ごとにファイルを 1 つ書きます。
-stdout には書いた各パスが出ます。
-`--feature` のときは、stderr に `next:` の行と、雛形ごとに `--replace` 付きでそれを書き直す `nuka scaffold` のコマンドが出ます。
-`note:` の行が出ることもあります。
-同じ位置(Given、When、Then)にある同じ形の行は、1 つの雛形を共有します。
-キャプチャが別の値を書いた行にもマッチしてしまうときは、雛形の pattern はキャプチャのない、書かれたままの行になり、note がそう伝えます。
-値を書いていない Then の行には雛形を書かず、note がその行に値を書くよう求めます。
+step ごとに、`features/steps/` 配下に step ファイルを 1 つ生成します。
+`--feature` 指定時は、新しい pattern ごとにファイルを 1 つ生成します。
+stdout には生成された各ファイルのパスが出力されます。
+`--feature` 指定時は、stderr に `next:` 行と、各雛形を `--replace` 付きで再生成するための `nuka scaffold` コマンドが出力されます。
+`note:` 行が出力されることもあります。
+同じ位置(Given、When、Then)にある同じ形式の行は、1 つの雛形を共有します。
+キャプチャにすると別の値を記述した行にもマッチしてしまう場合は、キャプチャを含まない元の行が pattern に使われ、その旨が note で通知されます。
+値を含まない Then の行には雛形を生成せず、行に値を記述するよう note で促します。
 
 ### 終了コード
 
-- `0`: step ファイルを書きました。
-- `2`: 拒否し、何も書きませんでした。
-  たとえば、ファイルがすでにあるとき、`--from` の step がそのキーを返さないとき、`--then` が値を述べない行を受け取ったときです。
+- `0`: step ファイルを生成しました。
+- `2`: 実行を拒否し、何も書き込みませんでした。
+  たとえば、ファイルがすでに存在する場合、`--from` で指定した step が該当のキーを返さない場合、`--then` に値を含まない行が渡された場合です。
 
 ### 例
 
-greet のプロジェクトで、`run-greet` の step だけがあるとき、feature ファイルから 3 つの Then の行の雛形を作ります。
-これは、行から取った名前の雛形を書きます。
-[tutorial](tutorial.ja.md#step-を-scaffold-する) では、代わりに step を `exits-with`、`output-is`、`error-says` と名付けます。
-下の `nuka check` の例は、tutorial の step を使います。
+greet のプロジェクトで `run-greet` の step だけが定義されている状態から、feature ファイルの 3 つの Then 行の雛形を生成する例です。
+このコマンドは、行の文言から名前を付けた雛形を生成します。
+[tutorial](tutorial.ja.md#step-を-scaffold-する) では代わりに `exits-with`、`output-is`、`error-says` という名前を使っており、下の `nuka check` の例でもそちらの step を使用します。
 
 ```text
 $ nuka scaffold --feature features/greet.feature
@@ -253,14 +248,13 @@ next: redo a stub in place with its line below, adding --command, --request, --f
   nuka scaffold the-error-says --pattern 'the error says {value:string}' --then --replace
 ```
 
-Ruby エンジンは同じ行を出力し、`it_exits_with.rb`、`the_output_is.rb`、`the_error_says.rb` を書きます。
-tutorial は `--command`、`--then`、`--from` を使って、greet の完全な step を書きます。
+Ruby エンジンでも同じ行が出力され、`it_exits_with.rb`、`the_output_is.rb`、`the_error_says.rb` が生成されます。
+tutorial では `--command`、`--then`、`--from` を使って greet の完全な step を作成します。
 
 ### よくある間違い
 
-- step ファイルがすでにある。
-  scaffold は `file-exists` で拒否します。
-  scaffold がそのファイルを書き、誰も編集していなければ、`do:` の行は `--replace` を付けた同じコマンドです。
+- step ファイルがすでに存在する場合、scaffold は `file-exists` で拒否します。
+  scaffold が生成したまま誰も編集していなければ、`do:` 行には `--replace` を付けた同じコマンドが示されます。
 
   ```text
   refused	file-exists	-	Refusing to scaffold: features/steps/run-greet.ts already exists, and it still holds what scaffold wrote
@@ -268,10 +262,9 @@ tutorial は `--command`、`--then`、`--from` を使って、greet の完全な
     do: nuka scaffold run-greet --pattern 'I run greet with {name:string}' --command src/greet.ts --argv name --replace
   ```
 
-- `--from` が、step の返さないキーを名指しする。
-  scaffold は `step-inputs-invalid` で拒否し、step が返すキーを名指しします。
-  これは TypeScript の出力です。
-  Ruby は `fix:` の行で `run_greet.rb` を名指しします。
+- `--from` で、指定した step が返さないキーを指定した場合、scaffold は `step-inputs-invalid` で拒否し、その step が返すキーの一覧を示します。
+  下は TypeScript の出力です。
+  Ruby では `fix:` 行に `run_greet.rb` が表示されます。
 
   ```text
   refused	step-inputs-invalid	-	Refusing to scaffold: run-greet does not return "status"; its keys are exitCode, stdout, stderr
@@ -279,12 +272,10 @@ tutorial は `--command`、`--then`、`--from` を使って、greet の完全な
     do: nuka scaffold x --pattern 'it is {value:int}' --then --from run-greet.status
   ```
 
-- `--then` が、キャプチャも値を述べる語もない pattern を受け取る。
-  たとえば `it is done` です。
-  scaffold は `invalid-value` で拒否します。
+- `--then` に、`it is done` のようにキャプチャも値を示す語も含まない pattern を渡した場合、scaffold は `invalid-value` で拒否します。
   `the count is {count:int}` のように、`--pattern` で値をキャプチャしてください。
 
-全文: [CLI summary](spec.ja.md#cli-summary)。
+全文は [CLI summary](spec.ja.md#cli-summary) を参照してください。
 
 ## nuka check
 
@@ -297,47 +288,45 @@ nuka check --codes [--json]
 
 ### 何をするか
 
-`nuka check` は feature ファイル、step ファイル、config を読み、何も実行しません。
-run の前に見つけられる問題をそれぞれ報告します。
-たとえば、どの step も一致しない行や、2 つの step が一致する行です。
-各所見は、severity(`error`、`warning`、`note`)、コード、場所、メッセージ、そして `fix:` か `do:` の行を持ちます。
-対象を渡さないと、features ディレクトリの下のすべての feature を check し、注記も足します。
-たとえば、どの feature の行も使わない step です。
-`nuka run` も、実行の前に同じ check をします。
-規則は [check と注記](spec.ja.md#check-と注記) にあります。
+`nuka check` は feature ファイル、step ファイル、config を読み込みますが、何も実行しません。
+たとえば、どの step にも一致しない行や、2 つの step に一致してしまう行など、実行前に検出できる問題をすべて報告します。
+各所見には、severity(`error`、`warning`、`note`)、コード、場所、メッセージ、および `fix:` または `do:` 行が含まれます。
+対象を指定しない場合は、features ディレクトリ配下の全 feature を check し、どの feature 行からも使われていない step などの注記も追加します。
+`nuka run` も、実行前に同じ check を行います。
+規則は [check と注記](spec.ja.md#check-と注記) を参照してください。
 
 ### フラグ
 
-位置引数の対象は feature ファイルかディレクトリで、`nuka run` と同じように選びます。
-check はファイル全体を読むので、`:line` の接尾辞は拒否されます。
+位置引数の対象は feature ファイルまたはディレクトリで、`nuka run` と同じ方法で選択します。
+check はファイル全体を読むため、`:line` の指定は拒否されます。
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--json` | `findings` と `fail_on_hits` を持つ envelope を出力します。 | オフ |
-| `--fail-on <code>` | このコードの所見が報告されたら 1 で終了します。所見の severity は変わりません。繰り返すか、カンマで区切って渡します。 | なし |
-| `--codes` | プロジェクトを check する代わりに、すべての所見のコードを 1 行の説明付きで一覧にします。 | オフ |
-| `--env <name>` | 同じ `--env` フラグを付けた `nuka run` が実行するとおりに check します。繰り返せます。 | condition を宣言するすべての environment、または `default` |
+| `--json` | `findings` と `fail_on_hits` を含む envelope を出力します。 | オフ |
+| `--fail-on <code>` | 指定したコードの所見が報告された場合に 1 で終了します。所見自体の severity は変わりません。複数回指定するか、カンマ区切りで渡せます。 | なし |
+| `--codes` | プロジェクトの check を行う代わりに、すべての所見コードを 1 行の説明付きで一覧表示します。 | オフ |
+| `--env <name>` | 同じ `--env` フラグを付けた `nuka run` と同様に check します。複数回指定できます。 | condition を宣言するすべての environment、または `default` |
 
-すべてのコードを見るには、`nuka check --codes` を実行します。
+すべてのコードを確認するには、`nuka check --codes` を実行してください。
 
 ### 書き込むもの
 
-何も書きません。
+何も書き込みません。
 
 ### 終了コード
 
-- `0`: error がありません。
-  warning と注記は終了コードを変えません。
-- `1`: error が少なくとも 1 つあるか、`--fail-on` が名指すコードの所見がありました。
-- `2`: 拒否しました。
-  たとえば、`:line` の付いた対象や、知らない `--fail-on` のコードです。
+- `0`: error はありません。
+  warning や注記は終了コードに影響しません。
+- `1`: error が少なくとも 1 件あるか、`--fail-on` で指定したコードの所見が報告されました。
+- `2`: 実行を拒否しました。
+  `:line` 付きの対象や、不明な `--fail-on` コードなどが該当します。
   TypeScript では、読み込めない config は `config-invalid` で拒否されます。
-  Ruby では、エラーを起こす config ファイルは、Ruby のバックトレースと終了コード 1 でコマンドを止めます。
+  Ruby では、エラーを起こす config ファイルにより、Ruby のバックトレースと終了コード 1 でコマンドが停止します。
 
 ### 例
 
-tutorial の greet のプロジェクトでは、step はそろっていて、check は error を見つけません。
-TypeScript では、対象を渡した check は次を出力します。
+tutorial の greet プロジェクトでは、step がそろっており、check で error は見つかりません。
+TypeScript では、対象を指定した check の出力は次のようになります。
 
 <!-- engine: typescript -->
 ```text
@@ -345,10 +334,10 @@ $ npx nuka check features/greet.feature
 ok: no issues found
 ```
 
-Ruby では、同じ check が、フィールドに説明のない step ごとに `schema-field-undescribed` の注記も出力し、0 で終了します。
+Ruby では、同じ check で、フィールドに説明がない step ごとに `schema-field-undescribed` の注記も出力され、終了コード 0 で終了します。
 
-対象を渡さないと、どちらのエンジンでも check は注記も報告します。
-greet の step はまだ scaffold が書いた説明を持っているので、`--fail-on` でそれらの注記に check を失敗させられます。
+対象を指定しない場合、どちらのエンジンでも注記が報告されます。
+greet の step には scaffold が生成した説明文が残っているため、`--fail-on` を使ってその注記で check を失敗させられます。
 
 <!-- engine: typescript -->
 ```text
@@ -359,22 +348,21 @@ note	step-description-todo	features/steps/error-says.ts	Step "error-says" still 
 fail-on: step-description-todo reported 3 findings
 ```
 
-`...` は、ほかの注記を表します。
-コマンドは 1 で終了します。
-`fail-on:` の行は stderr に出ます。
-Ruby エンジンは、`.rb` のファイル名で同じ `step-description-todo` の注記を出力し、その `schema-field-undescribed` の注記は文面が違います。
+`...` は、ほかの注記を省略しています。
+コマンドは終了コード 1 で終了し、`fail-on:` 行は stderr に出力されます。
+Ruby エンジンでは `.rb` のファイル名で同じ `step-description-todo` の注記が出力されますが、`schema-field-undescribed` の注記は文面が異なります。
 
 ### よくある間違い
 
-これらの例は、[scenario と step を書く](writing-scenarios.ja.md) の tally のプロジェクトを使います。
-`run-tally` は `I run tally with {argv:string}` に一致し、`exits-with` は `exitCode` を `run-tally` から受け取ります。
-各所見は、そのコード、ファイル(あれば行も)、そして `fix:` か `do:` の行を名指しします。
-どの check も 1 で終了します。
+これらの例では、[scenario と step を書く](writing-scenarios.ja.md) の tally プロジェクトを使います。
+`run-tally` は `I run tally with {argv:string}` に一致し、`exits-with` は `run-tally` から `exitCode` を受け取ります。
+各所見には、コード、ファイル(該当する場合は行番号も)、および `fix:` または `do:` 行が含まれます。
+以下の check はいずれも終了コード 1 で終了します。
 
-最初の 2 つの間違いは、この `features/mistakes.feature` にあります。
-5 行目の Then は、プログラムが実行される前に終了コードを読みます。
-6 行目の値には引用符がありません。
-7 行目は、Then の位置でプログラムを実行します。
+最初の 2 つの間違いは、次の `features/mistakes.feature` にあります。
+5 行目の Then は、プログラムが実行される前に終了コードを読もうとしています。
+6 行目の値には引用符が付いていません。
+7 行目は、Then の位置でプログラムを実行しています。
 
 ```gherkin
 Feature: three mistakes
@@ -386,9 +374,9 @@ Feature: three mistakes
     Then I run tally with "missing.csv"
 ```
 
-- 6 行目のように、feature の行の値に引用符がない。
-  どの step もその行に一致せず、check は `undefined-step` を報告します。
-  TypeScript エンジンは、引用符をどこに付けるかを示します。
+- 6 行目のように、feature 行の値に引用符がない場合。
+  どの step にも一致せず、check は `undefined-step` を報告します。
+  TypeScript エンジンでは、引用符を付ける位置も示されます。
 
   <!-- engine: typescript -->
   ```text
@@ -396,27 +384,27 @@ Feature: three mistakes
     fix: Rewrite line 6 of features/mistakes.feature as: When I run tally with "missing.csv"
   ```
 
-  Ruby の文面は違います。
-  引用符をどこに付けるかは示さず、`fix:` の行の代わりに `do: nuka scaffold --feature features/mistakes.feature` を示します。
+  Ruby では文面が異なります。
+  引用符を付ける位置は示されず、`fix:` 行の代わりに `do: nuka scaffold --feature features/mistakes.feature` が出力されます。
 
-- 5 行目のように、Then の行が、値を作る When の行より前でその値を読む。
-  引用符付きの値で `run-tally` を実行する行は 7 行目で、5 行目より後です。
+- 5 行目のように、値を作る When の行より前で Then の行がその値を読んでいる場合。
+  引用符付きの値で `run-tally` を実行するのは 7 行目で、5 行目より後です。
   check は `from-order-violation` を報告します。
-  どちらのエンジンも次の文面を出力します。
+  どちらのエンジンでも次の文面が出力されます。
 
   ```text
   error	from-order-violation	features/mistakes.feature:5	Step "exits-with"'s from.exitCode needs step "run-tally" to have already run earlier in this scenario, but "run-tally" is bound in this scenario, but only at or after this line, never before it. This line would fail args validation with certainty
     fix: Put a line that runs step "run-tally" earlier in the scenario. Or, if a step that an earlier line runs returns exitCode, list that step as another [step, "exitCode"] candidate in from.exitCode of step "exits-with".
   ```
 
-  7 行目は、関連する間違いです。
-  Then の位置でプログラムを実行するので、check はその行について `then-without-claims` も報告します。
+  7 行目も関連する間違いです。
+  Then の位置でプログラムを実行しているため、`then-without-claims` も報告されます。
 
-- step の pattern のキャプチャの名前が、args のキーでない。
-  たとえば、キーが `argv` なのに `{argb:string}` と書いたときです。
+- step の pattern のキャプチャ名が args のキーと一致しない場合。
+  たとえば、キーが `argv` なのに `{argb:string}` と記述しているケースです。
   この間違いは step ファイル `features/steps/run-tally.ts`(Ruby では `run_tally.rb`)にあります。
-  check は step ファイルについて `unknown-capture-key` を報告します。
-  これでどのキャプチャも `argv` を埋めないので、check はその step が一致する feature の各行について `unfillable-required-key` も報告します。
+  check は該当 step ファイルに対して `unknown-capture-key` を報告します。
+  その結果、どのキャプチャも `argv` を埋められないため、この step に一致する feature の各行に対しても `unfillable-required-key` が報告されます。
 
   <!-- engine: typescript -->
   ```text
@@ -424,10 +412,9 @@ Feature: three mistakes
     fix: Rename the capture to a key of the args schema, or add the key to the schema.
   ```
 
-  Ruby の文面は同じですが、場所は `run` の行も示します。
-  `features/steps/run_tally.rb:17` です。
+  Ruby でも文面は同じですが、場所には `run` の行番号も含まれます(`features/steps/run_tally.rb:17`)。
 
-全文: [CLI summary](spec.ja.md#cli-summary)。
+全文は [CLI summary](spec.ja.md#cli-summary) を参照してください。
 
 ## nuka run
 
@@ -439,60 +426,58 @@ nuka run [<feature[:line]|dir>...] [--no-check] [--env <name>]... [--tag <expres
 
 ### 何をするか
 
-`nuka run` は、まず選んだ scenario を check します。
-error があれば、何かを実行する前に run は止まります。
-次に `nuka run` は、environment ごとにテスト対象のプログラムを起動します。
-選んだ各 scenario を実行し、step ごとに step record を 1 つ書きます。
-stderr には、進み具合、run が書いたパス、まとめの行が出ます。
-失敗した scenario には、それを再び実行する `do:` のコマンドの行が付きます。
-どの run も `run.json` と Markdown のサマリを書きます。
-run が対照と証明の実行を使って各断定をどう決めるかは、[断定](spec.ja.md#断定) にあります。
-environment の宣言の仕方は、[Environment](spec.ja.md#environment) にあります。
+`nuka run` は、まず選択された scenario を check します。
+error が見つかった場合は、何も実行せずに終了します。
+check を通過すると、environment ごとにテスト対象のプログラムを起動します。
+選択した各 scenario を実行し、step ごとに step record を 1 つ記録します。
+stderr には、進捗、出力されたパス、およびまとめの行が出力されます。
+失敗した scenario には、再実行用の `do:` コマンド行が付きます。
+どの run でも `run.json` と Markdown のサマリが生成されます。
+対照と証明の実行を使って各断定がどう決まるかは、[断定](spec.ja.md#断定) を参照してください。
+environment の宣言方法は、[Environment](spec.ja.md#environment) を参照してください。
 
 ### フラグ
 
-位置引数の対象は、feature ファイル、1 つの scenario を表す `file:line`、またはディレクトリです。
-対象を渡さないと、run は features ディレクトリを使います。
-ディレクトリに付けた `:line` は拒否されます。
+位置引数の対象には、feature ファイル、1 つの scenario を指す `file:line`、またはディレクトリを指定します。
+対象を省略すると、features ディレクトリが使われます。
+ディレクトリに対する `:line` の指定は拒否されます。
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--no-check` | run の前の check を飛ばして、check が拒否する scenario を実行します。 | check を実行する |
-| `--env <name>` | プログラムのこの environment で実行します。繰り返すと、各 scenario をそれぞれの environment で 1 回ずつ実行します。 | condition を宣言するすべての environment、または `default` |
-| `--tag <expression>` | tag が `@name` か `not @name` を満たす scenario だけを実行します。繰り返すと、scenario はそのすべてを満たす必要があります。 | すべての scenario |
-| `--order file\|shuffled[:<seed>]` | feature ファイルと、各ファイルの scenario の順序。`shuffled` は seed を引きます。`shuffled:<seed>` は順序を再現します。[順序](spec.ja.md#順序) を参照してください。 | `file` |
-| `--repeat <n>` | この run で、選んだ各 scenario を n 回実行します。 | `1` |
-| `--concurrency <n>` | worker プロセスを n 個動かし、それぞれが feature ファイルを 1 つまるごと受け持ちます。`@nukadoko:serial` の tag を付けたファイルは単独で実行されます。 | `1` |
-| `--proof-runs <n>` | 対照が scenario を証明するまでに、同じ claim を何回成り立たなくする必要があるか。 | `2` |
-| `--base <git ref>` | 各 scenario を、ref が名指すコミットと比べます。新しい scenario と変わった scenario は、基点のコードに対しても実行されます。 | なし |
+| `--no-check` | run の前の check をスキップし、check が拒否する scenario も実行します。 | check を実行する |
+| `--env <name>` | 指定した environment でプログラムを実行します。複数回指定すると、各 scenario をそれぞれの environment で 1 回ずつ実行します。 | condition を宣言するすべての environment、または `default` |
+| `--tag <expression>` | tag が `@name` または `not @name` を満たす scenario のみを実行します。複数回指定すると、すべての条件を満たす scenario が選ばれます。 | すべての scenario |
+| `--order file\|shuffled[:<seed>]` | feature ファイルと、各ファイル内の scenario の実行順序。`shuffled` は seed をランダムに選び、`shuffled:<seed>` は順序を再現します。[順序](spec.ja.md#順序) を参照してください。 | `file` |
+| `--repeat <n>` | この run で、選択した各 scenario を n 回実行します。 | `1` |
+| `--concurrency <n>` | worker プロセスを n 個起動し、それぞれが feature ファイルを 1 つ丸ごと担当します。`@nukadoko:serial` の tag が付いたファイルは単独で実行されます。 | `1` |
+| `--proof-runs <n>` | 対照が scenario を証明したとみなすまでに、同じ claim を何回成り立たなくする必要があるか。 | `2` |
+| `--base <git ref>` | 各 scenario を、ref が指すコミットと比較します。新しい scenario と変更された scenario は、基点のコードに対しても実行されます。 | なし |
 | `--step` | 1 つの scenario の各 step のあとで、`nuka step` が答えるまで一時停止します。[人と一緒の walk](spec.ja.md#人と一緒の-walk) を参照してください。 | オフ |
-| `--headed` | `nuka run` が step のために起動するブラウザを、ウィンドウ付きで開きます(Playwright の `headless: false` を、config のブラウザの起動オプションより優先します)。人が見守れるようにするためです。`--step` があってもなくても使えます。walk はブラウザが開いたあとでそれを変えられないので、最初から `--step` と一緒に渡してください。 | config の `headless`、なければ headless |
-| `--records` | 各 scenario が終わったとき、その `run.json` の項目を 1 行の JSON として stdout に出力します。 | stdout は空のまま |
-| `--json` | `run.json` を 1 つの文書として stdout に出力し、stderr には何も出しません。 | オフ |
+| `--headed` | `nuka run` が step 用に起動するブラウザをウィンドウ付きで開きます(config のブラウザ起動オプションより Playwright の `headless: false` を優先します)。人が操作の様子を見守れるようにするためのフラグです。`--step` の有無を問わず使えます。walk はブラウザ起動後に表示モードを変更できないため、最初から `--step` と併用してください。 | config の `headless`、未設定時は headless |
+| `--records` | 各 scenario が完了するたびに、その `run.json` の項目を 1 行の JSON として stdout に出力します。 | stdout は空のまま |
+| `--json` | `run.json` を 1 つの JSON ドキュメントとして stdout に出力し、stderr には何も出力しません。 | オフ |
 
 ### 書き込むもの
 
-- `.nukadoko/runs/<run_id>/`: `run.json`、`summary.md`、`sources.json`、そして各 step が取り込んだファイルを伴う `steps/<step id>/record.json`。
-- config にプログラムがあるとき、run ディレクトリの `systems/<environment>/<service>/` に、各サービスの `program.log`。
-  Ruby はプログラムがなくても `systems/<environment>/` を書きます。
-- `--step` のとき、run ディレクトリの `pauses/<n>/` に、開いている各ページのスクリーンショットと ARIA スナップショット。
-  また、`nuka step` の各答えを `answers/<n>.json` に書きます。
-- `--headed` のとき、`run.json` に `"headed": true`。
-  サマリのブラウザの行は `headed` と書きます。
-- TypeScript: 変数 `$GITHUB_STEP_SUMMARY` が設定されていると、サマリをそこにも追記します。
+- `.nukadoko/runs/<run_id>/` 配下に、`run.json`、`summary.md`、`sources.json`、および各 step が取り込んだファイルを伴う `steps/<step id>/record.json` を保存します。
+- config にプログラムの定義がある場合は、run ディレクトリの `systems/<environment>/<service>/` に各サービスの `program.log` を出力します。
+  Ruby ではプログラムの定義がなくても `systems/<environment>/` を作成します。
+- `--step` 指定時は、run ディレクトリの `pauses/<n>/` に開いている各ページのスクリーンショットと ARIA スナップショットを保存し、`nuka step` の各答えを `answers/<n>.json` に記録します。
+- `--headed` 指定時は、`run.json` に `"headed": true` が記録され、サマリのブラウザ行に `headed` と記載されます。
+- TypeScript: 環境変数 `$GITHUB_STEP_SUMMARY` が設定されている場合、サマリをそのファイルにも追記します。
 
-run は Allure results も messages のストリームも書きません。
-[`nuka report`](#nuka-report) が、終わった run からそれらを作ります。
+run は Allure results や messages ストリームを出力しません。
+これらが必要な場合は、完了した run に対して [`nuka report`](#nuka-report) を実行してください。
 
 ### 終了コード
 
-- `0`: 選んだすべての scenario が通りました。
-- `1`: scenario が失敗したか、`--tag` がすべての scenario を除きました(`nothing-selected`)。
-  `--base` を付けたとき、または対照がその scenario を証明しないときは、すべての scenario が通っても、受け入れ基準が失敗したか、証明されていない(`criterion-unproven`)か、意味が動いたときにも、run は 1 で終了します。
-- `2`: 拒否し、何も実行しませんでした。
-  たとえば、check の error(`check-errors`)、存在しない対象、知らない environment、`--repeat 0`、ディスプレイのない Linux での `--headed`(`headed-no-display`)です。
-- `130`: run が SIGINT(Ctrl-C)で止まりました。
-  ほかのシグナルでは、128 にシグナルの番号を足した値です。
+- `0`: 選択したすべての scenario が通りました。
+- `1`: scenario が失敗したか、`--tag` によりすべての scenario が除外されました(`nothing-selected`)。
+  `--base` を指定した場合や、対照が scenario を証明しない場合は、すべての scenario が通っていても、受け入れ基準が失敗したか、証明されていない(`criterion-unproven`)か、意味が動いたときにも 1 で終了します。
+- `2`: 実行を拒否し、何も実行されませんでした。
+  check の error(`check-errors`)、存在しない対象、未知の environment、`--repeat 0`、ディスプレイのない Linux 環境での `--headed`(`headed-no-display`)などが該当します。
+- `130`: run が SIGINT(Ctrl-C)で停止しました。
+  ほかのシグナルの場合は、128 にシグナル番号を足した値です。
 
 ### 例
 
@@ -512,7 +497,7 @@ run       .nukadoko/runs/run-20261203-230449-c1v6/run.json
 2 scenarios: 2 passed, 0 failed  (0s)
 ```
 
-`greet` が `Hello, Ada!` の代わりに `Hi, Ada!` を出力すると、claim は成り立たず、run は 1 で終了し、最後は次のようになります。
+`greet` が `Hello, Ada!` の代わりに `Hi, Ada!` を出力すると claim が成り立たず、run は 1 で終了し、末尾に次のような出力が表示されます。
 
 ```text
 failed	scenario-failed	features/greet.feature:3	greets by name: claim broken: "Hi, Ada!" (from:run-greet@4.stdout as text) equal "Hello, Ada!" (sentence:text)
@@ -521,22 +506,21 @@ failed	scenario-failed	features/greet.feature:3	greets by name: claim broken: "H
 
 ### よくある間違い
 
-- check が `undefined-step` のような error を見つける。
-  run は所見を出力し、`check-errors` で拒否し、何も実行しません。
-  error を直すか、`--no-check` を渡してそれでも実行してください。
-- 2 つ以上の scenario を選ぶ対象と一緒に `--step` を渡す。
-  run は `step-needs-one-scenario` で拒否し、その `do:` の行は `nuka run features/greet.feature:3 --step` のように 1 つの scenario を名指しします。
-- `features:3` のように、ディレクトリに `:line` を付ける。
+- check で `undefined-step` などの error が見つかった場合。
+  run は所見を出力して `check-errors` で拒否し、何も実行しません。
+  error を修正するか、それでも実行したい場合は `--no-check` を指定してください。
+- 2 つ以上の scenario を選ぶ対象と一緒に `--step` を指定した場合。
+  run は `step-needs-one-scenario` で拒否し、`do:` 行で `nuka run features/greet.feature:3 --step` のように 1 つの scenario を指定するコマンドを示します。
+- `features:3` のように、ディレクトリに対して `:line` を付けた場合。
   run は `line-on-directory` で拒否します。
-- CI や SSH の先のように、`DISPLAY` も `WAYLAND_DISPLAY` もない Linux で `--headed` を渡す。
-  run は何も実行する前に `headed-no-display` で拒否します。
-  `DISPLAY` を動いている X サーバ(Xvfb など)に設定するか、`--headed` を外してください。
-- `--headed` なしで walk を始めたあとで、人がブラウザを見たいと言う。
-  walk はあとからウィンドウを開けません。
-  `--headed` を付けて始め直すと、すでに実行した step も、書き込む step も、もう一度実行されます。
-  walk を始める前に決めてください。
+- CI や SSH 接続先のように、`DISPLAY` も `WAYLAND_DISPLAY` もない Linux 環境で `--headed` を指定した場合。
+  run は何も実行せずに `headed-no-display` で拒否します。
+  稼働中の X サーバ(Xvfb など)を `DISPLAY` に設定するか、`--headed` を外してください。
+- `--headed` なしで walk を開始したあとで、人がブラウザを見たくなった場合。
+  walk は途中からウィンドウを開けません。
+  `--headed` を付けて最初からやり直すと、すでに実行済みの step や書き込みを行う step ももう一度実行されるため、walk を開始する前に決めておいてください。
 
-全文: [CLI summary](spec.ja.md#cli-summary)。
+全文は [CLI summary](spec.ja.md#cli-summary) を参照してください。
 
 ## nuka report
 
@@ -548,42 +532,42 @@ nuka report [<run dir>] --format markdown|allure|messages [--out <path>] [--json
 
 ### 何をするか
 
-`nuka report` は、終わった run を 1 つ、その run ディレクトリだけからもう一度描きます。
-scenario を実行することは決してありません。
-`markdown` は run サマリ、`allure` は Allure results のディレクトリ、`messages` は cucumber-messages の NDJSON ストリームです。
-別のマシンからコピーした run ディレクトリも、もう一方のエンジンが書いた run ディレクトリも、同じように描けます。
-2 つの書き出しについては、[Allure results](spec.ja.md#allure-results) と [Messages stream](spec.ja.md#messages-stream) にあります。
+`nuka report` は、完了した 1 つの run を、その run ディレクトリだけを使って再出力します。
+scenario を実行することはありません。
+`markdown` は run サマリ、`allure` は Allure results のディレクトリ、`messages` は cucumber-messages の NDJSON ストリームを出力します。
+別のマシンからコピーした run ディレクトリや、もう一方のエンジンで作成された run ディレクトリも同様に扱えます。
+2 つの書き出し形式の詳細は、[Allure results](spec.ja.md#allure-results) と [Messages stream](spec.ja.md#messages-stream) を参照してください。
 
 ### フラグ
 
-位置引数の `<run dir>` は run ディレクトリです。
-これがないと、report は `.nukadoko/runs/` の下のいちばん新しい run を使います。
+位置引数の `<run dir>` には run ディレクトリを指定します。
+省略した場合、`.nukadoko/runs/` 配下の最新の run が使われます。
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--format markdown\|allure\|messages` | 描く出力。必須です。 | なし |
-| `--out <path>` | `markdown` と `messages` ではファイル、`allure` ではディレクトリ。途中にないディレクトリは作ります。 | `markdown` と `messages` では stdout、`allure` では `.nukadoko/export/allure-results/` |
-| `--json` | `run_id`、`format`、`written` を持つ envelope を出力します。`markdown` と `messages` では `--out` が要ります。 | オフ |
+| `--format markdown\|allure\|messages` | 出力形式。必須です。 | なし |
+| `--out <path>` | `markdown` と `messages` ではファイル、`allure` ではディレクトリを指定します。途中のディレクトリが存在しない場合は作成されます。 | `markdown` と `messages` では stdout、`allure` では `.nukadoko/export/allure-results/` |
+| `--json` | `run_id`、`format`、`written` を含む envelope を出力します。`markdown` と `messages` では `--out` の指定が必須です。 | オフ |
 
 ### 書き込むもの
 
-- `markdown` と `messages`: `--out` のファイル。
-  `--out` がなければ何も書きません(出力は stdout に出ます)。
-- `allure`: `.nukadoko/export/allure-results/`、または `--out` のディレクトリに、結果のファイル。
-  そこで同じ run をもう一度描くと、最初のものを置き換えます。
+- `markdown` と `messages`: `--out` で指定したファイル。
+  `--out` を省略した場合は何も書き込まず、出力は stdout に送られます。
+- `allure`: `.nukadoko/export/allure-results/`、または `--out` で指定したディレクトリに結果ファイルを生成します。
+  同じ run を同じ場所にもう一度出力すると、前回のファイルが置き換えられます。
 
 ### 終了コード
 
-- `0`: run を描きました。
-- `1`: `allure` か `messages` の描画が、run の一部を除きました(`report-incomplete`)。
-  たとえば、run ディレクトリから step record が消されたときです。
-  `markdown` は `run.json` だけから描くので、step record が消されても終了コードは変わりません。
-- `2`: 拒否しました。
-  たとえば、`--format` がないとき、`run.json` を持つ run ディレクトリがないとき(`run-not-found`)、`markdown` か `messages` で `--out` なしに `--json` を渡したときです。
+- `0`: run を出力しました。
+- `1`: `allure` または `messages` の出力時に、run の一部が除外されました(`report-incomplete`)。
+  たとえば、run ディレクトリから step record が削除されている場合です。
+  `markdown` は `run.json` だけから生成されるため、step record が削除されても終了コードは変わりません。
+- `2`: 実行を拒否しました。
+  `--format` がない場合、`run.json` を含む run ディレクトリが存在しない場合(`run-not-found`)、`markdown` や `messages` で `--out` を指定せずに `--json` を渡した場合などが該当します。
 
 ### 例
 
-greet のプロジェクトで `nuka run` のあとに:
+greet のプロジェクトで `nuka run` を実行したあとの例です。
 
 ```text
 $ nuka report --format allure
@@ -605,10 +589,10 @@ $ nuka report --format messages --out out/messages.ndjson --json
 
 ### よくある間違い
 
-- `--format` を省く。
-  report は `invalid-arguments` と、メッセージ `Missing required argument: format` で拒否します。
-- run がまだない。
-  report は `run-not-found` で拒否し、その `do:` の行は `nuka run` です。
+- `--format` を省略した場合。
+  `invalid-arguments` と、メッセージ `Missing required argument: format` を出力して拒否されます。
+- run がまだ存在しない場合。
+  `run-not-found` で拒否され、`do:` 行には `nuka run` が示されます。
 
   ```text
   refused	run-not-found	-	no run under .nukadoko/runs has a run.json
@@ -616,10 +600,10 @@ $ nuka report --format messages --out out/messages.ndjson --json
     do: nuka run
   ```
 
-- `--format markdown` か `--format messages` で、`--out` なしに `--json` を渡す。
-  出力と envelope の両方を stdout に出すことはできないので、report は `invalid-arguments` で拒否します。
+- `--format markdown` または `--format messages` で、`--out` なしに `--json` を指定した場合。
+  生成した出力と envelope の両方を stdout に出すことはできないため、`invalid-arguments` で拒否されます。
 
-全文: [CLI summary](spec.ja.md#cli-summary)。
+全文は [CLI summary](spec.ja.md#cli-summary) を参照してください。
 
 ## nuka verdict
 
@@ -631,40 +615,40 @@ nuka verdict [--json] [--trailer]
 
 ### 何をするか
 
-作業ツリーとは、プロジェクトの今のファイルで、コミットしていない変更も含みます。
-`nuka verdict` は、終わったいちばん新しい run を読み、その run が check したファイルを作業ツリーと比べます。
-run が今の作業ツリーを check し、どの受け入れ基準も失敗していなければ、`passed` を出力します。
-次のときは `failed` を出力します。
-終わった run がないとき(`run-missing`)、run のあとにファイルが変わったとき(`run-stale`)、run が scenario を除いたか `nuka run --step` での walk だったとき(`run-partial`)、受け入れ基準が失敗したとき(`run-failed`)です。
-git リポジトリの外や最初のコミットの前では、git は作業ツリーの id を返しません。
-そのときの断定は run だけから決まり、注記 `working-tree-unknown` が付きます。
-run を始めることは決してありません。
-`run.json` を読み、作業ツリーの id を git に尋ねるだけです。
-コミットや push の前に、最後の run が今のファイルをまだ覆っていることを確かめるために使います。
+作業ツリーとは、コミットしていない変更も含めた、プロジェクトの現在のファイル群のことです。
+`nuka verdict` は、完了した最新の run を読み込み、その run が check したファイル群を作業ツリーと比較します。
+run が現在の作業ツリーを check しており、どの受け入れ基準も失敗していなければ `passed` を出力します。
+次のいずれかに該当する場合は `failed` を出力します。
+完了した run がない場合(`run-missing`)、run のあとにファイルが変更された場合(`run-stale`)、run が一部の scenario を除外していたか `nuka run --step` の walk だった場合(`run-partial`)、受け入れ基準が失敗した場合(`run-failed`)です。
+git リポジトリの外や初回コミットの前では、git が作業ツリーの id を返しません。
+その場合の断定は run だけから判定され、注記 `working-tree-unknown` が付きます。
+run を開始することはありません。
+`run.json` を読み込み、作業ツリーの id を git に問い合わせるだけです。
+コミットや push の前に、最新の run が現在のファイルに対してまだ有効かどうかを確認するために使います。
 
 ### フラグ
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--json` | stdout に envelope を出力します。`judged`、`working_tree`、`run_id`、`run_dir`、`run_working_tree`、`base`、`trailer` を足します。 | `false` |
-| `--trailer` | git の trailer の行を 1 行だけ出力し、その中身にかかわらず 0 で終了します。`Nukadoko-Verdict:` のあとの語は、`passed`、`failed`、`stale`、`none`、`unknown` のどれかです。`none`(run がない)は単独で立ちます。ほかの語には `run <run-id>` が続き、run が tree を記録していれば、さらに `tree <id>` が続きます。 | `false` |
+| `--json` | stdout に envelope を出力します。`judged`、`working_tree`、`run_id`、`run_dir`、`run_working_tree`、`base`、`trailer` の各フィールドが追加されます。 | `false` |
+| `--trailer` | git の trailer 行を 1 行だけ出力し、その内容にかかわらず 0 で終了します。`Nukadoko-Verdict:` に続く語は `passed`、`failed`、`stale`、`none`、`unknown` のいずれかです。`none`(run がない)は単独で出力されます。それ以外の語には `run <run-id>` が続き、run に tree が記録されていればさらに `tree <id>` が続きます。 | `false` |
 
 ### 書き込むもの
 
-何も書きません。
+何も書き込みません。
 
 ### 終了コード
 
-- `0`: いちばん新しい run が今の作業ツリーを check し、どの受け入れ基準も失敗していません。
-  git の外や最初のコミットの前では、`0` は run のどの受け入れ基準も失敗していないことだけを意味します(注記 `working-tree-unknown`)。
-  `--trailer` のときは、いつも 0 です。
-- `1`: `run-missing`、`run-stale`、`run-partial`、`run-failed` のどれかです。
-- `2`: コマンドラインが間違っています。
-  たとえば、知らないフラグです(`invalid-arguments`)。
+- `0`: 最新の run が現在の作業ツリーを check しており、どの受け入れ基準も失敗していません。
+  git の外や初回コミットの前では、run のどの受け入れ基準も失敗していないことだけを意味します(注記 `working-tree-unknown`)。
+  `--trailer` を指定した場合は、常に 0 で終了します。
+- `1`: `run-missing`、`run-stale`、`run-partial`、`run-failed` のいずれかです。
+- `2`: コマンドラインの指定に誤りがあります。
+  たとえば、未定義のフラグを指定した場合(`invalid-arguments`)です。
 
 ### 例
 
-greet のプロジェクトで、フルの `nuka run` のあとに:
+greet のプロジェクトで、フル実行の `nuka run` のあとに実行した例です。
 
 ```sh
 nuka verdict
@@ -676,7 +660,7 @@ note	run-without-base	-	the newest run run-20261203-230843-lucw had no --base, s
   fix: No change is necessary. Run with --base and the commit the change started from to have new and changed criteria proven against it.
 ```
 
-同じ run の trailer の行:
+同じ run の trailer 行は次のとおりです。
 
 ```sh
 nuka verdict --trailer
@@ -699,14 +683,14 @@ Nukadoko-Verdict: passed run run-20261203-230843-lucw tree ccec673062d6b84e927e5
   ```
 
 - **1 つの scenario だけの run。**
-  `nuka run features/greet.feature:3` のあとは、run がファイルのもう 1 つの scenario を除いたので、断定は `run-partial` です。
+  `nuka run features/greet.feature:3` のあとは、ファイル内のもう 1 つの scenario が実行から外れているため、断定は `run-partial` になります。
   ファイル全体か、プロジェクト全体を実行してください。
-- **いちばん新しい run が walk。**
-  `nuka run features/greet.feature:3 --step` のあとも、すべての step が通っていても、断定は `run-partial` です。
-  walk は scenario を探るもので、判定はしません。
+- **最新の run が walk の場合。**
+  `nuka run features/greet.feature:3 --step` のあとも、すべての step が通っていても断定は `run-partial` になります。
+  walk は scenario を探るためのものであり、判定は行いません。
   もう一度 `nuka run` を実行してください。
 
-全文: [Records](spec.ja.md#records) と [CLI summary](spec.ja.md#cli-summary)。
+全文は [Records](spec.ja.md#records) と [CLI summary](spec.ja.md#cli-summary) を参照してください。
 
 ## nuka judge
 
@@ -720,47 +704,45 @@ nuka judge <feature:line> [--run <run-id>] --meets|--misses --by <name> --becaus
 ### 何をするか
 
 Then の step の中には、判断を求めるものがあります。
-比較が `judged-as` の claim です。
-run はそういう claim のために値を読みますが、判断はしません。
-`nuka judge` は、run が 1 つの受け入れ基準のために読んだ値を見せます。
-各値、文が名指す性質、値を持つチャネル、そのダイジェスト、その step record です。
-`--meets` か `--misses` と、`--by`、`--because` を付けると、各値の判断を 1 つずつ判断のファイルに記録し、次の run はそのファイルに照らして受け入れ基準を読みます。
-step を実行することは決してありません。
+比較に `judged-as` を使う claim がこれに該当します。
+run はこのような claim に対して値を読み取りますが、判断自体は行いません。
+`nuka judge` は、ある 1 つの受け入れ基準に対して run が読み取った値を表示します。
+表示されるのは、各値、文が示す性質、値を保持するチャネル、そのダイジェスト、そして step record です。
+`--meets` または `--misses` に `--by` と `--because` を組み合わせて指定すると、各値の判断が判断ファイルに記録され、次の run からそのファイルをもとに受け入れ基準が読み取られます。
+step を実行することはありません。
 
-位置引数の `<feature:line>` は受け入れ基準を名指しします。
-feature ファイルと、その `Scenario` キーワードの行です。
+位置引数の `<feature:line>` には、受け入れ基準を指す feature ファイルと `Scenario` キーワードの行を指定します。
 Then の行ではありません。
 
 ### フラグ
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--run <run-id>` | 値を持つ record の run。 | 終わったいちばん新しい run |
-| `--meets` | 各値が、その文が名指す性質を満たすと記録します。 | `false` |
+| `--run <run-id>` | 値を記録した record が属する run。 | 完了した最新の run |
+| `--meets` | 各値が、文が示す性質を満たすと記録します。 | `false` |
 | `--misses` | 各値がその性質を満たさないと記録します。値が変わるまで、受け入れ基準は失敗します。 | `false` |
-| `--by <name>` | 判断した人の、本人が名乗るとおりの名前。`--meets` か `--misses` のとき必須です。 | なし |
-| `--because <sentence>` | 値が文を満たす、または満たさない理由を 1 文で。`--meets` か `--misses` のとき必須です。 | なし |
+| `--by <name>` | 判断する人が名乗る名前。`--meets` または `--misses` を指定する場合は必須です。 | なし |
+| `--because <sentence>` | 値が文の性質を満たす、または満たさない理由を 1 文で記述します。`--meets` または `--misses` を指定する場合は必須です。 | なし |
 | `--json` | stdout に envelope を出力します。 | `false` |
 
 ### 書き込むもの
 
-`--meets` も `--misses` もなければ、何も書きません。
-どちらかがあれば、プロジェクトの最上位に `judgments/<feature file>.json` を書きます。
-たとえば `judgments/features/greeting.feature.json` です。
+`--meets` も `--misses` も指定しなければ、何も書き込みません。
+どちらか一方を指定した場合は、プロジェクトの最上位に `judgments/<feature file>.json`(たとえば `judgments/features/greeting.feature.json`)を生成します。
 このファイルはコミットしてください。
-そのレビューが、誰が判断したかを記録します。
+そのレビューに、誰が判断したかが記録されます。
 
 ### 終了コード
 
-- `0`: 値を見せたか、判断を記録しました。
-- `2`: 拒否したか(`judgment-refused`)、コマンドラインが間違っています(`invalid-arguments`)。
-  何も書いていません。
+- `0`: 値を表示したか、判断を記録しました。
+- `2`: 実行を拒否したか(`judgment-refused`)、コマンドラインの指定に誤りがあります(`invalid-arguments`)。
+  何も書き込まれていません。
 
 ### 例
 
 greet のプロジェクトには `judged-as` の claim がありません。
-この例は、リポジトリの `conformance/engine/projects/judgments` のプロジェクトをコピーしたものです。
-その feature:
+この例は、リポジトリの `conformance/engine/projects/judgments` プロジェクトをコピーしたものです。
+feature ファイルの内容は次のとおりです。
 
 ```gherkin
 Feature: Greeting
@@ -774,7 +756,7 @@ Feature: Greeting
     Then the total reads as "a small number"
 ```
 
-When の step `run-greet` は、決まった挨拶を出力する小さなプログラム `lib/greet.mjs` を実行します。
+When の step `run-greet` は、固定の挨拶を出力する小さなプログラム `lib/greet.mjs` を実行します。
 
 ```ruby
 class RunGreet < Nukadoko::Step
@@ -835,9 +817,9 @@ export default defineStep({
 });
 ```
 
-`nuka run` のあと、run は `judgment-pending` で失敗し、コマンドを名指しします。
-最初の scenario の値を見せます。
-出力の中の `from:run-greet@4.stdout` は、feature の 4 行目で実行された step `run-greet` の結果 `stdout` を意味します。
+`nuka run` を実行すると、run は `judgment-pending` で失敗し、実行すべきコマンドを案内します。
+最初の scenario の値を表示します。
+出力内の `from:run-greet@4.stdout` は、feature の 4 行目で実行された step `run-greet` の結果 `stdout` を意味します。
 
 ```sh
 nuka judge features/greeting.feature:3
@@ -868,26 +850,25 @@ wrote judgments/features/greeting.feature.json: commit it, so its review records
 
 ### よくある間違い
 
-- **Scenario の行ではなく Then の行。**
-  `nuka judge features/greeting.feature:5` は Then の行を名指ししていて、run はそこで受け入れ基準を実行していません。
+- **Scenario の行ではなく Then の行を指定した場合。**
+  `nuka judge features/greeting.feature:5` は Then の行を指していますが、run はその行で受け入れ基準を実行していません。
 
   ```text
   refused	judgment-refused	-	run-20261203-234049-hhaj ran no criterion at features/greeting.feature:5
   ```
 
-- **`--because` のない判断。**
-  `--meets` か `--misses` には、`--by` と `--because` の両方が要ります。
-  `refused	judgment-refused	-	a judgment needs --by, the judge's name, and --because, why the value meets or misses the sentence, in one sentence`。
-  `--meets` と `--misses` を一緒に渡しても拒否されます。
-- **step のコードが計算した値。**
-  判断が引けるのは、step record のチャネルが持つ値(レスポンス、プロセスの出力、ファイル、ページの ARIA スナップショット)だけです。
-  2 つ目の scenario(7 行目)では、step `a-cart` が合計を step のコードで計算します。
-  run は `judgment-uncitable` を報告します。
-  `nuka judge features/greeting.feature:7` は、その値を状態 `uncitable` で見せ、0 で終了します。
-  `nuka judge features/greeting.feature:7 --meets --by <name> --because <sentence>` のようにそれを判断すると、`judgment-refused` で拒否され、2 で終了します。
-  `line 9 read from:a-cart@8.total, which no channel of a step record holds, so a judgment cannot cite it`。
+- **`--because` を付けずに判断しようとした場合。**
+  `--meets` や `--misses` には、`--by` と `--because` の両方が必要です。
+  指定しないと、`refused	judgment-refused	-	a judgment needs --by, the judge's name, and --because, why the value meets or misses the sentence, in one sentence` と出力されます。
+  `--meets` と `--misses` を同時に指定した場合も拒否されます。
+- **step のコード内で計算された値を判断しようとした場合。**
+  判断が参照できるのは、step record のチャネルが保持する値(レスポンス、プロセスの出力、ファイル、ページの ARIA スナップショット)だけです。
+  2 つ目の scenario(7 行目)では、step `a-cart` が合計値を step のコード内で計算しています。
+  そのため run は `judgment-uncitable` を報告します。
+  `nuka judge features/greeting.feature:7` は、その値を状態 `uncitable` で表示して 0 で終了します。
+  一方、`nuka judge features/greeting.feature:7 --meets --by <name> --because <sentence>` のように判断しようとすると、`judgment-refused` で拒否されて 2 で終了し、`line 9 read from:a-cart@8.total, which no channel of a step record holds, so a judgment cannot cite it` と出力されます。
 
-全文: [判断](spec.ja.md#判断)。
+全文は [判断](spec.ja.md#判断) を参照してください。
 
 ## nuka steps and nuka describe
 
@@ -900,44 +881,44 @@ nuka describe <name>
 
 ### 何をするか
 
-`nuka steps` は、プロジェクトの語彙を、型付きのものも compat のものも一覧にします。
-各 step の名前、そのファイル、pattern、説明、mutate するかどうか、claim です。
-対象(feature ファイル、`file:line`、ディレクトリで、`nuka run` と同じように選びます)を渡すと、それらの行が結び付ける step と、それらが parts を通して呼ぶ step だけを、それぞれを結び付ける行と一緒に一覧にします。
-`nuka describe` は、1 つの step の契約の全体を JSON の envelope として出力し、その args と returns は JSON Schema で示します。
-feature の行や新しい step を書く前に両方を読んで、存在する step を使うようにしてください。
-どちらのコマンドも各 step ファイルを別々に読み込むので、読み込めない step ファイルが 1 つあっても、ほかの step は隠れません。
+`nuka steps` は、型付きのものも compat のものも含め、プロジェクトの語彙を一覧表示します。
+表示されるのは、各 step の名前、ファイル、pattern、説明、mutate するかどうか、claim です。
+対象(feature ファイル、`file:line`、またはディレクトリで、`nuka run` と同じ方法で選択します)を指定すると、それらの行が結び付く step と、parts を通じて呼ばれる step だけを、対応する行番号とあわせて一覧表示します。
+`nuka describe` は、1 つの step の契約全体を JSON の envelope として出力し、args と returns を JSON Schema で示します。
+既存の step を活用できるよう、feature の行や新しい step を書く前に両方を確認してください。
+どちらのコマンドも各 step ファイルを個別に読み込むため、1 つの step ファイルが読み込めなくてもほかの step が隠れることはありません。
 
 `nuka steps` は 0 個以上の対象を受け取ります。
-`nuka describe` は、`nuka steps` が一覧に出すとおりの step の名前を 1 つ受け取ります。
+`nuka describe` は、`nuka steps` の一覧に表示される step 名を 1 つ受け取ります。
 
 ### フラグ
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--json` | `nuka steps` のみ: `steps` の配列を持つ envelope を stdout に出力します。`nuka describe` はいつも JSON を出力し、フラグはありません。 | `false` |
+| `--json` | `nuka steps` 専用です。`steps` の配列を含む envelope を stdout に出力します。`nuka describe` は常に JSON を出力し、フラグはありません。 | `false` |
 
 ### 書き込むもの
 
-何も書きません。
+何も書き込みません。
 
 ### 終了コード
 
-- `0`: 語彙を一覧にしたか、契約を出力しました。
-- `1`: `nuka steps` で、どの step も結び付かない行が対象にあったか(`undefined-step`)、読み込めない step ファイルがありました(`step-file-import-failed`)。
-- `2`: 拒否しました。
-  存在しない対象(`target-not-found`)、scenario の始まらない行(`no-scenario-at-line`)、または `nuka describe` で知らない step の名前(`unknown-step`)です。
+- `0`: 語彙を一覧表示したか、契約を出力しました。
+- `1`: `nuka steps` で、どの step にも結び付かない行が対象に含まれていたか(`undefined-step`)、読み込めない step ファイルがありました(`step-file-import-failed`)。
+- `2`: 実行を拒否しました。
+  存在しない対象(`target-not-found`)、scenario が始まらない行(`no-scenario-at-line`)、または `nuka describe` に渡された未知の step 名(`unknown-step`)が該当します。
 
-エンジンの違い:
+エンジンごとの違いは次のとおりです。
 
 | 場合 | TypeScript エンジン | Ruby エンジン |
 | --- | --- | --- |
-| 読み込めない step ファイルがあるときの `nuka steps` | ファイルと一緒に `step-file-import-failed` を出力し、1 で終了します。 | `--json` のときだけ所見を出力し、0 で終了します。 |
-| 知らない step の名前での `nuka describe` | 2 で終了します。 | 1 で終了します。 |
+| 読み込めない step ファイルがあるときの `nuka steps` | ファイル名とともに `step-file-import-failed` を出力し、1 で終了します。 | `--json` 指定時のみ所見を出力し、0 で終了します。 |
+| 未知の step 名を渡したときの `nuka describe` | 2 で終了します。 | 1 で終了します。 |
 | step の `file` | `features/steps/run-greet.ts` | `features/steps/run_greet.rb` |
 
 ### 例
 
-greet のプロジェクトで:
+greet のプロジェクトで実行した例です。
 
 ```sh
 nuka steps features/greet.feature:8
@@ -963,8 +944,8 @@ run-greet  typed  mutates
   lines: features/greet.feature:9
 ```
 
-`TODO` の行は、`nuka scaffold` が書いた説明です。
-それぞれの step が何を意味するかで置き換えてください。
+`TODO` の行は `nuka scaffold` が生成した説明文です。
+それぞれの step の役割に合わせて書き換えてください。
 
 ```sh
 nuka describe run-greet
@@ -1031,20 +1012,18 @@ nuka describe run-greet
 
 ### よくある間違い
 
-- **step の名前ではなく、pattern やファイル名。**
-  `nuka describe "I run greet with"` と `nuka describe run_greet` は `unknown-step` で拒否されます。
-  `run-greet` のように、`nuka steps` が出力する名前を使ってください。
-- **scenario の行ではなく、step の行。**
-  `nuka steps features/greet.feature:5` は拒否されます。
-  `refused	no-scenario-at-line	-	No scenario found at features/greet.feature:5`。
-  fix は、scenario が始まる行を名指しします。
-- **読み込めない step ファイル。**
-  ほかの step はそれでも一覧に出て、そのファイルの step が抜けます。
-  `nuka check` を実行してください。
-  どちらのエンジンでも、そのファイルを `step-file-import-failed` として名指しします。
-  それからファイルを直してください。
+- **step 名ではなく、pattern やファイル名を指定した場合。**
+  `nuka describe "I run greet with"` や `nuka describe run_greet` は `unknown-step` で拒否されます。
+  `run-greet` のように、`nuka steps` が出力する名前を指定してください。
+- **scenario の行ではなく、step の行を指定した場合。**
+  `nuka steps features/greet.feature:5` は `refused	no-scenario-at-line	-	No scenario found at features/greet.feature:5` で拒否されます。
+  `fix:` 行には、scenario が始まる行が示されます。
+- **読み込めない step ファイルがある場合。**
+  ほかの step は引き続き一覧に表示され、そのファイルの step だけが抜けます。
+  `nuka check` を実行すると、どちらのエンジンでも該当ファイルが `step-file-import-failed` として報告されます。
+  報告されたファイルを修正してください。
 
-全文: [CLI summary](spec.ja.md#cli-summary)。
+全文は [CLI summary](spec.ja.md#cli-summary) を参照してください。
 
 ## nuka do
 
@@ -1056,40 +1035,39 @@ nuka do <name> [--args '<json>'] [--use <step-record-id>]... [--env <name>]
 
 ### 何をするか
 
-`nuka do` は、型付きの step を 1 つ、どの scenario の外でも実行し、その step record を stdout に出力します。
-claim の step は、run と同じように値を読み、すべての claim を判定し、成否を記録します。
-step record は、1 つの step が残す JSON ファイルです。
-その args、結果、nukadoko が計測したもの、各 claim の成否を持ちます。
-呼び出しのたびに、まっさらな状態から始めます。
-config はテスト対象のプログラムを名指しできます([テスト対象のプログラム](spec.ja.md#テスト対象のプログラム) を参照)。
-名指ししていれば、`nuka do` はこの 1 回の呼び出しのためにそのプログラムを起動し、あとで止めます。
-`from` のキーは、step が前の step の結果から受け取る step の引数です。
-`--use` は、`nuka do` か run の前の step record から、これらのキーを埋めます。
-そのため、scenario が step を連鎖させるのと同じように、呼び出しを連鎖させられます。
-step やその fixture が出力するテキストは stderr に出るので、stdout は 1 つの JSON の値だけを持ちます。
+`nuka do` は、型付きの step を 1 つだけ scenario の外で実行し、その step record を stdout に出力します。
+claim の step では、run と同様に値を読み取り、すべての claim を判定して成否を記録します。
+step record とは、1 つの step が残す JSON ファイルで、args、実行結果、nukadoko が計測した内容、各 claim の成否が記録されます。
+呼び出しのたびに、新しい状態から開始します。
+config でテスト対象のプログラムを指定できます([テスト対象のプログラム](spec.ja.md#テスト対象のプログラム) を参照)。
+指定されている場合、`nuka do` はこの 1 回の呼び出しのためにプログラムを起動し、終了後に停止します。
+`from` のキーは、前の step の結果から値を受け取るための step の引数です。
+`--use` を指定すると、過去の `nuka do` や run で作られた step record からこれらのキーを埋められます。
+これにより、scenario が step を連鎖させるのと同じ要領で呼び出しをつなげられます。
+step やその fixture が出力するテキストは stderr に送られるため、stdout には 1 つの JSON の値だけが出力されます。
 
-位置引数の `<name>` は、`nuka steps` が一覧に出すとおりの step の名前です。
+位置引数の `<name>` には、`nuka steps` の一覧に表示される step 名を指定します。
 
 ### フラグ
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--args <json>` | JSON オブジェクトで書いた step の引数。`--use` がすべてのキーを埋めるときだけ省けます。 | なし |
-| `--use <step-record-id>` | この step の `from` のキーを、その結果で埋める step record の id。繰り返せます。`--args` も同じキーを設定するときは、`--args` が勝ちます。 | なし |
-| `--env <name>` | プログラムの名前付きの environment で実行します。 | `default` |
+| `--args <json>` | JSON オブジェクトとして指定する step の引数。`--use` ですべてのキーが埋まる場合のみ省略できます。 | なし |
+| `--use <step-record-id>` | この step の `from` のキーを結果で埋める元になる step record の id。複数回指定できます。同じキーが `--args` にも含まれる場合は `--args` が優先されます。 | なし |
+| `--env <name>` | プログラムの名前付き environment で実行します。 | `default` |
 
 ### 書き込むもの
 
-`.nukadoko/do/<step_record_id>/`: step record とその証跡。
+`.nukadoko/do/<step_record_id>/` に step record とその証跡を保存します。
 
 ### 終了コード
 
 - `0`: step が通りました。
-- `1`: step が失敗しました(たとえば、record の `error.kind` が `args_invalid` や `claim_broken`)。
-  それでも record は stdout に出ます。
-- `2`: 拒否し、何も実行しませんでした。
-  知らない step(`unknown-step`)、`--args` も `--use` もない(`step-args-invalid`)、知らない environment(`unknown-environment`)です。
-- `128 + n`: teardown のあと、シグナル n で止まりました(SIGINT では 130)。
+- `1`: step が失敗しました(たとえば、record の `error.kind` が `args_invalid` や `claim_broken` の場合)。
+  この場合でも record は stdout に出力されます。
+- `2`: 実行を拒否し、何も実行されませんでした。
+  知らない step(`unknown-step`)、`--args` も `--use` もない(`step-args-invalid`)、知らない environment(`unknown-environment`)などが該当します。
+- `128 + n`: teardown のあと、シグナル n で停止しました(SIGINT の場合は 130)。
 
 ### 例
 
@@ -1099,16 +1077,16 @@ greet のプロジェクトで、まず When の step を実行します。
 nuka do run-greet --args '{"name":"Ada"}'
 ```
 
-`run-greet` の step record を、`"status": "passed"` と `"step_record_id": "step-20261203-230945-3132"` 付きで出力します。
+`"status": "passed"` と `"step_record_id": "step-20261203-230945-3132"` を含む `run-greet` の step record が出力されます。
 次に、その結果に対して Then の step を実行します。
 
 ```sh
 nuka do output-is --args '{"text":"Hello, Ada!"}' --use step-20261203-230945-3132
 ```
 
-TypeScript エンジンは、次の record を出力します。
-Ruby エンジンは同じ record を出力しますが、違いが 2 つあります。
-`used` の各項目がその record の `result` も持つことと、claim の `measured` が `null` であることです。
+TypeScript エンジンでは、次の record が出力されます。
+Ruby エンジンでもほぼ同じ record が出力されますが、次の 2 点が異なります。
+`used` の各項目にその record の `result` も含まれる点と、claim の `measured` が `null` になる点です。
 
 <!-- engine: typescript -->
 ```json
@@ -1180,17 +1158,16 @@ Ruby エンジンは同じ record を出力しますが、違いが 2 つあり�
 
 ### よくある間違い
 
-- **`--args` がない。**
-  `nuka do run-greet` は拒否されます。
-  `refused	step-args-invalid	-	--args is required unless --use supplies this step's arguments`。
-  その `do` は `nuka describe run-greet` で、これがキーを一覧にします。
-- **`--use` のない claim の step。**
-  `nuka do output-is --args '{"text":"Hello, Ada!"}'` は実行されますが、`from` のキー `stdout` を何も埋めないので、step は `"kind": "args_invalid"` で失敗します。
-  `run-greet` の record の id を付けた `--use` を足してください。
-- **プログラムが定義していない environment。**
+- **`--args` がない場合。**
+  `nuka do run-greet` は拒否され、`refused	step-args-invalid	-	--args is required unless --use supplies this step's arguments` と出力されます。
+  `do:` 行には、キーを一覧表示する `nuka describe run-greet` が示されます。
+- **`--use` なしで claim の step を実行した場合。**
+  `nuka do output-is --args '{"text":"Hello, Ada!"}'` は実行されますが、`from` のキー `stdout` に値が渡されないため、step は `"kind": "args_invalid"` で失敗します。
+  `run-greet` の record id を指定した `--use` を追加してください。
+- **プログラムで定義されていない environment を指定した場合。**
   config のプログラムに `staging` がないとき、`--env staging` は `unknown-environment` で拒否されます。
 
-全文: [単体 step(agent の経路)](spec.ja.md#単体-stepagent-の経路)。
+全文は [単体 step(agent の経路)](spec.ja.md#単体-stepagent-の経路) を参照してください。
 
 ## nuka step
 
@@ -1204,46 +1181,45 @@ nuka step stop <pause> --walk <n> [--timeout <s>] [--json]
 
 ### 何をするか
 
-`nuka run <feature>:<line> --step` は walk を始めます。
-1 つの scenario を実行し、system、ブラウザ、fixture を開いたまま、各 step のあとで一時停止します。
-walk は、1 つの scenario の 1 回の run で、各 step のあとであなたを待つものです。
-walk の間にブラウザを見るには、`nuka run <feature>:<line> --step --headed` で始めます。
-headless で始まった walk は、あとからウィンドウを開けません。
-`nuka step` は、別のシェルからその walk を追いかけ、答えます。
-`nuka step wait` は、walk が一時停止するか終わるまで待ち、今どこにいるかを出力します。
-その step、その record、開いているページのビュー、次のコマンドです。
+`nuka run <feature>:<line> --step` は walk を開始します。
+1 つの scenario を実行し、system、ブラウザ、fixture を開いたまま各 step のあとで一時停止します。
+walk とは、各 step のあとで操作を待つ、1 つの scenario の 1 回分の run です。
+walk のあいだにブラウザを確認したい場合は、`nuka run <feature>:<line> --step --headed` で開始してください。
+headless で開始した walk は、あとからウィンドウを開けません。
+`nuka step` は、別のシェルからその walk を追いかけて一時停止に答えます。
+`nuka step wait` は、walk が一時停止するか終了するまで待機し、現在の状態(直前の step、その record、開いているページのビュー、次に実行するコマンド)を出力します。
 `nuka step next` は次の step を実行することで一時停止に答え、`nuka step stop` は中止することで答えます。
-中止すると、そのあとの step は実行されませんが、After hook と teardown は実行され、scenario は中止として記録されます。
-どちらのエンジンの `nuka step` も、どちらのエンジンの walk にも答えられます。
+中止すると、それ以降の step は実行されませんが、After hook と teardown は実行され、scenario は中止として記録されます。
+どちらのエンジンの `nuka step` でも、どちらのエンジンの walk にも答えられます。
 
 `next` と `stop` の位置引数 `<pause>` は、`nuka step wait` が出力した一時停止の番号です。
-それは、実行された step の番号でもあります。
+実行された step の番号と同じです。
 
 ### フラグ
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--walk <n>` | 一時停止が出力したとおりの walk。`next` と `stop` では必須で、同じコマンドがあとの walk に答えてしまわないようにします。 | `wait` では、いちばん新しい walk |
-| `--timeout <s>` | walk が一時停止か終わりに着くまで待つ秒数。そのときまだ途中の walk は、始まっているところか実行中として報告され、同じコマンドでまた待てます。 | `90` |
-| `--json` | walk を 1 つの JSON 文書として stdout に出力し、stderr には何も出しません。 | `false` |
+| `--walk <n>` | 一時停止時に出力される walk の番号。同じコマンドがあとの walk に誤って答えないよう、`next` と `stop` では必須です。 | `wait` では最新の walk |
+| `--timeout <s>` | walk が一時停止か終了に達するまで待機する秒数。時間内に達しなかった場合、その walk は開始中または実行中として報告され、同じコマンドで再度待機できます。 | `90` |
+| `--json` | walk の状態を 1 つの JSON ドキュメントとして stdout に出力し、stderr には何も出力しません。 | `false` |
 
 ### 書き込むもの
 
-`nuka step next` と `nuka step stop` は、答えを `.nukadoko/runs/<run_id>/answers/` の下に書きます。
-`nuka step` の呼び出しが walk の終わり方を出力したときは、そのことを `.nukadoko/walks-reported/` に書き留めます。
-walk そのもの(`nuka run --step`)は、`.nukadoko/walk.json`、`.nukadoko/walk.lock/`、そして `.nukadoko/runs/<run_id>/pauses/<n>/` の下に、開いている各ページのスクリーンショットと ARIA スナップショットを書きます。
+`nuka step next` と `nuka step stop` は、答えを `.nukadoko/runs/<run_id>/answers/` 配下に記録します。
+`nuka step` の呼び出しが walk の終了状態を出力したときは、そのことを `.nukadoko/walks-reported/` に記録します。
+walk 本体(`nuka run --step`)は、`.nukadoko/walk.json`、`.nukadoko/walk.lock/`、および `.nukadoko/runs/<run_id>/pauses/<n>/` 配下に、開いている各ページのスクリーンショットと ARIA スナップショットを保存します。
 
 ### 終了コード
 
-- `0`: walk が、通った step のあとの一時停止で待っているか、まだ一時停止に着いていない(`nuka step` はそれを始まっているところか実行中として報告します)か、すべての step が通って終わりました。
-- `1`: walk が、scenario の失敗した一時停止で待っているか、失敗で終わりました。
-  たとえば、中止(`walk-stopped`)や、scenario が実行される前の拒否です。
-- `2`: 拒否しました。
-  すでに別の答えがある一時停止への答え(`pause-answered`)、walk が今いない一時停止への答え(`pause-not-current`)、プロジェクトの今の walk でない walk への答え(`walk-not-current`)、`--walk` のない `next` か `stop`(`invalid-value`)、待つ walk がない(`walk-not-found`)ときです。
+- `0`: walk が通った step のあとの一時停止で待機しているか、まだ一時停止に達していない(`nuka step` は開始中または実行中として報告します)か、すべての step が通って終了しました。
+- `1`: walk が scenario の失敗した一時停止で待機しているか、失敗で終了しました。
+  中止(`walk-stopped`)や、scenario 実行前の拒否などが該当します。
+- `2`: 実行を拒否しました。
+  すでに別の答えが記録されている一時停止への答え(`pause-answered`)、現在の位置ではない一時停止への答え(`pause-not-current`)、プロジェクトの現在の walk ではない walk への答え(`walk-not-current`)、`--walk` のない `next` や `stop`(`invalid-value`)、待機対象の walk が存在しない(`walk-not-found`)場合が該当します。
 
 ### 例
 
-greet のプロジェクトで、walk をバックグラウンドで始めます。
+greet のプロジェクトで、walk をバックグラウンドで開始します。
 
 ```sh
 nuka run features/greet.feature:3 --step &
@@ -1280,12 +1256,12 @@ failed	walk-stopped	features/greet.feature:3	greets by name: the walk was stoppe
 ```
 
 バックグラウンドの run は `1 scenario: 0 passed, 0 failed, 1 stopped` を出力し、1 で終了します。
-代わりに最後の一時停止に `next` で答えると、walk は `walk 1 ended: the run finished, exit 0` で終わります。
+最後の一時停止に `stop` ではなく `next` で答えると、walk は `walk 1 ended: the run finished, exit 0` で終了します。
 
 ### よくある間違い
 
-- **2 つ以上の scenario の walk。**
-  ファイルが 2 つの scenario を持つので、`nuka run features/greet.feature --step` は拒否されます。
+- **2 つ以上の scenario を含む walk。**
+  ファイルに 2 つの scenario が含まれるため、`nuka run features/greet.feature --step` は拒否されます。
 
   ```text
   refused	step-needs-one-scenario	-	nuka run --step walks one execution of one scenario, and the targets select 2 scenarios
@@ -1293,19 +1269,18 @@ failed	walk-stopped	features/greet.feature:3	greets by name: the walk was stoppe
     do: nuka run features/greet.feature:3 --step
   ```
 
-  拒否された run も walk として数えられ、walk の番号を 1 つ取ります。
-  そのあと、`nuka step wait` は `walk 1 ended before its scenario ran, exit 2` を出力して 1 で終了し、次の walk は walk 2 になります。
-  `nuka step wait` が出力する walk の番号で答えてください。
+  拒否された run も 1 つの walk として数えられ、walk 番号を消費します。
+  そのため、そのあとの `nuka step wait` は `walk 1 ended before its scenario ran, exit 2` を出力して 1 で終了し、次の walk は walk 2 になります。
+  `nuka step wait` が出力する walk 番号を指定して答えてください。
 
 - **古い一時停止への答え。**
-  `nuka step next 1 --walk 1` のあと、コマンド `nuka step stop 1 --walk 1` は `pause-answered` で、`nuka step next 3 --walk 1` は `pause-not-current` で拒否されます。
-  `nuka step wait --walk 1` を実行し、それが出力する一時停止に答えてください。
-  同じ答えをもう一度送るのはエラーではありません。
-  同じ一時停止を出力します。
-- **間違った walk の番号。**
+  `nuka step next 1 --walk 1` のあと、`nuka step stop 1 --walk 1` は `pause-answered` で、`nuka step next 3 --walk 1` は `pause-not-current` で拒否されます。
+  `nuka step wait --walk 1` を実行し、出力された一時停止に答えてください。
+  同じ答えをもう一度送ってもエラーにはならず、同じ一時停止が出力されます。
+- **間違った walk 番号。**
   walk 1 が実行中のときの `nuka step next 1 --walk 2` は、`walk-not-current` で拒否されます。
 
-全文: [人と一緒の walk](spec.ja.md#人と一緒の-walk)。
+全文は [人と一緒の walk](spec.ja.md#人と一緒の-walk) を参照してください。
 
 ## nuka clean
 
@@ -1317,38 +1292,36 @@ nuka clean [--dry-run] [--json]
 
 ### 何をするか
 
-`nuka clean` は、run が state ディレクトリ `.nukadoko/` に集めたものを消します。
-run ディレクトリ、`nuka do` の record、`nuka report` が `export/` の下に書いたものです。
-`export/` の下では、run のマニフェストが名指すファイルと `allure-results/` の中身だけを消します。
-ほかのファイルは残ります。
-以前のリリースが残した `cache/` と `records/` のディレクトリも消します。
-生きている walk の run ディレクトリは残し、注記 `walk-run-kept` でそう伝えます。
-`--dry-run` のときは、同じ一覧を出力し、何も消しません。
+`nuka clean` は、state ディレクトリ `.nukadoko/` に蓄積された run ディレクトリ、`nuka do` の record、および `nuka report` が `export/` 配下に生成したファイルを削除します。
+`export/` の下では、run のマニフェストが記載するファイルと `allure-results/` の中身だけを削除し、それ以外のファイルは残します。
+以前のリリースが残した `cache/` と `records/` のディレクトリも削除します。
+実行中の walk の run ディレクトリは削除せずに残し、注記 `walk-run-kept` で知らせます。
+`--dry-run` を指定すると、同じ一覧を出力するだけで何も削除しません。
 
 ### フラグ
 
 | フラグ | 意味 | 既定値 |
 | --- | --- | --- |
-| `--dry-run` | 消すはずのものを一覧にし、何も消しません。 | `false` |
-| `--json` | `records`、`export`、`legacy`、`kept`、`dry_run` を持つ envelope を stdout に出力します。 | `false` |
+| `--dry-run` | 削除対象を一覧表示するだけで、実際には削除しません。 | `false` |
+| `--json` | `records`、`export`、`legacy`、`kept`、`dry_run` を含む envelope を stdout に出力します。 | `false` |
 
 ### 書き込むもの
 
-stdout に出力したパスを消します。
-注記 `walk-run-kept` は stderr に出ます。
-強制終了された `nuka run --base` が登録したまま残した基点のツリーも、git で消します。
-`export/allure-results/` があったときは、そのディレクトリを空にして作り直すので、それに対する `allure watch` は動き続けます。
-ファイルは書きません。
+stdout に出力されたパスを削除します。
+注記 `walk-run-kept` は stderr に出力されます。
+強制終了された `nuka run --base` が登録したまま残した基点の tree も、git 経由で削除します。
+`export/allure-results/` が存在した場合は空のディレクトリとして作り直すため、対象ディレクトリに対する `allure watch` はそのまま動作し続けます。
+新しいファイルは作成しません。
 
 ### 終了コード
 
-- `0`: パスを消したか、一覧にしたか、消すものが見つかりませんでした。
-- `2`: コマンドラインが間違っています。
-  たとえば、知らないフラグです(`invalid-arguments`)。
+- `0`: パスを削除したか、一覧表示したか、削除対象が見つかりませんでした。
+- `2`: コマンドラインの指定に誤りがあります。
+  たとえば、未定義のフラグを指定した場合(`invalid-arguments`)です。
 
 ### 例
 
-greet のプロジェクトで、walk が生きている間に:
+greet のプロジェクトで、walk の実行中に `nuka clean --dry-run` を実行した例です。
 
 ```sh
 nuka clean --dry-run
@@ -1366,7 +1339,8 @@ note	walk-run-kept	-	kept .nukadoko/runs/run-20261203-231039-mxur: walk 3 is liv
   do: nuka step wait --walk 3
 ```
 
-walk が終わったあと、`nuka clean` はすべての run ディレクトリとすべての `do` の record を消し、2 回目の `nuka clean` は次を出力しました。
+walk が終わったあとに `nuka clean` を実行すると、すべての run ディレクトリと `do` の record が削除されます。
+2 回目の `nuka clean` の出力は次のとおりです。
 
 ```text
 ok: nothing to clean
@@ -1374,15 +1348,15 @@ ok: nothing to clean
 
 ### よくある間違い
 
-- **walk の間の clean。**
-  生きている walk の run ディレクトリは残ります(`walk-run-kept`)。
-  `nuka step stop` で walk を終えてから、もう一度 `nuka clean` を実行してください。
-- **証跡を残すための clean。**
-  `nuka clean` は、すべての run を、その `run.json`、step record、trace ごと消します。
-  そのあと、`nuka verdict` は `run-missing` を報告します。
-  残したい run ディレクトリは、clean の前にコピーしてください。
+- **walk 中に clean を実行した場合。**
+  実行中の walk の run ディレクトリは残ります(`walk-run-kept`)。
+  `nuka step stop` で walk を終了してから、もう一度 `nuka clean` を実行してください。
+- **証跡を残したいときに clean を実行した場合。**
+  `nuka clean` は、すべての run を `run.json`、step record、trace ごと削除します。
+  実行後、`nuka verdict` は `run-missing` を報告します。
+  残したい run ディレクトリは、clean の前に別の場所へコピーしておいてください。
 
-全文: [State directory](spec.ja.md#state-directory)。
+全文は [State directory](spec.ja.md#state-directory) を参照してください。
 
 ## nuka skill
 
@@ -1394,12 +1368,11 @@ nuka skill path
 
 ### 何をするか
 
-`nuka skill path` は絶対パスを 1 つ出力します。
-インストールした nukadoko に同梱された agent の skill を持つディレクトリです。
-そのディレクトリは `nukadoko`、`nukadoko-dev-tasks`、`nukadoko-verification` の 3 つの skill を持ち、どちらのエンジンも同じものを同梱します。
-skill は 1 つのバージョンの CLI を説明するので、インストールしたバージョンに合う skill の写しがほしいときに使います。
-nukadoko は skill を agent のホストにコピーしません。
-自分でコピーするか、skill のインストーラでインストールしてください。
+`nuka skill path` は、インストール済みの nukadoko に同梱された agent 用 skill が格納されているディレクトリの絶対パスを 1 つ出力します。
+そのディレクトリには `nukadoko`、`nukadoko-dev-tasks`、`nukadoko-verification` の 3 つの skill が入っており、どちらのエンジンも同じ内容を同梱しています。
+skill は特定バージョンの CLI を説明するものであるため、インストールしたバージョンに一致する skill が必要なときに使用してください。
+nukadoko は skill を agent のホストに自動ではコピーしません。
+手動でコピーするか、skill のインストーラでインストールしてください。
 
 ### フラグ
 
@@ -1407,12 +1380,12 @@ nukadoko は skill を agent のホストにコピーしません。
 
 ### 書き込むもの
 
-何も書きません。
+何も書き込みません。
 
 ### 終了コード
 
 - `0`: パスを出力しました。
-- `2`: サブコマンドがないか、知らないサブコマンドです(`invalid-arguments`)。
+- `2`: サブコマンドがないか、不明なサブコマンドです(`invalid-arguments`)。
 
 ### 例
 
@@ -1428,12 +1401,11 @@ nukadoko-verification
 
 ### よくある間違い
 
-- **サブコマンドがない。**
-  `nuka skill` だけでは拒否されます。
-  `refused	invalid-arguments	-	Not enough non-option arguments: got 0, need at least 1`。
-  `nuka skill path` と打ってください。
+- **サブコマンドを省略した場合。**
+  `nuka skill` だけでは拒否され、`refused	invalid-arguments	-	Not enough non-option arguments: got 0, need at least 1` と出力されます。
+  `nuka skill path` と指定してください。
 
-全文: [Skills for coding agents](../README.ja.md#skills-for-coding-agents)。
+全文は [Skills for coding agents](../README.ja.md#skills-for-coding-agents) を参照してください。
 
 ## nuka sig
 
@@ -1446,15 +1418,14 @@ nuka sig
 
 ### 何をするか
 
-TypeScript は step の本体を自分で検査するので、TypeScript エンジンに `nuka sig` コマンドはありません。
-Ruby エンジンでは、`nuka sig` は `sig/nukadoko/steps.rbs` を書きます。
-各 step の args と returns の RBS です。
-このファイルは Steep のためのものです。
-これがあると、契約が宣言していない args のキーを読む step の本体は、型エラーになります。
-nukadoko は Steep を準備しません。
-Steepfile は、gem のシグネチャと、それが名指すライブラリのシグネチャも読み込む必要があります。
-また、このリリースでは、Steep は scaffold した greet の step にもエラーを報告します。
-step の args か returns を変えるたびに、もう一度実行してください。
+TypeScript エンジンは step の本体を自身で型検査するため、`nuka sig` コマンドはありません。
+Ruby エンジンでは、`nuka sig` は各 step の args と returns の RBS を `sig/nukadoko/steps.rbs` に出力します。
+このファイルは Steep 向けのものです。
+生成しておくと、契約で宣言されていない args のキーを読む step の本体が型エラーになります。
+nukadoko は Steep のセットアップまでは行いません。
+Steepfile では、gem のシグネチャと、そこで参照されるライブラリのシグネチャも読み込む必要があります。
+また、このリリースでは、scaffold で生成した greet の step に対しても Steep がエラーを報告します。
+step の args や returns を変更するたびに、`nuka sig` を再実行してください。
 
 ### フラグ
 
@@ -1463,17 +1434,17 @@ step の args か returns を変えるたびに、もう一度実行してくだ
 ### 書き込むもの
 
 `sig/nukadoko/steps.rbs`。
-ファイルがあれば置き換えます。
+既存のファイルがある場合は上書きします。
 
 ### 終了コード
 
-- `0`: ファイルを書きました。
-- `2`: コマンドラインが間違っています。
-  たとえば、知らないフラグです(`invalid-arguments`)。
+- `0`: ファイルを出力しました。
+- `2`: コマンドラインの指定に誤りがあります。
+  たとえば、未定義のフラグを指定した場合(`invalid-arguments`)です。
 
 ### 例
 
-greet のプロジェクトで:
+greet のプロジェクトで実行した例です。
 
 <!-- engine: ruby -->
 ```sh
@@ -1522,14 +1493,13 @@ end
 
 ### よくある間違い
 
-- **TypeScript エンジンでの `nuka sig`。**
-  拒否されます。
-  `refused	invalid-arguments	-	Unknown argument: sig`。
-- **読み込めない step ファイル。**
-  `nuka sig` は、そのファイルがエラーの前に定義しなかった各 step を除き、それでも 0 で終了します。
+- **TypeScript エンジンで `nuka sig` を実行した場合。**
+  `refused	invalid-arguments	-	Unknown argument: sig` で拒否されます。
+- **読み込めない step ファイルがある場合。**
+  `nuka sig` は、エラーが発生する前にそのファイルで定義されなかった step を除外したうえで、終了コード 0 で終了します。
   先に `nuka check` を実行してください。
-  そのファイルを `step-file-import-failed` として報告します。
+  そのファイルが `step-file-import-failed` として報告されます。
 
-全文: [型とツール](ruby/reference.ja.md#型とツール)。
+全文は [型とツール](ruby/reference.ja.md#型とツール) を参照してください。
 
 English: [commands.md](commands.md)

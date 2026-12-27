@@ -20,7 +20,7 @@ npx nuka init
 
 `init` は `package.json` に `test:scenarios` script も追加します。
 人も CI も、この 1 つのコマンドを実行します。
-`tsconfig.json` の `include` には steps と config を追加し、`.ts` ファイルを名指しする import を `tsc` が受け付けるためのコンパイラオプションも追加します。
+`tsconfig.json` の `include` には steps と config を追加し、`.ts` ファイルを指定する import を `tsc` が受け付けるためのコンパイラオプションも追加します。
 CommonJS の場合と `--allure` フラグは [Setup details](../guide.ja.md#setup-details) にあります。
 
 Playwright は省略できる peer dependency で、`page` か `request` を使う step だけが必要とします。
@@ -32,7 +32,7 @@ npx playwright install chromium
 
 ## 設定
 
-`nuka init` は `nukadoko.config.ts` を書きます。
+`nuka init` は `nukadoko.config.ts` を生成します。
 default export は `defineConfig({ ... })` で、オプションを検査し、型を付けます。
 各オプションは、それが決めるものと一緒に説明しています。
 `program` と `fixtures` はこのページの下に、`featuresDir` と `parameterTypes` は [spec](../spec.ja.md) の「型付き step」にあります。
@@ -68,15 +68,15 @@ export default defineStep({
 step ファイルは、別の step を `.ts` まで含めたファイル名で import します。
 Node が型を取り除いて実行するので、`enum`、`namespace`、コンストラクタの parameter property は読み込めません([spec](../spec.ja.md#型付き-step) の「型付き step」)。
 
-`nuka scaffold --command` が書く step は、エントリポイントを `node` そのもので実行します。
-そのため、`.ts` ファイルどうしが `.js` の specifier で import し合うプロジェクトでは、エントリポイントはビルドした後のプログラム(たとえば `--command dist/cli.js`)で、`"pretest:scenarios": "npm run build"` があれば、clone した直後のチェックアウトでも green になります。
+`nuka scaffold --command` が生成する step は、エントリポイントを `node` で直接実行します。
+そのため、`.ts` ファイルどうしが `.js` の specifier で import し合うプロジェクトでは、エントリポイントはビルドした後のプログラム(たとえば `--command dist/cli.js`)で、`"pretest:scenarios": "npm run build"` があれば、クローン直後のチェックアウトでも green になります。
 `.ts` のエントリポイントが import する `.js` ファイルがなく、その横に `.ts` ファイルがあるときは、scaffold が拒否します。
 
 ## フィールドとスキーマ
 
 `args` と `returns` は zod の object です。
 `z` は `nukadoko` から re-export しているので、プロジェクトが zod を入れる必要はありません。
-`nuka describe` は各スキーマを `z.toJSONSchema` で JSON Schema にして出します。
+`nuka describe` は各スキーマを `z.toJSONSchema` で JSON Schema に変換して出力します。
 
 ## キャプチャ、テーブル、doc string
 
@@ -118,7 +118,7 @@ async run({ call }, args) {
 ## Fixtures
 
 config の `defineFixtures` で、プロジェクトの fixture を足します。
-fixture は、名前を挙げた fixture と `use` 関数を受け取り、`await use(value)` のあとが後片付けです。
+fixture は、指定した依存 fixture と `use` 関数を受け取り、`await use(value)` よりあとの処理が後片付けになります。
 組み込みと同じ名前の fixture は、すべての step でその組み込みに置き換わります。
 
 ```ts
@@ -149,7 +149,7 @@ Then の step の `poll: { timeout_ms: 3000, settled: [...] }` は、続けて 2
 
 ## プログラム
 
-テスト対象のプログラムは config の `program` で、プログラムの起動のしかたを返す関数です。
+テスト対象のプログラムは config の `program` に、プログラムの起動方法を返す関数として指定します。
 
 ```ts
 export default defineConfig({
@@ -162,16 +162,16 @@ export default defineConfig({
 ## Compat steps(移行の扉)
 
 cucumber-js のスイートは、import を 1 つ `nukadoko/compat` に変えるだけで、step 定義をそのままにして取り込めます。
-compat step の名前はパターンで(`compat: <pattern>`)、契約はなく、それぞれ自分の step record を持って動きます。
-その hook はシナリオの World の上で動き、シナリオの record の `hooks` に 1 項目ずつ入ります。
+compat step の名前は `compat: <pattern>` で、契約はなく、それぞれ独立した step record 付きで動作します。
+hook は scenario の World 上で実行され、scenario record の `hooks` に 1 項目ずつ記録されます。
 扉が受け付けるものは [doors.ja.md](doors.ja.md) に、スイートを移す手順は [migration.ja.md](migration.ja.md) にあります。
 
 ## 型とツール
 
 `tsc` が config と step を検査します。
-`tsconfig.json` が `rewriteRelativeImportExtensions` も `allowImportingTsExtensions` も書いていなければ、`nuka init` が前者を足すので、`.ts` を含む import の名前が通ります。
+`tsconfig.json` に `rewriteRelativeImportExtensions` も `allowImportingTsExtensions` も記載されていなければ、`nuka init` が前者を足すので、`.ts` を含む import の名前が通ります。
 `"erasableSyntaxOnly": true` にすると、Node が取り除けない書き方を `tsc` が拒みます。
 
 ## このエンジンにないもの
 
-`nuka sig` は Steep のための RBS を書くコマンドで、Ruby エンジンにだけあります。
+`nuka sig` は Steep 用の RBS を生成するコマンドで、Ruby エンジンにだけ存在します。

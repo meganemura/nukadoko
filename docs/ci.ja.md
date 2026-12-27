@@ -5,20 +5,20 @@
 `nuka check` と `nuka run` は通常の CLI コマンドです。
 すべての条件を満たすと `0` で終了し、問題があればその時点で 0 以外の終了コードを返します([README.md](../README.ja.md#running-this-in-ci) と [docs/spec.ja.md](spec.ja.md#cli-summary) の「CLI summary」を参照)。
 このため、どの CI システムからでも呼び出せます。
-このページが埋めるのは 2 行の抜粋には書けないものです。
-すなわち、丸ごと 2 つの workflow ファイル(CLI や API のプロジェクトのための 1 つの job と、ブラウザのプロジェクトの workflow)、CircleCI の config にした Ruby のブラウザの workflow、そのうち 3 行が存在する理由、そして `npx playwright test` から来たプロジェクトが自分の手で足す必要があり、`nuka run` が自分では決してやらない 4 つのことです。
+このページでは、2 行の抜粋では収まらない内容を扱います。
+具体的には、2 つの workflow ファイル全体(CLI や API のプロジェクト向けの 1 job 構成と、ブラウザを使うプロジェクト向けの workflow)、Ruby のブラウザ構成を CircleCI の config に書き起こしたもの、その中の 3 行が必要な理由、そして `npx playwright test` から移行してきたプロジェクトで通常は手動で追加する必要があり、`nuka run` が自動では決して行わない 4 つの点です。
 
 ## CLI や API のプロジェクト: job は 1 つ
 
-`nuka init` で準備したプロジェクトには、`nuka run` を実行するコマンドが既に 1 つあります。
+`nuka init` で初期化したプロジェクトには、`nuka run` を実行するコマンドがすでに用意されています。
 Ruby のプロジェクトでは `Rakefile` の `scenarios` タスク、TypeScript のプロジェクトでは `package.json` の `test:scenarios` スクリプトです。
-対象を渡さない `nuka run` は `featuresDir` を実行します。
-何かを実行する前に、その scenario について `nuka check` が報告する内容を報告し、error が 1 つでもあれば何も実行せずに `2` で終了します。
-失敗した scenario があれば `1` で終了します。
-この 2 つを区別する必要がある job の step は `$?` を読みます。
-`2` は、実行できるようになる前に呼び出し方か suite を直すこと(不正なフラグ、不正な config、存在しない対象、`check` のエラー)を意味します。
-`1` は、実行されて何かが red になったことを意味します。
-そのため、step がブラウザを開かないプロジェクトでは、1 つの job がゲートのすべてです。
+対象を指定しない `nuka run` は `featuresDir` 配下を実行します。
+実行前には、対象の scenario に対する `nuka check` の結果を報告し、error が 1 つでもあれば何も実行せずに終了コード `2` で終了します。
+失敗した scenario があれば終了コード `1` で終了します。
+この 2 つを区別する必要がある場合は、job の step で `$?` を参照します。
+`2` は、実行前に呼び出し方やスイートを直す必要があること(不正なフラグ、不正な config、存在しない対象、`check` のエラー)を意味します。
+`1` は、実行された結果として失敗したことを意味します。
+したがって、step がブラウザを開かないプロジェクトでは、1 つの job だけでゲートを構成できます。
 
 <!-- engine: ruby -->
 ```yaml
@@ -54,45 +54,43 @@ jobs:
       - run: npm run test:scenarios
 ```
 
-`node-version` には nukadoko が動く 24 以降のどのリリースでも指定できます。
-これらのファイルでは長期サポートの系列である 24 を使います。
-`ruby-version` には、gem が動く 3.4 以降のリリースを指定できます。
-`bundler-cache: true` は `bundle install` を実行し、インストールした gem を workflow の実行をまたいでキャッシュします。
+`node-version` には、nukadoko が動作する 24 以降の任意のリリースを指定できます。
+上記のファイルでは、長期サポート系列である 24 を使っています。
+`ruby-version` には、gem が動作する 3.4 以降のリリースを指定できます。
+`bundler-cache: true` を設定すると、`bundle install` が実行され、インストールした gem が workflow の実行をまたいでキャッシュされます。
 
-ここではブラウザも Playwright 自体もインストールしません。
-Ruby の job は Node をまったく必要としません。
-gem の `request` fixture は Playwright を使わずにリクエストを送るからです。
-TypeScript の job では、`playwright` は nukadoko の optional な peer dependency なので、`npm ci` がそれを入れるのは、自分の `devDependencies` にそれを書いたプロジェクトだけです。
-それを書いていないプロジェクトにそれを必要とする step があれば、この job はどの scenario も実行する前に、check で `playwright-missing` として止まります。
+ここではブラウザも Playwright 本体もインストールしません。
+gem の `request` fixture は Playwright を使わずにリクエストを送るため、Ruby の job では Node がまったく不要です。
+TypeScript の job では、`playwright` は nukadoko の optional な peer dependency なので、プロジェクトの `devDependencies` に明記されている場合にのみ `npm ci` でインストールされます。
+`devDependencies` に記載がないのに `playwright` を必要とする step がある場合、この job はどの scenario も実行する前に、check の段階で `playwright-missing` により停止します。
 
-単独の `nuka check` には、まだ 2 つの使い道があります。
-1 つは `additionalFeatureDirs` で、これを辿るのは `nuka check` だけです。
-もう 1 つは、run が数秒で終わらないときにも数秒で終わらなければならないゲートです。
-このゲートは run と同じ対象、つまりファイルやディレクトリ(`nuka check features/checkout`)を受け、それについて run が止まるはずの error を報告します。
+`nuka check` を単独で実行することにも、次の 2 つの使い道があります。
+1 つは `additionalFeatureDirs` で、このディレクトリを走査するのは `nuka check` だけです。
+もう 1 つは、run が数秒で終わらない環境でも数秒以内に終えたいゲートとして使う場合です。
+このゲートには run と同じ対象、つまりファイルやディレクトリ(`nuka check features/checkout`)を渡すことができ、run が停止する原因となる error が事前に報告されます。
 
 ## ブラウザのプロジェクト: そのままコピーできる workflow
 
-これは 1 つのファイル、`.github/workflows/nukadoko.yml` です。
-すべての push と pull request で `nuka check` を実行し(数秒、ブラウザ不要)、それが通ったら `nuka run` を実行します(実際に実行するゲート)。
-pull request では、pull request の基点に対して `nuka run --base` を実行するので、run は変更が各受け入れ基準に何をしたかを断定します。
-対象を指定しない `nuka check` は、壊れているものではなく腐りつつあるものについての注記も出力します。
-注記は、`--fail-on` がその code を名指さない限り job を失敗させません。
-2 つのコマンドを 2 つの job に分けているので、check が失敗すればブラウザをインストールする前に止まります。
-`nuka run` も実行の前に自分の scenario を改めて check します。
-その費用は step の discovery 1 回分で、ブラウザは要りません。
+以下は、`.github/workflows/nukadoko.yml` にそのまま置ける 1 ファイルの構成です。
+すべての push と pull request で `nuka check` を実行し(数秒で終わり、ブラウザ不要)、それが通ったら実際に実行するゲートとして `nuka run` を実行します。
+pull request では、pull request の基点に対して `nuka run --base` を実行し、変更によって各受け入れ基準に何が起きたかを断定します。
+対象を指定しない `nuka check` は、壊れている箇所だけでなく、腐敗しつつある箇所についての注記も出力します。
+注記は、`--fail-on` でそのコードを指定しない限り job を失敗させません。
+2 つのコマンドを別々の job に分けているため、check が失敗した場合はブラウザをインストールする前に停止します。
+`nuka run` も実行前に、対象の scenario を改めて check します。
+そのコストは step の discovery 1 回分で、ブラウザは不要です。
 
-ブラウザのプロジェクトは、nukadoko がテストしているバージョンの `playwright` を自分の `devDependencies` に書きます(`npm install -D -E playwright@1.63.0`)。
-nukadoko はそれを optional な peer dependency として宣言しており、インストールはしません。
-すると下の `npm ci` の行がどの job でもそのパッケージを入れ、ブラウザをダウンロードするのは `run` job だけです。
+ブラウザを使うプロジェクトでは、nukadoko がテストに使用しているバージョンの `playwright` を `devDependencies` に追加します(`npm install -D -E playwright@1.63.0`)。
+nukadoko は `playwright` を optional な peer dependency として宣言しているため、自動ではインストールしません。
+こうしておくと、下の `npm ci` で各 job にパッケージがインストールされ、ブラウザ本体のダウンロードは `run` job だけで行われます。
 
-Ruby のブラウザのプロジェクトにも Node が要ります。
-ただし要るのは `run` job だけです。
-gem は依存する `playwright-ruby-client` を通してブラウザを動かし、このクライアントは Node の `playwright` パッケージの driver を、既定では `npx playwright` で起動します。
-プロジェクトは自分の `package.json` に同じバージョンの `playwright` を書きます(`package.json` の無いプロジェクトでは、同じ `npm install` がそれを書きます)。
-`run` job は Node を準備してそのパッケージを入れ、Ruby エンジンが起動する唯一のブラウザである Chromium をインストールします。
-`check` job に要るのは Ruby だけです。
-Ruby エンジンの `nuka check` はそのパッケージを探さないからです。
-Ruby エンジンは `$GITHUB_STEP_SUMMARY` に書かないので、Ruby の `run` job は最後の step で、`nuka report --format markdown` を使ってサマリをそこへ書きます。
+Ruby でブラウザを使うプロジェクトでも Node が必要です。
+ただし、必要なのは `run` job だけです。
+gem は依存先の `playwright-ruby-client` を通してブラウザを操作し、このクライアントは Node の `playwright` パッケージの driver を既定では `npx playwright` で起動します。
+プロジェクトの `package.json` にも同じバージョンの `playwright` を追加します(`package.json` がないプロジェクトでは、この `npm install` によって作成されます)。
+`run` job では Node をセットアップしてパッケージをインストールし、Ruby エンジンが起動する唯一のブラウザである Chromium をインストールします。
+Ruby エンジンの `nuka check` は `playwright` パッケージを参照しないため、`check` job に必要なのは Ruby だけです。
+Ruby エンジンは `$GITHUB_STEP_SUMMARY` への出力を行わないため、Ruby の `run` job では最後の step で `nuka report --format markdown` を実行して run サマリを書き出します。
 
 <!-- engine: ruby -->
 ```yaml
@@ -236,96 +234,93 @@ jobs:
           npx nuka run features/ --base "origin/$BASE_REF"
 ```
 
-`pull_request` イベントでは、checkout はブランチと基点のブランチの先端から GitHub が作った merge コミットです。
-そのため `origin/<base branch>` と比べると、pull request が変えたものをちょうど比べます。
-そのような merge コミットではない checkout(手元のマシンや `push` イベントで、ブランチをそのまま checkout したもの)は、代わりに merge base と比べます。
-`nuka run --base "$(git merge-base HEAD origin/main)"` です。
-ブランチを始めてから先へ進んだ基点のブランチの先端と比べると、そこで足された受け入れ基準は `removed` と読まれ、そこで変わった受け入れ基準はブランチが変えたものと読まれます。
-ブランチがどちらにも触れていなくても、そう読まれます。
-新しいか変わった受け入れ基準は基点のコードに対しても走り、run はそれを基点自身の config から、run ディレクトリの下の tree で build します。
-変わっていない受け入れ基準は、step が変わったとき基点の step のもとで走ります。
-そのため job には基点の build に要るものが必要です。
-TypeScript では、基点はこの checkout の `node_modules` からパッケージを解決します。
-base や old の system を要する行だけがそこで走るので、増える時間は 1 回の build と変わった scenario、そして step ファイルが変わったときは変わっていないすべての scenario です。
-fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git fetch` を `do:` の行に出します。
+`pull_request` イベントでは、checkout されるのは作業ブランチと基点ブランチの先端から GitHub が作成した merge コミットです。
+そのため、`origin/<base branch>` と比較すれば、pull request による変更分だけを正確に比較できます。
+このような merge コミットではない checkout(手元のマシンや `push` イベントでブランチをそのまま checkout した場合)では、代わりに merge base と比較します。
+その場合は `nuka run --base "$(git merge-base HEAD origin/main)"` のように指定します。
+ブランチ作成後に前進した基点ブランチの先端と比較してしまうと、基点側で追加された受け入れ基準が `removed` 扱いになり、基点側で変更された受け入れ基準がこのブランチの変更として扱われます。
+作業ブランチがどちらにも手を加えていなくても、そのように判定されます。
+新規または変更された受け入れ基準は基点のコードに対しても実行され、run はそれを基点側の config から run ディレクトリ配下の tree で build します。
+変更のない受け入れ基準は、step が変わった場合に基点の step のもとで実行されます。
+そのため、job には基点の build に必要なものを用意しておく必要があります。
+TypeScript では、基点側もこの checkout の `node_modules` からパッケージを解決します。
+base や old の system を必要とする行だけがそこで実行されるため、増える時間は build 1 回分と変更された scenario 分、および step ファイルが変わった場合は変更のないすべての scenario 分だけです。
+fetch が済んでいない場合、`nuka run` は `base-shallow` で拒否し、同じ `git fetch` コマンドを `do:` 行に出力します。
 
 ## 上の workflow が action を固定し、インストールスクリプトを止め、権限を絞る理由
 
-2026 年 8 月、広く使われている npm パッケージ群が複数、侵害されました。
-攻撃の経路は `package.json` の `preinstall` フックから始まりました。
-これは `npm install` を実行した瞬間に npm が自動で実行するもので、誰もそのパッケージ自身のコードを 1 行も読まないうちに動きます。
-このフックは 200 を超えるファイルパスを走査して、AWS の認証情報、GitHub の個人アクセストークン、npm のトークン、SSH 鍵を探し、見つけたものをプロジェクトの外のサーバへ送りました。
-盗んだ GitHub トークンを使って、同じ攻撃はさらに `.github/workflows/` へ workflow を注入しました。
-その workflow は `toJSON(secrets)` でリポジトリのシークレットをすべて読み、その結果をビルドの artifact へ書き込むものでした。
+2026 年 8 月、広く使われている複数の npm パッケージが侵害されました。
+攻撃の起点は `package.json` の `preinstall` フックでした。
+これは `npm install` を実行した瞬間に npm が自動で実行するもので、パッケージのコードを 1 行も読まないうちに動作します。
+このフックは 200 を超えるファイルパスを走査して、AWS の認証情報、GitHub の個人アクセストークン、npm のトークン、SSH 鍵を探し、見つけたものを外部のサーバへ送信しました。
+さらに盗み出した GitHub トークンを使って `.github/workflows/` に workflow を注入しました。
+その workflow は `toJSON(secrets)` でリポジトリのシークレットをすべて読み取り、その結果をビルドの artifact へ書き込むものでした。
 
-上の workflow の 3 行が、その経路の 3 つの部分にそれぞれ答えます。
+上記の workflow にある 3 行が、この攻撃経路の 3 つの段階にそれぞれ対処します。
 
-- **`uses:` はタグではなくコミットを名指しします。**
-  `@v4` のようなタグは動きます。
-  侵害されたメンテナのアカウントは、読み手が workflow ファイルで目にする文字列を変えないまま、そのタグを別のコードへ付け替えられます。
-  コミット SHA は同じようには動かないので、上の workflow は SHA を名指しています。
-  上の 2 つの SHA は、この文章を書いている時点でそれぞれの action の最新リリースでもあります(`checkout` は v7.0.1、`setup-node` は v7.0.0)。
-  これはこのファイルが以前に使っていた `v4` の系列から 3 メジャー先で、固定をやり直すこの機会がそこへ移る潮時でした。
-  SHA へ固定することは、動くタグが運んでいた自動の更新と引き換えです。
-  ここに書かれたものは自分からピンを進めません。
-  誰かが手で進めるか、そのために作られた道具に進めさせる必要があります。
-  Dependabot は SHA のピンを更新できます。
-  それはいくつかある選択肢の 1 つであって、このレシピが求めるものではありません。
-  Ruby の job も `ruby/setup-ruby` を同じように、このリポジトリ自身の CI が使うリリースである v1.338.0 のコミットに固定します。
-- **`npm ci --ignore-scripts` は上の攻撃が使ったフックを止めます。**
-  このリポジトリ自身の `.npmrc` はすでに `ignore-scripts=true` を設定しているので、CI の行に無くてもこの効果はすでにここで効いています。
-  それでもこのフラグを行そのものに書くのは、このレシピを別のプロジェクトへコピーする読み手が持っていくのが YAML であって、このリポジトリの `.npmrc` ではないからです。
-  行そのものにフラグが無ければ、そのプロジェクトはすべての依存のインストールスクリプトを既定で実行します。
-  それは上の攻撃が頼った、まさにその既定です。
-  Ruby の workflow では、Playwright の driver を入れる `run` job の `npm ci` の行が、同じ理由でこのフラグを持ちます。
-- **`permissions: contents: read` は job の中のトークンにできることを絞ります。**
-  step が GitHub 自身のトークンで何をできるかは `permissions:` ブロックが決めるものであって、その場その場で決まるものではありません。
-  job レベルの `permissions: contents: read` はそのトークンをリポジトリの内容を読むことだけに絞るので、すでに侵害された step であっても、それを使ってコミットを push したり新しい workflow ファイルを書いたりはできません。
-  このリポジトリ自身の既定の workflow permission はすでに `read` で、リポジトリのシークレットも 0 件です。
-  ですが、このレシピをコピーする読み手が持っていくのは YAML であって、このリポジトリのアカウントレベルの設定ではありません。
-  既定が違うリポジトリでは、同じ行をファイル自身に書き込む必要があります。
+- **`uses:` はタグではなくコミットを指定します。**
+  `@v4` のようなタグは付け替えが可能です。
+  侵害されたメンテナのアカウントから、workflow ファイル上の文字列を一切変えずにタグの向き先を別のコードへ差し替えられてしまいます。
+  コミット SHA は付け替えられないため、上記の workflow では SHA を指定しています。
+  これら 2 つの SHA は、執筆時点で各 action の最新リリースでもあります(`checkout` は v7.0.1、`setup-node` は v7.0.0)。
+  以前このファイルで使っていた `v4` 系列から 3 メジャー進んでおり、固定し直すこの機会に移行しました。
+  SHA で固定すると、動くタグによる自動更新のメリットはなくなります。
+  ここで固定した SHA が自動で更新されることはありません。
+  手動で上げるか、専用のツールで更新する必要があります。
+  Dependabot は SHA の更新に対応していますが、あくまで選択肢の 1 つであり、この設定例として必須ではありません。
+  Ruby の job でも同様に、このリポジトリの CI で使っているリリース v1.338.0 のコミットに `ruby/setup-ruby` を固定しています。
+- **`npm ci --ignore-scripts` は、上記の攻撃で使われたフックを無効にします。**
+  このリポジトリの `.npmrc` にはすでに `ignore-scripts=true` が設定されているため、CI 側にフラグがなくても同じ効果が得られます。
+  それでもこの行にフラグを明記しているのは、この設定例を別のプロジェクトへコピーしたときに引き継がれるのが YAML だけで、このリポジトリの `.npmrc` ではないからです。
+  フラグがなければ、コピー先のプロジェクトは既定ですべての依存パッケージのインストールスクリプトを実行してしまいます。
+  それこそが、上記の攻撃が突いた既定の動作です。
+  Ruby の workflow でも、Playwright の driver をインストールする `run` job の `npm ci` 行に同じ理由でこのフラグを付けています。
+- **`permissions: contents: read` は、job 内のトークンの権限を制限します。**
+  step が GitHub のトークンで何を行えるかは、個別の処理ではなく `permissions:` ブロックで決まります。
+  job レベルで `permissions: contents: read` を指定すると、トークンはリポジトリの内容の読み取りだけに制限されるため、万一侵害された step があってもコミットの push や新しい workflow ファイルの作成はできません。
+  このリポジトリでは既定の workflow 権限がすでに `read` であり、リポジトリのシークレットも 0 件です。
+  しかし、この設定例をコピーしたときに引き継がれるのは YAML だけで、アカウントレベルの設定ではありません。
+  既定が異なるリポジトリでも同じ制限を効かせるには、ファイル内にこの行を明記する必要があります。
 
 ## `npx playwright test` に対してこれが加える 4 つのこと
 
-すでに動いている Playwright Test の CI 構成から来たチームは、上の大部分をすでに持っています。
-変わるのはこの 4 つです。
+すでに Playwright Test の CI 構成が稼働しているチームでは、上記の大半はすでに整っています。
+変わるのは次の 4 つです。
 
-- **ブラウザのインストール行がエンジンを名指しします。**
-  新しいランナー上で `npx playwright test` は `npx playwright install --with-deps` だけで済みます。
-  Playwright 自身が、どのブラウザをインストールするかをプロジェクト自身の `playwright.config.ts` から読むからです。
-  nukadoko には読み込む先の `playwright.config.ts` がありません。
-  代わりに `nukadoko.config.ts` の `browserType` がエンジンを選びます(既定は `"chromium"`)。
-  だから上のインストールコマンドはそれを明示的に名指しています。
-  firefox と webkit もそれぞれ自分自身のバイナリを必要とします(docs/spec.ja.md の「Environment、secret」を参照)。
-  `browserType`(や、それを渡り歩く test matrix)が実際に必要とするものを足してください。
-  Ruby エンジンは `browserType` を読まず、Chromium だけを起動します。
-  だからそのインストール行は `chromium` だけを名指します。
+- **ブラウザのインストール行でエンジンを指定します。**
+  クリーンなランナー上で `npx playwright test` を実行する場合は `npx playwright install --with-deps` だけで足ります。
+  Playwright がプロジェクトの `playwright.config.ts` からインストール対象のブラウザを自動で読み取るからです。
+  nukadoko は `playwright.config.ts` を読み込みません。
+  代わりに `nukadoko.config.ts` の `browserType` でブラウザエンジンを選びます(既定は `"chromium"`)。
+  そのため、上記のインストールコマンドではブラウザを明示的に指定しています。
+  Firefox と WebKit にもそれぞれ専用のバイナリが必要です(docs/spec.ja.md の「Environment、secret」を参照)。
+  `browserType`(や複数のブラウザを回す test matrix)で実際に使うものを追加してください。
+  Ruby エンジンは `browserType` を参照せず Chromium だけを起動するため、インストール行には `chromium` だけを指定します。
 - **テスト対象のアプリは `webServer` ではなく config のプログラムから起動します。**
-  `nuka run` と `nuka do` は `playwright.config.ts` を一切読みません([docs/typescript/migration-playwright-test.ja.md](typescript/migration-playwright-test.ja.md) を参照)。
-  だからその `webServer` フィールドは何も起動しません。
-  その役目はプログラムの `build`、`prepare`、`serve` が果たします。
-  起動しなかったプログラムは、`page` や `request` に触れる最初の step の `ECONNREFUSED` ではなく、`program-start-failed` とログの末尾で run を失敗させます(docs/spec.ja.md の「テスト対象のプログラム」を参照)。
-- **run が残すものには上限があり、それ以外にはありません。**
-  `nuka run` は最新 `retention.runs` 回分の run を保ち、それより古い run を毎回の run の終わりに自分で消します(docs/spec.ja.md の「成果物」を参照)。
-  だから永続するランナーでも、`.nukadoko/runs/` と export の出力はその回数ぶんの大きさに留まります。
-  決して消さないのは、nukadoko が run ごとのファイル一覧を残すようになる前に書かれた `allure-results/` です。
-  GitHub がホストするランナーはジョブごとに新しい仮想マシンなので、そこでは問題になりません。
-  セルフホストや、それ以外の理由で永続するランナーでは、それに対して手当てが 2 つあります。
-  ジョブの先頭で `rm -rf .nukadoko` するか、`nuka clean`(自身の `--help` を参照)を叩くかです。
-  後者は同じことをより狭く行います。
+  `nuka run` と `nuka do` は `playwright.config.ts` を一切読み込まないため([docs/typescript/migration-playwright-test.ja.md](typescript/migration-playwright-test.ja.md) を参照)、`webServer` フィールドからは何も起動されません。
+  その役割は、プログラムの `build`、`prepare`、`serve` が担います。
+  プログラムが起動しなかった場合、`page` や `request` を最初に使う step で `ECONNREFUSED` になるのではなく、`program-start-failed` とログの末尾を出力して run が失敗します(docs/spec.ja.md の「テスト対象のプログラム」を参照)。
+- **run の出力には上限がありますが、それ以外には上限がありません。**
+  `nuka run` は最新 `retention.runs` 回分の run を保持し、それより古い run は毎回の終了時に自動で削除します(docs/spec.ja.md の「成果物」を参照)。
+  そのため、永続ランナー上でも `.nukadoko/runs/` と export の出力はその回数分のサイズに収まります。
+  ただし、run ごとのファイル一覧を残す前のバージョンで出力された `allure-results/` ディレクトリは削除されません。
+  GitHub ホスト型ランナーはジョブごとに新しい仮想マシンが割り当てられるため問題になりません。
+  セルフホストランナーなど永続する環境では、次のいずれかで対処できます。
+  ジョブの先頭で `rm -rf .nukadoko` を実行するか、`nuka clean`(`--help` を参照)を実行してください。
+  後者は対象をより絞って削除します。
 
 ## チームがその上に足すもの
 
-上の workflow がチームに委ねているものが 5 つあります。
-どれも小さいものです。
+上記の workflow でチーム側に委ねている設定が 5 つあります。
+どれも小さな追加です。
 
 - **pull request のコメントとしての run サマリ。**
-  ジョブのサマリページにはすでに表示されますが、レビュアーが読むのは pull request です。
-  差分の中の feature と、その横のサマリを読みます。
-  サマリは、その commit で何が走ったかの証跡です。
-  上の `--base` の run からは、pull request の基点に対して各受け入れ基準がどうなったかも分かります。
-  承認をどこに記録するか(pull request のレビューなど)はチームのプロセスで、nukadoko が記録するのは証跡であり承認ではありません(docs/spec.ja.md の「レビュー」を参照)。
-  `nuka report --format markdown --out <path>` は最新の run の同じ Markdown をファイルに書き、もう 1 つの step がそれを投稿します。
+  ジョブのサマリページにはすでに表示されますが、レビュアーが通常目を通すのは pull request の画面です。
+  差分内の feature とその横のサマリを並べて確認します。
+  サマリは、その commit で何が実行されたかの証跡になります。
+  上記の `--base` を付けた run からは、pull request の基点に対して各受け入れ基準がどうなったかも分かります。
+  承認をどこに記録するか(pull request のレビューなど)はチームのプロセスに委ねられており、nukadoko が記録するのは証跡であって承認ではありません(docs/spec.ja.md の「レビュー」を参照)。
+  `nuka report --format markdown --out <path>` で最新の run の同じ Markdown をファイルに出力し、次の step でコメントとして投稿します。
 
   <!-- engine: ruby -->
   ```yaml
@@ -357,24 +352,23 @@ fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git
       --body-file nukadoko-summary.md --edit-last --create-if-none
   ```
 
-  `if: always()` があるのは、レビュアーが最も読む必要があるのが赤い run だからです。
-  `--edit-last` は、push のたびにコメントを足すのではなく、前の push が残したコメントを更新します。
-  どのサマリも `<!-- nukadoko:run -->` という行で始まるので、ほかのコメントも投稿する step は、代わりにこの目印でこのコメントを見つけられます。
-  サマリは何が走ったかを名指しします。
-  断定の表(受け入れ基準ごとに 1 行で、その断定と environment ごとのセルを持ちます)、コミット、environment、ブラウザ、失敗した step のエラーの 1 行目(secret はすでに伏せてあります)、そしてそれを再実行するコマンドです(docs/spec.ja.md の「Records」を参照)。
-  サマリの `seen` のリンクは、run のディレクトリからの相対パスです。
-  リンク先は、Then が読んだ各ページを claim を判定した読み取りの直後に撮ったスクリーンショット、またはページを読まない Then が送ったリクエストです。
-  GitHub はそれを run のディレクトリではなく自分の URL に対して解決するので、ジョブのサマリページとこのコメントでは、どこにもつながりません。
-  それでも各リンクの行き先は `steps/<id>/judged/page.png` のような run のディレクトリの中のパスで終わるので、レビュアーはアップロードした run のディレクトリ(次の項目)でそれを開きます。
-  代償は `pull-requests: write` の権限です。
-  suite を走らせるジョブが pull request に書き込めるようになります。
-  fork からの pull request は読み取り専用のトークンを受け取るので、そこではこの step は失敗します。
-  fork からの pull request を受け付けるチームは、この step を別のジョブに移します。
+  `if: always()` を付けているのは、レビュアーが最も確認する必要があるのが失敗した run だからです。
+  `--edit-last` を指定すると、push のたびに新しいコメントを追加するのではなく、前回の push で投稿したコメントを更新します。
+  どのサマリも `<!-- nukadoko:run -->` という行で始まるため、ほかのコメントも投稿する運用では、代わりにこの目印でサマリコメントを特定できます。
+  サマリには、何が実行されたかが一覧で記録されます。
+  具体的には、断定の表(受け入れ基準ごとに 1 行で、その断定と environment ごとのセルで構成されます)、コミット、environment、ブラウザ、失敗した step のエラーの 1 行目(secret は redact 済み)、そして再実行コマンドです(docs/spec.ja.md の「Records」を参照)。
+  サマリ内の `seen` のリンクは、run ディレクトリからの相対パスです。
+  リンク先は、Then の step が読み取った各ページについて claim を判定した読み取りの直後に撮影したスクリーンショット、またはページを読まない Then が送信したリクエストです。
+  GitHub は相対パスを run ディレクトリではなく GitHub 上の URL を基準に解決するため、ジョブのサマリページやこのコメント上ではリンクが機能しません。
+  それでも各リンクの末尾は `steps/<id>/judged/page.png` のような run ディレクトリ内のパスになっているため、レビュアーはアップロードした run ディレクトリ(次の項目)から該当ファイルを開けます。
+  注意点として、`pull-requests: write` の権限が必要になるため、スイートを実行するジョブに pull request への書き込み権限が付与されます。
+  fork からの pull request には読み取り専用のトークンしか渡されないため、そこではこの step が失敗します。
+  fork からの pull request を受け付ける場合は、この step を別のジョブへ切り出してください。
 - **build artifact としての run ディレクトリ。**
-  1 回の `nuka run` が計測したものは、すべて 1 つのディレクトリ `.nukadoko/runs/<run_id>/` にあります。
-  `run.json`、`summary.md`、そして trace、screenshot、`http.jsonl` を持つ各 step record です(docs/spec.ja.md の「State directory」を参照)。
-  `run.json` の中のパスはそのディレクトリからの相対パスなので、ダウンロードした写しもランナーの上のものと同じように読めます。
-  `run` ジョブにもう 1 つ step を足すと、それをアップロードできます。
+  1 回の `nuka run` が計測した内容は、すべて `.nukadoko/runs/<run_id>/` という 1 つのディレクトリに収まります。
+  ここには `run.json`、`summary.md`、および trace、スクリーンショット、`http.jsonl` を含む各 step record が入ります(docs/spec.ja.md の「State directory」を参照)。
+  `run.json` 内のパスはそのディレクトリからの相対パスなので、ダウンロードしたコピーでもランナー上と同じように参照できます。
+  `run` ジョブに次の step を追加すると、このディレクトリをアップロードできます。
 
   ```yaml
   - name: Upload the run directory
@@ -390,44 +384,41 @@ fetch が無ければ、`nuka run` は `base-shallow` で拒否し、同じ `git
       retention-days: 14
   ```
 
-  `if: always()` があるのは、コメントの step と同じ理由です。
-  誰かがダウンロードするのは赤い run です。
-  GitHub がホストするランナーでは、このディレクトリはこのジョブの run だけを持ちます。
-  永続するランナーでは、retention が保ったすべての run を持ちます。
-  展開したディレクトリの `summary.md` では、`seen` のリンクが開けます。
-  どれも隣にあるファイルを指すからです。
-  `nuka do` の record は、その外の `.nukadoko/do/` にあります。
-  CI のジョブは `nuka do` を走らせないからです。
-  trace はブラウザの cookie を持ち、screenshot は画面に出ていたものを持つので、最初のアップロードの前に誰が artifact を開いてよいかを決めてください(下の「このページが主張しないこと」を参照)。
-- **run の結果に基づいて動くスクリプト。**
-  失敗した scenario ごとに issue を作る step や、それらを再実行する step は、stderr ではなく `run.json` を読みます。
-  `nuka run features/ --json > run.json` がそれを出力し、run はどちらの場合も同じファイルを `.nukadoko/runs/<run_id>/run.json` に書きます。
-  その `scenarios` のエントリは、各 scenario の status と、行、status、step record、エラーを持つ step を持ち、失敗した scenario はそれを再実行する `do` コマンドを持ちます(docs/spec.ja.md の「Scenario(スクリプト化された経路)」を参照)。
-  その `table` は、受け入れ基準ごとの断定(`held`、`proven`、`failed`)とその理由を持ちます(docs/spec.ja.md の「断定」を参照)。
-- **matrix ではなく 1 つの job で、機能のスイッチの両側。**
-  フラグの値ごとに同じ job を走らせていたスイート(`CHECKOUT_V2: ["", "1"]` に対する `strategy.matrix`)は、代わりに各値を config のプログラムの environment として宣言し、その側を `conditions` に名指します(docs/spec.ja.md の「断定」を参照)。
-  step は `nuka run features/` のままです。
-  `--env` の無い run がそれらの environment をそれぞれ 1 つの job の 1 回の run で走らせ、サマリの表が各 scenario を両側で示します。
-  `@with:checkout_v2` の tag を付けた scenario は、フラグが入っているところで必須、切れているところで対照で、そこで Then が成り立たなければ、その行は `proven` です。
-  2 つの job が言えるのは、それぞれの側が green だったことです。
-  1 回の run は、scenario が 2 つを見分けたことを言えます。
-  job は、対照が赤にすることのない `nuka run` の終了コードでゲートします。
-  `nuka report --format messages` から作る JUnit のレポートは対照を外すので、対照がそれを赤にすることもありません。
-  ただし `--base` のもとでは `unproven` や `moved` の行を失敗として示さないので、ゲートにはなりません。
-  Allure のレポートは、失敗した対照を `<scenario> (control)` という名前の失敗した result として、設計どおり示します。
-  その失敗こそが証明だからです。
-- **ランナー自身の速さに合わせた `retention.runs`。**
-  既定は最新 20 回の run を残します。
-  merge のたびと毎晩に走る永続ランナーは数日で 20 に達し、`nuka report` と `nuka do --use` は保持された run しか読みません。
-  数字を決める前に、1 週間の速さを測ってください。
+  `if: always()` を付けているのは、コメント投稿の step と同じ理由です。
+  ダウンロードして確認されるのは主に失敗した run です。
+  GitHub ホスト型ランナーでは、このディレクトリにこのジョブの run だけが入ります。
+  永続ランナーでは、retention によって保持されているすべての run が入ります。
+  展開したディレクトリ内の `summary.md` では、各リンクが同じディレクトリ配下のファイルを指しているため、`seen` のリンクをそのまま開けます。
+  `nuka do` の record はこのディレクトリ外の `.nukadoko/do/` に保存されますが、CI ジョブで `nuka do` を実行することはありません。
+  trace にはブラウザの cookie が含まれ、スクリーンショットには画面の表示内容がそのまま写っているため、最初にアップロードする前に、誰に artifact の閲覧を許可するか決めておいてください(下の「このページが主張しないこと」を参照)。
+- **run の結果に応じて処理するスクリプト。**
+  失敗した scenario ごとに issue を作成する step や、失敗分を再実行する step では、stderr ではなく `run.json` を読み込みます。
+  `nuka run features/ --json > run.json` で標準出力に書き出せ、`--json` の有無にかかわらず同じ内容が `.nukadoko/runs/<run_id>/run.json` に保存されます。
+  `scenarios` の各要素には、scenario の status、各 step の情報(行番号、status、step record、エラー)、および失敗した scenario を再実行するための `do` コマンドが含まれます(docs/spec.ja.md の「Scenario(スクリプト化された経路)」を参照)。
+  `table` には、受け入れ基準ごとの断定(`held`、`proven`、`failed`)とその理由が記録されます(docs/spec.ja.md の「断定」を参照)。
+- **matrix を使わず 1 つの job で機能フラグの両側をテストする。**
+  フラグの値ごとに同じ job を走らせていた構成(`CHECKOUT_V2: ["", "1"]` に対する `strategy.matrix`)では、代わりに各値を config のプログラムの environment として宣言し、`conditions` にそれぞれの側を指定します(docs/spec.ja.md の「断定」を参照)。
+  step のコマンドは `nuka run features/` のままでかまいません。
+  `--env` を付けずに実行すると、1 つの job 内の 1 回の run で各 environment が実行され、run サマリの表に各 scenario の両側の結果が並びます。
+  `@with:checkout_v2` タグを付けた scenario は、フラグが有効な側では必須、無効な側では対照となり、無効な側で Then が成り立たなければその行は `proven` になります。
+  2 つの job に分けた場合に分かるのは各側が green だったことだけですが、1 回の run にまとめれば scenario が両側の違いを判別できたことまで示せます。
+  job の成否は `nuka run` の終了コードで判定しますが、対照の失敗でこの終了コードが赤になることはありません。
+  `nuka report --format messages` から生成する JUnit レポートは対照を除外するため、こちらも対照によって赤になることはありません。
+  ただし、JUnit レポートは `--base` 実行時の `unproven` や `moved` の行を失敗として扱わないため、ゲートには使えません。
+  Allure レポートでは、失敗した対照が `<scenario> (control)` という名前の失敗 result として表示されます。
+  これはその失敗自体が証明であるため、意図された挙動です。
+- **ランナーの実行頻度に合わせて `retention.runs` を調整する。**
+  既定では最新 20 回分の run が保持されます。
+  merge ごとと毎晩実行される永続ランナーでは数日で 20 回に達してしまい、`nuka report` と `nuka do --use` は保持されている run しか参照できません。
+  上限値を決める前に、1 週間あたりの実行回数を測ってください。
 
 ## CircleCI での Ruby のプロジェクト
 
-上のブラウザの workflow を、`nukadoko.config.rb` に program を持つ Ruby のプロジェクトのための 1 つの `.circleci/config.yml` にしたものです。
-job は 1 つです。
-`nuka check` はブラウザをインストールするどの step よりも先に走り、error があれば `1` で終了して、そこで job を止めます。
-`nuka run` は、scenario か受け入れ基準が失敗すると `1` で、拒否して何も実行しなかったときは `2` で終了します。
-CircleCI は `0` 以外の終了で job を失敗にします。
+上記のブラウザ向け workflow を、`nukadoko.config.rb` に program を定義した Ruby プロジェクト用の 1 つの `.circleci/config.yml` にまとめたものです。
+構成は 1 job です。
+`nuka check` はブラウザをインストールするどの step よりも先に実行され、error があれば終了コード `1` で終了してその時点で job を止めます。
+`nuka run` は、scenario または受け入れ基準が失敗すると `1`、拒否して何も実行しなかった場合は `2` で終了します。
+CircleCI では、`0` 以外の終了コードが返ると job が失敗扱いになります。
 
 <!-- engine: ruby -->
 ```yaml
@@ -478,66 +469,66 @@ workflows:
           context: nukadoko-secrets
 ```
 
-- **image はダイジェストで名指しします。**
+- **image はダイジェストで指定します。**
   cimg のタグは付け替えられることがあります。
-  `3.4` は 2026-11-19 に新しいビルドへ移りました。
-  ダイジェストは動きません。
-  GitHub の workflow がタグではなくコミットを名指しするのと同じ理由です。
-  `-node` の版には、Playwright の driver が動く Node が入っています。
-  この config は orb を使いません。
-  orb はリポジトリの外から来て job の中で動くコードで、上の step はどれもそれを必要としないからです。
-- **secret は context かプロジェクトの環境変数から、env file を通して渡します。**
-  `env` fixture はプロセスの環境変数を決して読みません([docs/spec.ja.md](spec.ja.md#environmentsecret) の「Environment、secret」を参照)。
-  そのため job は、step が読む値を env file に書き出します。
-  config がそのファイルを `Nukadoko.config(envFiles: [".env.ci"], program: ...)` のように名指しし、`.gitignore` がそれを載せます。
-  無視される env file は secret の出どころなので、その中の値はすべて記録から伏せられます。
-  プログラムは job の環境変数をそのまま受け取ります([env](spec.ja.md#env))。
-- **`--base` は merge base と比べます。**
-  CircleCI はブランチを merge コミットとしてではなく、そのまま checkout します。
-  そのため run は、上の `push` イベントのときと同じく、ブランチが `main` から分かれたコミットと比べます。
-  pull request の merge 先のブランチを `main` の代わりに書いてください。
-- **run ディレクトリが artifact です。**
-  `.nukadoko/runs/<run_id>/` は、`run.json`、run サマリの `summary.md`、そして trace を持つ各 step record を持ちます。
-  Ruby エンジンはサマリをそこにしか書きません。
-  trace は伏せられません(次の節を参照)。
+  実際、`3.4` は 2026-11-19 に新しいビルドへ切り替わりました。
+  ダイジェストは変わらないため、GitHub の workflow でタグではなくコミットを指定するのと同じ理由で使います。
+  `-node` バリアントには、Playwright の driver を動かすための Node が含まれています。
+  また、この config では orb を使っていません。
+  orb はリポジトリ外から読み込まれて job 内で実行されるコードであり、上記の step には不要だからです。
+- **secret は context またはプロジェクトの環境変数から、env file 経由で渡します。**
+  `env` fixture はプロセスの環境変数を一切読み込みません([docs/spec.ja.md](spec.ja.md#environmentsecret) の「Environment、secret」を参照)。
+  そのため job 内で、step が参照する値を env file に書き出しています。
+  config でそのファイルを `Nukadoko.config(envFiles: [".env.ci"], program: ...)` のように指定し、`.gitignore` に登録します。
+  git で無視される env file は secret として扱われるため、その中の値はすべて記録から redact されます。
+  テスト対象のプログラムには、job の環境変数がそのまま渡されます([env](spec.ja.md#env))。
+- **`--base` は merge base と比較します。**
+  CircleCI はブランチを merge コミットとしてではなくそのまま checkout します。
+  そのため run では、上記の `push` イベント時と同じく、ブランチが `main` から分岐したコミットと比較します。
+  pull request の merge 先が異なる場合は、`main` をそのブランチ名に書き換えてください。
+- **run ディレクトリが artifact になります。**
+  `.nukadoko/runs/<run_id>/` には、`run.json`、run サマリの `summary.md`、および trace を含む各 step record が入ります。
+  Ruby エンジンが run サマリを出力するのはこの場所だけです。
+  trace は redact されません(次の節を参照)。
 
 ## このページが主張しないこと
 
-上のどの workflow も、GitHub Actions の中で実際に実行してはいません。
-このリポジトリの中では、それを実行する手段が無いからです。
-代わりに確かめたのは次のことです。
-`npm run test:scenarios` は、本パッケージの tarball を新しくインストールした CLI のプロジェクトで、green と red の両方を実行しました。
-この YAML は妥当な YAML としてパースできること、そして TypeScript の workflow にある `nuka` コマンドはすべて(上で使っているディレクトリ形式の `nuka run features/` も、1 つの feature ファイルだけでなく)、実際に `npm install` した本パッケージのコピーに対して実行したことです。
-Ruby の workflow については、このリポジトリの `ruby/` ディレクトリから作った gem を Gemfile の `path:` で入れ、CLI のプロジェクトで `rake scenarios` を green と red の両方で実行し、そこに出てくる `nuka` コマンドを `--base` も含めてそれぞれ実行しました。
-ブラウザの scenario も Ruby エンジンで走らせました。
-`package.json` が固定した `playwright` を `npm ci --ignore-scripts` で入れたあと、driver は `npx playwright` から起動しました。
-「チームがその上に足すもの」にある pull request のコメント step も実行していません。
-その `gh pr comment` のフラグは `gh` 自身のヘルプから読んだもので、実際の pull request に対して試してはいません。
-`npx playwright install --with-deps chromium` は自身の `--dry-run` で確かめただけで、最後まで実行してはいません。
-`--with-deps` は Linux ランナーの外では何もしないため(このリポジトリには Linux ランナーがありません)、ダウンロード自体はここでは試していません。
-上の `uses:` 行にある 2 つのコミット SHA は、GitHub 自身の API に照らして確かめました。
-`repos/actions/checkout/git/ref/tags/v7.0.1` と `setup-node` の同等のエンドポイントをそれぞれ 1 回ずつ呼び、それぞれがコメントの主張どおりのコミットを名指ししていて、他の何も指していないことを確かめました。
-`ruby/setup-ruby` の SHA は、`git ls-remote https://github.com/ruby/setup-ruby` で確かめました。
-タグ `v1.338.0` はそのコミットを名指ししています。
-これはこのリポジトリ自身の CI が使う固定先で、最新のリリースではありません。
-「チームがその上に足すもの」にある `upload-artifact` の SHA は、`git ls-remote https://github.com/actions/upload-artifact` で確かめました。
-タグ `v7.0.2` はそのコミットを名指ししており、これを書いた時点で最新のリリースタグです。
-そこにある `action.yml` は、この step が使う入力をすべて宣言しています。
-アップロードの step そのものは実行していません。
-この workflow は、実際のランナー上で green になるのを見届けたファイルとしてではなく、手を加えるための出発点として読んでください。
+上記の workflow はいずれも、GitHub Actions 上で実際に実行したわけではありません。
+このリポジトリ内からは実行する手段がないためです。
+代わりに確認したのは次の内容です。
+まず、YAML として正しくパースできることを確認しました。
+`npm run test:scenarios` は、本パッケージの tarball を新規インストールした CLI プロジェクトで成功と失敗の両方を実行しました。
+また、TypeScript の workflow にある `nuka` コマンドはすべて(単一の feature ファイルだけでなく、上記で使っているディレクトリ形式の `nuka run features/` を含む)、実際に `npm install` した本パッケージのコピーに対して実行しました。
+Ruby の workflow については、`ruby/` ディレクトリからビルドした gem を Gemfile の `path:` で導入し、CLI プロジェクトで `rake scenarios` の成功と失敗の両方を実行したほか、`--base` を含む各 `nuka` コマンドを実行しました。
+ブラウザの scenario も Ruby エンジンで実行しました。
+`package.json` で固定した `playwright` を `npm ci --ignore-scripts` でインストールしたうえで、driver は `npx playwright` から起動しました。
+「チームがその上に足すもの」にある pull request のコメント投稿 step も実行していません。
+`gh pr comment` のフラグは `gh` のヘルプで確認したのみで、実際の pull request に対しては試していません。
+`npx playwright install --with-deps chromium` は `--dry-run` で確認したのみで、最後まで実行していません。
+`--with-deps` は Linux ランナー以外では何もしないため(このリポジトリには Linux ランナーがありません)、ダウンロード自体はここでは試していません。
+上記の `uses:` 行にある 2 つのコミット SHA は、GitHub の API で確認しました。
+`repos/actions/checkout/git/ref/tags/v7.0.1` と `setup-node` の対応するエンドポイントをそれぞれ 1 回ずつ呼び出し、コメントに記載のコミットだけを指していることを確認しました。
+`ruby/setup-ruby` の SHA は `git ls-remote https://github.com/ruby/setup-ruby` で確認しました。
+タグ `v1.338.0` がそのコミットを指しています。
+これはこのリポジトリの CI で使っている固定先であり、最新リリースではありません。
+「チームがその上に足すもの」にある `upload-artifact` の SHA は、`git ls-remote https://github.com/actions/upload-artifact` で確認しました。
+タグ `v7.0.2` がそのコミットを指しており、執筆時点の最新リリースタグです。
+そのコミットにある `action.yml` では、この step が使う入力がすべて宣言されています。
+アップロードの step 自体は実行していません。
+この workflow は、実際のランナー上で成功を確認済みのファイルとしてではなく、調整して使うための出発点として読んでください。
 
-CircleCI の config も、CircleCI の上では実行していません。
-その `run` の step は、`bash -eo pipefail` のもとで順に、Ruby 3.4.10 で、`origin` を持つ使い捨ての git リポジトリの中で実行しました。
-gem は `ruby/` から作って Gemfile の `path:` で入れ、ブラウザの scenario を使いました。
+CircleCI の config も、CircleCI 上では実行していません。
+その `run` の各 step は、`bash -eo pipefail` のもとで順に、Ruby 3.4.10 と `origin` を設定した使い捨ての git リポジトリを使って実行しました。
+gem は `ruby/` からビルドしたものを Gemfile の `path:` で導入し、ブラウザの scenario で試しました。
 `main` では、run は `0` で終了しました。
-受け入れ基準を 1 つも変えないブランチでは、`--base` の run では 2 つの受け入れ基準が成り立ち(`held`)、`0` で終了しました。
-基点がすでに通る scenario を足したブランチでは、`criterion-unproven` で `1` で終了しました。
-gem は `#` を含む secret を env file から欠けずに読み、run はそれを `http.jsonl` で伏せました。
+受け入れ基準を 1 つも変更していないブランチでの `--base` 実行では、2 つの受け入れ基準が成り立ち(`held`)、`0` で終了しました。
+基点ですでに通る scenario を追加したブランチでは、`criterion-unproven` で `1` で終了しました。
+gem は `#` を含む secret を env file から欠落なく読み込み、run はそれを `http.jsonl` で redact しました。
 image、`checkout`、context、`store_artifacts` は試していません。
-ダイジェストはタグ `3.4.13-node` について Docker Hub のレジストリから読み、`checkout` と `store_artifacts` のキーは CircleCI の設定リファレンスから読みました。
+ダイジェストはタグ `3.4.13-node` について Docker Hub のレジストリから取得し、`checkout` と `store_artifacts` のキーは CircleCI の設定リファレンスから確認しました。
 
-`nuka report --format allure` で Allure の出力を描き出すプロジェクトについて、ジョブの後でそれがどこへ行くかも、このページは何も言いません(run 自身は何も書きません)。
-trace と screenshot は伏せられません(docs/spec.ja.md の「Environment、secret」を参照)。
-隣の `http.jsonl` は秘密を置き換えてありますが、trace はブラウザ自身の状態を cookie ごと持ち、screenshot は画面に出ていたものをそのまま持ちます。
-artifact としてアップロードした run ディレクトリや `allure-results/`、チャットに貼った生成済みレポートは、そのすべてを運びます。
-ランナーの中に留めるか、最初のアップロードの前に誰が開いてよいかを決めてください。
+`nuka report --format allure` で Allure レポートを生成する場合、ジョブ終了後にその出力をどこへ送るかについても、このページでは扱いません(run 自体は Allure の出力を作成しません)。
+trace とスクリーンショットは redact されません(docs/spec.ja.md の「Environment、secret」を参照)。
+同じディレクトリにある `http.jsonl` では secret が置き換えられていますが、trace には cookie を含むブラウザの状態がそのまま保存され、スクリーンショットにも画面の表示内容がそのまま写ります。
+artifact としてアップロードした run ディレクトリや `allure-results/`、チャットに貼り付けた生成済みレポートには、そのすべてが含まれます。
+ランナー内に留めるか、最初にアップロードする前に誰に閲覧を許可するか決めておいてください。
