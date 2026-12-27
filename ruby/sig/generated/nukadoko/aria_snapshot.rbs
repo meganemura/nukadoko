@@ -150,18 +150,18 @@ module Nukadoko
 
       # The children a list of items names, into `container`, with the
       # first property item at the top kept in `first_prop`.
-      # : (Array[Item], Node, ?Hash[Symbol, Item]) -> void
-      def self?.expected_children: (Array[Item], Node, ?Hash[Symbol, Item]) -> void
+      # : (Array[Item], Node[ExpectedText], ?Hash[Symbol, Item]) -> void
+      def self?.expected_children: (Array[Item], Node[ExpectedText], ?Hash[Symbol, Item]) -> void
 
-      # : (Item, String, String, Hash[String, untyped], Array[Node]) -> Node
-      def self?.role_node: (Item, String, String, Hash[String, untyped], Array[Node]) -> Node
+      # : (Item, String, String, Hash[String, untyped], Array[Node[ExpectedText]]) -> Node[ExpectedText]
+      def self?.role_node: (Item, String, String, Hash[String, untyped], Array[Node[ExpectedText]]) -> Node[ExpectedText]
 
       # The tree a docstring states: [root, named], where root is the node
       # the matching searches for (a fragment when it names several at the
       # top, or states a children mode there) and named how many nodes it
       # names; or a String saying why it reads as no snapshot.
-      # : (String) -> ([Node, Integer] | String)
-      def self?.read_expected: (String) -> ([ Node, Integer ] | String)
+      # : (String) -> ([Node[ExpectedText], Integer] | String)
+      def self?.read_expected: (String) -> ([ Node[ExpectedText], Integer ] | String)
 
       # The properties a node states that a page could lack: each one
       # whose text is not empty, since an empty text fits any text.
@@ -170,8 +170,8 @@ module Nukadoko
 
       # The nodes a list names that a page could lack: every role, and
       # every text that is not empty.
-      # : (Array[Node]) -> Integer
-      def self?.count_named: (Array[Node]) -> Integer
+      # : (Array[Node[ExpectedText]]) -> Integer
+      def self?.count_named: (Array[Node[ExpectedText]]) -> Integer
 
       # A key as the snapshot prints it: a role, then a name as a JSON
       # string, or as it is when it starts and ends with a slash, then its
@@ -179,15 +179,15 @@ module Nukadoko
       # : (String, Integer) -> [String, String, Hash[String, untyped]]
       def self?.actual_key: (String, Integer) -> [ String, String, Hash[String, untyped] ]
 
-      # : (Array[Item], Node) -> void
-      def self?.actual_children: (Array[Item], Node) -> void
+      # : (Array[Item], Node[String]) -> void
+      def self?.actual_children: (Array[Item], Node[String]) -> void
 
       # The tree a printed snapshot shows, under a node of role `fragment`
       # that holds its list, or a String saying why it does not read. A
       # plain scalar is the text it spells: the printer quotes every text
       # YAML would read otherwise.
-      # : (String) -> (Node | String)
-      def self?.read_actual: (String) -> (Node | String)
+      # : (String) -> (Node[String] | String)
+      def self?.read_actual: (String) -> (Node[String] | String)
 
       # : (String?, ExpectedText) -> bool
       def self?.text_fits?: (String?, ExpectedText) -> bool
@@ -198,40 +198,40 @@ module Nukadoko
       # Whether `actual` is the node `expected` names, by its own line
       # alone: its role, name, states, and properties, and for a text, its
       # text.
-      # : (Node, Node) -> bool
-      def self?.node_fits?: (Node, Node) -> bool
+      # : (Node[String], Node[ExpectedText]) -> bool
+      def self?.node_fits?: (Node[String], Node[ExpectedText]) -> bool
 
       # How `expected`'s children are read, as [contain, deep]: its own mode
       # wins, and under a `deep-equal` above it, every list is read whole.
-      # : (Node, bool) -> [bool, bool]
-      def self?.children_reading: (Node, bool) -> [ bool, bool ]
+      # : (Node[ExpectedText], bool) -> [bool, bool]
+      def self?.children_reading: (Node[ExpectedText], bool) -> [ bool, bool ]
 
-      # : (Node, Node, bool) -> bool
-      def self?.tree_fits?: (Node, Node, bool) -> bool
+      # : (Node[String], Node[ExpectedText], bool) -> bool
+      def self?.tree_fits?: (Node[String], Node[ExpectedText], bool) -> bool
 
-      # : (Node) -> Array[Node]
-      def self?.every_node: (Node) -> Array[Node]
+      # : [T] (Node[T]) -> Array[Node[T]]
+      def self?.every_node: [T] (Node[T]) -> Array[Node[T]]
 
-      # : (Node) -> Array[Node]
-      def self?.below: (Node) -> Array[Node]
+      # : (Node[String]) -> Array[Node[String]]
+      def self?.below: (Node[String]) -> Array[Node[String]]
 
       # Whether the tree an expected snapshot names is in the actual tree:
       # its top node fits some actual node at any depth, each of its
       # children fits a child of that node, in order, with other children
       # between them unasked, and so on down, unless a `/children` mode
       # asks for every child.
-      # : (Node, Node) -> bool
-      def self?.snapshot_fits?: (Node, Node) -> bool
+      # : (Node[String], Node[ExpectedText]) -> bool
+      def self?.snapshot_fits?: (Node[String], Node[ExpectedText]) -> bool
 
       # The text an expected line states after its key (`- listitem: one`),
       # which the line reads as part of the node it names.
-      # : (Node) -> ExpectedText?
-      def self?.inline_text: (Node) -> ExpectedText?
+      # : (Node[ExpectedText]) -> ExpectedText?
+      def self?.inline_text: (Node[ExpectedText]) -> ExpectedText?
 
       # Whether `actual` is the node an expected line names, its inline
       # text included.
-      # : (Node, Node) -> bool
-      def self?.line_fits?: (Node, Node) -> bool
+      # : (Node[String], Node[ExpectedText]) -> bool
+      def self?.line_fits?: (Node[String], Node[ExpectedText]) -> bool
 
       # The edit distance between two texts, each cut to its first 200
       # characters, so a long name costs no more than a short one.
@@ -241,44 +241,44 @@ module Nukadoko
       # Of `candidates`, the one most like `expected`: a node of its role,
       # or a text for a text, whose name or text is nearest to the one it
       # states, the earliest of equals; nil when none is of its role.
-      # : (Node, Array[Node]) -> Node?
-      def self?.most_alike: (Node, Array[Node]) -> Node?
+      # : (Node[ExpectedText], Array[Node[String]]) -> Node[String]?
+      def self?.most_alike: (Node[ExpectedText], Array[Node[String]]) -> Node[String]?
 
       # A misfit where an expected node fits nothing: where it was looked
       # for (nil for anywhere), the nearest actual node, and the place the
       # previous sibling left it.
-      # : (Node, Node?, Node, ?Node?, ?Array[Node]) -> Hash[Symbol, untyped]
-      def self?.unmatched: (Node, Node?, Node, ?Node?, ?Array[Node]) -> Hash[Symbol, untyped]
+      # : (Node[ExpectedText], Node[String]?, Node[String], ?Node[String]?, ?Array[Node[String]]) -> Hash[Symbol, untyped]
+      def self?.unmatched: (Node[ExpectedText], Node[String]?, Node[String], ?Node[String]?, ?Array[Node[String]]) -> Hash[Symbol, untyped]
 
-      # : (Scores, Node, Node, bool, Node) -> Hash[Symbol, untyped]?
-      def self?.explain_at: (Scores, Node, Node, bool, Node) -> Hash[Symbol, untyped]?
+      # : (Scores, Node[ExpectedText], Node[String], bool, Node[String]) -> Hash[Symbol, untyped]?
+      def self?.explain_at: (Scores, Node[ExpectedText], Node[String], bool, Node[String]) -> Hash[Symbol, untyped]?
 
       # Where `expected` first parts from `actual`, or nil when it fits. The
       # walk starts at the actual node the expected tree fits best, the
       # earliest of equals, and follows the docstring's order from there.
-      # : (Node, Node) -> Hash[Symbol, untyped]?
-      def self?.misfit: (Node, Node) -> Hash[Symbol, untyped]?
+      # : (Node[String], Node[ExpectedText]) -> Hash[Symbol, untyped]?
+      def self?.misfit: (Node[String], Node[ExpectedText]) -> Hash[Symbol, untyped]?
 
       # : (String) -> String
       def self?.source_text: (String) -> String
 
-      # : (Node) -> String
-      def self?.actual_named: (Node) -> String
+      # : (Node[String]) -> String
+      def self?.actual_named: (Node[String]) -> String
 
-      # : (Node) -> String
-      def self?.expected_named: (Node) -> String
+      # : (Node[ExpectedText]) -> String
+      def self?.expected_named: (Node[ExpectedText]) -> String
 
       # What keeps an actual node of the expected line's role and name from
       # fitting it: the first state or property it prints otherwise, or nil
       # when the two lines already show it.
-      # : (Node, Node) -> String?
-      def self?.line_difference: (Node, Node) -> String?
+      # : (Node[String], Node[ExpectedText]) -> String?
+      def self?.line_difference: (Node[String], Node[ExpectedText]) -> String?
 
-      # : (Node) -> String
-      def self?.role_words: (Node) -> String
+      # : (Node[ExpectedText]) -> String
+      def self?.role_words: (Node[ExpectedText]) -> String
 
-      # : (Node) -> Integer
-      def self?.last_line: (Node) -> Integer
+      # : [T] (Node[T]) -> Integer
+      def self?.last_line: [T] (Node[T]) -> Integer
 
       # A misfit as one line: the expected node by its docstring line,
       # where it was looked for, and the nearest actual node by its
@@ -292,8 +292,8 @@ module Nukadoko
       # : ([Symbol, String] | [Symbol]) -> String
       def self?.problem_reason: ([ Symbol, String ] | [ Symbol ]) -> String
 
-      # : (String) -> (Node | [Symbol, String] | [Symbol])
-      def self?.expected_tree: (String) -> (Node | [ Symbol, String ] | [ Symbol ])
+      # : (String) -> (Node[ExpectedText] | [Symbol, String] | [Symbol])
+      def self?.expected_tree: (String) -> (Node[ExpectedText] | [ Symbol, String ] | [ Symbol ])
 
       # Why an expected text breaks a claim on every page, or nil: what the
       # check reports from the line alone, before a run.

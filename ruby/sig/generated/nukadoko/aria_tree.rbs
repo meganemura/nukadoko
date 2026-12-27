@@ -86,7 +86,11 @@ module Nukadoko
       # One node of the snapshot nukadoko took, or one a docstring names.
       # A text node holds `text`; a role node holds the rest. The top of a
       # tree is a node of role `fragment` that holds the list.
-      class Node
+      # `Text` is what the tree states its texts as: a String on a page, and
+      # an ExpectedText in a docstring. So no node of one tree stands in the
+      # other. Only a text node has a `text`; ask `text?` before reading it.
+      # @rbs generic Text
+      class Node[Text]
         attr_reader kind: :role | :text
 
         attr_reader role: String
@@ -95,28 +99,20 @@ module Nukadoko
 
         attr_reader states: Hash[String, untyped]
 
-        attr_reader props: Hash[String, untyped]
+        attr_reader props: Hash[String, Text]
 
-        attr_reader children: Array[Node]
+        attr_reader children: Array[Node[Text]]
 
         attr_accessor children_mode: String?
 
-        attr_reader text: (String | ExpectedText)?
+        attr_reader text: Text
 
         attr_reader line: Integer
 
         attr_reader source: String
 
-        # : (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, untyped], ?children: Array[Node], ?children_mode: String?, ?text: (String | ExpectedText)?) -> void
-        def initialize: (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, untyped], ?children: Array[Node], ?children_mode: String?, ?text: (String | ExpectedText)?) -> void
-
-        # The text of a node of the page's tree, which is the string itself.
-        # : () -> String
-        def page_text: () -> String
-
-        # The text of a node a docstring names, in both its spellings.
-        # : () -> ExpectedText
-        def stated_text: () -> ExpectedText
+        # : (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, Text], ?children: Array[Node[Text]], ?children_mode: String?, ?text: Text?) -> void
+        def initialize: (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, Text], ?children: Array[Node[Text]], ?children_mode: String?, ?text: Text?) -> void
 
         # : () -> bool
         def text?: () -> bool
@@ -125,7 +121,7 @@ module Nukadoko
       # How many nodes of an expected tree fit under an actual node, for
       # each pairing, kept so the alignment counts each pair once.
       class Scores
-        @memo: Hash[bool, Hash[Node, Hash[Node, Integer]]]
+        @memo: Hash[bool, Hash[Node[ExpectedText], Hash[Node[String], Integer]]]
 
         # : () -> void
         def initialize: () -> void
@@ -133,19 +129,19 @@ module Nukadoko
         # The nodes of `expected`'s tree that fit under `actual`, `expected`
         # itself included (a fragment counts for none): 0 when `actual` is
         # not the node `expected` names.
-        # : (Node, Node, bool) -> Integer
-        def of: (Node, Node, bool) -> Integer
+        # : (Node[ExpectedText], Node[String], bool) -> Integer
+        def of: (Node[ExpectedText], Node[String], bool) -> Integer
 
         # The in-order pairing of expected children with actual children
         # that fits the most expected nodes; of equals, the one that pairs
         # each expected child with the earliest actual child it can.
-        # : (Array[Node], Array[Node]) -> [Integer, Hash[Integer, Integer]]
-        def aligned: (Array[Node], Array[Node]) -> [ Integer, Hash[Integer, Integer] ]
+        # : (Array[Node[ExpectedText]], Array[Node[String]]) -> [Integer, Hash[Integer, Integer]]
+        def aligned: (Array[Node[ExpectedText]], Array[Node[String]]) -> [ Integer, Hash[Integer, Integer] ]
 
         private
 
-        # : (Node, Node, bool) -> Integer
-        def compute: (Node, Node, bool) -> Integer
+        # : (Node[ExpectedText], Node[String], bool) -> Integer
+        def compute: (Node[ExpectedText], Node[String], bool) -> Integer
       end
     end
   end

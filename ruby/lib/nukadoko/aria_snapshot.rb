@@ -425,7 +425,7 @@ module Nukadoko
 
       # The children a list of items names, into `container`, with the
       # first property item at the top kept in `first_prop`.
-      #: (Array[Item], Node, ?Hash[Symbol, Item]) -> void
+      #: (Array[Item], Node[ExpectedText], ?Hash[Symbol, Item]) -> void
       def expected_children(items, container, first_prop = {})
         items.each do |item|
           if item.key.plain && [YAML_NULL, YAML_BOOLEAN, YAML_NUMBER].any? { item.key.text.match?(_1) }
@@ -469,14 +469,14 @@ module Nukadoko
         end
       end
 
-      #: (Item, String, String, Hash[String, untyped], Array[Node]) -> Node
+      #: (Item, String, String, Hash[String, untyped], Array[Node[ExpectedText]]) -> Node[ExpectedText]
       def role_node(item, role, name, states, children) = Node.new(kind: :role, role: role, name: name, states: states, props: {}, children: children, line: item.line, source: item.source)
 
       # The tree a docstring states: [root, named], where root is the node
       # the matching searches for (a fragment when it names several at the
       # top, or states a children mode there) and named how many nodes it
       # names; or a String saying why it reads as no snapshot.
-      #: (String) -> ([Node, Integer] | String)
+      #: (String) -> ([Node[ExpectedText], Integer] | String)
       def read_expected(text)
         top = Node.new(kind: :role, role: FRAGMENT, line: 0, source: "the list")
         first_prop = {} #: Hash[Symbol, Item]
@@ -504,8 +504,8 @@ module Nukadoko
 
       # The nodes a list names that a page could lack: every role, and
       # every text that is not empty.
-      #: (Array[Node]) -> Integer
-      def count_named(nodes) = nodes.sum { _1.text? ? (_1.stated_text.normalized.empty? ? 0 : 1) : 1 + count_named(_1.children) }
+      #: (Array[Node[ExpectedText]]) -> Integer
+      def count_named(nodes) = nodes.sum { _1.text? ? (_1.text.normalized.empty? ? 0 : 1) : 1 + count_named(_1.children) }
 
       # A key as the snapshot prints it: a role, then a name as a JSON
       # string, or as it is when it starts and ends with a slash, then its
@@ -548,7 +548,7 @@ module Nukadoko
         raise problem_at(line, "prints #{JSON.generate(key)}, which is no role, name, and states")
       end
 
-      #: (Array[Item], Node) -> void
+      #: (Array[Item], Node[String]) -> void
       def actual_children(items, container)
         items.each do |item|
           key = item.key.text
@@ -579,7 +579,7 @@ module Nukadoko
       # that holds its list, or a String saying why it does not read. A
       # plain scalar is the text it spells: the printer quotes every text
       # YAML would read otherwise.
-      #: (String) -> (Node | String)
+      #: (String) -> (Node[String] | String)
       def read_actual(text)
         root = Node.new(kind: :role, role: FRAGMENT, line: 0, source: "the snapshot")
         actual_children(read_items(text), root)
@@ -612,9 +612,9 @@ module Nukadoko
       # Whether `actual` is the node `expected` names, by its own line
       # alone: its role, name, states, and properties, and for a text, its
       # text.
-      #: (Node, Node) -> bool
+      #: (Node[String], Node[ExpectedText]) -> bool
       def node_fits?(actual, expected)
-        return actual.text? && text_fits?(actual.page_text, expected.stated_text) if expected.text?
+        return actual.text? && text_fits?(actual.text, expected.text) if expected.text?
         return false if actual.text?
         return false if expected.role != FRAGMENT && expected.role != actual.role
         return false unless STATE_NAMES.all? { state_fits?(_1, actual.states, expected.states) }
@@ -625,7 +625,7 @@ module Nukadoko
 
       # How `expected`'s children are read, as [contain, deep]: its own mode
       # wins, and under a `deep-equal` above it, every list is read whole.
-      #: (Node, bool) -> [bool, bool]
+      #: (Node[ExpectedText], bool) -> [bool, bool]
       def children_reading(expected, deep)
         case expected.children_mode
         when "contain" then [true, false]
@@ -635,7 +635,7 @@ module Nukadoko
         end
       end
 
-      #: (Node, Node, bool) -> bool
+      #: (Node[String], Node[ExpectedText], bool) -> bool
       def tree_fits?(actual, expected, deep)
         return false unless node_fits?(actual, expected)
         return true if expected.text?
@@ -659,10 +659,10 @@ module Nukadoko
         true
       end
 
-      #: (Node) -> Array[Node]
+      #: [T] (Node[T]) -> Array[Node[T]]
       def every_node(node) = [node, *(node.text? ? [] : node.children.flat_map { every_node(_1) })]
 
-      #: (Node) -> Array[Node]
+      #: (Node[String]) -> Array[Node[String]]
       def below(node) = node.children.flat_map { every_node(_1) }
 
       # Whether the tree an expected snapshot names is in the actual tree:
@@ -670,29 +670,29 @@ module Nukadoko
       # children fits a child of that node, in order, with other children
       # between them unasked, and so on down, unless a `/children` mode
       # asks for every child.
-      #: (Node, Node) -> bool
+      #: (Node[String], Node[ExpectedText]) -> bool
       def snapshot_fits?(actual, expected) = every_node(actual).any? { tree_fits?(_1, expected, false) }
 
       # --- explaining a misfit ---
 
       # The text an expected line states after its key (`- listitem: one`),
       # which the line reads as part of the node it names.
-      #: (Node) -> ExpectedText?
+      #: (Node[ExpectedText]) -> ExpectedText?
       def inline_text(expected)
         return nil if expected.text? || expected.children.size != 1
 
         only = expected.children.fetch(0)
-        only.text? && only.line == expected.line ? only.stated_text : nil
+        only.text? && only.line == expected.line ? only.text : nil
       end
 
       # Whether `actual` is the node an expected line names, its inline
       # text included.
-      #: (Node, Node) -> bool
+      #: (Node[String], Node[ExpectedText]) -> bool
       def line_fits?(actual, expected)
         return false unless node_fits?(actual, expected)
 
         text = inline_text(expected)
-        text.nil? || actual.children.any? { _1.text? && text_fits?(_1.page_text, text) }
+        text.nil? || actual.children.any? { _1.text? && text_fits?(_1.text, text) }
       end
 
       # The edit distance between two texts, each cut to its first 200
@@ -715,15 +715,15 @@ module Nukadoko
       # Of `candidates`, the one most like `expected`: a node of its role,
       # or a text for a text, whose name or text is nearest to the one it
       # states, the earliest of equals; nil when none is of its role.
-      #: (Node, Array[Node]) -> Node?
+      #: (Node[ExpectedText], Array[Node[String]]) -> Node[String]?
       def most_alike(expected, candidates)
-        best = nil #: Node?
+        best = nil #: Node[String]?
         distance = Float::INFINITY #: Float | Integer
         candidates.each do |candidate|
           if expected.text?
             next unless candidate.text?
 
-            d = edit_distance(candidate.page_text, expected.stated_text.normalized) #: Float | Integer
+            d = edit_distance(candidate.text, expected.text.normalized) #: Float | Integer
           elsif expected.role == FRAGMENT
             next if candidate.text?
             next unless expected.props.keys.any? { candidate.props.key?(_1) }
@@ -734,7 +734,7 @@ module Nukadoko
 
             text = inline_text(expected)
             d = edit_distance(candidate.name, expected.name) +
-                (text.nil? ? 0 : (candidate.children.map { _1.text? ? edit_distance(_1.page_text, text.normalized) : text.normalized.size }.min || Float::INFINITY))
+                (text.nil? ? 0 : (candidate.children.map { _1.text? ? edit_distance(_1.text, text.normalized) : text.normalized.size }.min || Float::INFINITY))
           end
           if d < distance
             best = candidate
@@ -747,7 +747,7 @@ module Nukadoko
       # A misfit where an expected node fits nothing: where it was looked
       # for (nil for anywhere), the nearest actual node, and the place the
       # previous sibling left it.
-      #: (Node, Node?, Node, ?Node?, ?Array[Node]) -> Hash[Symbol, untyped]
+      #: (Node[ExpectedText], Node[String]?, Node[String], ?Node[String]?, ?Array[Node[String]]) -> Hash[Symbol, untyped]
       def unmatched(expected, inside, root, after = nil, place = [])
         near = lambda do |node, relation|
           { kind: :unmatched, expected: expected, inside: inside, after: after, place: place,
@@ -759,7 +759,7 @@ module Nukadoko
         child ? near.(child, :child) : near.(most_alike(expected, below(inside)), :deeper)
       end
 
-      #: (Scores, Node, Node, bool, Node) -> Hash[Symbol, untyped]?
+      #: (Scores, Node[ExpectedText], Node[String], bool, Node[String]) -> Hash[Symbol, untyped]?
       def explain_at(scores, expected, node, deep, root)
         return nil if expected.text?
 
@@ -802,12 +802,12 @@ module Nukadoko
       # Where `expected` first parts from `actual`, or nil when it fits. The
       # walk starts at the actual node the expected tree fits best, the
       # earliest of equals, and follows the docstring's order from there.
-      #: (Node, Node) -> Hash[Symbol, untyped]?
+      #: (Node[String], Node[ExpectedText]) -> Hash[Symbol, untyped]?
       def misfit(actual, expected)
         return nil if snapshot_fits?(actual, expected)
 
         scores = Scores.new
-        best = nil #: Node?
+        best = nil #: Node[String]?
         best_score = 0
         every_node(actual).each do |node|
           score = scores.of(expected, node, false)
@@ -827,16 +827,16 @@ module Nukadoko
       #: (String) -> String
       def source_text(source) = source.size > SOURCE_LIMIT ? "#{source[0, SOURCE_LIMIT]}..." : source
 
-      #: (Node) -> String
+      #: (Node[String]) -> String
       def actual_named(node) = "#{source_text(node.source)} (actual line #{node.line})"
 
-      #: (Node) -> String
+      #: (Node[ExpectedText]) -> String
       def expected_named(node) = "expected line #{node.line} (#{source_text(node.source)})"
 
       # What keeps an actual node of the expected line's role and name from
       # fitting it: the first state or property it prints otherwise, or nil
       # when the two lines already show it.
-      #: (Node, Node) -> String?
+      #: (Node[String], Node[ExpectedText]) -> String?
       def line_difference(actual, expected)
         return nil if actual.text? || expected.text?
         return nil if expected.role != FRAGMENT && (actual.role != expected.role || (!expected.name.empty? && actual.name != expected.name))
@@ -858,7 +858,7 @@ module Nukadoko
         nil
       end
 
-      #: (Node) -> String
+      #: (Node[ExpectedText]) -> String
       def role_words(expected)
         return "a text" if expected.text?
         return "a node with #{expected.props.keys.map { "/#{_1}" }.join(" and ")}" if expected.role == FRAGMENT
@@ -866,7 +866,7 @@ module Nukadoko
         expected.role.match?(/\A[aeiou]/i) ? "an #{expected.role}" : "a #{expected.role}"
       end
 
-      #: (Node) -> Integer
+      #: [T] (Node[T]) -> Integer
       def last_line(node) = every_node(node).map(&:line).max || node.line
 
       # A misfit as one line: the expected node by its docstring line,
@@ -916,7 +916,7 @@ module Nukadoko
         end
       end
 
-      #: (String) -> (Node | [Symbol, String] | [Symbol])
+      #: (String) -> (Node[ExpectedText] | [Symbol, String] | [Symbol])
       def expected_tree(text)
         read = read_expected(text)
         return [:unreadable, read] if read.is_a?(String)

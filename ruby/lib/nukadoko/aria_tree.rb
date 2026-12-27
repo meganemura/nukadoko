@@ -50,19 +50,23 @@ module Nukadoko
       # One node of the snapshot nukadoko took, or one a docstring names.
       # A text node holds `text`; a role node holds the rest. The top of a
       # tree is a node of role `fragment` that holds the list.
+      # `Text` is what the tree states its texts as: a String on a page, and
+      # an ExpectedText in a docstring. So no node of one tree stands in the
+      # other. Only a text node has a `text`; ask `text?` before reading it.
+      # @rbs generic Text
       class Node
         attr_reader :kind #: :role | :text
         attr_reader :role #: String
         attr_reader :name #: String
         attr_reader :states #: Hash[String, untyped]
-        attr_reader :props #: Hash[String, untyped]
-        attr_reader :children #: Array[Node]
+        attr_reader :props #: Hash[String, Text]
+        attr_reader :children #: Array[Node[Text]]
         attr_accessor :children_mode #: String?
-        attr_reader :text #: (String | ExpectedText)?
+        attr_reader :text #: Text
         attr_reader :line #: Integer
         attr_reader :source #: String
 
-        #: (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, untyped], ?children: Array[Node], ?children_mode: String?, ?text: (String | ExpectedText)?) -> void
+        #: (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, Text], ?children: Array[Node[Text]], ?children_mode: String?, ?text: Text?) -> void
         def initialize(kind:, line:, source:, role: "", name: "", states: {}, props: {}, children: [], children_mode: nil, text: nil)
           @kind = kind
           @role = role
@@ -76,14 +80,6 @@ module Nukadoko
           @source = source
         end
 
-        # The text of a node of the page's tree, which is the string itself.
-        #: () -> String
-        def page_text = text #: String
-
-        # The text of a node a docstring names, in both its spellings.
-        #: () -> ExpectedText
-        def stated_text = text #: ExpectedText
-
         #: () -> bool
         def text? = kind == :text
       end
@@ -92,7 +88,7 @@ module Nukadoko
       # each pairing, kept so the alignment counts each pair once.
       class Scores
         # @rbs!
-        #   @memo: Hash[bool, Hash[Node, Hash[Node, Integer]]]
+        #   @memo: Hash[bool, Hash[Node[ExpectedText], Hash[Node[String], Integer]]]
 
         #: () -> void
         def initialize
@@ -102,7 +98,7 @@ module Nukadoko
         # The nodes of `expected`'s tree that fit under `actual`, `expected`
         # itself included (a fragment counts for none): 0 when `actual` is
         # not the node `expected` names.
-        #: (Node, Node, bool) -> Integer
+        #: (Node[ExpectedText], Node[String], bool) -> Integer
         def of(expected, actual, deep)
           by_actual = (@memo.fetch(deep)[expected] ||= {}.compare_by_identity)
           by_actual.fetch(actual) { by_actual[actual] = compute(expected, actual, deep) }
@@ -111,7 +107,7 @@ module Nukadoko
         # The in-order pairing of expected children with actual children
         # that fits the most expected nodes; of equals, the one that pairs
         # each expected child with the earliest actual child it can.
-        #: (Array[Node], Array[Node]) -> [Integer, Hash[Integer, Integer]]
+        #: (Array[Node[ExpectedText]], Array[Node[String]]) -> [Integer, Hash[Integer, Integer]]
         def aligned(expected, actual)
           best = Array.new(expected.size + 1) { Array.new(actual.size + 1, 0) }
           (expected.size - 1).downto(0) do |i|
@@ -140,7 +136,7 @@ module Nukadoko
 
         private
 
-        #: (Node, Node, bool) -> Integer
+        #: (Node[ExpectedText], Node[String], bool) -> Integer
         def compute(expected, actual, deep)
           return 0 unless AriaSnapshot.line_fits?(actual, expected)
           return 1 if expected.text?
