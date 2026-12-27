@@ -70,7 +70,7 @@ module Nukadoko
 
       # The first object inside `value`, itself included, that had a key
       # dropped, with where it sits.
-      #: (untyped, Side, ?Array[String]) -> Hash[Symbol, untyped]?
+      #: (json, Side, ?Array[String]) -> Hash[Symbol, untyped]?
       def self.first_drop(value, side, rel = [])
         return nil unless value.is_a?(Hash) || value.is_a?(Array)
 
@@ -86,7 +86,7 @@ module Nukadoko
       end
 
       # An object's keys, or an array's indexes, with their values.
-      #: (untyped) -> Array[[String, untyped]]
+      #: (Array[json] | Hash[String, json]) -> Array[[String, json]]
       def self.pairs(value)
         return value.each_with_index.map { [_2.to_s, _1] } if value.is_a?(Array)
 
@@ -103,8 +103,10 @@ module Nukadoko
       # and a dropped key's value is not known, so two objects can be equal
       # as returned only where each key one of them holds or dropped is a
       # key the other holds or dropped too.
-      #: (untyped, untyped, Side, Side, ?Array[String], ?Array[String]) -> Hash[Symbol, untyped]
+      #: (json, json, Side, Side, ?Array[String], ?Array[String]) -> Hash[Symbol, untyped]
       def self.raw_equality(a, b, side_a, side_b, rel_a = [], rel_b = [])
+        # @type var a: untyped
+        # @type var b: untyped
         type = Claims.json_type(a)
         return UNEQUAL if type != Claims.json_type(b)
         return array_equality(a, b, side_a, side_b, rel_a, rel_b) if type == "array"

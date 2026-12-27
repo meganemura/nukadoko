@@ -54,12 +54,12 @@ module Nukadoko
       ORIGIN: ::Regexp
 
       # Whether a kind is a writer's own.
-      # : (untyped) -> bool
-      def self.own_kind?: (untyped) -> bool
+      # : (json) -> bool
+      def self.own_kind?: (json) -> bool
 
       # The value at a dotted path of a JSON object, nil where it has none.
-      # : (Hash[String, untyped], String) -> untyped
-      def self.value_at: (Hash[String, untyped], String) -> untyped
+      # : (Hash[String, untyped], String) -> json
+      def self.value_at: (Hash[String, untyped], String) -> json
 
       # The fields of a key: the format's kinds' in PATH_KINDS order, a
       # writer's own in its key's order.

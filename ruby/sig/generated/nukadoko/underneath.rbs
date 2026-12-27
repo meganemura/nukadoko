@@ -53,13 +53,13 @@ module Nukadoko
       def self?.page_error_groups: (Hash[Symbol, untyped]?) -> Array[Hash[Symbol, untyped]]
 
       # A field of a hash read from either engine's run.json or in process.
-      # : (Hash[untyped, untyped]?, Symbol) -> untyped
-      def self?.at: (Hash[untyped, untyped]?, Symbol) -> untyped
+      # : [V] (Hash[String | Symbol, V]?, Symbol) -> V?
+      def self?.at: [V] (Hash[String | Symbol, V]?, Symbol) -> V?
 
       # Whether a hash holds a key, a null value included: an unread
       # http.jsonl is a null count.
-      # : (untyped, Symbol) -> bool
-      def self?.has?: (untyped, Symbol) -> bool
+      # : (Hash[String | Symbol, untyped]?, Symbol) -> bool
+      def self?.has?: (Hash[String | Symbol, untyped]?, Symbol) -> bool
 
       # What one step shows of one kind, each as the key a tag names, a
       # count, and where the first one is. An unhandled error is the step's

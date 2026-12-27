@@ -65,12 +65,12 @@ module Nukadoko
 
       # The first object inside `value`, itself included, that had a key
       # dropped, with where it sits.
-      # : (untyped, Side, ?Array[String]) -> Hash[Symbol, untyped]?
-      def self.first_drop: (untyped, Side, ?Array[String]) -> Hash[Symbol, untyped]?
+      # : (json, Side, ?Array[String]) -> Hash[Symbol, untyped]?
+      def self.first_drop: (json, Side, ?Array[String]) -> Hash[Symbol, untyped]?
 
       # An object's keys, or an array's indexes, with their values.
-      # : (untyped) -> Array[[String, untyped]]
-      def self.pairs: (untyped) -> Array[[ String, untyped ]]
+      # : (Array[json] | Hash[String, json]) -> Array[[String, json]]
+      def self.pairs: (Array[json] | Hash[String, json]) -> Array[[ String, json ]]
 
       EQUAL: Hash[Symbol, untyped]
 
@@ -83,8 +83,8 @@ module Nukadoko
       # and a dropped key's value is not known, so two objects can be equal
       # as returned only where each key one of them holds or dropped is a
       # key the other holds or dropped too.
-      # : (untyped, untyped, Side, Side, ?Array[String], ?Array[String]) -> Hash[Symbol, untyped]
-      def self.raw_equality: (untyped, untyped, Side, Side, ?Array[String], ?Array[String]) -> Hash[Symbol, untyped]
+      # : (json, json, Side, Side, ?Array[String], ?Array[String]) -> Hash[Symbol, untyped]
+      def self.raw_equality: (json, json, Side, Side, ?Array[String], ?Array[String]) -> Hash[Symbol, untyped]
 
       # : (Array[untyped], Array[untyped], Side, Side, Array[String], Array[String]) -> Hash[Symbol, untyped]
       def self.array_equality: (Array[untyped], Array[untyped], Side, Side, Array[String], Array[String]) -> Hash[Symbol, untyped]

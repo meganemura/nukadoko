@@ -13,6 +13,66 @@ require "timeout"
 module Nukadoko
   module Engine
     class Run
+      # @rbs @project: String
+      # @rbs @steps: Array[singleton(Step)]
+      # @rbs @scenarios: Array[Scenario]
+      # @rbs @program: Program
+      # @rbs @environments: Array[Environment]
+      # @rbs @left_out: Integer
+      # @rbs @out: IO | StringIO | WorkerOut
+      # @rbs @system: String
+      # @rbs @base: Base?
+      # @rbs @env_flags: Array[String]
+      # @rbs @repeat: Integer
+      # @rbs @concurrency: Integer
+      # @rbs @order: Hash[Symbol, untyped]
+      # @rbs @records: (IO | StringIO)?
+      # @rbs @rerun: Hash[Symbol, Array[String]]
+      # @rbs @walk: WalkFiles::Handle?
+      # @rbs @head: Hash[Symbol, untyped]?
+      # @rbs @headed: bool
+      # @rbs @id: String
+      # @rbs @dir: String
+      # @rbs @started_at: String
+      # @rbs @commit: Hash[Symbol, untyped]?
+      # @rbs @incomplete: Array[Hash[Symbol, untyped]]
+      # @rbs @warnings: Array[Hash[Symbol, untyped]]
+      # @rbs @process_teardown: Array[Hash[Symbol, untyped]]
+      # @rbs @target_versions: Hash[String, String]
+      # @rbs @judged_early: Hash[String, Hash[Symbol, untyped]]
+      # @rbs @state_writes: Hash[String, untyped]
+      # @rbs @change_intent: Hash[Symbol, untyped]?
+      # @rbs @intent_unread: String?
+      # @rbs @base_urls: Hash[String, String?]
+      # @rbs @service_url_keys: Hash[String, Hash[String, String]]
+      # @rbs @listed_places: Hash[String, Hash[String, Array[Hash[Symbol, untyped]]]]
+      # @rbs @listed_by: Hash[String, String]
+      # @rbs @system_tables: Hash[String, Hash[Symbol, untyped]]
+      # @rbs @played: Integer
+      # @rbs @to_play: Integer
+      # @rbs @worker: Integer?
+      # @rbs @environment: Environment?
+      # @rbs @env_vars: Hash[String, String]?
+      # @rbs @secrets: Secrets?
+      # @rbs @program_logs: Hash[String, Trace::Log?]?
+      # @rbs @primary_logged: bool
+      # @rbs @events: Events::Reader?
+      # @rbs @browser: Browser?
+      # @rbs @scratch: Scratch?
+      # @rbs @process_fixtures: FixtureCache?
+      # @rbs @scenario_fixtures: FixtureCache?
+      # @rbs @fixture_usage: Array[Hash[Symbol, untyped]]?
+      # @rbs @files_source: (^(String, untyped) -> Hash[Symbol, untyped])?
+      # @rbs @events_source: (^(String, untyped) -> Hash[Symbol, untyped])?
+      # @rbs @events_producers: Hash[String, Hash[Symbol, untyped]]?
+      # @rbs @ran: Hash[untyped, Hash[Symbol, untyped]]?
+      # @rbs @step_file: (^(Hash[Symbol, untyped]) -> Hash[Symbol, untyped])?
+      # @rbs @compat_world: Compat::WorldMethods?
+      # @rbs @compat_tags: Array[String]?
+      # @rbs @compat_built: Hash[Symbol, untyped]?
+      # @rbs @compat_open: (^(Symbol) -> untyped)?
+      # @rbs @request_log: Request?
+
       # `system` is head for a run, or base or old for a tree's pass, which
       # writes into the head run's directory `dir`, and reads its env files
       # from `head`'s root, with head's secrets as well as its own. `base` is the
@@ -20,7 +80,7 @@ module Nukadoko
       # run's order, which every round of every pass keeps; `records`, when
       # given, gets each scenario's run.json entry as one line as it ends,
       # and `rerun` is what a shuffled run's rerun lines name.
-      #: (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: untyped, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: (IO | StringIO)?, ?rerun: untyped, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?, ?headed: bool) -> void
+      #: (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: IO | StringIO | WorkerOut, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: (IO | StringIO)?, ?rerun: Hash[Symbol, Array[String]]?, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?, ?headed: bool) -> void
       def initialize(project, steps, scenarios, program, environments: nil, left_out: 0, out: $stdout, system: "head", dir: nil, base: nil, env_flags: [],
                      repeat: 1, concurrency: 1, order: Order::FILE, records: nil, rerun: nil, walk: nil, head: nil, headed: false)
         @head = head
@@ -62,6 +122,8 @@ module Nukadoko
 
       #: () -> Hash[Symbol, untyped]
       def call
+        # @type ivar @base: Base
+        # @type ivar @out: IO | StringIO
         # An env file that cannot be read stops the run before anything starts.
         @environments.each { read_env(_1) }
         FileUtils.mkdir_p(File.join(@dir, "steps"))
@@ -125,6 +187,7 @@ module Nukadoko
       # them alike.
       #: () -> void
       def read_intent
+        # @type ivar @base: Base
         return unless @base && @system == "head"
 
         @change_intent = IntentFile.read(@project, @base.commit)
@@ -144,6 +207,8 @@ module Nukadoko
       # or, in a tree's pass, the ones head's run sent with it.
       #: () -> Hash[String, Array[String]]
       def own_fields
+        # @type ivar @head: Hash[Symbol, untyped]
+        # @type ivar @change_intent: Hash[Symbol, untyped]
         return (@head[:own_fields] || {}).to_h { |kind, fields| [kind.to_s, fields] } if @head
 
         @change_intent ? Intent.own_fields(@change_intent[:intent]) : {}
@@ -153,6 +218,7 @@ module Nukadoko
       # each row judged against the base pairs of the paths.
       #: (Array[Hash[Symbol, untyped]], Hash[Symbol, untyped], Array[Hash[Symbol, untyped]]) -> [Array[Hash[Symbol, untyped]], Hash[Symbol, untyped]?, Array[Hash[Symbol, untyped]]]
       def paths_and_intent(scenarios, table, environments)
+        # @type ivar @base: Base
         compared = PathView.compare({ scenarios: scenarios, table: table, environments: environments, systems: @system_entries })
         found = [] #: Array[Hash[Symbol, untyped]]
         if @intent_unread
@@ -175,6 +241,7 @@ module Nukadoko
 
       #: () -> [Array[Hash[Symbol, untyped]], Hash[Scenario, Array[Hash[Symbol, untyped]]]]
       def pass
+        # @type ivar @program_logs: Hash[String, Trace::Log?]
         @base_urls = {}
         # The URL each service of each system reached, as another tree
         # compares it (Program.url_key).
@@ -342,6 +409,7 @@ module Nukadoko
       # step's counts unjudged, and the warning says why, as a run's does.
       #: (System) -> void
       def warn_do_lists_unread(system)
+        # @type ivar @out: IO | StringIO
         system.services.each do |service|
           where = system.services.size > 1 ? "system #{@environment&.name}, service #{service.name}" : "system #{@environment&.name}"
           service.listed.each do |kind, list|
@@ -350,7 +418,7 @@ module Nukadoko
             log = service.log_path ? "; see #{service.log_path.to_s.delete_prefix("#{@project}/")}" : ""
             message = redact("#{where}: the #{kind} list was not read: #{list[:error]}#{log}")
             fix = Codes.fix("program-list-unread")
-            @out.puts ["warning", "program-list-unread", "-", message].join("\t"), *("  fix: #{fix}" if fix)
+            @out.puts ["warning", "program-list-unread", "-", message].join("\t"), *("  fix: #{fix}" if fix) # steep:ignore
           end
         end
       end
@@ -537,6 +605,7 @@ module Nukadoko
       # claim-judged-early finding names the first such claim.
       #: (Hash[Symbol, untyped]) -> void
       def judged_too_early(execution)
+        # @type ivar @environment: Environment
         json = execution[:json]
         index = (json[:steps] || []).index { |step| (step[:claims] || []).any? { _1[:after_system_stop] && _1[:after_system_stop][:outcome] != _1[:outcome] } }
         return unless index
@@ -640,6 +709,7 @@ module Nukadoko
 
       #: (Integer, Array[Scenario], Environment, Hash[Scenario, String], System, IO) -> Integer
       def play_as_worker(number, list, environment, roles, system, pipe)
+        # @type ivar @out: WorkerOut
         @worker = number
         @out = WorkerOut.new(pipe)
         # A value a step here registers, or a redactFields field carries,
@@ -673,20 +743,23 @@ module Nukadoko
       # parent at once, and the scenario's other lines go with its
       # execution, so one scenario's lines are never split by another's.
       class WorkerOut
+        # @rbs @pipe: IO
+        # @rbs @held: Array[String]
+
         #: (IO) -> void
         def initialize(pipe)
           @pipe = pipe
           @held = []
         end
 
-        #: (?untyped) -> void
+        #: (?String) -> void
         def puts(text = "")
           text = text.to_s
           text.start_with?("scenario start  ") ? Marshal.dump([:line, text], @pipe) : @held << text
         end
 
         #: () -> Array[String]
-        def take = @held.slice!(0..)
+        def take = @held.slice!(0..) # steep:ignore
       end
 
       # A head control and a base cell stand where the behaviour is absent,
@@ -720,6 +793,8 @@ module Nukadoko
       # under `--base`; each row is judged with what changed since the base.
       #: (Array[Hash[Symbol, untyped]], Hash[Scenario, Array[Hash[Symbol, untyped]]], ?Hash[Scenario, Array[Hash[Symbol, untyped]]]) -> Hash[Symbol, untyped]
       def finish(executions, cells, tree_cells = {})
+        # @type ivar @base: Base
+        # @type ivar @walk: WalkFiles::Handle
         rows = @scenarios.map do |scenario|
           change = @base&.changes&.[](Criteria.key(scenario.uri, scenario.line))
           row_cells = cells[scenario] + tree_cells.fetch(scenario, [])
@@ -909,6 +984,7 @@ module Nukadoko
       # Then position.
       #: (Scenario, Hash[Symbol, untyped]?, Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
       def context_of(scenario, change, executions)
+        # @type ivar @base: Base
         return nil unless change
 
         no_claim = Run.then_judged_by(scenario, executions)
@@ -940,7 +1016,7 @@ module Nukadoko
       # Why head's passing required executions of a row judged no claim in
       # Then position, from the first that says: `nothing`, or `judgment`
       # when its only claims there are judged-as claims.
-      #: (Scenario, Array[Hash[Symbol, untyped]]) -> untyped
+      #: (Scenario, Array[Hash[Symbol, untyped]]) -> String?
       def self.then_judged_by(scenario, executions)
         executions.lazy.map { _1[:json] }.filter_map do |json|
           json[:judged_by] if json[:feature] == scenario.uri && json[:line] == scenario.line && !json[:system] && json[:role] == "required" && json[:status] == "passed"
@@ -949,6 +1025,7 @@ module Nukadoko
 
       #: () -> Array[Hash[Symbol, untyped]]
       def removed_rows
+        # @type ivar @base: Base
         @base.removed.sort_by { [_1.feature, _1.line] }.map do |criterion|
           { feature: criterion.feature, line: criterion.line, name: criterion.name, change: "removed",
             conditions: Table.row_tags(criterion.tags), cells: [], verdict: "removed",
@@ -961,6 +1038,7 @@ module Nukadoko
       # against the commit the run compared with.
       #: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def judged_findings(rows)
+        # @type ivar @base: Base
         rows.filter_map do |row|
           next unless %w[unproven moved].include?(row[:verdict])
 
@@ -983,6 +1061,7 @@ module Nukadoko
       # the run fails.
       #: (Environment) -> void
       def probe_version(environment)
+        # @type var probe: untyped
         probe = @program.version(environment.name)
         return unless probe
 
@@ -1033,6 +1112,7 @@ module Nukadoko
         end
 
         # Under --concurrency, what ran before it ran in other workers too.
+        # @type var words: Array[String]
         words = if @repeat > 1 || @concurrency > 1
                   [*@rerun[:targets], *@rerun[:tags], *Order.flags(@order), *(["--repeat", @repeat.to_s] if @repeat > 1),
                    *(["--concurrency", @concurrency.to_s] if @concurrency > 1), *@env_flags]
@@ -1043,6 +1123,9 @@ module Nukadoko
 
       #: (Scenario, Environment, String, System) -> Hash[Symbol, untyped]
       def play(scenario, environment, role, system)
+        # @type ivar @scratch: Scratch
+        # @type ivar @scenario_fixtures: FixtureCache
+        # @type ivar @browser: Browser
         # The numbered line is the caller's: a worker's goes out with its
         # execution, numbered by the parent.
         @out.puts "scenario start  worker #{@worker}  #{scenario.uri}:#{scenario.line}  #{scenario.name}" if @worker
@@ -1202,6 +1285,8 @@ module Nukadoko
       # in reverse order, as teardown unwinds setup. False when one failed.
       #: (Symbol, Array[Hash[Symbol, untyped]], Array[untyped], ?step_index: Integer?) -> bool
       def compat_hooks(type, hooks, given, step_index: nil)
+        # @type ivar @compat_world: Compat::WorldMethods & Object
+        # @type ivar @compat_tags: Array[String]
         chosen = Compat.hooks_of(type)
         chosen = chosen.reverse if type == :after
         ok = true
@@ -1237,6 +1322,8 @@ module Nukadoko
       # `stop` there stops nothing.
       #: (Hash[Symbol, untyped], PickleStep, Integer, Integer, Integer) -> String?
       def pause(record, line, number, of, remaining)
+        # @type ivar @browser: Browser
+        # @type ivar @walk: WalkFiles::Handle
         facts = { step: number, of: of, line: line.line, text: line.text, step_name: record[:step], status: record[:status] == "passed" ? "passed" : "failed",
                   step_record_id: record[:step_record_id], record: "steps/#{record[:step_record_id]}",
                   **(record[:error] ? { failure: { by: "step", message: record[:error] } } : {}), remaining: remaining }
@@ -1288,6 +1375,7 @@ module Nukadoko
 
       #: (PickleStep, Array[untyped], System) -> Hash[Symbol, untyped]
       def play_step(line, results, system)
+        # @type ivar @ran: Hash[untyped, Hash[Symbol, untyped]]
         matched = Engine.matches(@steps, line.text)
         step, captures = matched.first
         unless step
@@ -1347,8 +1435,9 @@ module Nukadoko
 
       # Each files key of a claim step: the list read from its producer's
       # record, or why there is none.
-      #: (untyped) -> Hash[String, Hash[Symbol, untyped]]
+      #: (singleton(Step)) -> Hash[String, Hash[Symbol, untyped]]
       def files_sides(step)
+        # @type ivar @files_source: ^(String, untyped) -> Hash[Symbol, untyped]
         step.files.to_h do |key, entry|
           source = @files_source ? @files_source.(key, entry) : { of: "files.#{key}.of", unchosen: "nukadoko was given no step whose files this key reads" }
           [key, ChangedFiles.side(entry, source)]
@@ -1379,6 +1468,8 @@ module Nukadoko
       # One producer per trace, so the keys that read it share one reading.
       #: (Hash[Symbol, untyped], String) -> Hash[Symbol, untyped]
       def events_producer(of, trace_id)
+        # @type ivar @events: Events::Reader
+        # @type ivar @events_producers: Hash[String, Hash[Symbol, untyped]]
         @events_producers ||= {}
         @events_producers[trace_id] ||=
           if @events.nil?
@@ -1399,12 +1490,17 @@ module Nukadoko
       # events, or why there is none. The step waits for the readings
       # before it observes, so the steps between the producer and the
       # claim run where they ran. `record[:events_read]` gets each reading.
-      #: (untyped, Hash[untyped, untyped], Hash[Symbol, untyped], String) -> Hash[String, Hash[Symbol, untyped]]
+      #: (singleton(Step), Hash[untyped, untyped], Hash[Symbol, untyped], String) -> Hash[String, Hash[Symbol, untyped]]
       def events_sides(step, args, record, dir)
+        # @type ivar @events_source: ^(String, untyped) -> Hash[Symbol, untyped]
+        # @type var args: untyped
         return {} if step.events.empty?
 
         values = args.is_a?(Hash) ? args.transform_keys(&:to_s) : {}
+        # @type var plans: Array[Hash[Symbol, untyped]]
         plans = step.events.map do |key, entry|
+          # @type var source: Hash[Symbol, untyped]
+          # @type var count: untyped
           source = @events_source ? @events_source.(key, entry) : { of: "events.#{key}.of", producer: { source: "unread", of: nil, gap: "producer-not-run" } }
           count = Events::Selection.normalize(entry[:count] || entry["count"])
           resolved = Events::Selection.resolve(count, ->(name) { values[name] }, "events.#{key}.count")
@@ -1442,7 +1538,7 @@ module Nukadoko
       # A step that declares it mutates does not run in a read-only
       # environment: the declaration is trusted, not checked against what
       # the step does.
-      #: (untyped) -> String?
+      #: (singleton(Step)) -> String?
       def read_only_refusal(step)
         name = @environment&.name
         return nil unless name && step.mutating? && @program.policy(name) == "read-only"
@@ -1458,6 +1554,8 @@ module Nukadoko
       # directory, which is the record's own.
       #: (singleton(Step), Hash[String, untyped], Hash[String, String], Hash[String, String], Environment, ?(^(String, untyped) -> Hash[Symbol, untyped])?, ?(^(String, untyped) -> Hash[Symbol, untyped])?, ?Hash[String, Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
       def do_step(step, args, origins, texts, environment, files_source = nil, events_source = nil, drops = {})
+        # @type ivar @program_logs: Hash[String, Trace::Log?]
+        # @type ivar @events: Events::Reader
         @files_source = files_source
         @events_source = events_source
         @events_producers = {}
@@ -1496,6 +1594,7 @@ module Nukadoko
         Events.settle(@events, @events.producer(own[:trace_id]), Events.clock + (EVENTS_WAIT_MS / 1000.0)) if @events && own && !own[:whole]
         @browser&.close
         outcome = record&.dig(:status) == "passed" ? "passed" : "failed"
+        # @type var errors: Array[{ fixture: String, message: String }]
         errors = [*@scenario_fixtures&.teardown(outcome), *@process_fixtures&.teardown(outcome)]
         FixtureCache.warnings(errors) { redact(_1) }.each { $stderr.puts _1 }
         @scratch&.remove_all
@@ -1525,7 +1624,7 @@ module Nukadoko
       end
 
       # What `nuka do` writes its stdout and its record through.
-      #: (untyped) -> untyped
+      #: [T] (T) -> T
       def redact(value) = secrets.redact(value)
 
       # The step's own files under `dir`, redacted with what the run
@@ -1538,8 +1637,9 @@ module Nukadoko
       # A value as a record stores it: JSON has no NaN or Infinity, and
       # JavaScript writes either as null, so an arg a {float} read as "-"
       # reaches the record the TypeScript engine writes.
-      #: (untyped) -> untyped
-      def stored(value)
+      #: [T] (T) -> T
+      def stored(value) # steep:ignore
+        # @type var value: untyped
         case value
         when Float then value.finite? ? value : nil
         when Hash then value.transform_values { stored(_1) }
@@ -1562,7 +1662,7 @@ module Nukadoko
       # stepTimeout. Ruby's Timeout stops the body where it is, which the
       # TypeScript engine cannot do; either way the step is failed and the
       # scenario moves on.
-      #: (singleton(Step), Hash[Symbol, untyped]) { (Numeric) -> untyped } -> untyped
+      #: [T] (singleton(Step), Hash[Symbol, untyped]) { (Numeric) -> T } -> T
       def within_deadline(step, record, &)
         ms = step_timeout_ms(step)
         where = step.timeout ? "the step's own timeout" : "stepTimeout in nukadoko.config.rb; raise it, or give this step its own timeout"
@@ -1576,6 +1676,13 @@ module Nukadoko
       # HTTP log into `dir`.
       #: (singleton(Step), Hash[Symbol, untyped], String, System, then_line: bool, at_line: Integer?, results: Array[untyped], origins: Hash[String, String], ?drops: Hash[String, Hash[Symbol, untyped]]) { () -> [Hash[String, untyped], Hash[String, String]] } -> Hash[Symbol, untyped]
       def execute(step, record, dir, system, then_line:, at_line:, results:, origins:, drops: {})
+        # @type ivar @request_log: Request
+        # @type ivar @events: Events::Reader
+        # @type ivar @step_file: ^(Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+        # @type ivar @compat_built: Hash[Symbol, untyped]
+        # @type ivar @compat_open: ^(Symbol) -> untyped
+        # @type ivar @scratch: Scratch
+        # @type ivar @browser: Browser
         FileUtils.mkdir_p(dir)
         log = []
         mcp_log = [] #: Array[Hash[Symbol, untyped]]
@@ -1715,7 +1822,7 @@ module Nukadoko
       # transformer, each with why a claim does not compare with it: code
       # made the value, while the record would name the sentence. nuka check
       # reports such a pattern; a run under --no-check agrees with it.
-      #: (untyped, Hash[String, String]) -> Hash[String, String]
+      #: (singleton(Step), Hash[String, String]) -> Hash[String, String]
       def transformed_fills(step, origins)
         step.patterns.flat_map { |pattern| pattern.scan(Pattern::NAMED).map { [pattern, *_1] } }.each_with_object({}) do |(pattern, key, type), found|
           next unless Pattern.transformed.include?(type.to_s) && !origins.key?(key.to_s)
@@ -1728,8 +1835,13 @@ module Nukadoko
       # A Then step's claims are judged on what it observed, or on its args
       # when it reads nothing itself; any other step runs and returns.
       # `step` is a step class whose observe or run its own file defines.
-      #: (untyped, Hash[Symbol, untyped], untyped, [bool, Integer?], Hash[Symbol, untyped], Array[untyped], Hash[String, String], Hash[String, Hash[Symbol, untyped]], Hash[String, String?], String) -> void
+      #: (singleton(Step), Hash[Symbol, untyped], Hash[String, untyped] | Array[untyped], [bool, Integer?], Hash[Symbol, untyped], Array[untyped], Hash[String, String], Hash[String, Hash[Symbol, untyped]], Hash[String, String?], String) -> void
       def body(step, fixtures, args, position, record, results, origins, drops, texts, dir)
+        # @type var read: untyped
+        # @type var step: untyped
+        # @type ivar @compat_world: Compat::WorldMethods & Object
+        # @type var args: untyped
+        # @type ivar @browser: Browser
         then_line, at_line = position
         if Vocabulary.compat?(step)
           block = step.registration.block
@@ -1761,6 +1873,7 @@ module Nukadoko
           events = events_sides(step, args, record, dir)
           events.each { |key, side| origins[key] = side[:label] }
           read = lambda do
+            # @type var observed: untyped
             next args unless observes
 
             observed = step.new.observe(**step.keywords(own, step.inputs.load(args)))
@@ -1944,6 +2057,7 @@ module Nukadoko
       # it, directly or through another fixture, and kept until the scope ends.
       #: (Symbol, System, Array[Symbol], ?(^(Symbol) -> untyped)?) -> untyped
       def project_fixture(name, system, chain, builtin = nil)
+        # @type var cache: FixtureCache
         fixture = Nukadoko.project_fixtures[name] or raise ArgumentError, "the Ruby engine has no fixture #{name} yet"
         raise ArgumentError, "fixtures depend on each other in a cycle: #{[*chain, name].join(" -> ")}" if chain.include?(name)
 
@@ -1971,6 +2085,7 @@ module Nukadoko
       # lists it: built here with its setup time, or reused from its scope.
       #: (Symbol, Symbol, Integer?, String?) -> void
       def note_fixture(name, scope, setup_ms, at)
+        # @type ivar @fixture_usage: Array[Hash[Symbol, untyped]]
         return if @fixture_usage.nil? || @fixture_usage.any? { _1[:name] == name.to_s }
 
         @fixture_usage << { name: name.to_s, scope: scope.to_s, reused: setup_ms.nil?, setup_ms: setup_ms, at: at }.compact
@@ -1993,7 +2108,7 @@ module Nukadoko
       # project hands the engine is, because the value crosses to a worker
       # as JSON. Nothing made a value for it is a mistake in the step or the
       # program, not an empty value: a step that reads it needs a tenant.
-      #: (System) -> untyped
+      #: (System) -> json
       def setup_result_of(system)
         value = system.setup_result
         raise SetupResultMissing, setup_result_missing_message if value.nil?
@@ -2029,12 +2144,14 @@ module Nukadoko
       # Head's project root: a tree's pass reads a service's root and names
       # a checkout from there, as head's pass does.
       #: () -> String
-      def head_root = @head ? @head[:root].to_s : @project
+      def head_root = @head ? @head[:root].to_s : @project # steep:ignore
 
       # Reads an environment's env files into the env fixture and the secret
       # set, from the same read, so the two agree on what was loaded.
       #: (Environment) -> void
       def read_env(environment)
+        # @type ivar @head: Hash[Symbol, untyped]
+        # @type ivar @secrets: Secrets
         EnvCheck.validate!
         config = Nukadoko.config_options.fetch(:secrets, {}) #: Hash[Symbol, untyped]
         # A tree's checkout holds no env file git ignores, and head's are
@@ -2059,6 +2176,8 @@ module Nukadoko
 
       #: (singleton(Step), String, Array[Hash[Symbol, untyped]], System, Hash[Symbol, untyped], Array[untyped]) -> [Hash[Symbol, untyped], (^() -> void)?]
       def build_fixtures(step, dir, log, system, record, results)
+        # @type ivar @fixture_usage: Array[Hash[Symbol, untyped]]
+        # @type ivar @browser: Browser
         finishes = [] #: Array[^() -> void]
         @fixture_usage = []
         built = @compat_built = {} #: Hash[Symbol, untyped]

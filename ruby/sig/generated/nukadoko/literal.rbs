@@ -44,28 +44,28 @@ module Nukadoko
       # : (String) -> Array[[String, bool]]
       def self?.words: (String) -> Array[[ String, bool ]]
 
-      # : (untyped) -> String?
-      def self?.text: (untyped) -> String?
+      # : (plain) -> String?
+      def self?.text: (plain) -> String?
 
       # : (String) -> Integer?
       def self?.number_of: (String) -> Integer?
 
-      # : (untyped, untyped) -> bool
-      def self?.same?: (untyped, untyped) -> bool
+      # : (plain, plain) -> bool
+      def self?.same?: (plain, plain) -> bool
 
-      # : (String, untyped) -> Statement?
-      def self?.statement: (String, untyped) -> Statement?
+      # : (String, plain) -> Statement?
+      def self?.statement: (String, plain) -> Statement?
 
       # : (Array[String], String) -> bool
       def self?.run_of?: (Array[String], String) -> bool
 
       # How every pattern states `literal`, or nil when one does not: a line
       # may bind any of them, and the first pattern's words name it.
-      # : (Array[String], untyped) -> Statement?
-      def self?.statement_of_all: (Array[String], untyped) -> Statement?
+      # : (Array[String], plain) -> Statement?
+      def self?.statement_of_all: (Array[String], plain) -> Statement?
 
-      # : (Array[String], untyped) -> untyped
-      def self?.stated_by_all: (Array[String], untyped) -> untyped
+      # : (Array[String], plain) -> String?
+      def self?.stated_by_all: (Array[String], plain) -> String?
     end
   end
 end

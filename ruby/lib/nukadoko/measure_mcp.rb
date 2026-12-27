@@ -86,14 +86,14 @@ module Nukadoko
       end
 
       # A member of a message, whichever kind of key it was written with.
-      #: (untyped, String) -> untyped
+      #: (plain, String) -> plain
       def self.member(message, key)
         return nil unless message.is_a?(Hash)
 
         message.key?(key) ? message[key] : message[key.to_sym]
       end
 
-      #: (untyped) -> String?
+      #: (plain) -> String?
       def self.traceparent_in(message)
         meta = member(member(message, "params"), "_meta")
         value = member(meta, "traceparent")
@@ -133,7 +133,7 @@ module Nukadoko
       # result are their JSON text, kept as a body is; a JSON-RPC error
       # keeps its code and the first line of its message, which can carry
       # a stack. The record redacts the line as it writes it.
-      #: (Hash[Symbol, untyped], **untyped) -> Hash[Symbol, untyped]
+      #: (Hash[Symbol, untyped], **plain) -> Hash[Symbol, untyped]
       def self.line(call, **ended)
         message = call[:message]
         method = member(message, "method").to_s
@@ -159,7 +159,7 @@ module Nukadoko
           **(ended[:send_error] ? { send_error: ended[:send_error] } : {}) }
       end
 
-      #: (untyped) -> Hash[Symbol, untyped]
+      #: (plain) -> Hash[Symbol, untyped]
       def self.kept(value)
         Request.body(:value, JSON.generate(value), fields: false)[:value] || { text: "", bytes: 0 }
       rescue JSON::GeneratorError

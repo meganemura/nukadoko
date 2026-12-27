@@ -25,7 +25,7 @@ module Nukadoko
     # A Failure carries where the walk stopped and what V8 says there.
     Failure = Data.define(:pos, :message)
 
-    #: (String) -> untyped
+    #: (String) -> json
     def self.parse(text)
       failure = Walk.new(text).failure
       raise Error, failure if failure
@@ -46,7 +46,7 @@ module Nukadoko
     # integer its one number type holds (2.0 is 2), a float its shortest digits
     # (1e20 is 100000000000000000000), and NaN or Infinity null, so a reason that
     # quotes a value reads as the TypeScript engine's does.
-    #: (untyped) -> String
+    #: (plain) -> String
     def self.generate(value)
       case value
       when Hash then "{#{value.map { |key, item| "#{JSON.generate(key.to_s)}:#{generate(item)}" }.join(",")}}"

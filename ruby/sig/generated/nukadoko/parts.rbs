@@ -22,8 +22,7 @@ module Nukadoko
 
       @into: Array[Array[Hash[Symbol, untyped]]]
 
-      # : Array[Hash[Symbol, untyped]]
-      attr_reader calls: untyped
+      attr_reader calls: Array[Hash[Symbol, untyped]]
 
       # : (singleton(Nukadoko::Step), Hash[Symbol, untyped], ?refuse: ^(untyped) -> String?) -> void
       def initialize: (singleton(Nukadoko::Step), Hash[Symbol, untyped], ?refuse: ^(untyped) -> String?) -> void
@@ -34,8 +33,8 @@ module Nukadoko
       # A refused call starts nothing, so it records nothing. Every other
       # call is recorded in the order it started, with its result or its
       # error, as the TypeScript engine records it.
-      # : (singleton(Nukadoko::Step), ?Hash[String | Symbol, untyped], **untyped) -> untyped
-      def call: (singleton(Nukadoko::Step), ?Hash[String | Symbol, untyped], **untyped) -> untyped
+      # : (singleton(Nukadoko::Step), ?Hash[String | Symbol, plain], **plain) -> untyped
+      def call: (singleton(Nukadoko::Step), ?Hash[String | Symbol, plain], **plain) -> untyped
 
       private
 

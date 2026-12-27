@@ -33,7 +33,7 @@ module Nukadoko
       #: () -> Integer
       def exit_code = severity == "refused" ? 2 : 1
 
-      #: (?String) -> Hash[Symbol, untyped]
+      #: (?String?) -> Hash[Symbol, untyped]
       def to_h(command = "run")
         own = @fix || @run ? { fix: @fix || Codes.fix(code), do: @run }.compact : { fix: Codes.fix(code), do: "nuka #{command} --help" }
         { severity: severity, code: code, message: message, **own }

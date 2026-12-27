@@ -46,8 +46,8 @@ module Nukadoko
         # : (Array[Hash[Symbol, untyped]], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
         def self?.added: (Array[Hash[Symbol, untyped]], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
 
-        # : (untyped) -> String
-        def self?.text: (untyped) -> String
+        # : (json) -> String
+        def self?.text: (json) -> String
 
         # One group in words, by kind: `db insert into events`.
         # : (Hash[Symbol, untyped]) -> String

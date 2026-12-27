@@ -40,8 +40,7 @@ module Nukadoko
       #: () -> Array[singleton(Step)]
       def registry = (@registry ||= [])
 
-      #: (String) -> String
-      #: () -> String?
+      #: (?String?) -> String?
       def pattern(text = nil) = text ? (@pattern = text) : @pattern
 
       # Every wording a line may bind the step by: `pattern` first, then
@@ -54,33 +53,27 @@ module Nukadoko
         @patterns = texts.flatten.freeze
       end
 
-      #: (String) -> String
-      #: () -> String?
+      #: (?String?) -> String?
       def description(text = nil) = text ? (@description = text) : @description
-      #: (bool) -> bool
-      #: () -> bool?
+      #: (?bool?) -> bool?
       def mutates(value = nil) = value.nil? ? @mutates : (@mutates = value)
-      #: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
-      #: () -> Array[Hash[Symbol, untyped]]?
+      #: (?Array[Hash[Symbol, untyped]]?) -> Array[Hash[Symbol, untyped]]?
       def claims(list = nil) = list ? (@claims = list) : @claims
-      #: (untyped) -> untyped
-      #: () -> untyped
+      #: (?poll_options) -> poll_options
       def poll(value = nil) = value.nil? ? @poll : (@poll = value)
 
       # How long `run` (or `observe`) may take, in milliseconds, before the
       # step fails as timed out. Without it the config's stepTimeout
       # applies, twenty minutes by default; there is no value for no
       # limit, since a step that never returns would take the run with it.
-      #: (untyped) -> untyped
-      #: () -> untyped
+      #: (?Integer?) -> Integer?
       def timeout(ms = nil) = ms.nil? ? @timeout : (@timeout = ms)
 
       # The paths an earlier step's commands changed, by the key a claim
       # reads them as: `files written: { of: RunBuild, change: "added",
       # under: "src/" }`. nukadoko reads the list from that step's record,
       # never from what its code returned.
-      #: (untyped) -> untyped
-      #: () -> Hash[String, untyped]
+      #: (?Hash[Symbol | String, untyped]?) -> Hash[String, untyped]
       def files(map = nil)
         return @files || {} unless map
 
@@ -92,8 +85,7 @@ module Nukadoko
       # kind: "db", op: %w[insert update delete other], committed: true } }`.
       # nukadoko reads the lines of that step's trace from the system's
       # events file, never from what its code returned.
-      #: (untyped) -> untyped
-      #: () -> Hash[String, untyped]
+      #: (?Hash[Symbol | String, untyped]?) -> Hash[String, untyped]
       def events(map = nil)
         return @events || {} unless map
 
@@ -106,11 +98,11 @@ module Nukadoko
       # another (["signed-in", :person]). nuka check walks them through each
       # scenario, and nuka run refuses a scenario that can only reach a line
       # without the state it requires.
-      #: (*untyped) -> Array[untyped]
+      #: (*Engine::States::entry) -> Array[Engine::States::entry]
       def requires(*entries) = entries.empty? ? (@requires || []) : (@requires = entries.freeze)
-      #: (*untyped) -> Array[untyped]
+      #: (*Engine::States::entry) -> Array[Engine::States::entry]
       def gives(*entries) = entries.empty? ? (@gives || []) : (@gives = entries.freeze)
-      #: (*untyped) -> Array[untyped]
+      #: (*Engine::States::entry) -> Array[Engine::States::entry]
       def ends(*entries) = entries.empty? ? (@ends || []) : (@ends = entries.freeze)
 
       # The three lists read, or nil while one of them is malformed, which
@@ -123,8 +115,7 @@ module Nukadoko
 
       # The steps this one may run through the `call` fixture. A part with no
       # pattern exists only for calls.
-      #: (Array[singleton(Step)]) -> Array[singleton(Step)]
-      #: () -> Array[singleton(Step)]
+      #: (?Array[singleton(Step)]?) -> Array[singleton(Step)]
       def parts(list = nil) = list ? (@parts = list.freeze) : (@parts || [])
 
       #: () { () [self: Schema] -> void } -> Schema
@@ -137,8 +128,7 @@ module Nukadoko
       # Args an earlier step of the scenario returned, by key: one source as
       # `[Step, :field]`, or several as a list of them, where the nearest
       # earlier one that ran gives the value.
-      #: (Hash[Symbol | String, untyped]) -> Hash[String, Array[untyped]]
-      #: () -> Hash[String, Array[untyped]]
+      #: (?Hash[Symbol | String, Array[untyped]]?) -> Hash[String, Array[untyped]]
       def from(map = nil)
         return @from || {} unless map
 
@@ -197,7 +187,7 @@ module Nukadoko
       # The keywords the body is called with: `args` only when it names
       # them, as a TypeScript step that does not destructure `args` never
       # sees them, so `def run(scratch:)` is a whole step.
-      #: (Hash[Symbol, untyped], untyped) -> Hash[Symbol, untyped]
+      #: (Hash[Symbol, untyped], Data) -> Hash[Symbol, untyped]
       def keywords(fixtures, args)
         params = method_defined?(body) ? instance_method(body).parameters : []
         takes = params.any? { |kind, name| kind == :keyrest || (name == :args && %i[key keyreq].include?(kind)) }

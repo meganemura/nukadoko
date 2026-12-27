@@ -60,18 +60,18 @@ module Nukadoko
   # command line with run_command in its `root` with its `env`. The same
   # values in every scenario of the system.
   class Services
-    include Enumerable #[[String, untyped]]
+    include Enumerable #[[String, Engine::Program::Address]]
 
-    # @rbs @services: Hash[String, untyped]
+    # @rbs @services: Hash[String, Engine::Program::Address]
 
-    #: (Hash[String, untyped]) -> void
+    #: (Hash[String, Engine::Program::Address]) -> void
     def initialize(services)
       @services = services.freeze
     end
 
     # The service named `name`, a String or a Symbol; a name the program
     # does not write raises UnknownServiceError.
-    #: (String | Symbol) -> untyped
+    #: (String | Symbol) -> Engine::Program::Address
     def [](name) = @services.fetch(name.to_s) { raise UnknownServiceError.new(name.to_s, @services.keys) }
 
     #: (String | Symbol) -> bool
@@ -80,10 +80,10 @@ module Nukadoko
     #: () -> Array[String]
     def names = @services.keys
 
-    #: () { ([String, untyped]) -> void } -> void
+    #: () { ([String, Engine::Program::Address]) -> void } -> void
     def each(&) = @services.each(&)
 
-    #: () -> Hash[String, untyped]
+    #: () -> Hash[String, Engine::Program::Address]
     def to_h = @services.dup
   end
 
@@ -131,7 +131,7 @@ module Nukadoko
         @entries = []
       end
 
-      #: [T] (?description: String?, ?timeout: Numeric?, ?interval: Numeric?) ?{ () -> T? } -> T
+      #: [T] (?description: String?, ?timeout: (Integer | Float)?, ?interval: (Integer | Float)?) ?{ () -> T? } -> T
       def call(description: nil, timeout: nil, interval: nil, &block)
         raise ArgumentError, "poll needs a block that returns nil until the state exists" unless block
 
@@ -174,7 +174,7 @@ module Nukadoko
       private
 
       # The budget in seconds, from milliseconds.
-      #: (untyped, String) -> Float
+      #: (plain, String) -> Float
       def budget(value, option)
         # A String or a Complex is not a number of milliseconds, so it reads as NaN.
         number = value.is_a?(Numeric) && value.real? ? (_ = value).to_f : Float::NAN #: Float

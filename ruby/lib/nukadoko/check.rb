@@ -250,6 +250,7 @@ module Nukadoko
       def check_alias_keys(step)
         return if step.patterns.size < 2
 
+        # @type var keys: Array[[String, Array[String]]]
         keys = step.patterns.map { [_1, Pattern.new(_1).keys.uniq] }
         return if keys.map { _2.sort }.uniq.size == 1
 
@@ -1045,6 +1046,7 @@ module Nukadoko
 
       #: () -> void
       def check_lines
+        # @type var step: untyped
         undefined = []
         bound = [] #: Array[singleton(Step)]
         bound_at = [] #: Array[[singleton(Step), String, Integer]]
@@ -1146,7 +1148,7 @@ module Nukadoko
 
       # A compat step has no contract to hold a line to. In Then position it
       # judges by raising or not, which nukadoko cannot see.
-      #: (Scenario, PickleStep, untyped) -> void
+      #: (Scenario, PickleStep, Compat::step_class) -> void
       def check_compat_line(scenario, line, step)
         return unless line.kind.to_s == "Outcome"
 
@@ -1209,7 +1211,7 @@ module Nukadoko
       # The key a table or docstring fills is what the line states; a claim
       # step that neither compares a claim with it nor observes checks
       # nothing the line said.
-      #: (untyped, untyped, singleton(Step), String) -> void
+      #: (Scenario, PickleStep, singleton(Step), String) -> void
       def check_unread(scenario, line, step, key)
         claims = step.claims
         return unless claims && !step.method_defined?(:observe) && !claim_keys_read(claims).include?(key)

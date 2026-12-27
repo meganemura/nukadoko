@@ -67,8 +67,8 @@ module Nukadoko
 
       # What `table` holds by `tables`, when it is marked; nil for a table
       # that holds state, or when the list was not read.
-      # : (Hash[Symbol, untyped], untyped) -> String?
-      def self.mark_of: (Hash[Symbol, untyped], untyped) -> String?
+      # : (Hash[Symbol, untyped], json) -> String?
+      def self.mark_of: (Hash[Symbol, untyped], json) -> String?
 
       # What `tables` says of a line a count of `selection` would count:
       # "counted", a holding the count leaves out, or "unknown". Only a db
@@ -253,8 +253,8 @@ module Nukadoko
 
         # The tables list that marks `table`, among the services read: a
         # table one service's list marks is that service's.
-        # : (Array[untyped], untyped) -> Hash[Symbol, untyped]
-        def marking_tables: (Array[untyped], untyped) -> Hash[Symbol, untyped]
+        # : (Array[untyped], json) -> Hash[Symbol, untyped]
+        def marking_tables: (Array[untyped], json) -> Hash[Symbol, untyped]
       end
     end
   end

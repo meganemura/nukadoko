@@ -60,8 +60,9 @@ module Nukadoko
       end
 
       # What a config's `program` returns, or nil when it has none.
-      #: (untyped, String) -> Hash[Symbol, untyped]?
+      #: (option, String) -> Hash[Symbol, untyped]?
       def self.called(program, name)
+        # @type var program: untyped
         return nil if program.nil?
         unless program.respond_to?(:call)
           raise Refusal.new("config-invalid", "Invalid config at #{name}: program: must be a lambda that returns the program",

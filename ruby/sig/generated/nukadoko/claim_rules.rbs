@@ -75,11 +75,11 @@ module Nukadoko
 
       # The first reason the TypeScript engine's defineStep would refuse
       # these claims, or nil.
-      # : (untyped, Shape) -> String?
-      def self?.first_problem: (untyped, Shape) -> String?
+      # : (plain, Shape) -> String?
+      def self?.first_problem: (plain, Shape) -> String?
 
-      # : (untyped) -> String
-      def self?.describe: (untyped) -> String
+      # : (plain) -> String
+      def self?.describe: (plain) -> String
 
       # : (String) -> String
       def self?.article: (String) -> String
@@ -87,11 +87,11 @@ module Nukadoko
       # : (String) -> bot
       def self?.refuse: (String) -> bot
 
-      # : (untyped) -> Array[String]?
-      def self?.segments: (untyped) -> Array[String]?
+      # : (plain) -> Array[String]?
+      def self?.segments: (plain) -> Array[String]?
 
-      # : (String, untyped, bool) -> void
-      def self?.check_path: (String, untyped, bool) -> void
+      # : (String, plain, bool) -> void
+      def self?.check_path: (String, plain, bool) -> void
 
       # : (String, Hash[Symbol, untyped], Array[String], String) -> void
       def self?.check_keys: (String, Hash[Symbol, untyped], Array[String], String) -> void
@@ -99,20 +99,20 @@ module Nukadoko
       # : (String, Hash[Symbol, untyped]) -> void
       def self?.check_common: (String, Hash[Symbol, untyped]) -> void
 
-      # : (untyped) -> Hash[Symbol, untyped]?
-      def self?.literal_of: (untyped) -> Hash[Symbol, untyped]?
+      # : (plain) -> Hash[Symbol, untyped]?
+      def self?.literal_of: (plain) -> Hash[Symbol, untyped]?
 
-      # : (untyped) -> bool
-      def self?.literal_value?: (untyped) -> bool
+      # : (plain) -> bool
+      def self?.literal_value?: (plain) -> bool
 
       # : (String, Hash[Symbol, untyped], Shape) -> void
       def self?.check_expected_view: (String, Hash[Symbol, untyped], Shape) -> void
 
-      # : (String, untyped, untyped, Shape, bool) -> void
-      def self?.check_expected: (String, untyped, untyped, Shape, bool) -> void
+      # : (String, plain, plain, Shape, bool) -> void
+      def self?.check_expected: (String, plain, plain, Shape, bool) -> void
 
-      # : (String, untyped, untyped, Shape, bool) -> void
-      def self?.check_literal: (String, untyped, untyped, Shape, bool) -> void
+      # : (String, plain, plain, Shape, bool) -> void
+      def self?.check_literal: (String, plain, plain, Shape, bool) -> void
 
       # : (String, Hash[Symbol, untyped]) -> void
       def self?.check_count: (String, Hash[Symbol, untyped]) -> void
@@ -147,11 +147,11 @@ module Nukadoko
       # : (Array[String]) -> String
       def self?.described_item: (Array[String]) -> String
 
-      # : (untyped) -> String?
-      def self?.literal_json_type: (untyped) -> String?
+      # : (plain) -> String?
+      def self?.literal_json_type: (plain) -> String?
 
-      # : (untyped, Shape) -> void
-      def self?.validate: (untyped, Shape) -> void
+      # : (plain, Shape) -> void
+      def self?.validate: (plain, Shape) -> void
 
       # The compares a list of paths can take: a text or order compare
       # breaks on an array on every line, and is-a list holds on every one.
@@ -185,8 +185,8 @@ module Nukadoko
       # : (Array[Hash[Symbol, untyped]], Shape) -> void
       def self?.check_files: (Array[Hash[Symbol, untyped]], Shape) -> void
 
-      # : (String, untyped, Shape, bool) -> void
-      def self?.check_each: (String, untyped, Shape, bool) -> void
+      # : (String, plain, Shape, bool) -> void
+      def self?.check_each: (String, plain, Shape, bool) -> void
 
       # The args keys observe never receives, each with the side a claim
       # reads it on: a key a claim names as its expected value (a sentence

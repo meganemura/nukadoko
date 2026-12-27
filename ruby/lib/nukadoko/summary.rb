@@ -58,11 +58,11 @@ module Nukadoko
       # Text outside a code span: `\` doubled first, so the `\` before a
       # `|` survives both the table parser and the inline one, and `<`
       # never opens a tag.
-      #: (untyped) -> String
+      #: (plain) -> String
       def cell_text(text) = text.to_s.gsub("\\", "\\\\\\\\").gsub("|", "\\|").gsub("<", "&lt;")
 
       # A code span longer than any backtick run inside it.
-      #: (untyped) -> String
+      #: (plain) -> String
       def code_span(text)
         text = text.to_s
         fence = "`" * ((text.scan(/`+/).map(&:size).max || 0) + 1)
@@ -70,7 +70,7 @@ module Nukadoko
         "#{fence}#{padded}#{fence}"
       end
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def cell_code(text) = code_span(text).gsub("|", "\\|")
 
       #: (Integer, String, String) -> String
@@ -88,7 +88,7 @@ module Nukadoko
         parts.join(" ")
       end
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def value_text(value)
         text = JSON.generate(value)
         text.length > VALUE_TEXT_LIMIT ? "#{text[0, VALUE_TEXT_LIMIT]}..." : text
@@ -97,8 +97,9 @@ module Nukadoko
       # The first line with text in it; a Node throw location with its
       # source line and carets is skipped, and a line that ends in a colon
       # takes the next line after it.
-      #: (untyped, ?bool) -> String?
+      #: (plain, ?bool) -> String?
       def first_visible_line(text, join = true)
+        # @type var lines: untyped
         lines = text.to_s.gsub(ANSI, "").split(/\r\n?|[\n\u2028\u2029]/)
         first = lines.index { !_1.strip.empty? }
         return nil unless first
@@ -119,7 +120,7 @@ module Nukadoko
         line
       end
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def first_error_line(message) = first_visible_line(message) || "(no message)"
 
       #: (Hash[Symbol, untyped]) -> String
@@ -841,7 +842,7 @@ module Nukadoko
       INTENT_RESULTS = { "as_intended" => "as intended", "not_happening" => "intended but not happening",
                          "not_reached" => "not reached by the scenarios compared" }.freeze
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def program_code(value) = code_span(program_word(value.to_s))
 
       #: (String) -> String
@@ -1074,7 +1075,7 @@ module Nukadoko
         [Events::PATH_KIND_ORDER.size + 1, *kinds.map { Events.kind_rank(_1) }].min || 0
       end
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def condition_value(value)
         return "not declared" if value.nil?
 

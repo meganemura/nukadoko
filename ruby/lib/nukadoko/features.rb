@@ -63,8 +63,9 @@ module Nukadoko
 
     # nuka run --concurrency reads the serial tag on the Feature line only,
     # so on a scenario it would read as a rule in force while doing nothing.
-    #: (untyped) -> Array[FeatureProblem]
+    #: (Cucumber::Messages::GherkinDocument) -> Array[FeatureProblem]
     def self.serial_tags_on_scenarios(doc)
+      # @type var doc: untyped
       scenarios = doc.feature.children.flat_map { |child| child.rule ? child.rule.children.filter_map(&:scenario) : [child.scenario].compact }
       scenarios.select { |scenario| scenario.tags.any? { _1.name == SERIAL_TAG } }.map do |scenario|
         FeatureProblem.new("serial-tag-on-scenario", doc.uri, scenario.location.line,
@@ -74,8 +75,9 @@ module Nukadoko
 
     # An outline with no Examples runs its placeholder text as written, and
     # an Examples table with no rows leaves the outline out of the run.
-    #: (untyped) -> Array[FeatureProblem]
+    #: (Cucumber::Messages::GherkinDocument) -> Array[FeatureProblem]
     def self.outlines_that_do_not_run(doc)
+      # @type var doc: untyped
       outline = Gherkin::Dialect.for(doc.feature.language).scenario_outline_keywords
       scenarios = doc.feature.children.flat_map { |child| child.rule ? child.rule.children.filter_map(&:scenario) : [child.scenario].compact }
       scenarios.flat_map do |scenario|
@@ -92,10 +94,11 @@ module Nukadoko
       end
     end
 
-    #: (untyped, Hash[String, Integer], Hash[String, bool], Hash[String, Array[String]], Hash[String, String]) -> void
+    #: (Cucumber::Messages::Feature | Cucumber::Messages::Rule, Hash[String, Integer], Hash[String, bool], Hash[String, Array[String]], Hash[String, String]) -> void
     def self.collect_lines(node, lines, background, headers, names)
       node.tags&.each { lines[_1.id] = _1.location.line }
       node.children.each do |child|
+        # @type var child: untyped
         # A rule's own children are RuleChild values, which hold a background or
         # a scenario and never another rule.
         next collect_lines(child.rule, lines, background, headers, names) if child.respond_to?(:rule) && child.rule

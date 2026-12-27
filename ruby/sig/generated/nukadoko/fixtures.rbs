@@ -21,8 +21,8 @@ module Nukadoko
     end
 
     class Response
-      # : () -> untyped
-      def json: () -> untyped
+      # : () -> json
+      def json: () -> json
 
       # : () -> bool
       def ok?: () -> bool
@@ -63,6 +63,12 @@ module Nukadoko
     # TypeScript engine. Requests the page sends are recorded by the engine's
     # own listener, and each step gets a trace chunk.
     class Browser
+      interface _Execution
+        def playwright: () -> Playwright::Playwright
+
+        def stop: () -> void
+      end
+
       @base_url: String?
 
       @launch_options: Hash[Symbol, untyped]
@@ -71,13 +77,13 @@ module Nukadoko
 
       @stamped: Array[String]
 
-      @execution: untyped
+      @execution: _Execution?
 
-      @browser: untyped
+      @browser: Playwright::Browser?
 
-      @context: untyped
+      @context: Playwright::BrowserContext?
 
-      @page: untyped
+      @page: Playwright::Page?
 
       @boundary: Trace::Boundary?
 
@@ -91,7 +97,7 @@ module Nukadoko
 
       @http_omitted: Hash[String, Integer]?
 
-      @held: untyped
+      @held: (^(untyped) -> void)?
 
       @named: Hash[String, Hash[Symbol, untyped]]?
 
@@ -119,19 +125,19 @@ module Nukadoko
       # marking or rewriting the elements would change the page the next step
       # reads. Only the value as written is found, not an encoded spelling;
       # `get_by_text` ignores case, which costs pixels, never a leak.
-      # : (untyped) -> Array[untyped]
-      def secret_masks: (untyped) -> Array[untyped]
+      # : (Playwright::Page) -> Array[untyped]
+      def secret_masks: (Playwright::Page) -> Array[untyped]
 
       # A screenshot of `page` at `path` with what shows a secret covered,
       # true once written. No screenshot rather than one that shows a
       # secret: masks not found by `deadline` (a monotonic time) give none,
       # and the image is written only once it arrived. `bounded` holds the
       # screenshot to the deadline too, as a pause and a judged view do.
-      # : (untyped, String, Float, ?caret: String?, ?bounded: bool) -> bool
-      def masked_shot: (untyped, String, Float, ?caret: String?, ?bounded: bool) -> bool
+      # : (Playwright::Page, String, Float, ?caret: String?, ?bounded: bool) -> bool
+      def masked_shot: (Playwright::Page, String, Float, ?caret: String?, ?bounded: bool) -> bool
 
-      # : () -> untyped
-      def launch: () -> untyped
+      # : () -> Playwright::Browser
+      def launch: () -> Playwright::Browser
 
       # : (String, Array[Hash[Symbol, untyped]]) -> [untyped, ^() -> void]
       def page_for: (String, Array[Hash[Symbol, untyped]]) -> [ untyped, ^() -> void ]
@@ -163,8 +169,8 @@ module Nukadoko
       # claim that the page drew from a response. Only a document, a
       # fetch, and an XMLHttpRequest count; an EventSource stays open, so
       # it would be in flight on every reading.
-      # : (untyped) -> void
-      def watch_requests: (untyped) -> void
+      # : (Playwright::BrowserContext) -> void
+      def watch_requests: (Playwright::BrowserContext) -> void
 
       # Runs one reading of a claim step and keeps when it began and ended.
       # : [T] () { () -> T } -> T
@@ -190,8 +196,8 @@ module Nukadoko
       # console.error call, each error it threw that nothing caught (the
       # name an @expects:page-error= tag accepts), and each request that
       # failed at the network level, each with `as` for a named context.
-      # : (untyped, String?) -> void
-      def watch_page: (untyped, String?) -> void
+      # : (Playwright::BrowserContext, String?) -> void
+      def watch_page: (Playwright::BrowserContext, String?) -> void
 
       # : (Symbol, Hash[Symbol, untyped]) -> void
       def note_page_event: (Symbol, Hash[Symbol, untyped]) -> void
@@ -247,8 +253,8 @@ module Nukadoko
       # left out, since each paused request costs a round trip. A session
       # that cannot be opened leaves the page's requests unstamped, and so
       # does a system with no service to stamp.
-      # : (untyped, untyped) -> void
-      def stamp: (untyped, untyped) -> void
+      # : (Playwright::Page, Playwright::BrowserContext) -> void
+      def stamp: (Playwright::Page, Playwright::BrowserContext) -> void
 
       # How long a pause waits for each capture of the page's view. A page
       # whose main thread is stuck answers none of them, and without a
@@ -289,8 +295,8 @@ module Nukadoko
       # `options` over the system's base URL, and a later call gets the same
       # page. Each step that calls it gets a trace chunk, trace.<name>.zip,
       # and the page's requests go to the step's log with `as`.
-      # : (String, Hash[untyped, untyped]?, String, Array[Hash[Symbol, untyped]]) -> untyped
-      def page_as: (String, Hash[untyped, untyped]?, String, Array[Hash[Symbol, untyped]]) -> untyped
+      # : (String, Hash[untyped, untyped]?, String, Array[Hash[Symbol, untyped]]) -> Playwright::Page
+      def page_as: (String, Hash[untyped, untyped]?, String, Array[Hash[Symbol, untyped]]) -> Playwright::Page
 
       # Ends the step's chunk of each named context it reached, and names
       # the files, in the order the contexts opened.

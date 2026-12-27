@@ -18,6 +18,34 @@
 module Nukadoko
   module Engine
     class TreePasses
+      @headed: bool
+
+      @urls: Hash[String, Hash[String, String]]
+
+      @builds: Hash[String, [ String, String? ]]
+
+      @own_fields: Hash[String, Array[String]]
+
+      @writes_events: ^(Environment) -> bool
+
+      @head_root: String
+
+      @judged_by: ^(Scenario) -> String?
+
+      @out: IO | StringIO
+
+      @dir: String
+
+      @old_environments: Array[Environment]
+
+      @environments: Array[Environment]
+
+      @head_cells: Hash[Scenario, Array[Hash[Symbol, untyped]]]
+
+      @scenarios: Array[Scenario]
+
+      @base: Base
+
       EXE: untyped
 
       LIB: untyped
@@ -32,11 +60,11 @@ module Nukadoko
       # `urls` is the key of the URL each service of head's system of each
       # environment reached (Program.url_key), which the base's pass
       # compares its own url function's answer with.
-      # : (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [String, String?]], ?urls: Hash[String, Hash[String, String]], ?headed: bool) -> void
-      def initialize: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO, ?^(Scenario) -> untyped, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [ String, String? ]], ?urls: Hash[String, Hash[String, String]], ?headed: bool) -> void
+      # : (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO | StringIO, ?^(Scenario) -> String?, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [String, String?]], ?urls: Hash[String, Hash[String, String]], ?headed: bool) -> void
+      def initialize: (Base, Array[Scenario], Hash[Scenario, Array[Hash[Symbol, untyped]]], Array[Environment], String, IO | StringIO, ?^(Scenario) -> String?, ?head_root: String, ?writes_events: ^(Environment) -> bool, ?own_fields: Hash[String, Array[String]], ?builds: Hash[String, [ String, String? ]], ?urls: Hash[String, Hash[String, String]], ?headed: bool) -> void
 
       # The systems each tree's passes started, as run.json names them.
-      attr_reader systems: untyped
+      attr_reader systems: Array[Hash[Symbol, untyped]]
 
       # Appends each tree execution to `executions`, and returns each row's
       # base and old cells by its scenario.

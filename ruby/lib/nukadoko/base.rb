@@ -31,6 +31,16 @@ require "rbconfig"
 module Nukadoko
   module Engine
     class Base
+      # @rbs @project: String
+      # @rbs @trees: String
+      # @rbs @top: String
+      # @rbs @prefix: String
+      # @rbs @base_top: String
+      # @rbs @old_top: String
+      # @rbs @paths_wanted: bool
+      # @rbs @worktree: bool?
+      # @rbs @unparsed: Array[String]
+
       NO_HOOKS = ["-c", "core.hooksPath=/dev/null"].freeze
       FEATURES = "features"
       STATE = ".nukadoko"

@@ -101,8 +101,9 @@ module Nukadoko
 
       # Each service's fields, by name, as `keys` allows them: a service of
       # the top level, or what an environment changes of one.
-      #: (untyped, Array[Symbol], Array[String], Array[String]) -> untyped
+      #: (option, Array[Symbol], Array[String], Array[String]) -> option
       def self.services(services, keys, path, issues)
+        # @type var services: untyped
         unless services.is_a?(Hash)
           issues << "#{path.join(".")}: must be a Hash of service names to services"
           return services
@@ -230,8 +231,9 @@ module Nukadoko
         match ? %(#{key} (did you mean "#{match}"?)) : key.to_s
       end
 
-      #: (untyped, String, Array[String]) -> untyped
+      #: (option, String, Array[String]) -> option
       def self.serve(serve, at, issues)
+        # @type var serve: untyped
         unless serve.is_a?(Hash)
           issues << "#{at}: must be a Hash with command, and port, ready, and timeout_ms when they differ from the defaults"
           return serve
@@ -254,8 +256,9 @@ module Nukadoko
 
       # A build or prepare list: each entry a command, or a command with a
       # timeout_ms of its own.
-      #: (untyped, String, Array[String]) -> void
+      #: (option, String, Array[String]) -> void
       def self.commands(list, at, issues)
+        # @type var list: untyped
         return issues << "#{at}: must be an Array of commands" unless list.is_a?(Array)
 
         list.each_with_index do |entry, index|
@@ -274,8 +277,9 @@ module Nukadoko
 
       # `lists`: one command per kind of list the program prints, each a
       # build entry's shape.
-      #: (untyped, String, Array[String]) -> void
+      #: (option, String, Array[String]) -> void
       def self.lists(lists, at, issues)
+        # @type var lists: untyped
         return issues << "#{at}: must be a Hash of routes, flags, or tables to a command" unless lists.is_a?(Hash)
 
         unknown = lists.keys.map(&:to_sym) - LIST_KEYS
@@ -283,16 +287,18 @@ module Nukadoko
         lists.each { |kind, entry| commands([entry], "#{at}.#{kind}", issues) if LIST_KEYS.include?(kind.to_sym) }
       end
 
-      #: (untyped) -> bool
+      #: (option) -> bool
       def self.command?(command)
+        # @type var command: untyped
         words = command.is_a?(Array) ? command : command.to_s.split
         (command.is_a?(String) || (command.is_a?(Array) && command.all?(String))) && !words.first.to_s.empty?
       end
 
       # A program nukadoko does not start: a URL, a lambda that returns one,
       # or `{ resolve:, timeout_ms: }`.
-      #: (untyped, String, Array[String]) -> void
+      #: (option, String, Array[String]) -> void
       def self.url(url, at, issues)
+        # @type var url: untyped
         if url.is_a?(String)
           problem = Program.url_problem(url)
           issues << "#{at}: #{problem}" if problem
@@ -308,8 +314,9 @@ module Nukadoko
       end
 
       # A lambda run once the program answers, or `{ run:, timeout_ms: }`.
-      #: (untyped, String, Array[String]) -> void
+      #: (option, String, Array[String]) -> void
       def self.setup(setup, at, issues)
+        # @type var setup: untyped
         return if setup.respond_to?(:call)
         return issues << "#{at}: must be a lambda" unless setup.is_a?(Hash)
 
@@ -332,16 +339,18 @@ module Nukadoko
         end
       end
 
-      #: (untyped) -> String?
+      #: (option) -> String?
       def self.timeout_problem(timeout)
+        # @type var timeout: untyped
         return "must be a whole number of milliseconds" unless timeout.is_a?(Integer)
         return "must be at least 1 ms" if timeout < 1
 
         "must be at most #{MAX_TIMEOUT_MS} ms" if timeout > MAX_TIMEOUT_MS
       end
 
-      #: (untyped, String, Array[String]) -> void
+      #: (option, String, Array[String]) -> void
       def self.env(env, at, issues)
+        # @type var env: untyped
         return issues << "#{at}: must be a Hash of variable names to String values" unless env.is_a?(Hash)
 
         env.each { |key, value| issues << "#{at}.#{key}: must be a String" unless value.is_a?(String) }
@@ -350,8 +359,9 @@ module Nukadoko
       # Each condition is a fact a `@with:` tag reads: a boolean, or a word
       # with no whitespace and no "@". "true" and "false" as strings are
       # refused, since a string reads as on whatever it says.
-      #: (untyped, String, Array[String]) -> void
+      #: (option, String, Array[String]) -> void
       def self.conditions(conditions, at, issues)
+        # @type var conditions: untyped
         return issues << "#{at}: must be a Hash of condition names to values" unless conditions.is_a?(Hash)
 
         conditions.each do |name, value|

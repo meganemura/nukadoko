@@ -43,14 +43,14 @@ module Nukadoko
       # third party's server, a service with `external: true` among them,
       # may answer a header it did not expect differently. A service at
       # localhost also answers at each name below localhost on the same port.
-      # : (untyped, untyped) -> bool
-      def self.stamps?: (untyped, untyped) -> bool
+      # : (String | URI::Generic, (String | URI::Generic)?) -> bool
+      def self.stamps?: (String | URI::Generic, (String | URI::Generic)?) -> bool
 
       # The service of the system a request to `target` reaches: the first
       # of `origins` (System#trace_origins) whose URL `stamps?` accepts, or
       # nil for a request to no service's origin.
-      # : (Array[Hash[Symbol, untyped]], untyped) -> Hash[Symbol, untyped]?
-      def self.service_at: (Array[Hash[Symbol, untyped]], untyped) -> Hash[Symbol, untyped]?
+      # : (Array[Hash[Symbol, untyped]], (String | URI::Generic)?) -> Hash[Symbol, untyped]?
+      def self.service_at: (Array[Hash[Symbol, untyped]], (String | URI::Generic)?) -> Hash[Symbol, untyped]?
 
       # The step that runs now, kept per thread as the processes are.
       # : () -> Boundary?
@@ -95,17 +95,17 @@ module Nukadoko
 
         # The service a request to `url` gets the step's traceparent at, or
         # nil when it is no stamped service's.
-        # : (untyped) -> Hash[Symbol, untyped]?
-        def stamped_at: (untyped) -> Hash[Symbol, untyped]?
+        # : ((String | URI::Generic)?) -> Hash[Symbol, untyped]?
+        def stamped_at: ((String | URI::Generic)?) -> Hash[Symbol, untyped]?
 
-        # : (untyped) -> bool
-        def stamps?: (untyped) -> bool
+        # : ((String | URI::Generic)?) -> bool
+        def stamps?: ((String | URI::Generic)?) -> bool
 
         # The name of the service of the system a request to `url` reaches,
         # stamped or not, or nil when it is no service's origin: what an
         # http.jsonl line names.
-        # : (untyped) -> String?
-        def service_at: (untyped) -> String?
+        # : ((String | URI::Generic)?) -> String?
+        def service_at: ((String | URI::Generic)?) -> String?
 
         # The URL of each service a request to gets the traceparent.
         # : () -> Array[String]
@@ -124,8 +124,8 @@ module Nukadoko
 
         # The traceparent a request to `url` goes out with, or nil when it
         # is no stamped service's.
-        # : (untyped) -> String?
-        def stamp: (untyped) -> String?
+        # : ((String | URI::Generic)?) -> String?
+        def stamp: ((String | URI::Generic)?) -> String?
 
         # A process's TRACEPARENT is not a stamped request: nothing waits
         # for the request it may send, but the log is read a little longer.

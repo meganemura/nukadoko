@@ -37,8 +37,9 @@ module Nukadoko
 
       module_function
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def canonical_json(value)
+        # @type var value: untyped
         case value
         when Array then "[#{value.map { canonical_json(_1) }.join(",")}]"
         when Hash
@@ -50,7 +51,7 @@ module Nukadoko
         end
       end
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def value_digest(value) = "sha256:#{Digest::SHA256.hexdigest(canonical_json(value))}"
 
       # Where a judged value was measured, as a read names it: the channel,
@@ -127,7 +128,7 @@ module Nukadoko
       end
 
       # A value as a reason quotes it, cut at 120 characters of its JSON.
-      #: (untyped) -> String
+      #: (plain) -> String
       def value_preview(value)
         text = JSON.generate(value)
         text.size > 120 ? "#{text[0, 117]}..." : text
@@ -136,7 +137,7 @@ module Nukadoko
       #: (Hash[Symbol, untyped]) -> String
       def quality(read) = read[:quality] || "what the sentence says"
 
-      #: (Hash[Symbol, untyped], untyped) -> String
+      #: (Hash[Symbol, untyped], plain) -> String
       def read_clause(read, value)
         at = "line #{read[:line]}"
         judgment = read[:judgment] || {}

@@ -39,7 +39,7 @@ module Nukadoko
   # a value that is not a String (usually a field the response did not
   # have), and an ArgumentError for a value shorter than 4 characters, which
   # nukadoko never redacts. No message quotes the value.
-  #: (String | Symbol, untyped) -> String
+  #: (String | Symbol, String) -> String
   def self.secret(name, value)
     name = name.to_s
     unless name.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/)
@@ -163,7 +163,7 @@ module Nukadoko
         part.tr("+", " ").b.gsub(/%\h\h/) { _1[1..].to_s.hex.chr }.force_encoding("UTF-8").scrub("\uFFFD")
       end
 
-      #: (untyped, Array[String], Array[[String, String]]) -> void
+      #: (json, Array[String], Array[[String, String]]) -> void
       def self.walk(value, fields, found)
         case value
         when Array then value.each { walk(_1, fields, found) }

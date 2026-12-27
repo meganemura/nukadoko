@@ -21,8 +21,8 @@ module Nukadoko
       # reads a whole number as digits alone. A Ruby step that writes a
       # literal 2.0 states the same number as one that writes 2, and a line
       # that showed `2.0` would read as another value.
-      # : (untyped) -> String
-      def self?.value_text: (untyped) -> String
+      # : (plain) -> String
+      def self?.value_text: (plain) -> String
 
       # : (Hash[Symbol, untyped]) -> String
       def self?.expected_text: (Hash[Symbol, untyped]) -> String
@@ -37,8 +37,8 @@ module Nukadoko
       # : (Hash[Symbol, untyped]) -> String?
       def self?.snapshot_excerpt_text: (Hash[Symbol, untyped]) -> String?
 
-      # : (untyped, untyped) -> String?
-      def self?.aria_snapshot_difference: (untyped, untyped) -> String?
+      # : (plain, plain) -> String?
+      def self?.aria_snapshot_difference: (plain, plain) -> String?
 
       # : (Hash[Symbol, untyped]) -> String
       def self?.item_declaration_text: (Hash[Symbol, untyped]) -> String
@@ -55,31 +55,31 @@ module Nukadoko
       # : (Hash[Symbol, untyped]) -> String
       def self?.claim_text: (Hash[Symbol, untyped]) -> String
 
-      # : (untyped) -> bool
-      def self?.plain_object?: (untyped) -> bool
+      # : (plain) -> bool
+      def self?.plain_object?: (plain) -> bool
 
-      # : (untyped, untyped) -> bool
-      def self?.same_json?: (untyped, untyped) -> bool
+      # : (plain, plain) -> bool
+      def self?.same_json?: (plain, plain) -> bool
 
       # The first place two JSON values differ: a path of keys and indexes,
       # and what each side holds there, :none for a side with nothing.
-      # : (untyped, untyped, Array[String]) -> [Array[String], untyped, untyped]?
-      def self?.difference_in: (untyped, untyped, Array[String]) -> [ Array[String], untyped, untyped ]?
+      # : (plain, plain, Array[String]) -> [Array[String], plain, plain]?
+      def self?.difference_in: (plain, plain, Array[String]) -> [ Array[String], plain, plain ]?
 
-      # : (untyped) -> String
-      def self?.side_text: (untyped) -> String
+      # : (plain) -> String
+      def self?.side_text: (plain) -> String
 
       # : (String, String) -> String
       def self?.text_difference: (String, String) -> String
 
-      # : (untyped, untyped) -> String?
-      def self?.equal_difference: (untyped, untyped) -> String?
+      # : (plain, plain) -> String?
+      def self?.equal_difference: (plain, plain) -> String?
 
-      # : (Array[untyped], untyped, untyped) -> String
-      def self?.difference_at: (Array[untyped], untyped, untyped) -> String
+      # : (Array[untyped], plain, plain) -> String
+      def self?.difference_at: (Array[untyped], plain, plain) -> String
 
-      # : (untyped, untyped) -> bool
-      def self?.same?: (untyped, untyped) -> bool
+      # : (plain, plain) -> bool
+      def self?.same?: (plain, plain) -> bool
 
       # : (Array[untyped], Array[untyped]) -> [Integer, Integer]
       def self?.shared_ends: (Array[untyped], Array[untyped]) -> [ Integer, Integer ]
@@ -104,26 +104,26 @@ module Nukadoko
       # : (Array[untyped], Array[untyped], String) -> String
       def self?.list_difference: (Array[untyped], Array[untyped], String) -> String
 
-      # : (untyped, untyped) -> String?
-      def self?.same_items_difference: (untyped, untyped) -> String?
+      # : (plain, plain) -> String?
+      def self?.same_items_difference: (plain, plain) -> String?
 
       # The first expected field a broken has-fields claim's object lacks or
       # holds another value at, found by the matcher that judged it.
-      # : (untyped, untyped) -> String?
-      def self?.fields_difference: (untyped, untyped) -> String?
+      # : (plain, plain) -> String?
+      def self?.fields_difference: (plain, plain) -> String?
 
       # How far a broken fits-text claim's text fit, and the line where it
       # stopped, or the two named stand-ins that broke it.
-      # : (untyped, untyped) -> String?
-      def self?.fits_difference: (untyped, untyped) -> String?
+      # : (plain, plain) -> String?
+      def self?.fits_difference: (plain, plain) -> String?
 
       # : (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String
       def self?.readings_difference: (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> String
 
       # The field a broken lacks-field claim's object holds, with its value,
       # since a long object may not show it and a null reads as absent.
-      # : (untyped, untyped) -> String?
-      def self?.present_field_difference: (untyped, untyped) -> String?
+      # : (plain, plain) -> String?
+      def self?.present_field_difference: (plain, plain) -> String?
 
       DIFFERENCES: untyped
 

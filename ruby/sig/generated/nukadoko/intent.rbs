@@ -53,14 +53,14 @@ module Nukadoko
       def self?.split_terms: (String) -> Array[String]
 
       # A value as written: JSON when it parses, the bare text otherwise.
-      # : (String) -> untyped
-      def self?.value_of: (String) -> untyped
+      # : (String) -> json
+      def self?.value_of: (String) -> json
 
       # A value as a cell writes it: bare when that reads back as the same
       # value and holds no space, pipe, quote, or bracket, and JSON
       # otherwise.
-      # : (untyped) -> String
-      def self?.value_text: (untyped) -> String
+      # : (plain) -> String
+      def self?.value_text: (plain) -> String
 
       # : (String) -> Hash[Symbol, untyped]
       def self?.term_of: (String) -> Hash[Symbol, untyped]
@@ -95,11 +95,11 @@ module Nukadoko
       def self?.own_fields: (Hash[Symbol, untyped]) -> Hash[String, Array[String]]
 
       # Two values are one when their JSON is, objects' keys in any order.
-      # : (untyped, untyped) -> bool
-      def self?.same_value?: (untyped, untyped) -> bool
+      # : (plain, plain) -> bool
+      def self?.same_value?: (plain, plain) -> bool
 
-      # : (untyped) -> String
-      def self?.canonical: (untyped) -> String
+      # : (plain) -> String
+      def self?.canonical: (plain) -> String
 
       # The value a key or a line holds at a field: a path's own key holds
       # a dotted field as one name, a line as nested objects. `nil` with

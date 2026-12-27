@@ -58,8 +58,8 @@ module Nukadoko
         def members: () -> [ :key, :type ]
       end
 
-      # : (String, ?String, **untyped) -> Refusal
-      def self.refusal: (String, ?String, **untyped) -> Refusal
+      # : (String, ?String, **String) -> Refusal
+      def self.refusal: (String, ?String, **String) -> Refusal
 
       # The captures of `pattern`, or the reason no step could hold it.
       # : (String) -> (Array[Capture] | Refusal)
@@ -182,16 +182,16 @@ module Nukadoko
       # : (String, String?, Array[String], Array[Field], Array[Field]) -> Array[String]
       def self.then_lines: (String, String?, Array[String], Array[Field], Array[Field]) -> Array[String]
 
-      # : (untyped) -> String
-      def self.ruby_literal: (untyped) -> String
+      # : (json) -> String
+      def self.ruby_literal: (json) -> String
 
       # The first word's literal of `json`, and the compare it takes (not-equal
       # right after a fixed `not`); nil when no word fixes a value of it.
       # : (String?, String?) -> [String, untyped, String]?
       def self.word_literal: (String?, String?) -> [ String, untyped, String ]?
 
-      # : (untyped) -> String?
-      def self.json_of: (untyped) -> String?
+      # : (json) -> String?
+      def self.json_of: (json) -> String?
 
       # Whether `source` is a stub this command writes for `name`: some
       # reading of its own lines draws it byte for byte. `type_of` gives the
@@ -302,8 +302,8 @@ module Nukadoko
 
       # The generator escapes `(`, `{`, and `/` but leaves a backslash bare,
       # which the parser then refuses, so each backslash is doubled first.
-      # : (String, untyped) -> Array[untyped]
-      def self.generate: (String, untyped) -> Array[untyped]
+      # : (String, Pattern::Registry) -> Array[untyped]
+      def self.generate: (String, Pattern::Registry) -> Array[untyped]
 
       # The line as a pattern that matches it and nothing else.
       # : (String) -> String

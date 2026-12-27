@@ -20,8 +20,7 @@ module Nukadoko
       # @rbs @calls: Array[Hash[Symbol, untyped]]
       # @rbs @into: Array[Array[Hash[Symbol, untyped]]]
 
-      #: Array[Hash[Symbol, untyped]]
-      attr_reader :calls
+      attr_reader :calls #: Array[Hash[Symbol, untyped]]
 
       #: (singleton(Nukadoko::Step), Hash[Symbol, untyped], ?refuse: ^(untyped) -> String?) -> void
       def initialize(step, fixtures, refuse: ->(_) {})
@@ -41,8 +40,9 @@ module Nukadoko
       # A refused call starts nothing, so it records nothing. Every other
       # call is recorded in the order it started, with its result or its
       # error, as the TypeScript engine records it.
-      #: (singleton(Nukadoko::Step), ?Hash[String | Symbol, untyped], **untyped) -> untyped
+      #: (singleton(Nukadoko::Step), ?Hash[String | Symbol, plain], **plain) -> untyped
       def call(part, args = {}, **keywords)
+        # @type var args: untyped
         caller = @stack.last
         unless part.is_a?(Class) && part < Step && caller.parts.include?(part)
           raise Refused, %(Step "#{caller.step_name}" called "#{part.respond_to?(:step_name) ? part.step_name : part.inspect}" through call(), but does not list it in its own ) +

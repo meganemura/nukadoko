@@ -108,14 +108,14 @@ module Nukadoko
         latest.values
       end
 
-      #: (untyped) -> Float?
+      #: (String?) -> Float?
       def self.moment(text)
         Time.iso8601(text.to_s).to_f
       rescue ArgumentError
         nil
       end
 
-      #: (untyped, untyped) -> Integer
+      #: (String?, String?) -> Integer
       def self.elapsed(started_at, finished_at)
         from = moment(started_at)
         to = moment(finished_at)

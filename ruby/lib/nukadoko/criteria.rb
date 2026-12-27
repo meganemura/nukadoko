@@ -54,7 +54,7 @@ module Nukadoko
         [criteria, unparsed]
       end
 
-      #: (String, untyped, Array[untyped]) -> Array[Criterion]
+      #: (String, Cucumber::Messages::GherkinDocument, Array[Cucumber::Messages::Pickle]) -> Array[Criterion]
       def of_feature(feature, document, pickles)
         places = places_of(document)
         rows = {}
@@ -88,7 +88,7 @@ module Nukadoko
         end
       end
 
-      #: (untyped) -> Hash[String, Hash[Symbol, untyped]]
+      #: (Cucumber::Messages::GherkinDocument) -> Hash[String, Hash[Symbol, untyped]]
       def places_of(document)
         places = {}
         feature = document.feature or return places
@@ -103,10 +103,10 @@ module Nukadoko
         places
       end
 
-      #: (untyped) -> String
+      #: (Cucumber::Messages::TableRow) -> String
       def row_line(row) = "| #{row.cells.map { _1.value.gsub("\\", "\\\\\\\\").gsub("|", "\\|") }.join(" | ")} |"
 
-      #: (untyped) -> Array[String]
+      #: (Cucumber::Messages::Step) -> Array[String]
       def step_lines(step)
         lines = ["#{step.keyword.strip} #{step.text}"]
         if (doc = step.doc_string)

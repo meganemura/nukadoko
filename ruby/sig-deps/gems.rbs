@@ -1,16 +1,14 @@
 # The parts of the gems nukadoko uses that ship no signature, written as
 # far as nukadoko calls them. Not in the gem.
 module Gherkin
-  def self.from_paths: (Array[String], **untyped) -> Enumerable[untyped]
+  def self.from_paths: (Array[String], ?include_source: bool, ?include_gherkin_document: bool, ?include_pickles: bool) -> Enumerable[Cucumber::Messages::Envelope]
 
   class Dialect
-    def self.for: (String) -> untyped
+    def self.for: (String) -> Dialect
+    def scenario_outline_keywords: () -> Array[String]
   end
 end
 
-module Playwright
-  def self.create: (playwright_cli_executable_path: String) -> untyped
-end
 
 module Cucumber
   module CucumberExpressions
@@ -26,14 +24,23 @@ module Cucumber
 
     class CucumberExpression
       def initialize: (String, ParameterTypeRegistry) -> void
-      def match: (String) -> Array[untyped]?
+      def match: (String) -> Array[Argument]?
       def source: () -> String
       def ast: () -> untyped
     end
 
+    class Group
+      attr_reader value: String?
+    end
+
+    class Argument
+      def value: (untyped) -> untyped
+      attr_reader group: Group
+    end
+
     class RegularExpression
       def initialize: (Regexp, ParameterTypeRegistry) -> void
-      def match: (String) -> Array[untyped]?
+      def match: (String) -> Array[Argument]?
       def source: () -> Regexp
     end
 

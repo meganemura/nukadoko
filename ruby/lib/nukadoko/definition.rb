@@ -38,7 +38,7 @@ module Nukadoko
 
       private
 
-      #: (untyped) -> String?
+      #: (Array[Hash[Symbol, untyped]]?) -> String?
       def claim_step_problem(claims)
         refused = %i[gives ends].find { @step.public_send(_1).any? }
         return "#{refused} is not an option of a claim step: a claim step has no action, so it leaves no state; it may require one" if refused
@@ -152,7 +152,7 @@ module Nukadoko
       # A record's paths are relative and `/`-separated, so an absolute
       # path, a backslash, or a `.` or `..` segment matches none of them,
       # and a list under node_modules or .git is empty whatever the command did.
-      #: (untyped) -> String?
+      #: (plain) -> String?
       def under_problem(under)
         return %(must be a directory relative to the command's working directory, such as "src/"; got #{ClaimRules.describe(under)}) unless under.is_a?(String)
 
@@ -202,7 +202,7 @@ module Nukadoko
 
       #: () -> String?
       def poll_problem
-        poll = @step.poll
+        poll = @step.poll #: untyped
         return nil if poll.nil? || poll == false
 
         unless poll.is_a?(Hash) && (poll.keys - %i[timeout_ms settled]).empty? && valid_poll_timeout?(poll[:timeout_ms])

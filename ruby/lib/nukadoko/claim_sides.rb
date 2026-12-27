@@ -110,7 +110,7 @@ module Nukadoko
 
       # The value at `segments` inside `root`, or the index of the first
       # segment that finds nothing. nil is JSON's null, which is a value.
-      #: (untyped, Array[String]) -> Hash[Symbol, untyped]
+      #: (observed, Array[String]) -> Hash[Symbol, untyped]
       def self.value_at(root, segments)
         current = root
         segments.each_with_index do |segment, index|
@@ -132,7 +132,7 @@ module Nukadoko
         { found: current }
       end
 
-      #: (untyped, Array[String]) -> Hash[Symbol, untyped]
+      #: (observed, Array[String]) -> Hash[Symbol, untyped]
       def self.read_at(root, segments)
         found = value_at(root, segments)
         return found unless found.key?(:found)
@@ -294,7 +294,7 @@ module Nukadoko
       end
 
       # The value after a view, or why the view could not read it.
-      #: (String?, untyped) -> Hash[Symbol, untyped]
+      #: (String?, json) -> Hash[Symbol, untyped]
       def self.apply_view(view, value)
         return { value: value } unless view
         return { reason: "view #{view} reads a string, and the value is #{article(Claims.json_type(value))}" } unless value.is_a?(String)
@@ -534,7 +534,7 @@ module Nukadoko
       
       # The side an item claim reads: the item, or a path inside it. The item
       # is part of a snapshot, so a read inside it finds a value or nothing.
-      #: (untyped, Place, Hash[Symbol, untyped]) -> Side
+      #: (json, Place, Hash[Symbol, untyped]) -> Side
       def self.item_side(item, item_place, entry)
         path = entry[:actual] ? segments(entry[:actual].to_s) : []
         side_of(read_at(item, path), item_place, path, 0)
@@ -601,7 +601,7 @@ module Nukadoko
       # same value: the same order direction with a bound at least as strict,
       # not-equal against the same value, or an is-a whose kind is the one JSON
       # type the clause can compare.
-      #: (String, untyped, String, untyped) -> bool
+      #: (String, plain, String, plain) -> bool
       def self.where_implies?(where, where_value, claim, claim_value)
         if claim == "is-a"
           kind = claim_value.is_a?(String) ? Spaces.trim(claim_value).downcase : nil

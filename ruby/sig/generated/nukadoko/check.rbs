@@ -369,8 +369,8 @@ module Nukadoko
 
       # A compat step has no contract to hold a line to. In Then position it
       # judges by raising or not, which nukadoko cannot see.
-      # : (Scenario, PickleStep, untyped) -> void
-      def check_compat_line: (Scenario, PickleStep, untyped) -> void
+      # : (Scenario, PickleStep, Compat::step_class) -> void
+      def check_compat_line: (Scenario, PickleStep, Compat::step_class) -> void
 
       # Only a Then judges, so a claim step elsewhere and a step that runs in
       # Then position are both mistakes.
@@ -390,8 +390,8 @@ module Nukadoko
       # The key a table or docstring fills is what the line states; a claim
       # step that neither compares a claim with it nor observes checks
       # nothing the line said.
-      # : (untyped, untyped, singleton(Step), String) -> void
-      def check_unread: (untyped, untyped, singleton(Step), String) -> void
+      # : (Scenario, PickleStep, singleton(Step), String) -> void
+      def check_unread: (Scenario, PickleStep, singleton(Step), String) -> void
 
       # The args keys a step's claims read: the head of each actual path, a
       # sentence key named as an expected value, and the head of a from

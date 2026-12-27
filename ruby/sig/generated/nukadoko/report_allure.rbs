@@ -67,8 +67,8 @@ module Nukadoko
         # : () -> String
         def reserve: () -> String
 
-        # : (untyped) -> String
-        def name_of: (untyped) -> String
+        # : (Object) -> String
+        def name_of: (Object) -> String
 
         # : (String) -> String
         def attachment_name: (String) -> String
@@ -123,8 +123,8 @@ module Nukadoko
       # : (ReportRun, Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
       def self?.scenario_record: (ReportRun, Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
 
-      # : (untyped) -> Integer
-      def self?.ms: (untyped) -> Integer
+      # : (String?) -> Integer
+      def self?.ms: (String?) -> Integer
 
       # : (String?, String, String) -> Array[String]
       def self?.title_path: (String?, String, String) -> Array[String]
@@ -145,11 +145,11 @@ module Nukadoko
       # A sort key near the Unicode collation JavaScript's localeCompare
       # uses: punctuation before digits before letters, letters without
       # case first and lowercase before uppercase on a tie.
-      # : (untyped) -> Array[untyped]
-      def self?.collation: (untyped) -> Array[untyped]
+      # : (String?) -> Array[untyped]
+      def self?.collation: (String?) -> Array[untyped]
 
-      # : (untyped, String, Integer?, Integer?, ?parameters: Array[Hash[Symbol, untyped]], ?message: String?) -> Hash[Symbol, untyped]
-      def self?.step_result: (untyped, String, Integer?, Integer?, ?parameters: Array[Hash[Symbol, untyped]], ?message: String?) -> Hash[Symbol, untyped]
+      # : (String?, String, Integer?, Integer?, ?parameters: Array[Hash[Symbol, untyped]], ?message: String?) -> Hash[Symbol, untyped]
+      def self?.step_result: (String?, String, Integer?, Integer?, ?parameters: Array[Hash[Symbol, untyped]], ?message: String?) -> Hash[Symbol, untyped]
 
       # : (Hash[Symbol, untyped], ^(Hash[Symbol, untyped], Hash[Symbol, untyped]) -> void) -> Hash[Symbol, untyped]
       def self?.gwt_step: (Hash[Symbol, untyped], ^(Hash[Symbol, untyped], Hash[Symbol, untyped]) -> void) -> Hash[Symbol, untyped]
@@ -187,8 +187,8 @@ module Nukadoko
       # : (Hash[String, untyped], Hash[String, untyped], Integer, String) -> String
       def self?.step_name: (Hash[String, untyped], Hash[String, untyped], Integer, String) -> String
 
-      # : (Hash[String, untyped], Hash[String, untyped]) -> untyped
-      def self?.example_row: (Hash[String, untyped], Hash[String, untyped]) -> untyped
+      # : (Hash[String, untyped], Hash[String, untyped]) -> [Hash[String, untyped], Hash[String, untyped]]?
+      def self?.example_row: (Hash[String, untyped], Hash[String, untyped]) -> [ Hash[String, untyped], Hash[String, untyped] ]?
 
       # : (Array[Hash[String, untyped]]) -> String
       def self?.csv_row: (Array[Hash[String, untyped]]) -> String
@@ -199,8 +199,8 @@ module Nukadoko
       # : (String, String, String) -> Hash[Symbol, untyped]
       def self?.path_attachment: (String, String, String) -> Hash[Symbol, untyped]
 
-      # : (untyped, String) -> String
-      def self?.join_relative: (untyped, String) -> String
+      # : (String?, String) -> String
+      def self?.join_relative: (String?, String) -> String
 
       # : (String) -> String
       def self?.content_type: (String) -> String
@@ -245,11 +245,11 @@ module Nukadoko
       def self?.map_claims: (Array[Hash[String, untyped]]?, Integer) -> Array[Hash[Symbol, untyped]]
 
       # JSON as JavaScript writes it: a whole-number float has no fraction.
-      # : (untyped) -> String
-      def self?.js_json: (untyped) -> String
+      # : (plain) -> String
+      def self?.js_json: (plain) -> String
 
-      # : (untyped) -> untyped
-      def self?.js_value: (untyped) -> untyped
+      # : (plain) -> plain
+      def self?.js_value: (plain) -> plain
 
       # : (Hash[String, untyped]?) -> Array[[String, String, String]]
       def self?.judged_view_attachments: (Hash[String, untyped]?) -> Array[[ String, String, String ]]

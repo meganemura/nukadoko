@@ -13,12 +13,12 @@ module Nukadoko
 
       KEYS: untyped
 
-      # : (untyped) -> void
-      def self.read: (untyped) -> void
+      # : (option) -> void
+      def self.read: (option) -> void
 
       # A value's kind in the words zod uses for it.
-      # : (untyped) -> String
-      def self.kind: (untyped) -> String
+      # : (option) -> String
+      def self.kind: (option) -> String
 
       # : (String) -> bot
       def self.invalid: (String) -> bot

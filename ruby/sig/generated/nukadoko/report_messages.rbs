@@ -42,11 +42,11 @@ module Nukadoko
       # : (Array[ReportRun::Scenario]) -> Hash[Integer, Hash[String, Hash[String, untyped]]]
       def self?.environment_pickles: (Array[ReportRun::Scenario]) -> Hash[Integer, Hash[String, Hash[String, untyped]]]
 
-      # : (untyped) -> Integer
-      def self?.ms_of: (untyped) -> Integer
+      # : (String?) -> Integer
+      def self?.ms_of: (String?) -> Integer
 
-      # : (untyped) -> Hash[Symbol, Integer]
-      def self?.timestamp: (untyped) -> Hash[Symbol, Integer]
+      # : (String?) -> Hash[Symbol, Integer]
+      def self?.timestamp: (String?) -> Hash[Symbol, Integer]
 
       # : (Integer) -> Hash[Symbol, Integer]
       def self?.stamp: (Integer) -> Hash[Symbol, Integer]

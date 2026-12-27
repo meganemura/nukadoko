@@ -70,10 +70,10 @@ module Nukadoko
 
       # A new World for one scenario: the factory's object, or a plain one,
       # with every `World` module in and the door's own methods on it.
-      #: () -> untyped
+      #: () -> WorldMethods
       def new_world
         factory = world_factory
-        world = factory ? factory.call : Object.new
+        world = factory ? factory.call : Object.new #: untyped
         world.extend(WorldMethods)
         world_modules.each { world.extend(_1) }
         world
@@ -125,7 +125,7 @@ module Nukadoko
       #: (?name: String?) { () -> void } -> void
       def AfterAll(name: nil, &block) = Compat.register_hook(:after_all, [], name, block)
 
-      #: (*untyped) -> void
+      #: (*String) -> void
       def Around(*)
         raise Unsupported, "Around hooks are not part of nukadoko's compat door: split the hook into a Before and an After"
       end
@@ -150,11 +150,11 @@ module Nukadoko
         Compat.world_factory = factory
       end
 
-      #: (**untyped) -> void
+      #: (**(String | Regexp | Array[String | Regexp] | Class | Proc | bool | nil)) -> void
       def ParameterType(**options) = Compat.register_parameter_type(options)
     end
 
-    #: (Symbol, untyped, untyped, Proc?) -> void
+    #: (Symbol, String | Regexp, Hash[Symbol | String, untyped]?, Proc?) -> void
     def self.register_step(keyword, pattern, options, block)
       raise ArgumentError, "#{keyword} needs a block, the step's body" unless block
       unless pattern.is_a?(String) || pattern.is_a?(Regexp)
@@ -192,14 +192,14 @@ module Nukadoko
       #: (?String) -> bot
       def pending(message = "TODO") = raise(Pending, message)
 
-      #: (*untyped) -> bot
+      #: (*String) -> bot
       def skip_this_scenario(*)
         raise Unsupported, "skip_this_scenario is not part of nukadoko's compat door: a scenario that should not run is left out with a tag"
       end
 
       # Runs another step by its text, on this World, as cucumber-ruby's
       # `step` does. The step it runs is part of this step's record.
-      #: (String, ?untyped) -> untyped
+      #: (String, ?(String | DataTable | Array[Array[String]])?) -> untyped
       def step(text, multiline = nil)
         matched = Compat::Step.compat_steps.filter_map { |step| (found = step.match_line(text)) && [step, found] }
         raise Unsupported, %(step "#{text}" matches no compat step) if matched.empty?
@@ -211,27 +211,27 @@ module Nukadoko
         instance_exec(*args, &step.registration.block)
       end
 
-      #: (*untyped) -> bot
+      #: (*String) -> bot
       def steps(*)
         raise Unsupported, "steps with Gherkin text is not part of nukadoko's compat door: call step once per line, or write the lines in the scenario"
       end
 
       # What cucumber-ruby's `log` and `attach` keep: each goes into the
       # step record's `attachments`, as a typed step's `evidence` does.
-      #: (*untyped) -> void
+      #: (*_ToS) -> void
       def log(*messages) = Compat.evidence&.call(:log, messages.map(&:to_s))
 
-      #: (untyped, ?String?, ?String?) -> void
+      #: (_ToS, ?String?, ?String?) -> void
       def attach(data, media_type = nil, filename = nil) = Compat.evidence&.call(:attach, [data, media_type, filename])
 
       # The page nukadoko measures: its trace, screenshots, and requests are
       # the step's. Capybara's `page`, when the glue uses Capybara, is its
       # own and is not measured.
-      #: () -> untyped
+      #: () -> Playwright::Page
       def open_page = Compat.open(:page)
 
       # The `request` fixture: requests to the world, measured.
-      #: () -> untyped
+      #: () -> Engine::Request
       def open_request = Compat.open(:request)
     end
 
@@ -255,7 +255,8 @@ module Nukadoko
       end
     end
 
-    #: (Symbol) -> untyped
+    #: (:page) -> Playwright::Page
+    #: (:request) -> Engine::Request
     def self.open(kind)
       open = opener
       raise Unsupported, "open_#{kind} works inside a step: a hook has no step record for the #{kind} to belong to" unless open
@@ -271,14 +272,15 @@ module Nukadoko
         @raw = raw.map { |row| row.map(&:to_s).freeze }.freeze
       end
 
-      #: () -> Array[Array[String]]
-      attr_reader :raw
+      attr_reader :raw #: Array[Array[String]]
 
       #: () -> Array[Array[String]]
       def rows = raw.drop(1)
 
       #: () -> Array[Hash[String, String]]
       def hashes
+        # @type var header: Array[String]
+        # @type var body: Array[Array[String]]
         header, *body = raw
         body.map { header.zip(_1).to_h }
       end
@@ -308,14 +310,14 @@ module Nukadoko
       #: () -> String
       def to_s = raw.map { |row| "| #{row.join(" | ")} |" }.join("\n")
 
-      #: (*untyped) -> bot
+      #: (*(DataTable | Array[Array[String]])) -> bot
       def diff!(*)
         raise Unsupported, "DataTable#diff! is not part of nukadoko's compat door: compare table.hashes with the rows you expect"
       end
 
-      #: (*untyped) -> bot
+      #: (*Hash[String | Regexp, String | Symbol]) -> bot
       def map_headers!(*) = raise(Unsupported, "DataTable#map_headers! is not part of nukadoko's compat door: read table.hashes and rename the keys")
-      #: (*untyped) -> bot
+      #: (*(String | Symbol)) -> bot
       def map_column!(*) = raise(Unsupported, "DataTable#map_column! is not part of nukadoko's compat door: map the values read from table.hashes")
     end
 
@@ -329,8 +331,14 @@ module Nukadoko
         @status = status
       end
 
+      # @rbs!
+      #   attr_reader name: String
+      #   attr_reader source_tag_names: Array[String]
+      #   attr_reader location: String?
+
+      # @rbs skip
       attr_reader :name, :source_tag_names, :location
-      attr_accessor :status
+      attr_accessor :status #: Symbol
 
       #: () -> bool
       def failed? = status == :failed
@@ -367,6 +375,10 @@ module Nukadoko
 
       # What a compat step answers where a typed step reads its declarations.
       module Methods
+        # @rbs @registration: Registration
+        # @rbs @file: String?
+        # @rbs @expression: (Cucumber::CucumberExpressions::CucumberExpression | Cucumber::CucumberExpressions::RegularExpression)?
+
         #: () -> Registration
         def registration = @registration
         #: () -> bool
@@ -379,7 +391,7 @@ module Nukadoko
         def name = step_name
         # No typed pattern: every check of named captures and args passes
         # a compat step by, and `compat_patterns` is what it lists.
-        #: (*untyped) -> Array[String]
+        #: (*String) -> Array[String]
         def patterns(*) = []
         #: () -> Array[String]
         def compat_patterns = [registration.source]
@@ -394,7 +406,7 @@ module Nukadoko
 
         # The expression the pattern is read with, against the registry
         # typed patterns read, so a parameter type is one mechanism.
-        #: () -> untyped
+        #: () -> (Cucumber::CucumberExpressions::CucumberExpression | Cucumber::CucumberExpressions::RegularExpression)
         def expression
           ce = Cucumber::CucumberExpressions
           @expression ||= if registration.pattern.is_a?(Regexp)
@@ -416,7 +428,7 @@ module Nukadoko
 
         # Each capture's value, a parameter type's transformer running on
         # the World, as cucumber-ruby runs it.
-        #: (Array[untyped], untyped) -> Array[untyped]
+        #: (Array[Cucumber::CucumberExpressions::Argument], WorldMethods?) -> Array[untyped]
         def values(found, world) = found.map { _1.value(world) }
       end
     end

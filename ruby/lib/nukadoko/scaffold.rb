@@ -49,7 +49,7 @@ module Nukadoko
         :type, #: String
       )
 
-      #: (String, ?String, **untyped) -> Refusal
+      #: (String, ?String, **String) -> Refusal
       def self.refusal(message, code = "invalid-value", **hint) = Refusal.new(code, message, **hint)
 
       # The captures of `pattern`, or the reason no step could hold it.
@@ -365,7 +365,7 @@ module Nukadoko
         ]
       end
 
-      #: (untyped) -> String
+      #: (json) -> String
       def self.ruby_literal(value) = value.is_a?(String) ? ruby(value) : JSON.generate(value)
 
       # The first word's literal of `json`, and the compare it takes (not-equal
@@ -386,7 +386,7 @@ module Nukadoko
         nil
       end
 
-      #: (untyped) -> String?
+      #: (json) -> String?
       def self.json_of(value)
         case value
         when Array then "array"
@@ -972,7 +972,7 @@ module Nukadoko
 
       # The generator escapes `(`, `{`, and `/` but leaves a backslash bare,
       # which the parser then refuses, so each backslash is doubled first.
-      #: (String, untyped) -> Array[untyped]
+      #: (String, Pattern::Registry) -> Array[untyped]
       def self.generate(text, registry)
         Cucumber::CucumberExpressions::CucumberExpressionGenerator.new(registry).generate_expressions(text.gsub("\\", "\\\\\\\\"))
       end

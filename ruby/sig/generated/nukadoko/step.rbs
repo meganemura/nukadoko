@@ -51,10 +51,8 @@ module Nukadoko
     # : () -> Array[singleton(Step)]
     def self.registry: () -> Array[singleton(Step)]
 
-    # : (String) -> String
-    # : () -> String?
-    def self.pattern: (String) -> String
-                    | () -> String?
+    # : (?String?) -> String?
+    def self.pattern: (?String?) -> String?
 
     # Every wording a line may bind the step by: `pattern` first, then
     # each of `patterns`, as the TypeScript engine reads both. Each one
@@ -62,53 +60,39 @@ module Nukadoko
     # : (*String | Array[String]) -> Array[String]
     def self.patterns: (*String | Array[String]) -> Array[String]
 
-    # : (String) -> String
-    # : () -> String?
-    def self.description: (String) -> String
-                        | () -> String?
+    # : (?String?) -> String?
+    def self.description: (?String?) -> String?
 
-    # : (bool) -> bool
-    # : () -> bool?
-    def self.mutates: (bool) -> bool
-                    | () -> bool?
+    # : (?bool?) -> bool?
+    def self.mutates: (?bool?) -> bool?
 
-    # : (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
-    # : () -> Array[Hash[Symbol, untyped]]?
-    def self.claims: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
-                   | () -> Array[Hash[Symbol, untyped]]?
+    # : (?Array[Hash[Symbol, untyped]]?) -> Array[Hash[Symbol, untyped]]?
+    def self.claims: (?Array[Hash[Symbol, untyped]]?) -> Array[Hash[Symbol, untyped]]?
 
-    # : (untyped) -> untyped
-    # : () -> untyped
-    def self.poll: (untyped) -> untyped
-                 | () -> untyped
+    # : (?poll_options) -> poll_options
+    def self.poll: (?poll_options) -> poll_options
 
     # How long `run` (or `observe`) may take, in milliseconds, before the
     # step fails as timed out. Without it the config's stepTimeout
     # applies, twenty minutes by default; there is no value for no
     # limit, since a step that never returns would take the run with it.
-    # : (untyped) -> untyped
-    # : () -> untyped
-    def self.timeout: (untyped) -> untyped
-                    | () -> untyped
+    # : (?Integer?) -> Integer?
+    def self.timeout: (?Integer?) -> Integer?
 
     # The paths an earlier step's commands changed, by the key a claim
     # reads them as: `files written: { of: RunBuild, change: "added",
     # under: "src/" }`. nukadoko reads the list from that step's record,
     # never from what its code returned.
-    # : (untyped) -> untyped
-    # : () -> Hash[String, untyped]
-    def self.files: (untyped) -> untyped
-                  | () -> Hash[String, untyped]
+    # : (?Hash[Symbol | String, untyped]?) -> Hash[String, untyped]
+    def self.files: (?Hash[Symbol | String, untyped]?) -> Hash[String, untyped]
 
     # The counts of an earlier step's execution events, by the key a
     # claim reads them as: `events writes: { of: PlaceScore, count: {
     # kind: "db", op: %w[insert update delete other], committed: true } }`.
     # nukadoko reads the lines of that step's trace from the system's
     # events file, never from what its code returned.
-    # : (untyped) -> untyped
-    # : () -> Hash[String, untyped]
-    def self.events: (untyped) -> untyped
-                   | () -> Hash[String, untyped]
+    # : (?Hash[Symbol | String, untyped]?) -> Hash[String, untyped]
+    def self.events: (?Hash[Symbol | String, untyped]?) -> Hash[String, untyped]
 
     # The states a line of this step needs held (`requires`), leaves
     # held (`gives`), and leaves not held (`ends`), each a name
@@ -116,14 +100,14 @@ module Nukadoko
     # another (["signed-in", :person]). nuka check walks them through each
     # scenario, and nuka run refuses a scenario that can only reach a line
     # without the state it requires.
-    # : (*untyped) -> Array[untyped]
-    def self.requires: (*untyped) -> Array[untyped]
+    # : (*Engine::States::entry) -> Array[Engine::States::entry]
+    def self.requires: (*Engine::States::entry) -> Array[Engine::States::entry]
 
-    # : (*untyped) -> Array[untyped]
-    def self.gives: (*untyped) -> Array[untyped]
+    # : (*Engine::States::entry) -> Array[Engine::States::entry]
+    def self.gives: (*Engine::States::entry) -> Array[Engine::States::entry]
 
-    # : (*untyped) -> Array[untyped]
-    def self.ends: (*untyped) -> Array[untyped]
+    # : (*Engine::States::entry) -> Array[Engine::States::entry]
+    def self.ends: (*Engine::States::entry) -> Array[Engine::States::entry]
 
     # The three lists read, or nil while one of them is malformed, which
     # Definition reports.
@@ -132,10 +116,8 @@ module Nukadoko
 
     # The steps this one may run through the `call` fixture. A part with no
     # pattern exists only for calls.
-    # : (Array[singleton(Step)]) -> Array[singleton(Step)]
-    # : () -> Array[singleton(Step)]
-    def self.parts: (Array[singleton(Step)]) -> Array[singleton(Step)]
-                  | () -> Array[singleton(Step)]
+    # : (?Array[singleton(Step)]?) -> Array[singleton(Step)]
+    def self.parts: (?Array[singleton(Step)]?) -> Array[singleton(Step)]
 
     # : () { () [self: Schema] -> void } -> Schema
     # : () -> Schema
@@ -150,10 +132,8 @@ module Nukadoko
     # Args an earlier step of the scenario returned, by key: one source as
     # `[Step, :field]`, or several as a list of them, where the nearest
     # earlier one that ran gives the value.
-    # : (Hash[Symbol | String, untyped]) -> Hash[String, Array[untyped]]
-    # : () -> Hash[String, Array[untyped]]
-    def self.from: (Hash[Symbol | String, untyped]) -> Hash[String, Array[untyped]]
-                 | () -> Hash[String, Array[untyped]]
+    # : (?Hash[Symbol | String, Array[untyped]]?) -> Hash[String, Array[untyped]]
+    def self.from: (?Hash[Symbol | String, Array[untyped]]?) -> Hash[String, Array[untyped]]
 
     # observe never sees the args a claim compares with, so it cannot pick
     # what to read by the answer it will be judged against.
@@ -188,8 +168,8 @@ module Nukadoko
     # The keywords the body is called with: `args` only when it names
     # them, as a TypeScript step that does not destructure `args` never
     # sees them, so `def run(scratch:)` is a whole step.
-    # : (Hash[Symbol, untyped], untyped) -> Hash[Symbol, untyped]
-    def self.keywords: (Hash[Symbol, untyped], untyped) -> Hash[Symbol, untyped]
+    # : (Hash[Symbol, untyped], Data) -> Hash[Symbol, untyped]
+    def self.keywords: (Hash[Symbol, untyped], Data) -> Hash[Symbol, untyped]
 
     # The fixtures the engine builds before the body runs: the step's own,
     # and those of every part it can reach, since the bag is closed before

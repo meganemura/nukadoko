@@ -18,6 +18,18 @@
 module Nukadoko
   module Engine
     class ProgramLog
+      @drains: Array[Thread]
+
+      @closed: bool
+
+      @written: bool
+
+      @file: File?
+
+      @lock: Mutex
+
+      @secrets: Secrets
+
       # How long a stopped command's streams may stay open: a process it
       # left behind can hold them open for good.
       STREAMS_CLOSE: ::Float
@@ -39,8 +51,8 @@ module Nukadoko
       # The write end of a pipe for one stream of one child process, and
       # the thread that reads its other end into the log until every
       # writer has closed it. `echo` also gets each line, redacted.
-      # : (?echo: untyped) -> [IO, Thread]
-      def pipe: (?echo: untyped) -> [ IO, Thread ]
+      # : (?echo: Run::progress?) -> [IO, Thread]
+      def pipe: (?echo: Run::progress?) -> [ IO, Thread ]
 
       # The complete lines of `carry` and then `chunk`, without their
       # newlines, and the bytes after the last newline, held for the next
@@ -60,8 +72,8 @@ module Nukadoko
 
       private
 
-      # : (String, untyped) -> void
-      def print_line: (String, untyped) -> void
+      # : (String, Run::progress?) -> void
+      def print_line: (String, Run::progress?) -> void
     end
   end
 end

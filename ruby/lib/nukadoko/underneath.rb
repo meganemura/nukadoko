@@ -102,7 +102,7 @@ module Nukadoko
       end
 
       # A field of a hash read from either engine's run.json or in process.
-      #: (Hash[untyped, untyped]?, Symbol) -> untyped
+      #: [V] (Hash[String | Symbol, V]?, Symbol) -> V?
       def at(hash, key)
         return nil unless hash.is_a?(Hash)
 
@@ -111,7 +111,7 @@ module Nukadoko
 
       # Whether a hash holds a key, a null value included: an unread
       # http.jsonl is a null count.
-      #: (untyped, Symbol) -> bool
+      #: (Hash[String | Symbol, untyped]?, Symbol) -> bool
       def has?(hash, key) = hash.is_a?(Hash) && (hash.key?(key) || hash.key?(key.to_s))
 
       # What one step shows of one kind, each as the key a tag names, a

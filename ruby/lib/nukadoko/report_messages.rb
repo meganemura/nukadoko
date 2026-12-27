@@ -92,10 +92,10 @@ module Nukadoko
         copies
       end
 
-      #: (untyped) -> Integer
+      #: (String?) -> Integer
       def ms_of(time) = (Time.iso8601(time.to_s).to_r * 1000).floor
 
-      #: (untyped) -> Hash[Symbol, Integer]
+      #: (String?) -> Hash[Symbol, Integer]
       def timestamp(time) = stamp(ms_of(time))
 
       #: (Integer) -> Hash[Symbol, Integer]

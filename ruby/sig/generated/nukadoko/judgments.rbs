@@ -35,11 +35,11 @@ module Nukadoko
 
       ENTRY_STRINGS: untyped
 
-      # : (untyped) -> String
-      def self?.canonical_json: (untyped) -> String
+      # : (plain) -> String
+      def self?.canonical_json: (plain) -> String
 
-      # : (untyped) -> String
-      def self?.value_digest: (untyped) -> String
+      # : (plain) -> String
+      def self?.value_digest: (plain) -> String
 
       # Where a judged value was measured, as a read names it: the channel,
       # with the step record that holds it when that is another step's,
@@ -69,14 +69,14 @@ module Nukadoko
       def self?.read_each: (Array[Hash[Symbol, untyped]], String, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
 
       # A value as a reason quotes it, cut at 120 characters of its JSON.
-      # : (untyped) -> String
-      def self?.value_preview: (untyped) -> String
+      # : (plain) -> String
+      def self?.value_preview: (plain) -> String
 
       # : (Hash[Symbol, untyped]) -> String
       def self?.quality: (Hash[Symbol, untyped]) -> String
 
-      # : (Hash[Symbol, untyped], untyped) -> String
-      def self?.read_clause: (Hash[Symbol, untyped], untyped) -> String
+      # : (Hash[Symbol, untyped], plain) -> String
+      def self?.read_clause: (Hash[Symbol, untyped], plain) -> String
 
       # The judgment of one row, or nil for a row that read no value for a
       # judgment.

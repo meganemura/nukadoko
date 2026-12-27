@@ -57,14 +57,14 @@ module Nukadoko
 
       # Why the value a step record holds for a read is not the one run.json
       # recorded, or nil when the two agree.
-      # : (Hash[Symbol, untyped], untyped) -> String?
-      def record_disagrees: (Hash[Symbol, untyped], untyped) -> String?
+      # : (Hash[Symbol, untyped], json) -> String?
+      def record_disagrees: (Hash[Symbol, untyped], json) -> String?
 
       # : (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> Array[String]
       def seen_of: (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> Array[String]
 
-      # : (untyped) -> Array[String]
-      def value_block: (untyped) -> Array[String]
+      # : (json) -> Array[String]
+      def value_block: (json) -> Array[String]
 
       # : (String, Hash[Symbol, untyped], Hash[Symbol, untyped], Array[Hash[Symbol, untyped]], Hash[Symbol, untyped]) -> Integer
       def show: (String, Hash[Symbol, untyped], Hash[Symbol, untyped], Array[Hash[Symbol, untyped]], Hash[Symbol, untyped]) -> Integer

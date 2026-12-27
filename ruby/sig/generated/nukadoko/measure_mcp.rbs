@@ -59,11 +59,11 @@ module Nukadoko
       def self.traceparent_for: (String) -> String?
 
       # A member of a message, whichever kind of key it was written with.
-      # : (untyped, String) -> untyped
-      def self.member: (untyped, String) -> untyped
+      # : (plain, String) -> plain
+      def self.member: (plain, String) -> plain
 
-      # : (untyped) -> String?
-      def self.traceparent_in: (untyped) -> String?
+      # : (plain) -> String?
+      def self.traceparent_in: (plain) -> String?
 
       # `message` with `traceparent` in `params._meta`, as a new Hash with
       # keys of the kind the message has. A message that already carries a
@@ -83,11 +83,11 @@ module Nukadoko
       # result are their JSON text, kept as a body is; a JSON-RPC error
       # keeps its code and the first line of its message, which can carry
       # a stack. The record redacts the line as it writes it.
-      # : (Hash[Symbol, untyped], **untyped) -> Hash[Symbol, untyped]
-      def self.line: (Hash[Symbol, untyped], **untyped) -> Hash[Symbol, untyped]
+      # : (Hash[Symbol, untyped], **plain) -> Hash[Symbol, untyped]
+      def self.line: (Hash[Symbol, untyped], **plain) -> Hash[Symbol, untyped]
 
-      # : (untyped) -> Hash[Symbol, untyped]
-      def self.kept: (untyped) -> Hash[Symbol, untyped]
+      # : (plain) -> Hash[Symbol, untyped]
+      def self.kept: (plain) -> Hash[Symbol, untyped]
 
       # The transport, measured. Recording never breaks the call: the
       # transport's own error goes on to the client unchanged.

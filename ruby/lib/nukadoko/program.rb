@@ -96,6 +96,8 @@ module Nukadoko
       # The name of the one service of a program that writes no services.
       MAIN_SERVICE = "main"
 
+      # @rbs @options: Hash[Symbol, untyped]
+
       #: (Hash[Symbol, untyped]) -> void
       def initialize(options)
         @options = options
@@ -150,7 +152,7 @@ module Nukadoko
 
       # The environment's version function, whose answer each record names
       # as target_version.
-      #: (String) -> untyped
+      #: (String) -> option
       def version(name) = declared.dig(name, :version)
 
       # The environment's fields over the top level's, service by service.
@@ -208,8 +210,9 @@ module Nukadoko
         )
       end
 
-      #: (untyped, Integer) -> Hash[Symbol, untyped]
+      #: (option, Integer) -> Hash[Symbol, untyped]
       def self.timed(entry, timeout_ms)
+        # @type var entry: untyped
         return { command: words(entry), timeout_ms: timeout_ms } unless entry.is_a?(Hash)
 
         { command: words(entry[:command]), timeout_ms: entry[:timeout_ms] || timeout_ms }
@@ -226,8 +229,9 @@ module Nukadoko
         { kind: "url", url: url, timeout_ms: DEFAULT_URL_TIMEOUT_MS }
       end
 
-      #: (untyped) -> Hash[Symbol, untyped]?
+      #: (option) -> Hash[Symbol, untyped]?
       def self.setup_of(setup)
+        # @type var setup: untyped
         return nil if setup.nil?
         return { run: setup[:run], timeout_ms: setup[:timeout_ms] || DEFAULT_SETUP_TIMEOUT_MS } if setup.is_a?(Hash)
 
@@ -480,7 +484,7 @@ module Nukadoko
       # A copy of the setup's answer that no later write of the setup's own
       # object can change, in the shape a worker reads it in: the JSON round
       # trip is the crossing itself, so a step and a worker read one value.
-      #: (untyped) -> untyped
+      #: (untyped) -> json
       def self.frozen_setup_result(value) = JSON.parse(JSON.generate(value))
 
       # The events directories still to remove, however nukadoko ends.
@@ -515,7 +519,7 @@ module Nukadoko
       # head's system of this environment reached: a base service of the
       # tree whose url function answers with head's URL is unavailable, since
       # the base's code runs nowhere.
-      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String], ?head_urls: Hash[String, String]) -> System
+      #: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: Run::progress?, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String], ?head_urls: Hash[String, String]) -> System
       def start(environment, dir, project, secrets: Secrets.new, tree: "head", lists: false, tables: true, progress: nil, head_root: nil, repository_root: nil, env_vars: {},
                 head_urls: {})
         recipe = self.recipe(environment)
@@ -1169,7 +1173,7 @@ module Nukadoko
       # A url function's answer, under its limit, checked by the rule a
       # written url is checked by when the file is read. What it prints
       # goes to the log and to `progress`.
-      #: (Hash[Symbol, untyped], SetupSystem, String, ProgramLog, untyped) -> String
+      #: (Hash[Symbol, untyped], SetupSystem, String, ProgramLog, Run::progress?) -> String
       def reach_url(reach, place, tree, log, progress)
         url = reach[:url]
         return url.to_s unless url.respond_to?(:call)
@@ -1201,7 +1205,7 @@ module Nukadoko
       # nukadoko's own process, where a `{token}` it prints would reach the
       # terminal as it is, and `nuka run --json`'s stdout is the envelope.
       # A write straight to STDOUT or STDERR is not seen.
-      #: [T] (ProgramLog, untyped) { () -> T } -> T
+      #: [T] (ProgramLog, Run::progress?) { () -> T } -> T
       def printing_to(log, progress)
         writer, drain = log.pipe(echo: progress)
         out = $stdout

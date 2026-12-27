@@ -6,6 +6,10 @@ Each release's notes come from the section below whose heading starts with `## [
 
 ## [Unreleased]
 
+### Changed
+
+- The shipped RBS signatures name far more of what the gem takes and returns. A project that checks its steps with Steep or `rbs` now sees the kinds of a schema field, the options of `poll`, what a page or request is, and the cucumber-ruby door's World methods, where it saw `untyped`. The signatures also load those of `playwright-ruby-client`, which the gem already depends on.
+
 ### Fixed
 
 - `nuka scaffold --feature` no longer shares one stub between a When line and a Then line (or lines with different attachments) in the same `--feature` call.

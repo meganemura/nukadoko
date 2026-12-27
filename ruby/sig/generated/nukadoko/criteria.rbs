@@ -56,17 +56,17 @@ module Nukadoko
       # : (String, Array[String]) -> [Array[Criterion], Array[Hash[Symbol, untyped]]]
       def self?.of_files: (String, Array[String]) -> [ Array[Criterion], Array[Hash[Symbol, untyped]] ]
 
-      # : (String, untyped, Array[untyped]) -> Array[Criterion]
-      def self?.of_feature: (String, untyped, Array[untyped]) -> Array[Criterion]
+      # : (String, Cucumber::Messages::GherkinDocument, Array[Cucumber::Messages::Pickle]) -> Array[Criterion]
+      def self?.of_feature: (String, Cucumber::Messages::GherkinDocument, Array[Cucumber::Messages::Pickle]) -> Array[Criterion]
 
-      # : (untyped) -> Hash[String, Hash[Symbol, untyped]]
-      def self?.places_of: (untyped) -> Hash[String, Hash[Symbol, untyped]]
+      # : (Cucumber::Messages::GherkinDocument) -> Hash[String, Hash[Symbol, untyped]]
+      def self?.places_of: (Cucumber::Messages::GherkinDocument) -> Hash[String, Hash[Symbol, untyped]]
 
-      # : (untyped) -> String
-      def self?.row_line: (untyped) -> String
+      # : (Cucumber::Messages::TableRow) -> String
+      def self?.row_line: (Cucumber::Messages::TableRow) -> String
 
-      # : (untyped) -> Array[String]
-      def self?.step_lines: (untyped) -> Array[String]
+      # : (Cucumber::Messages::Step) -> Array[String]
+      def self?.step_lines: (Cucumber::Messages::Step) -> Array[String]
 
       # : (Criterion) -> [untyped, untyped]
       def self?.identity: (Criterion) -> [ untyped, untyped ]

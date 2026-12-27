@@ -1,0 +1,24 @@
+# Names of cucumber-messages that the signatures of nukadoko mention: the
+# parts of a parsed feature file. The gem ships no RBS, so a consumer needs
+# the names even without sig-deps/.
+module Cucumber
+  module Messages
+    class GherkinDocument
+    end
+
+    class Feature
+    end
+
+    class Rule
+    end
+
+    class Step
+    end
+
+    class TableRow
+    end
+
+    class Pickle
+    end
+  end
+end

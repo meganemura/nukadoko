@@ -96,7 +96,7 @@ module Nukadoko
           "#{hex[0, 8]}-#{hex[8, 4]}-#{hex[12, 4]}-#{hex[16, 4]}-#{hex[20..]}"
         end
 
-        #: (untyped) -> String
+        #: (Object) -> String
         def name_of(_object) = reserve
 
         #: (String) -> String
@@ -239,7 +239,7 @@ module Nukadoko
           steps: json[:steps], hooks: json[:hooks] || [], evidence: evidence }
       end
 
-      #: (untyped) -> Integer
+      #: (String?) -> Integer
       def ms(time) = (Time.iso8601(time.to_s).to_r * 1000).floor
 
       #: (String?, String, String) -> Array[String]
@@ -287,7 +287,7 @@ module Nukadoko
       # A sort key near the Unicode collation JavaScript's localeCompare
       # uses: punctuation before digits before letters, letters without
       # case first and lowercase before uppercase on a tie.
-      #: (untyped) -> Array[untyped]
+      #: (String?) -> Array[untyped]
       def collation(text)
         primary = text.to_s.each_char.map do |char|
           rank = if char.match?(/[[:alpha:]]/) then 3
@@ -300,7 +300,7 @@ module Nukadoko
         [primary, text.to_s.swapcase]
       end
 
-      #: (untyped, String, Integer?, Integer?, ?parameters: Array[Hash[Symbol, untyped]], ?message: String?) -> Hash[Symbol, untyped]
+      #: (String?, String, Integer?, Integer?, ?parameters: Array[Hash[Symbol, untyped]], ?message: String?) -> Hash[Symbol, untyped]
       def step_result(name, status, start, stop, parameters: [], message: nil)
         { status: status, statusDetails: message ? { message: message } : {}, stage: "finished", steps: [], attachments: [],
           parameters: parameters, start: start, name: name, stop: stop }
@@ -425,7 +425,7 @@ module Nukadoko
         keyword ? "#{keyword}#{text}" : text
       end
 
-      #: (Hash[String, untyped], Hash[String, untyped]) -> untyped
+      #: (Hash[String, untyped], Hash[String, untyped]) -> [Hash[String, untyped], Hash[String, untyped]]?
       def example_row(document, pickle)
         rows = scenarios_of(document).flat_map { |scenario| (scenario["examples"] || []).flat_map { |examples| (examples["tableBody"] || []).map { [_1["id"], [examples, _1]] } } }.to_h
         pickle["astNodeIds"].to_a.lazy.map { rows[_1] }.find(&:itself)
@@ -440,7 +440,7 @@ module Nukadoko
       #: (String, String, String) -> Hash[Symbol, untyped]
       def path_attachment(name, type, path) = { name: name, type: type, path: path }
 
-      #: (untyped, String) -> String
+      #: (String?, String) -> String
       def join_relative(dir, file) = "#{dir.to_s.sub(%r{/+\z}, "")}/#{file}"
 
       #: (String) -> String
@@ -579,10 +579,10 @@ module Nukadoko
       end
 
       # JSON as JavaScript writes it: a whole-number float has no fraction.
-      #: (untyped) -> String
+      #: (plain) -> String
       def js_json(value) = JSON.generate(js_value(value))
 
-      #: (untyped) -> untyped
+      #: (plain) -> plain
       def js_value(value)
         case value
         when Float then value.finite? && value == value.floor && value.abs < 1e21 ? value.to_i : value

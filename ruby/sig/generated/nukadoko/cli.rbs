@@ -4,6 +4,34 @@
 # TypeScript engine prints, so an agent reads both engines the same way.
 module Nukadoko
   class CLI
+    @use_dirs: Hash[String, String]?
+
+    @stopped_with: Array[Hash[Symbol, untyped]]?
+
+    @walk: Engine::WalkFiles::Handle?
+
+    @walk_target: String
+
+    @command_before_name: bool?
+
+    @out: IO | StringIO
+
+    @project: String
+
+    @no_check: bool
+
+    @json: bool
+
+    @unknown: Array[String]
+
+    @rest: Array[String]
+
+    @options: Hash[String, Array[String]]
+
+    @words: Array[String]
+
+    @command: String?
+
     FLAGS: untyped
 
     REPEATED: untyped
@@ -187,8 +215,8 @@ module Nukadoko
     # the export directory, so a render of the same run replaces what the
     # last one wrote there and retention removes them with the run. A run
     # that is not one of this project's own notes nothing.
-    # : (String, untyped, Array[String]) -> Hash[Symbol, untyped]?
-    def own_exports: (String, untyped, Array[String]) -> Hash[Symbol, untyped]?
+    # : (String, String?, Array[String]) -> Hash[Symbol, untyped]?
+    def own_exports: (String, String?, Array[String]) -> Hash[Symbol, untyped]?
 
     # : (Hash[Symbol, untyped]?, String, Symbol) -> void
     def replace_own_exports: (Hash[Symbol, untyped]?, String, Symbol) -> void
@@ -228,16 +256,16 @@ module Nukadoko
     def relative: (Engine::Finding) -> Engine::Finding
 
     # Every envelope opens the same way, in the TypeScript engine's order.
-    # : (String?, String, Array[untyped], **untyped) -> Hash[Symbol, untyped]
-    def head: (String?, String, Array[untyped], **untyped) -> Hash[Symbol, untyped]
+    # : (String?, String, Array[untyped], **plain) -> Hash[Symbol, untyped]
+    def head: (String?, String, Array[untyped], **plain) -> Hash[Symbol, untyped]
 
-    # : (String?, bool, findings: Array[untyped], ?verdict: String, ?exit_code: Integer, **untyped) -> Integer
-    def finish: (String?, bool, findings: Array[untyped], ?verdict: String, ?exit_code: Integer, **untyped) -> Integer
+    # : (String?, bool, findings: Array[untyped], ?verdict: String, ?exit_code: Integer, **plain) -> Integer
+    def finish: (String?, bool, findings: Array[untyped], ?verdict: String, ?exit_code: Integer, **plain) -> Integer
 
     # A finding is one line and its fix and do one line each, so a reader
     # that splits on newlines and tabs gets the fields back.
-    # : (untyped) -> String
-    def one_line: (untyped) -> String
+    # : (String) -> String
+    def one_line: (String) -> String
 
     # : (Hash[Symbol, untyped], Array[untyped], String?, ?io: IO | StringIO) -> void
     def emit: (Hash[Symbol, untyped], Array[untyped], String?, ?io: IO | StringIO) -> void

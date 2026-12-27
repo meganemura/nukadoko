@@ -219,13 +219,11 @@ module Nukadoko
         new(pairs.reject { |key, value| public_keys.include?(key) || value.length < MIN_LENGTH })
       end
 
-      #: Hash[String, String]
-      attr_reader :values
+      attr_reader :values #: Hash[String, String]
 
       # Each name with its value, a name twice when two sets held it with
       # different values (`with`), so neither value goes unredacted.
-      #: Array[[String, String]]
-      attr_reader :pairs
+      attr_reader :pairs #: Array[[String, String]]
 
       # The trace id prefixes of the systems whose ids redaction leaves as
       # they are. nukadoko made those ids at random, so they hold no secret,
@@ -238,8 +236,7 @@ module Nukadoko
       # @rbs @replacements: Hash[String, String]
       # @rbs @pattern: Regexp?
 
-      #: Array[String]
-      attr_reader :keep
+      attr_reader :keep #: Array[String]
 
       # `keep` is positional, so a Hash written without braces is still
       # the values.
@@ -303,8 +300,9 @@ module Nukadoko
       # A copy of `value` with every secret spelling in its strings and
       # keys written as its token. Two keys that redact to one would lose
       # a subtree, so that raises.
-      #: (untyped) -> untyped
-      def redact(value)
+      #: [T] (T) -> T
+      def redact(value) # steep:ignore
+        # @type var value: untyped
         merged = effective
         return merged.redact(value) unless merged.equal?(self)
         return value unless @pattern
@@ -433,13 +431,13 @@ module Nukadoko
         @secrets = secrets
       end
 
-      #: (*untyped) -> Integer
+      #: (*_ToS) -> Integer
       def write(*parts)
         redacted = parts.map { @secrets.redact_string(_1.to_s) }
         @to.write(*redacted)
       end
 
-      #: (*untyped) -> nil
+      #: (*_ToS) -> nil
       def puts(*lines)
         text = StringIO.new
         text.puts(*lines)
@@ -447,16 +445,16 @@ module Nukadoko
         nil
       end
 
-      #: (*untyped) -> nil
+      #: (*_ToS) -> nil
       def print(*parts)
         write(*parts)
         nil
       end
 
-      #: (String, *untyped) -> nil
+      #: (String, *_ToS) -> nil
       def printf(format, *values) = print(Kernel.format(format, *values))
 
-      #: (untyped) -> self
+      #: (_ToS) -> self
       def <<(part)
         write(part)
         self

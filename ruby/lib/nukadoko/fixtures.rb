@@ -19,7 +19,7 @@ module Nukadoko
     )
 
     class Response
-      #: () -> untyped
+      #: () -> json
       def json = JSON.parse(body)
       #: () -> bool
       def ok? = status.between?(200, 299)
@@ -124,21 +124,29 @@ module Nukadoko
     # TypeScript engine. Requests the page sends are recorded by the engine's
     # own listener, and each step gets a trace chunk.
     class Browser
+      # The driver Playwright.create starts, whose class the gem's signature does
+      # not name.
+      # @rbs!
+      #   interface _Execution
+      #     def playwright: () -> Playwright::Playwright
+      #     def stop: () -> void
+      #   end
+
       # @rbs @base_url: String?
       # @rbs @launch_options: Hash[Symbol, untyped]
       # @rbs @secrets: ^() -> Secrets
       # @rbs @stamped: Array[String]
-      # @rbs @execution: untyped
-      # @rbs @browser: untyped
-      # @rbs @context: untyped
-      # @rbs @page: untyped
+      # @rbs @execution: _Execution?
+      # @rbs @browser: Playwright::Browser?
+      # @rbs @context: Playwright::BrowserContext?
+      # @rbs @page: Playwright::Page?
       # @rbs @boundary: Trace::Boundary?
       # @rbs @requests: Array[Hash[Symbol, untyped]]
       # @rbs @by_request: Hash[Integer, Hash[Symbol, untyped]]
       # @rbs @reading: [Float, Float]?
       # @rbs @page_events: Hash[Symbol, [Integer, Array[Hash[Symbol, untyped]]]]?
       # @rbs @http_omitted: Hash[String, Integer]?
-      # @rbs @held: untyped
+      # @rbs @held: (^(untyped) -> void)?
       # @rbs @named: Hash[String, Hash[Symbol, untyped]]?
       # @rbs @step_named: Hash[String, [String, untyped]]?
       # @rbs @page_stamps: Hash[[String, String], Array[String]]?
@@ -169,7 +177,7 @@ module Nukadoko
       # marking or rewriting the elements would change the page the next step
       # reads. Only the value as written is found, not an encoded spelling;
       # `get_by_text` ignores case, which costs pixels, never a leak.
-      #: (untyped) -> Array[untyped]
+      #: (Playwright::Page) -> Array[untyped]
       def secret_masks(page)
         values = @secrets.call.shown_values.select { _1.length >= Secrets::MIN_LENGTH }
         return [] if values.empty?
@@ -186,7 +194,7 @@ module Nukadoko
       # secret: masks not found by `deadline` (a monotonic time) give none,
       # and the image is written only once it arrived. `bounded` holds the
       # screenshot to the deadline too, as a pause and a judged view do.
-      #: (untyped, String, Float, ?caret: String?, ?bounded: bool) -> bool
+      #: (Playwright::Page, String, Float, ?caret: String?, ?bounded: bool) -> bool
       def masked_shot(page, path, deadline, caret: nil, bounded: true)
         masks = Timeout.timeout([deadline - monotonic, 0.001].max) { secret_masks(page) }
         left = ((deadline - monotonic) * 1000).floor
@@ -199,8 +207,9 @@ module Nukadoko
         false
       end
 
-      #: () -> untyped
+      #: () -> Playwright::Browser
       def launch
+        # @type ivar @execution: _Execution
         require "playwright"
         # playwright-ruby-client parses each driver message from a buffer in
         # the default external encoding. Under US-ASCII (LANG unset) its reader
@@ -214,8 +223,11 @@ module Nukadoko
 
       #: (String, Array[Hash[Symbol, untyped]]) -> [untyped, ^() -> void]
       def page_for(step_dir, log)
+        # @type ivar @page: Playwright::Page
+        # @type ivar @context: Playwright::BrowserContext
+        # @type ivar @browser: Playwright::Browser
         launch
-        @context ||= @browser.new_context(baseURL: @base_url).tap do |context|
+        @context ||= @browser.new_context(baseURL: @base_url).tap do |context| # steep:ignore
           context.tracing.start(screenshots: true, snapshots: true)
           watch_requests(context)
           watch_page(context, nil)
@@ -264,7 +276,7 @@ module Nukadoko
       # claim that the page drew from a response. Only a document, a
       # fetch, and an XMLHttpRequest count; an EventSource stays open, so
       # it would be in flight on every reading.
-      #: (untyped) -> void
+      #: (Playwright::BrowserContext) -> void
       def watch_requests(context)
         @requests = []
         @by_request = {}
@@ -320,7 +332,7 @@ module Nukadoko
       # console.error call, each error it threw that nothing caught (the
       # name an @expects:page-error= tag accepts), and each request that
       # failed at the network level, each with `as` for a named context.
-      #: (untyped, String?) -> void
+      #: (Playwright::BrowserContext, String?) -> void
       def watch_page(context, as)
         named_as = as ? { as: as } : {}
         context.on("request", ->(request) { page_started[request] = monotonic })
@@ -397,6 +409,7 @@ module Nukadoko
       # the reading its claims were judged on, when a page was open.
       #: (String, String, ?aria_in_claims: bool) -> Hash[Symbol, untyped]
       def judged(dir, step_record_id, aria_in_claims: false)
+        # @type ivar @page: Playwright::Page
         reading = @reading
         return {} unless @page && reading
 
@@ -444,6 +457,7 @@ module Nukadoko
       # In a trace group of its own, so the step's actions leave these calls out.
       #: (String, Float, bool) -> Hash[Symbol, untyped]
       def view(dir, ended, aria_in_claims)
+        # @type ivar @context: Playwright::BrowserContext
         @context.tracing.group(TraceActions::JUDGED_VIEW_GROUP)
         view_files(dir, ended, aria_in_claims)
       ensure
@@ -454,6 +468,7 @@ module Nukadoko
       # claims, so the view takes no second one.
       #: (String, Float, bool) -> Hash[Symbol, untyped]
       def view_files(dir, ended, aria_in_claims)
+        # @type ivar @page: Playwright::Page
         FileUtils.mkdir_p(File.join(dir, "judged"))
         title = (@page.title rescue nil)
         shot = if masked_shot(@page, File.join(dir, "judged", "page.png"), monotonic + VIEW_TIMEOUT_MS / 1000.0, caret: "initial")
@@ -482,7 +497,7 @@ module Nukadoko
       # left out, since each paused request costs a round trip. A session
       # that cannot be opened leaves the page's requests unstamped, and so
       # does a system with no service to stamp.
-      #: (untyped, untyped) -> void
+      #: (Playwright::Page, Playwright::BrowserContext) -> void
       def stamp(page, context)
         return if @stamped.empty?
 
@@ -525,6 +540,8 @@ module Nukadoko
       # http.jsonl, never to the step's record. `[]` when no page is open.
       #: (String, String) -> Array[Hash[Symbol, untyped]]
       def hold(dir, recorded_as)
+        # @type ivar @held: ^(untyped) -> void
+        # @type ivar @page: Playwright::Page
         return [] unless @page
 
         log = File.join(dir, "http.jsonl")
@@ -540,7 +557,7 @@ module Nukadoko
         # The caret shows, as the person would see the field they type in.
         shot = masked_shot(@page, File.join(dir, "page.png"), monotonic + VIEW_TIMEOUT_MS / 1000.0, caret: "initial") ? "#{recorded_as}/page.png" : nil
         aria = begin
-          tree = @page.aria_snapshot(mode: "ai", timeout: VIEW_TIMEOUT_MS)
+          tree = @page.aria_snapshot(mode: "ai", timeout: VIEW_TIMEOUT_MS) # steep:ignore
           File.write(File.join(dir, "page.aria.yml"), tree.end_with?("\n") ? tree : "#{tree}\n")
           "#{recorded_as}/page.aria.yml"
         rescue StandardError
@@ -553,6 +570,8 @@ module Nukadoko
       # The pause is answered: the page's requests are the next step's again.
       #: () -> void
       def release
+        # @type ivar @held: ^(untyped) -> void
+        # @type ivar @page: Playwright::Page
         @page.off("response", @held) if @page && @held
         @held = nil
       end
@@ -563,6 +582,7 @@ module Nukadoko
       # nil when it opened none.
       #: () -> Hash[Symbol, untyped]?
       def scenario_browser
+        # @type ivar @browser: Playwright::Browser
         (@context || named.any?) && @browser ? { type: "chromium", version: @browser.version } : nil
       end
 
@@ -572,6 +592,7 @@ module Nukadoko
       # the screenshot only.
       #: (?String?) -> Array[Hash[Symbol, untyped]]
       def end_scenario(dir = nil)
+        # @type ivar @page: Playwright::Page
         shots = [] #: Array[Hash[Symbol, untyped]]
         if dir && @page
           FileUtils.mkdir_p(dir)
@@ -603,8 +624,9 @@ module Nukadoko
       # `options` over the system's base URL, and a later call gets the same
       # page. Each step that calls it gets a trace chunk, trace.<name>.zip,
       # and the page's requests go to the step's log with `as`.
-      #: (String, Hash[untyped, untyped]?, String, Array[Hash[Symbol, untyped]]) -> untyped
+      #: (String, Hash[untyped, untyped]?, String, Array[Hash[Symbol, untyped]]) -> Playwright::Page
       def page_as(name, options, step_dir, log)
+        # @type ivar @browser: Playwright::Browser
         unless name.is_a?(String) && name.match?(CONTEXT_NAME)
           raise InvalidContextNameError, "pageAs name #{name.inspect} is not valid. Use 1 to 64 lowercase letters, digits, and hyphens, " \
                                          "starting with a letter or a digit: the name becomes part of evidence file names such as trace.<name>.zip."
@@ -618,7 +640,7 @@ module Nukadoko
           end
         else
           launch
-          context = @browser.new_context(baseURL: @base_url, **(asked || {}))
+          context = @browser.new_context(baseURL: @base_url, **(asked || {})) # steep:ignore
           context.tracing.start(screenshots: true, snapshots: true)
           watch_page(context, name)
           held = named[name] = { context: context, page: context.new_page.tap { stamp(_1, context) }, options: asked || {} }

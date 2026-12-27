@@ -24,6 +24,24 @@
 module Nukadoko
   module Engine
     class Base
+      @unparsed: Array[String]
+
+      @worktree: bool?
+
+      @paths_wanted: bool
+
+      @old_top: String
+
+      @base_top: String
+
+      @prefix: String
+
+      @top: String
+
+      @trees: String
+
+      @project: String
+
       NO_HOOKS: untyped
 
       FEATURES: ::String

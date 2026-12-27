@@ -59,45 +59,45 @@ module Nukadoko
     # : (?Array[Field]) -> void
     def initialize: (?Array[Field]) -> void
 
-    # : (Symbol, ?String?, **untyped) -> void
-    def string: (Symbol, ?String?, **untyped) -> void
+    # : (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def string: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, ?String?, **untyped) -> void
-    def boolean: (Symbol, ?String?, **untyped) -> void
+    # : (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def boolean: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, ?String?, **untyped) -> void
-    def integer: (Symbol, ?String?, **untyped) -> void
+    # : (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def integer: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, ?String?, **untyped) -> void
-    def number: (Symbol, ?String?, **untyped) -> void
+    # : (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def number: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, ?String?, **untyped) -> void
-    def unknown: (Symbol, ?String?, **untyped) -> void
+    # : (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def unknown: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, Array[String | Symbol], ?String?, **untyped) -> void
-    def enum: (Symbol, Array[String | Symbol], ?String?, **untyped) -> void
+    # : (Symbol, Array[String | Symbol], ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def enum: (Symbol, Array[String | Symbol], ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, ?String?, **untyped) -> void
-    def strings: (Symbol, ?String?, **untyped) -> void
+    # : (Symbol, ?String?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def strings: (Symbol, ?String?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, ?String?, **untyped) -> void
-    def numbers: (Symbol, ?String?, **untyped) -> void
+    # : (Symbol, ?String?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def numbers: (Symbol, ?String?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, ?String?, **untyped) -> void
-    def integers: (Symbol, ?String?, **untyped) -> void
+    # : (Symbol, ?String?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def integers: (Symbol, ?String?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, ?String?, **untyped) -> void
-    def table: (Symbol, ?String?, **untyped) -> void
+    # : (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
+    def table: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
 
-    # : (Symbol, ?String?, **untyped) { () [self: Schema] -> void } -> void
-    def object: (Symbol, ?String?, **untyped) { () [self: Schema] -> void } -> void
+    # : (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) { () [self: Schema] -> void } -> void
+    def object: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) { () [self: Schema] -> void } -> void
 
     # A list: of objects the block declares (`array :todos do string :id end`),
     # or of `of:` (:string, :number, :integer, :boolean, or a Schema).
     # `each:` holds bounds every item meets (`each: { positive: true }`);
     # `min:` and `max:` bound the item count.
-    # : (Symbol, ?String?, ?of: untyped, ?each: Hash[Symbol, untyped], **untyped) ?{ () [self: Schema] -> void } -> void
-    def array: (Symbol, ?String?, ?of: untyped, ?each: Hash[Symbol, untyped], **untyped) ?{ () [self: Schema] -> void } -> void
+    # : (Symbol, ?String?, ?of: Schema::kind?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) ?{ () [self: Schema] -> void } -> void
+    def array: (Symbol, ?String?, ?of: Schema::kind?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) ?{ () [self: Schema] -> void } -> void
 
     # Reuses a field another step declared, so two contracts that must agree
     # on one shape are written once: `field :created, AnItemExists.returns[:body]`.
@@ -139,8 +139,8 @@ module Nukadoko
     # : (Object) -> Symbol?
     def self.type_kind: (Object) -> Symbol?
 
-    # : (untyped, untyped) -> untyped
-    def self.strip_type: (untyped, untyped) -> untyped
+    # : (kind, untyped) -> untyped
+    def self.strip_type: (kind, untyped) -> untyped
 
     # The paths of the keys `strip` leaves out, so a record can say what the
     # step returned and the contract did not keep.
@@ -150,14 +150,14 @@ module Nukadoko
     # The keys the schema dropped, one entry per place that dropped any:
     # `at` is the place as its keys and indexes, as the TypeScript engine's
     # `returns_dropped` names it.
-    # : (untyped, ?Array[String]) -> Array[Hash[Symbol, untyped]]
-    def drops: (untyped, ?Array[String]) -> Array[Hash[Symbol, untyped]]
+    # : (plain, ?Array[String]) -> Array[Hash[Symbol, untyped]]
+    def drops: (plain, ?Array[String]) -> Array[Hash[Symbol, untyped]]
 
-    # : (untyped, untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
-    def self.drops_type: (untyped, untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
+    # : (kind, plain, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.drops_type: (kind, plain, Array[String]) -> Array[Hash[Symbol, untyped]]
 
-    # : (untyped, untyped, String) -> Array[String]
-    def self.dropped_type: (untyped, untyped, String) -> Array[String]
+    # : (kind, plain, String) -> Array[String]
+    def self.dropped_type: (kind, plain, String) -> Array[String]
 
     # A key the value does not hold, which zod reads as undefined.
     MISSING: untyped
@@ -171,13 +171,13 @@ module Nukadoko
     # : (String, untyped) -> String
     def self.invalid: (String, untyped) -> String
 
-    # : (untyped, untyped, String) -> Array[String]
-    def self.type_problems: (untyped, untyped, String) -> Array[String]
+    # : (kind, untyped, String) -> Array[String]
+    def self.type_problems: (kind, untyped, String) -> Array[String]
 
     # A bound zod reports in its own words, once the type passed: a number's
     # value, a string's length in UTF-16 units, an array's item count.
-    # : (Hash[Symbol, untyped], untyped, String) -> Array[String]
-    def self.check_problems: (Hash[Symbol, untyped], untyped, String) -> Array[String]
+    # : (bounds, plain, String) -> Array[String]
+    def self.check_problems: (bounds, plain, String) -> Array[String]
 
     # A number as JavaScript prints it: 2.0 is 2.
     # : (Numeric) -> String
@@ -194,8 +194,8 @@ module Nukadoko
     def json_schema: (?root: bool, ?output: bool) -> Hash[Symbol, untyped]
 
     # As z.toJSONSchema writes it, bounds included and in its key order.
-    # : (untyped, ?bool, ?Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
-    def self.json_type: (untyped, ?bool, ?Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+    # : (kind, ?bool, ?bounds) -> Hash[Symbol, untyped]
+    def self.json_type: (kind, ?bool, ?bounds) -> Hash[Symbol, untyped]
 
     # zod 4.6 folds a nullable whose inner schema is one bare type into a
     # type list, and keeps anyOf when the inner schema says more than its type.
@@ -218,13 +218,13 @@ module Nukadoko
     # : (Field) -> String
     def self.rbs_field: (Field) -> String
 
-    # : (untyped) -> String
-    def self.rbs_type: (untyped) -> String
+    # : (kind) -> String
+    def self.rbs_type: (kind) -> String
 
     private
 
-    # : (Symbol | String, untyped, String?, ?null: bool, ?optional: bool, ?default: untyped, **untyped) -> void
-    def add: (Symbol | String, untyped, String?, ?null: bool, ?optional: bool, ?default: untyped, **untyped) -> void
+    # : (Symbol | String, kind, String?, ?null: plain, ?optional: plain, ?default: plain, **plain) -> void
+    def add: (Symbol | String, kind, String?, ?null: plain, ?optional: plain, ?default: plain, **plain) -> void
 
     # : (String?, Symbol | String) -> String
     def join: (String?, Symbol | String) -> String

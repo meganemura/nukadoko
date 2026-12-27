@@ -44,15 +44,15 @@ module Nukadoko
       # Text outside a code span: `\` doubled first, so the `\` before a
       # `|` survives both the table parser and the inline one, and `<`
       # never opens a tag.
-      # : (untyped) -> String
-      def self?.cell_text: (untyped) -> String
+      # : (plain) -> String
+      def self?.cell_text: (plain) -> String
 
       # A code span longer than any backtick run inside it.
-      # : (untyped) -> String
-      def self?.code_span: (untyped) -> String
+      # : (plain) -> String
+      def self?.code_span: (plain) -> String
 
-      # : (untyped) -> String
-      def self?.cell_code: (untyped) -> String
+      # : (plain) -> String
+      def self?.cell_code: (plain) -> String
 
       # : (Integer, String, String) -> String
       def self?.count_of: (Integer, String, String) -> String
@@ -60,17 +60,17 @@ module Nukadoko
       # : (Integer) -> String
       def self?.duration: (Integer) -> String
 
-      # : (untyped) -> String
-      def self?.value_text: (untyped) -> String
+      # : (plain) -> String
+      def self?.value_text: (plain) -> String
 
       # The first line with text in it; a Node throw location with its
       # source line and carets is skipped, and a line that ends in a colon
       # takes the next line after it.
-      # : (untyped, ?bool) -> String?
-      def self?.first_visible_line: (untyped, ?bool) -> String?
+      # : (plain, ?bool) -> String?
+      def self?.first_visible_line: (plain, ?bool) -> String?
 
-      # : (untyped) -> String
-      def self?.first_error_line: (untyped) -> String
+      # : (plain) -> String
+      def self?.first_error_line: (plain) -> String
 
       # : (Hash[Symbol, untyped]) -> String
       def self?.cell_word: (Hash[Symbol, untyped]) -> String
@@ -259,8 +259,8 @@ module Nukadoko
       # The words of a row's result, as the intent's readers use them.
       INTENT_RESULTS: untyped
 
-      # : (untyped) -> String
-      def self?.program_code: (untyped) -> String
+      # : (plain) -> String
+      def self?.program_code: (plain) -> String
 
       # : (String) -> String
       def self?.kind_words: (String) -> String
@@ -352,8 +352,8 @@ module Nukadoko
       # : (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> Integer
       def self?.path_rank: (Hash[Symbol, untyped], Hash[Symbol, untyped]) -> Integer
 
-      # : (untyped) -> String
-      def self?.condition_value: (untyped) -> String
+      # : (plain) -> String
+      def self?.condition_value: (plain) -> String
 
       # : (Hash[Symbol, untyped]) -> String
       def self?.path_heading: (Hash[Symbol, untyped]) -> String

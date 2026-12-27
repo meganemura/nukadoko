@@ -1,0 +1,21 @@
+# What nukadoko calls of playwright-ruby-client and the gem's own signature
+# leaves out: the events of a page, a context, and a CDP session.
+# Not in the gem.
+module Playwright
+  # Without a block, create gives the running driver, which the caller stops.
+  def self.create: (playwright_cli_executable_path: String) -> Nukadoko::Engine::Browser::_Execution | ...
+
+  class Page
+    def on: (String event, ^(untyped) -> untyped callback) -> void
+    def off: (String event, ^(untyped) -> untyped callback) -> void
+  end
+
+  class BrowserContext
+    def on: (String event, ^(untyped) -> untyped callback) -> void
+  end
+
+  class CDPSession
+    def on: (String event, ^(untyped) -> untyped callback) -> void
+  end
+
+end

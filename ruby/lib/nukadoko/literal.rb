@@ -62,7 +62,7 @@ module Nukadoko
         list
       end
 
-      #: (untyped) -> String?
+      #: (plain) -> String?
       def text(literal)
         case literal
         when String then literal
@@ -78,10 +78,10 @@ module Nukadoko
         NUMBERS.index(lower) || TIMES[lower]
       end
 
-      #: (untyped, untyped) -> bool
+      #: (plain, plain) -> bool
       def same?(a, b) = a.is_a?(Array) && b.is_a?(Array) ? a.empty? && b.empty? : a.instance_of?(b.class) && a == b
 
-      #: (String, untyped) -> Statement?
+      #: (String, plain) -> Statement?
       def statement(pattern, literal)
         all = words(pattern)
         fixed = all.select(&:last).map(&:first)
@@ -111,7 +111,7 @@ module Nukadoko
 
       # How every pattern states `literal`, or nil when one does not: a line
       # may bind any of them, and the first pattern's words name it.
-      #: (Array[String], untyped) -> Statement?
+      #: (Array[String], plain) -> Statement?
       def statement_of_all(patterns, literal)
         return nil if patterns.empty?
 
@@ -122,7 +122,7 @@ module Nukadoko
         Statement.new(first.words, stated.any? { _1.by_table }, first.compare, first.negated_by)
       end
 
-      #: (Array[String], untyped) -> untyped
+      #: (Array[String], plain) -> String?
       def stated_by_all(patterns, literal) = statement_of_all(patterns, literal)&.words
     end
   end

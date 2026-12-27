@@ -110,7 +110,7 @@ module Nukadoko
       end
 
       # A value as written: JSON when it parses, the bare text otherwise.
-      #: (String) -> untyped
+      #: (String) -> json
       def value_of(text)
         JSON.parse(text)
       rescue JSON::ParserError
@@ -120,7 +120,7 @@ module Nukadoko
       # A value as a cell writes it: bare when that reads back as the same
       # value and holds no space, pipe, quote, or bracket, and JSON
       # otherwise.
-      #: (untyped) -> String
+      #: (plain) -> String
       def value_text(value)
         return value if value.is_a?(String) && !value.empty? && !value.match?(/[\s|"\[\]{}]/) && value_of(value) == value
 
@@ -288,10 +288,10 @@ module Nukadoko
       end
 
       # Two values are one when their JSON is, objects' keys in any order.
-      #: (untyped, untyped) -> bool
+      #: (plain, plain) -> bool
       def same_value?(one, other) = canonical(one) == canonical(other)
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def canonical(value)
         case value
         when Array then "[#{value.map { canonical(_1) }.join(",")}]"

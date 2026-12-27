@@ -13,8 +13,9 @@ module Nukadoko
       NAME = /\A[a-zA-Z0-9_-]+\z/
       KEYS = %i[name regexp transformer].freeze
 
-      #: (untyped) -> void
+      #: (option) -> void
       def self.read(types)
+        # @type var types: untyped
         types = [] if types.nil?
         invalid("parameterTypes: Invalid input: expected array, received #{kind(types)}") unless types.is_a?(Array)
         types.each_with_index do |type, index|
@@ -32,8 +33,9 @@ module Nukadoko
       end
 
       # A value's kind in the words zod uses for it.
-      #: (untyped) -> String
+      #: (option) -> String
       def self.kind(value)
+        # @type var value: untyped
         case value
         when nil then "undefined"
         when String then "string"

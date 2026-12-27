@@ -7,6 +7,21 @@ require_relative "command_help"
 # TypeScript engine prints, so an agent reads both engines the same way.
 module Nukadoko
   class CLI
+    # @rbs @command: String?
+    # @rbs @words: Array[String]
+    # @rbs @options: Hash[String, Array[String]]
+    # @rbs @rest: Array[String]
+    # @rbs @unknown: Array[String]
+    # @rbs @json: bool
+    # @rbs @no_check: bool
+    # @rbs @project: String
+    # @rbs @out: IO | StringIO
+    # @rbs @command_before_name: bool?
+    # @rbs @walk_target: String
+    # @rbs @walk: Engine::WalkFiles::Handle?
+    # @rbs @stopped_with: Array[Hash[Symbol, untyped]]?
+    # @rbs @use_dirs: Hash[String, String]?
+
     FLAGS = %w[--json --no-check --dry-run --then --replace --allure --records --meets --misses --step --headed --trailer --codes].freeze
     REPEATED = %w[--tag --env --use --fail-on].freeze
     VALUED = %w[--format --out --base --repeat --concurrency --order --proof-runs --args --pattern --description --feature --command --request --from --cwd --body --argv
@@ -93,7 +108,7 @@ module Nukadoko
         return refuse(Engine::Refusal.new("invalid-arguments", message, run: "nuka --help"))
       end
       if @words.include?("--help") && CommandHelp::COMMANDS.key?(@command)
-        @out.write(CommandHelp.text(@command, @rest.first))
+        @out.write(CommandHelp.text(@command, @rest.first)) # steep:ignore
         return 0
       end
       return refuse(Engine::Refusal.new("invalid-arguments", "Unknown argument: #{@unknown.first}")) if @unknown.any?
@@ -1007,7 +1022,7 @@ module Nukadoko
     # the export directory, so a render of the same run replaces what the
     # last one wrote there and retention removes them with the run. A run
     # that is not one of this project's own notes nothing.
-    #: (String, untyped, Array[String]) -> Hash[Symbol, untyped]?
+    #: (String, String?, Array[String]) -> Hash[Symbol, untyped]?
     def own_exports(dir, run_id, problems)
       runs = File.join(@project, ".nukadoko", "runs")
       return nil unless File.expand_path(dir) == File.join(runs, run_id.to_s) && !File.symlink?(dir)
@@ -1157,12 +1172,12 @@ module Nukadoko
     end
 
     # Every envelope opens the same way, in the TypeScript engine's order.
-    #: (String?, String, Array[untyped], **untyped) -> Hash[Symbol, untyped]
+    #: (String?, String, Array[untyped], **plain) -> Hash[Symbol, untyped]
     def head(command, verdict, findings, **more)
       { schema_version: Engine::RunRecord::SCHEMA_VERSION, nukadoko: VERSION, command: command, **more, verdict: verdict, findings: findings }
     end
 
-    #: (String?, bool, findings: Array[untyped], ?verdict: String, ?exit_code: Integer, **untyped) -> Integer
+    #: (String?, bool, findings: Array[untyped], ?verdict: String, ?exit_code: Integer, **plain) -> Integer
     def finish(command, passed, findings:, verdict: passed ? "passed" : "failed", exit_code: passed ? 0 : 1, **rest)
       # What a walk that stops here ends with.
       @stopped_with = findings
@@ -1174,7 +1189,7 @@ module Nukadoko
 
     # A finding is one line and its fix and do one line each, so a reader
     # that splits on newlines and tabs gets the fields back.
-    #: (untyped) -> String
+    #: (String) -> String
     def one_line(text)
       text.to_s.gsub(/\s*[\r\n  ]\s*/, " ").tr("\t", " ")
     end
