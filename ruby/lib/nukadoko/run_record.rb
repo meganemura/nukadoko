@@ -120,7 +120,7 @@ module Nukadoko
         { attempts: [readings.size, 1].max, readings: readings, **settled }
       end
 
-      #: (untyped) -> Hash[Symbol, untyped]
+      #: (plain) -> Hash[Symbol, untyped]
       def reading_value(value)
         text = JsJson.generate(value)
         text.bytesize <= READING_MAX_BYTES ? { value: value } : { json_start: text.byteslice(0, READING_MAX_BYTES).to_s.scrub(""), json_bytes: text.bytesize }
@@ -225,7 +225,7 @@ module Nukadoko
         record.merge(outcome: outcomes.include?("broken") ? "broken" : outcomes.include?("unjudged") ? "unjudged" : "held", measured: nil)
       end
 
-      #: (Hash[Symbol, untyped], untyped, Hash[String, String], Hash[String, String?], Array[String], untyped) -> Hash[Symbol, untyped]
+      #: (Hash[Symbol, untyped], Hash[String | Symbol, plain], Hash[String, String], Hash[String, String?], Array[String], observed) -> Hash[Symbol, untyped]
       def item_declaration(entry, args, origins, texts, patterns, observed)
         expected_from, expected_text = expected_origin(entry, origins, texts, patterns)
         expected = begin
@@ -273,7 +273,7 @@ module Nukadoko
         { outcome: judged[:unjudged] ? "unjudged" : "broken", **(judged[:reason] ? { reason: judged[:reason] } : {}) }
       end
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def json_type(value)
         case value
         when nil then "null"
@@ -298,12 +298,12 @@ module Nukadoko
       end
 
       # A count is the last step a claim takes, so its label names it first.
-      #: (String, untyped) -> String
+      #: (String, bool?) -> String
       def counted(label, count) = count ? "count of #{label}" : label
 
       # Where a side of a claim reads: its origin, read through its view,
       # then walked to its path, as the TypeScript engine labels it.
-      #: (String, String?, untyped) -> String
+      #: (String, String?, String?) -> String
       def place(base, view, at)
         label = view ? "#{base} as #{view}" : base
         return label unless at

@@ -40,7 +40,7 @@ module Nukadoko
       # A reading whose observe raised is kept with the first line of the
       # error, and the poll reads again; only a last reading that raised
       # fails the step with that error.
-      #: (Hash[Symbol, untyped]) { () -> untyped } -> untyped
+      #: [T] (Hash[Symbol, untyped]) { () -> T } -> T
       def call(record)
         deadline = monotonic + @timeout_ms.fdiv(1000)
         readings = [] #: Array[Hash[Symbol, untyped]]
@@ -79,7 +79,7 @@ module Nukadoko
         { attempt: attempt, at: Time.now.utc.iso8601(3), holds: false, error: "#{e.class}: #{e.message.lines.first.to_s.chomp}", raised: e }
       end
 
-      #: (untyped, Integer) -> Hash[Symbol, untyped]
+      #: (observed, Integer) -> Hash[Symbol, untyped]
       def judge(value, attempt)
         judged = Claims.judge(@claims, value, @args, @sides&.(value))
         reading = { attempt: attempt, at: Time.now.utc.iso8601(3), holds: judged.all? { _1[:holds] }, actuals: judged.map { _1[:actual] }, value: value,

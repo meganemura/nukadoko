@@ -7,6 +7,124 @@
 module Nukadoko
   module Engine
     class Run
+      @request_log: Request?
+
+      @change_intent: Hash[Symbol, untyped]?
+
+      @state_writes: Hash[String, untyped]
+
+      @judged_early: Hash[String, Hash[Symbol, untyped]]
+
+      @target_versions: Hash[String, String]
+
+      @process_teardown: Array[Hash[Symbol, untyped]]
+
+      @warnings: Array[Hash[Symbol, untyped]]
+
+      @incomplete: Array[Hash[Symbol, untyped]]
+
+      @commit: Hash[Symbol, untyped]?
+
+      @started_at: String
+
+      @dir: String
+
+      @id: String
+
+      @headed: bool
+
+      @head: Hash[Symbol, untyped]?
+
+      @walk: WalkFiles::Handle?
+
+      @rerun: Hash[Symbol, Array[String]]
+
+      @records: (IO | StringIO)?
+
+      @order: Hash[Symbol, untyped]
+
+      @concurrency: Integer
+
+      @repeat: Integer
+
+      @env_flags: Array[String]
+
+      @base: Base?
+
+      @system: String
+
+      @out: IO | StringIO | WorkerOut
+
+      @left_out: Integer
+
+      @environments: Array[Environment]
+
+      @program: Program
+
+      @scenarios: Array[Scenario]
+
+      @steps: Array[singleton(Step)]
+
+      @project: String
+
+      @compat_open: (^(Symbol) -> untyped)?
+
+      @compat_built: Hash[Symbol, untyped]?
+
+      @compat_tags: Array[String]?
+
+      @compat_world: Compat::WorldMethods?
+
+      @step_file: (^(Hash[Symbol, untyped]) -> Hash[Symbol, untyped])?
+
+      @ran: Hash[untyped, Hash[Symbol, untyped]]?
+
+      @events_producers: Hash[String, Hash[Symbol, untyped]]?
+
+      @events_source: (^(String, untyped) -> Hash[Symbol, untyped])?
+
+      @files_source: (^(String, untyped) -> Hash[Symbol, untyped])?
+
+      @fixture_usage: Array[Hash[Symbol, untyped]]?
+
+      @scenario_fixtures: FixtureCache?
+
+      @process_fixtures: FixtureCache?
+
+      @scratch: Scratch?
+
+      @browser: Browser?
+
+      @events: Events::Reader?
+
+      @primary_logged: bool
+
+      @program_logs: Hash[String, Trace::Log?]?
+
+      @secrets: Secrets?
+
+      @env_vars: Hash[String, String]?
+
+      @environment: Environment?
+
+      @worker: Integer?
+
+      @to_play: Integer
+
+      @played: Integer
+
+      @system_tables: Hash[String, Hash[Symbol, untyped]]
+
+      @listed_by: Hash[String, String]
+
+      @listed_places: Hash[String, Hash[String, Array[Hash[Symbol, untyped]]]]
+
+      @service_url_keys: Hash[String, Hash[String, String]]
+
+      @base_urls: Hash[String, String?]
+
+      @intent_unread: String?
+
       # `system` is head for a run, or base or old for a tree's pass, which
       # writes into the head run's directory `dir`, and reads its env files
       # from `head`'s root, with head's secrets as well as its own. `base` is the
@@ -14,8 +132,8 @@ module Nukadoko
       # run's order, which every round of every pass keeps; `records`, when
       # given, gets each scenario's run.json entry as one line as it ends,
       # and `rerun` is what a shuffled run's rerun lines name.
-      # : (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: untyped, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: (IO | StringIO)?, ?rerun: untyped, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?, ?headed: bool) -> void
-      def initialize: (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: untyped, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: (IO | StringIO)?, ?rerun: untyped, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?, ?headed: bool) -> void
+      # : (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: IO | StringIO | WorkerOut, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: (IO | StringIO)?, ?rerun: Hash[Symbol, Array[String]]?, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?, ?headed: bool) -> void
+      def initialize: (String, Array[singleton(Step)], Array[Scenario], Hash[Symbol, untyped], ?environments: Array[Environment]?, ?left_out: Integer, ?out: IO | StringIO | WorkerOut, ?system: String, ?dir: String?, ?base: Base?, ?env_flags: Array[String], ?repeat: Integer, ?concurrency: Integer, ?order: Hash[Symbol, untyped], ?records: (IO | StringIO)?, ?rerun: Hash[Symbol, Array[String]]?, ?walk: WalkFiles::Handle?, ?head: Hash[Symbol, untyped]?, ?headed: bool) -> void
 
       # : () -> Hash[Symbol, untyped]
       def call: () -> Hash[Symbol, untyped]
@@ -173,11 +291,15 @@ module Nukadoko
       # parent at once, and the scenario's other lines go with its
       # execution, so one scenario's lines are never split by another's.
       class WorkerOut
+        @pipe: IO
+
+        @held: Array[String]
+
         # : (IO) -> void
         def initialize: (IO) -> void
 
-        # : (?untyped) -> void
-        def puts: (?untyped) -> void
+        # : (?String) -> void
+        def puts: (?String) -> void
 
         # : () -> Array[String]
         def take: () -> Array[String]
@@ -247,8 +369,8 @@ module Nukadoko
       # Why head's passing required executions of a row judged no claim in
       # Then position, from the first that says: `nothing`, or `judgment`
       # when its only claims there are judged-as claims.
-      # : (Scenario, Array[Hash[Symbol, untyped]]) -> untyped
-      def self.then_judged_by: (Scenario, Array[Hash[Symbol, untyped]]) -> untyped
+      # : (Scenario, Array[Hash[Symbol, untyped]]) -> String?
+      def self.then_judged_by: (Scenario, Array[Hash[Symbol, untyped]]) -> String?
 
       # : () -> Array[Hash[Symbol, untyped]]
       def removed_rows: () -> Array[Hash[Symbol, untyped]]
@@ -345,8 +467,8 @@ module Nukadoko
 
       # Each files key of a claim step: the list read from its producer's
       # record, or why there is none.
-      # : (untyped) -> Hash[String, Hash[Symbol, untyped]]
-      def files_sides: (untyped) -> Hash[String, Hash[Symbol, untyped]]
+      # : (singleton(Step)) -> Hash[String, Hash[Symbol, untyped]]
+      def files_sides: (singleton(Step)) -> Hash[String, Hash[Symbol, untyped]]
 
       # The step an events key counts the execution events of, chosen as a
       # files key's producer is (events-producer-missing,
@@ -366,14 +488,14 @@ module Nukadoko
       # events, or why there is none. The step waits for the readings
       # before it observes, so the steps between the producer and the
       # claim run where they ran. `record[:events_read]` gets each reading.
-      # : (untyped, Hash[untyped, untyped], Hash[Symbol, untyped], String) -> Hash[String, Hash[Symbol, untyped]]
-      def events_sides: (untyped, Hash[untyped, untyped], Hash[Symbol, untyped], String) -> Hash[String, Hash[Symbol, untyped]]
+      # : (singleton(Step), Hash[untyped, untyped], Hash[Symbol, untyped], String) -> Hash[String, Hash[Symbol, untyped]]
+      def events_sides: (singleton(Step), Hash[untyped, untyped], Hash[Symbol, untyped], String) -> Hash[String, Hash[Symbol, untyped]]
 
       # A step that declares it mutates does not run in a read-only
       # environment: the declaration is trusted, not checked against what
       # the step does.
-      # : (untyped) -> String?
-      def read_only_refusal: (untyped) -> String?
+      # : (singleton(Step)) -> String?
+      def read_only_refusal: (singleton(Step)) -> String?
 
       public
 
@@ -385,8 +507,8 @@ module Nukadoko
       def do_step: (singleton(Step), Hash[String, untyped], Hash[String, String], Hash[String, String], Environment, ?(^(String, untyped) -> Hash[Symbol, untyped])?, ?(^(String, untyped) -> Hash[Symbol, untyped])?, ?Hash[String, Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
 
       # What `nuka do` writes its stdout and its record through.
-      # : (untyped) -> untyped
-      def redact: (untyped) -> untyped
+      # : [T] (T) -> T
+      def redact: [T] (T) -> T
 
       # The step's own files under `dir`, redacted with what the run
       # registered while it ran (WrittenFiles).
@@ -398,8 +520,8 @@ module Nukadoko
       # A value as a record stores it: JSON has no NaN or Infinity, and
       # JavaScript writes either as null, so an arg a {float} read as "-"
       # reaches the record the TypeScript engine writes.
-      # : (untyped) -> untyped
-      def stored: (untyped) -> untyped
+      # : [T] (T) -> T
+      def stored: [T] (T) -> T
 
       # stepTimeout's default: long enough for any step that is working, short
       # enough that one that never returns does not hold the run all day.
@@ -416,8 +538,8 @@ module Nukadoko
       # stepTimeout. Ruby's Timeout stops the body where it is, which the
       # TypeScript engine cannot do; either way the step is failed and the
       # scenario moves on.
-      # : (singleton(Step), Hash[Symbol, untyped]) { (Numeric) -> untyped } -> untyped
-      def within_deadline: (singleton(Step), Hash[Symbol, untyped]) { (Numeric) -> untyped } -> untyped
+      # : [T] (singleton(Step), Hash[Symbol, untyped]) { (Numeric) -> T } -> T
+      def within_deadline: [T] (singleton(Step), Hash[Symbol, untyped]) { (Numeric) -> T } -> T
 
       # Runs one step whose args the block binds, and writes its record and
       # HTTP log into `dir`.
@@ -428,14 +550,14 @@ module Nukadoko
       # transformer, each with why a claim does not compare with it: code
       # made the value, while the record would name the sentence. nuka check
       # reports such a pattern; a run under --no-check agrees with it.
-      # : (untyped, Hash[String, String]) -> Hash[String, String]
-      def transformed_fills: (untyped, Hash[String, String]) -> Hash[String, String]
+      # : (singleton(Step), Hash[String, String]) -> Hash[String, String]
+      def transformed_fills: (singleton(Step), Hash[String, String]) -> Hash[String, String]
 
       # A Then step's claims are judged on what it observed, or on its args
       # when it reads nothing itself; any other step runs and returns.
       # `step` is a step class whose observe or run its own file defines.
-      # : (untyped, Hash[Symbol, untyped], untyped, [bool, Integer?], Hash[Symbol, untyped], Array[untyped], Hash[String, String], Hash[String, Hash[Symbol, untyped]], Hash[String, String?], String) -> void
-      def body: (untyped, Hash[Symbol, untyped], untyped, [ bool, Integer? ], Hash[Symbol, untyped], Array[untyped], Hash[String, String], Hash[String, Hash[Symbol, untyped]], Hash[String, String?], String) -> void
+      # : (singleton(Step), Hash[Symbol, untyped], Hash[String, untyped] | Array[untyped], [bool, Integer?], Hash[Symbol, untyped], Array[untyped], Hash[String, String], Hash[String, Hash[Symbol, untyped]], Hash[String, String?], String) -> void
+      def body: (singleton(Step), Hash[Symbol, untyped], Hash[String, untyped] | Array[untyped], [ bool, Integer? ], Hash[Symbol, untyped], Array[untyped], Hash[String, String], Hash[String, Hash[Symbol, untyped]], Hash[String, String?], String) -> void
 
       # Captures first, then each `from` key from the nearest earlier step that
       # gave it, then a table or docstring for the one required key still open.
@@ -485,8 +607,8 @@ module Nukadoko
       # project hands the engine is, because the value crosses to a worker
       # as JSON. Nothing made a value for it is a mistake in the step or the
       # program, not an empty value: a step that reads it needs a tenant.
-      # : (System) -> untyped
-      def setup_result_of: (System) -> untyped
+      # : (System) -> json
+      def setup_result_of: (System) -> json
 
       # Names which of the two mistakes it is: a run with no program at all
       # cannot have a setup, and one with a program may have no setup or a

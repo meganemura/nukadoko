@@ -134,7 +134,7 @@ module Nukadoko
 
       # Why the value a step record holds for a read is not the one run.json
       # recorded, or nil when the two agree.
-      #: (Hash[Symbol, untyped], untyped) -> String?
+      #: (Hash[Symbol, untyped], json) -> String?
       def record_disagrees(read, record)
         name = read[:record] || "the step record"
         claims = (record.is_a?(Hash) ? record["claims"] : nil) #: untyped
@@ -153,7 +153,7 @@ module Nukadoko
         (step&.dig(:judged_view, :pages) || []).flat_map { [_1.dig(:screenshot, :file), _1.dig(:aria, :file)].grep(String) }
       end
 
-      #: (untyped) -> Array[String]
+      #: (json) -> Array[String]
       def value_block(value)
         text = value.is_a?(String) ? value : JSON.pretty_generate(value)
         text.split("\n", -1).map { "    #{_1}" }

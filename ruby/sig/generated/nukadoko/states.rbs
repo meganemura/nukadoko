@@ -113,8 +113,8 @@ module Nukadoko
       # : (singleton(Step)) -> (Declared | String)
       def self.read: (singleton(Step)) -> (Declared | String)
 
-      # : (untyped) -> Use?
-      def self.entry_use: (untyped) -> Use?
+      # : (entry) -> Use?
+      def self.entry_use: (entry) -> Use?
 
       # What every step of a vocabulary says about each state: which name it
       # with a key and which without, and which can give it from a line.

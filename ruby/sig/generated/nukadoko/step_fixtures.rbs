@@ -53,17 +53,17 @@ module Nukadoko
   # command line with run_command in its `root` with its `env`. The same
   # values in every scenario of the system.
   class Services
-    include Enumerable[[ String, untyped ]]
+    include Enumerable[[ String, Engine::Program::Address ]]
 
-    @services: Hash[String, untyped]
+    @services: Hash[String, Engine::Program::Address]
 
-    # : (Hash[String, untyped]) -> void
-    def initialize: (Hash[String, untyped]) -> void
+    # : (Hash[String, Engine::Program::Address]) -> void
+    def initialize: (Hash[String, Engine::Program::Address]) -> void
 
     # The service named `name`, a String or a Symbol; a name the program
     # does not write raises UnknownServiceError.
-    # : (String | Symbol) -> untyped
-    def []: (String | Symbol) -> untyped
+    # : (String | Symbol) -> Engine::Program::Address
+    def []: (String | Symbol) -> Engine::Program::Address
 
     # : (String | Symbol) -> bool
     def key?: (String | Symbol) -> bool
@@ -71,11 +71,11 @@ module Nukadoko
     # : () -> Array[String]
     def names: () -> Array[String]
 
-    # : () { ([String, untyped]) -> void } -> void
-    def each: () { ([ String, untyped ]) -> void } -> void
+    # : () { ([String, Engine::Program::Address]) -> void } -> void
+    def each: () { ([ String, Engine::Program::Address ]) -> void } -> void
 
-    # : () -> Hash[String, untyped]
-    def to_h: () -> Hash[String, untyped]
+    # : () -> Hash[String, Engine::Program::Address]
+    def to_h: () -> Hash[String, Engine::Program::Address]
   end
 
   module Engine
@@ -118,14 +118,14 @@ module Nukadoko
       # : () -> void
       def initialize: () -> void
 
-      # : [T] (?description: String?, ?timeout: Numeric?, ?interval: Numeric?) ?{ () -> T? } -> T
-      def call: [T] (?description: String?, ?timeout: Numeric?, ?interval: Numeric?) ?{ () -> T? } -> T
+      # : [T] (?description: String?, ?timeout: (Integer | Float)?, ?interval: (Integer | Float)?) ?{ () -> T? } -> T
+      def call: [T] (?description: String?, ?timeout: (Integer | Float)?, ?interval: (Integer | Float)?) ?{ () -> T? } -> T
 
       private
 
       # The budget in seconds, from milliseconds.
-      # : (untyped, String) -> Float
-      def budget: (untyped, String) -> Float
+      # : (plain, String) -> Float
+      def budget: (plain, String) -> Float
 
       # : () -> Float
       def monotonic: () -> Float

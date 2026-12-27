@@ -38,15 +38,15 @@ module Nukadoko
       def members: () -> [ :pos, :message ]
     end
 
-    # : (String) -> untyped
-    def self.parse: (String) -> untyped
+    # : (String) -> json
+    def self.parse: (String) -> json
 
     # A value as JavaScript's JSON.stringify writes it: a whole float is the
     # integer its one number type holds (2.0 is 2), a float its shortest digits
     # (1e20 is 100000000000000000000), and NaN or Infinity null, so a reason that
     # quotes a value reads as the TypeScript engine's does.
-    # : (untyped) -> String
-    def self.generate: (untyped) -> String
+    # : (plain) -> String
+    def self.generate: (plain) -> String
 
     # Walks the text once and gives V8's message for the first place it is
     # no JSON, or nil.

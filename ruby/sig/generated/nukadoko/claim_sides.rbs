@@ -114,11 +114,11 @@ module Nukadoko
 
       # The value at `segments` inside `root`, or the index of the first
       # segment that finds nothing. nil is JSON's null, which is a value.
-      # : (untyped, Array[String]) -> Hash[Symbol, untyped]
-      def self.value_at: (untyped, Array[String]) -> Hash[Symbol, untyped]
+      # : (observed, Array[String]) -> Hash[Symbol, untyped]
+      def self.value_at: (observed, Array[String]) -> Hash[Symbol, untyped]
 
-      # : (untyped, Array[String]) -> Hash[Symbol, untyped]
-      def self.read_at: (untyped, Array[String]) -> Hash[Symbol, untyped]
+      # : (observed, Array[String]) -> Hash[Symbol, untyped]
+      def self.read_at: (observed, Array[String]) -> Hash[Symbol, untyped]
 
       # : (String) -> String
       def self.article: (String) -> String
@@ -167,8 +167,8 @@ module Nukadoko
       def self.item_path: (Array[String]?, Integer, Hash[Symbol, untyped]) -> Array[String]?
 
       # The value after a view, or why the view could not read it.
-      # : (String?, untyped) -> Hash[Symbol, untyped]
-      def self.apply_view: (String?, untyped) -> Hash[Symbol, untyped]
+      # : (String?, json) -> Hash[Symbol, untyped]
+      def self.apply_view: (String?, json) -> Hash[Symbol, untyped]
 
       # : (Side, String?, String?, ?bool) -> Side
       def self.shaped: (Side, String?, String?, ?bool) -> Side
@@ -238,8 +238,8 @@ module Nukadoko
 
       # The side an item claim reads: the item, or a path inside it. The item
       # is part of a snapshot, so a read inside it finds a value or nothing.
-      # : (untyped, Place, Hash[Symbol, untyped]) -> Side
-      def self.item_side: (untyped, Place, Hash[Symbol, untyped]) -> Side
+      # : (json, Place, Hash[Symbol, untyped]) -> Side
+      def self.item_side: (json, Place, Hash[Symbol, untyped]) -> Side
 
       # What ends an each before any item: a declaration whose expected value
       # a transformer made, one observe received, or one that reads through
@@ -260,8 +260,8 @@ module Nukadoko
       # same value: the same order direction with a bound at least as strict,
       # not-equal against the same value, or an is-a whose kind is the one JSON
       # type the clause can compare.
-      # : (String, untyped, String, untyped) -> bool
-      def self.where_implies?: (String, untyped, String, untyped) -> bool
+      # : (String, plain, String, plain) -> bool
+      def self.where_implies?: (String, plain, String, plain) -> bool
     end
   end
 end

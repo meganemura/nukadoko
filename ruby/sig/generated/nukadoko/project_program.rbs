@@ -33,8 +33,8 @@ module Nukadoko
       def self.moved: () -> Refusal
 
       # What a config's `program` returns, or nil when it has none.
-      # : (untyped, String) -> Hash[Symbol, untyped]?
-      def self.called: (untyped, String) -> Hash[Symbol, untyped]?
+      # : (option, String) -> Hash[Symbol, untyped]?
+      def self.called: (option, String) -> Hash[Symbol, untyped]?
 
       # The program `file` gives, read in a process of its own, since
       # loading it here would replace this tree's config and fixtures: a

@@ -93,11 +93,11 @@ module Nukadoko
       # : (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
       def self.one_per_scenario: (Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
 
-      # : (untyped) -> Float?
-      def self.moment: (untyped) -> Float?
+      # : (String?) -> Float?
+      def self.moment: (String?) -> Float?
 
-      # : (untyped, untyped) -> Integer
-      def self.elapsed: (untyped, untyped) -> Integer
+      # : (String?, String?) -> Integer
+      def self.elapsed: (String?, String?) -> Integer
 
       # Every opening the records walked, each with how many scenarios
       # walked it and how long their steps up to it took.

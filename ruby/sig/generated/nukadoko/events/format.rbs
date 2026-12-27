@@ -116,8 +116,8 @@ module Nukadoko
 
       # A W3C `traceparent` (any version but `ff`) or a bare 32-character
       # trace id, in either case, with no id of all zeros; nil otherwise.
-      # : (untyped) -> TraceRef?
-      def self?.trace_ref_of: (untyped) -> TraceRef?
+      # : (json) -> TraceRef?
+      def self?.trace_ref_of: (json) -> TraceRef?
 
       # The trace id of the step a line belongs to, in a system whose trace
       # ids start with `prefix`, or nil: an unreadable line, or a trace the
@@ -132,16 +132,16 @@ module Nukadoko
 
       # Whether `value` is one integer JavaScript holds exactly, as a whole
       # float is in its one number type.
-      # : (untyped) -> bool
-      def self?.safe_integer?: (untyped) -> bool
+      # : (plain) -> bool
+      def self?.safe_integer?: (plain) -> bool
 
       # Why `value` does not fit `field`, or nil when it does.
-      # : (untyped, Field) -> String?
-      def self?.field_problem: (untyped, Field) -> String?
+      # : (json, Field) -> String?
+      def self?.field_problem: (json, Field) -> String?
 
       # An integer literal past 2^53 - 1 anywhere in the parsed value.
-      # : (untyped) -> bool
-      def self?.unsafe_integer?: (untyped) -> bool
+      # : (plain) -> bool
+      def self?.unsafe_integer?: (plain) -> bool
 
       # : (String) -> Line
       def self?.unreadable: (String) -> Line

@@ -68,7 +68,7 @@ module Nukadoko
       # third party's server, a service with `external: true` among them,
       # may answer a header it did not expect differently. A service at
       # localhost also answers at each name below localhost on the same port.
-      #: (untyped, untyped) -> bool
+      #: (String | URI::Generic, (String | URI::Generic)?) -> bool
       def self.stamps?(system, target)
         target = URI(target.to_s)
         system = URI(system.to_s)
@@ -82,7 +82,7 @@ module Nukadoko
       # The service of the system a request to `target` reaches: the first
       # of `origins` (System#trace_origins) whose URL `stamps?` accepts, or
       # nil for a request to no service's origin.
-      #: (Array[Hash[Symbol, untyped]], untyped) -> Hash[Symbol, untyped]?
+      #: (Array[Hash[Symbol, untyped]], (String | URI::Generic)?) -> Hash[Symbol, untyped]?
       def self.service_at(origins, target) = origins.find { stamps?(_1[:url], target) }
 
       # The step that runs now, kept per thread as the processes are.
@@ -136,19 +136,19 @@ module Nukadoko
 
         # The service a request to `url` gets the step's traceparent at, or
         # nil when it is no stamped service's.
-        #: (untyped) -> Hash[Symbol, untyped]?
+        #: ((String | URI::Generic)?) -> Hash[Symbol, untyped]?
         def stamped_at(url)
           at = Trace.service_at(@origins, url)
           at if at && at[:stamped]
         end
 
-        #: (untyped) -> bool
+        #: ((String | URI::Generic)?) -> bool
         def stamps?(url) = !stamped_at(url).nil?
 
         # The name of the service of the system a request to `url` reaches,
         # stamped or not, or nil when it is no service's origin: what an
         # http.jsonl line names.
-        #: (untyped) -> String?
+        #: ((String | URI::Generic)?) -> String?
         def service_at(url) = Trace.service_at(@origins, url)&.dig(:service)&.to_s
 
         # The URL of each service a request to gets the traceparent.
@@ -184,7 +184,7 @@ module Nukadoko
 
         # The traceparent a request to `url` goes out with, or nil when it
         # is no stamped service's.
-        #: (untyped) -> String?
+        #: ((String | URI::Generic)?) -> String?
         def stamp(url)
           at = stamped_at(url) or return nil
 

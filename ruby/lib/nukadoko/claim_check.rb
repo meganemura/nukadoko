@@ -73,7 +73,7 @@ module Nukadoko
       # { schema: type } at the end, { open: true } past a type this module
       # cannot read, or { missing: index, keys: } at the first segment the
       # type does not have.
-      #: (untyped, Array[String]) -> Hash[Symbol, untyped]
+      #: (Schema::kind?, Array[String]) -> Hash[Symbol, untyped]
       def walk(schema, segments)
         return { open: true } if schema.nil?
 
@@ -101,8 +101,9 @@ module Nukadoko
 
       # What a value of `type` can be, as nouns, when none of them is an
       # array; nil when one may be.
-      #: (untyped) -> Array[String]?
+      #: (Schema::kind) -> Array[String]?
       def non_array_nouns(type)
+        # @type var type: untyped
         case type
         when Array
           return nil unless type.size == 2

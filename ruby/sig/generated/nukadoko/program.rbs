@@ -121,6 +121,8 @@ module Nukadoko
       # The name of the one service of a program that writes no services.
       MAIN_SERVICE: ::String
 
+      @options: Hash[Symbol, untyped]
+
       # : (Hash[Symbol, untyped]) -> void
       def initialize: (Hash[Symbol, untyped]) -> void
 
@@ -155,8 +157,8 @@ module Nukadoko
 
       # The environment's version function, whose answer each record names
       # as target_version.
-      # : (String) -> untyped
-      def version: (String) -> untyped
+      # : (String) -> option
+      def version: (String) -> option
 
       # The environment's fields over the top level's, service by service.
       # A field the environment writes replaces the top level's, except
@@ -178,14 +180,14 @@ module Nukadoko
       # : (String, Hash[Symbol, untyped], Hash[Symbol, untyped]?, Hash[untyped, untyped]) -> ServiceRecipe
       def self.layer_service: (String, Hash[Symbol, untyped], Hash[Symbol, untyped]?, Hash[untyped, untyped]) -> ServiceRecipe
 
-      # : (untyped, Integer) -> Hash[Symbol, untyped]
-      def self.timed: (untyped, Integer) -> Hash[Symbol, untyped]
+      # : (option, Integer) -> Hash[Symbol, untyped]
+      def self.timed: (option, Integer) -> Hash[Symbol, untyped]
 
       # : (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
       def self.reach_of: (Hash[Symbol, untyped]) -> Hash[Symbol, untyped]?
 
-      # : (untyped) -> Hash[Symbol, untyped]?
-      def self.setup_of: (untyped) -> Hash[Symbol, untyped]?
+      # : (option) -> Hash[Symbol, untyped]?
+      def self.setup_of: (option) -> Hash[Symbol, untyped]?
 
       # The config's envFiles, then the environment's own: later files win.
       # : (Hash[Symbol, untyped]) -> Array[String]
@@ -305,8 +307,8 @@ module Nukadoko
       # A copy of the setup's answer that no later write of the setup's own
       # object can change, in the shape a worker reads it in: the JSON round
       # trip is the crossing itself, so a step and a worker read one value.
-      # : (untyped) -> untyped
-      def self.frozen_setup_result: (untyped) -> untyped
+      # : (untyped) -> json
+      def self.frozen_setup_result: (untyped) -> json
 
       # The events directories still to remove, however nukadoko ends.
       EVENTS_DIRS: Array[String]
@@ -339,8 +341,8 @@ module Nukadoko
       # head's system of this environment reached: a base service of the
       # tree whose url function answers with head's URL is unavailable, since
       # the base's code runs nowhere.
-      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String], ?head_urls: Hash[String, String]) -> System
-      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: untyped, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String], ?head_urls: Hash[String, String]) -> System
+      # : (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: Run::progress?, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String], ?head_urls: Hash[String, String]) -> System
+      def start: (Environment, String, String, ?secrets: Secrets, ?tree: String, ?lists: bool, ?tables: bool, ?progress: Run::progress?, ?head_root: String?, ?repository_root: String?, ?env_vars: Hash[String, String], ?head_urls: Hash[String, String]) -> System
 
       # Where `root` puts a service's code, as the TypeScript engine says
       # it: a directory inside the repository is part of the tree, which
@@ -558,8 +560,8 @@ module Nukadoko
       # A url function's answer, under its limit, checked by the rule a
       # written url is checked by when the file is read. What it prints
       # goes to the log and to `progress`.
-      # : (Hash[Symbol, untyped], SetupSystem, String, ProgramLog, untyped) -> String
-      def reach_url: (Hash[Symbol, untyped], SetupSystem, String, ProgramLog, untyped) -> String
+      # : (Hash[Symbol, untyped], SetupSystem, String, ProgramLog, Run::progress?) -> String
+      def reach_url: (Hash[Symbol, untyped], SetupSystem, String, ProgramLog, Run::progress?) -> String
 
       # Runs a setup or a url function under its limit. Ruby's Timeout stops
       # it where it is, which the TypeScript engine cannot do.
@@ -572,8 +574,8 @@ module Nukadoko
       # nukadoko's own process, where a `{token}` it prints would reach the
       # terminal as it is, and `nuka run --json`'s stdout is the envelope.
       # A write straight to STDOUT or STDERR is not seen.
-      # : [T] (ProgramLog, untyped) { () -> T } -> T
-      def printing_to: [T] (ProgramLog, untyped) { () -> T } -> T
+      # : [T] (ProgramLog, Run::progress?) { () -> T } -> T
+      def printing_to: [T] (ProgramLog, Run::progress?) { () -> T } -> T
     end
 
     # One started service of a system: where it answers, its env, its log,

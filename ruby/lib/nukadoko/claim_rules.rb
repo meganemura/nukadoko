@@ -64,7 +64,7 @@ module Nukadoko
 
       # The first reason the TypeScript engine's defineStep would refuse
       # these claims, or nil.
-      #: (untyped, Shape) -> String?
+      #: (plain, Shape) -> String?
       def first_problem(claims, shape)
         validate(claims, shape)
         nil
@@ -72,7 +72,7 @@ module Nukadoko
         e.message
       end
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def describe(value)
         JsJson.generate(value)
       rescue StandardError
@@ -85,10 +85,10 @@ module Nukadoko
       #: (String) -> bot
       def refuse(message) = raise(Refused, message)
 
-      #: (untyped) -> Array[String]?
+      #: (plain) -> Array[String]?
       def segments(path) = path.is_a?(String) && path.match?(PATH) ? path.split(".") : nil
 
-      #: (String, untyped, bool) -> void
+      #: (String, plain, bool) -> void
       def check_path(label, path, optional)
         return if path.nil? && optional
 
@@ -107,10 +107,10 @@ module Nukadoko
         check_path("#{label}.at", claim[:at], true)
       end
 
-      #: (untyped) -> Hash[Symbol, untyped]?
-      def literal_of(expected) = expected.is_a?(Hash) && expected.key?(:literal) ? expected : nil
+      #: (plain) -> Hash[Symbol, untyped]?
+      def literal_of(expected) = expected.is_a?(Hash) && expected.key?(:literal) ? expected : nil #: Hash[Symbol, untyped]?
 
-      #: (untyped) -> bool
+      #: (plain) -> bool
       def literal_value?(value)
         case value
         when String, true, false, nil then true
@@ -133,8 +133,9 @@ module Nukadoko
         refuse("#{label}.expected_view reads text, and args.#{claim[:expected]} is not a plain z.string(), so the line's text is not what reaches the view")
       end
 
-      #: (String, untyped, untyped, Shape, bool) -> void
+      #: (String, plain, plain, Shape, bool) -> void
       def check_expected(label, expected, compare, shape, from_observe)
+        # @type var expected: untyped
         if expected.is_a?(String)
           refuse(%(#{label}.expected names "#{expected}", which from fills from an earlier step. Write { from: "#{expected}" } so the record says so)) if shape.from_keys.include?(expected)
           refuse(%(#{label}.expected names "#{expected}", which is not a key of args)) unless shape.args_keys.include?(expected)
@@ -160,7 +161,7 @@ module Nukadoko
         end
       end
 
-      #: (String, untyped, untyped, Shape, bool) -> void
+      #: (String, plain, plain, Shape, bool) -> void
       def check_literal(label, literal, compare, shape, from_observe)
         refuse("#{label}.expected.literal must be a string, a finite number, a boolean, null, or []; got #{describe(literal)}") unless literal_value?(literal)
         if [true, false].include?(literal) && from_observe
@@ -361,7 +362,7 @@ module Nukadoko
       #: (Array[String]) -> String
       def described_item(path) = path.empty? ? "the item itself" : "the item at #{path.join(".")}"
 
-      #: (untyped) -> String?
+      #: (plain) -> String?
       def literal_json_type(literal)
         case literal
         when nil then "null"
@@ -372,8 +373,9 @@ module Nukadoko
         end
       end
 
-      #: (untyped, Shape) -> void
+      #: (plain, Shape) -> void
       def validate(claims, shape)
+        # @type var claims: untyped
         refuse("claims must be a non-empty array. A claim step with no claim passes without judging anything") if !claims.is_a?(Array) || claims.empty?
 
         claims.each_with_index do |claim, index|
@@ -531,8 +533,9 @@ module Nukadoko
         end
       end
 
-      #: (String, untyped, Shape, bool) -> void
+      #: (String, plain, Shape, bool) -> void
       def check_each(label, each, shape, from_observe)
+        # @type var each: untyped
         refuse("#{label}.each.claims must be a non-empty array of claims on one item") if !each.is_a?(Hash) || !each[:claims].is_a?(Array) || each[:claims].empty?
         check_keys("#{label}.each", each, EACH_KEYS, "each")
         refuse("#{label}.each.where must be a non-empty array of claims on one item, or left out") if !each[:where].nil? && (!each[:where].is_a?(Array) || each[:where].empty?)

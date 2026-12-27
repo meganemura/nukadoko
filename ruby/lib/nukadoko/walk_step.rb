@@ -88,7 +88,7 @@ module Nukadoko
         Float(text.sub(/\.(?=[eE]|\z)/, ""))
       end
 
-      #: (Numeric) -> String
+      #: (Integer | Float) -> String
       def shown(value) = value.finite? ? JsJson.generate(value) : value.to_s
 
       #: (Float?) -> Integer?

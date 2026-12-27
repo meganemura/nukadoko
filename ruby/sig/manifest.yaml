@@ -5,3 +5,4 @@ dependencies:
   - name: net-http
   - name: uri
   - name: json
+  - name: playwright-ruby-client

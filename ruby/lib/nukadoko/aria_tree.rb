@@ -58,11 +58,11 @@ module Nukadoko
         attr_reader :props #: Hash[String, untyped]
         attr_reader :children #: Array[Node]
         attr_accessor :children_mode #: String?
-        attr_reader :text #: untyped
+        attr_reader :text #: (String | ExpectedText)?
         attr_reader :line #: Integer
         attr_reader :source #: String
 
-        #: (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, untyped], ?children: Array[Node], ?children_mode: String?, ?text: untyped) -> void
+        #: (kind: :role | :text, line: Integer, source: String, ?role: String, ?name: String, ?states: Hash[String, untyped], ?props: Hash[String, untyped], ?children: Array[Node], ?children_mode: String?, ?text: (String | ExpectedText)?) -> void
         def initialize(kind:, line:, source:, role: "", name: "", states: {}, props: {}, children: [], children_mode: nil, text: nil)
           @kind = kind
           @role = role

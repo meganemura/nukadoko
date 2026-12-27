@@ -23,7 +23,7 @@ module Nukadoko
       # reads a whole number as digits alone. A Ruby step that writes a
       # literal 2.0 states the same number as one that writes 2, and a line
       # that showed `2.0` would read as another value.
-      #: (untyped) -> String
+      #: (plain) -> String
       def value_text(value)
         text = JsJson.generate(value)
         text.size > VALUE_TEXT_LIMIT ? "#{text[0, VALUE_TEXT_LIMIT]}..." : text
@@ -55,7 +55,7 @@ module Nukadoko
         "#{JSON.generate(excerpt[:text])} (#{lines} of #{record[:actual_from]})"
       end
 
-      #: (untyped, untyped) -> String?
+      #: (plain, plain) -> String?
       def aria_snapshot_difference(actual, expected) = actual.is_a?(String) && expected.is_a?(String) ? AriaSnapshot.difference(actual, expected) : nil
 
       #: (Hash[Symbol, untyped]) -> String
@@ -80,15 +80,17 @@ module Nukadoko
       #: (Hash[Symbol, untyped]) -> String
       def claim_text(record) = each?(record) ? each_text(record) : comparison_text(record)
 
-      #: (untyped) -> bool
+      #: (plain) -> bool
       def plain_object?(value) = value.is_a?(Hash)
-      #: (untyped, untyped) -> bool
+      #: (plain, plain) -> bool
       def same_json?(a, b) = JSON.generate(a) == JSON.generate(b) && a.class == b.class
 
       # The first place two JSON values differ: a path of keys and indexes,
       # and what each side holds there, :none for a side with nothing.
-      #: (untyped, untyped, Array[String]) -> [Array[String], untyped, untyped]?
+      #: (plain, plain, Array[String]) -> [Array[String], plain, plain]?
       def difference_in(actual, expected, path)
+        # @type var actual: untyped
+        # @type var expected: untyped
         if actual.is_a?(Array) && expected.is_a?(Array)
           [actual.size, expected.size].max.times do |index|
             found = difference_in(actual.fetch(index, :none), expected.fetch(index, :none), [*path, index.to_s])
@@ -106,7 +108,7 @@ module Nukadoko
         same_json?(actual, expected) ? nil : [path, actual, expected]
       end
 
-      #: (untyped) -> String
+      #: (plain) -> String
       def side_text(value) = value == :none ? "nothing" : value_text(value)
 
       #: (String, String) -> String
@@ -127,7 +129,7 @@ module Nukadoko
         "character #{at + 1}: actual #{JSON.generate(around.(a))}, expected #{JSON.generate(around.(e))}"
       end
 
-      #: (untyped, untyped) -> String?
+      #: (plain, plain) -> String?
       def equal_difference(actual, expected)
         if actual.is_a?(String) && expected.is_a?(String)
           return nil if actual == expected
@@ -138,11 +140,12 @@ module Nukadoko
         return nil unless (actual.is_a?(Array) && expected.is_a?(Array)) || (plain_object?(actual) && plain_object?(expected))
 
         found = difference_in(actual, expected, []) or return nil
-        first = "first difference at #{difference_at(*found)}"
+        # @type var expected: untyped
+        first = "first difference at #{difference_at(*found)}" # steep:ignore
         actual.is_a?(Array) ? list_difference(actual, expected, first) : first
       end
 
-      #: (Array[untyped], untyped, untyped) -> String
+      #: (Array[untyped], plain, plain) -> String
       def difference_at(path, actual, expected)
         if actual.is_a?(String) && expected.is_a?(String) && equal_difference(actual, expected)
           return "#{path.join(".")}, #{text_difference(actual, expected)}"
@@ -151,7 +154,7 @@ module Nukadoko
         "#{path.join(".")}: actual #{side_text(actual)}, expected #{side_text(expected)}"
       end
 
-      #: (untyped, untyped) -> bool
+      #: (plain, plain) -> bool
       def same?(a, b) = Claims.same?(a, b) && a.class == b.class || (a.is_a?(Numeric) && b.is_a?(Numeric) && a == b)
 
       #: (Array[untyped], Array[untyped]) -> [Integer, Integer]
@@ -248,12 +251,13 @@ module Nukadoko
         first = changed.first or return nil
         found = difference_in(actual[first[:actual]], expected[first[:expected]], []) or return nil
         item = first[:actual] == first[:expected] ? "item #{first[:actual]}" : "item #{first[:actual]} (expected item #{first[:expected]})"
-        where = "#{found[0].empty? ? "" : " at "}#{difference_at(*found)}"
+        where = "#{found[0].empty? ? "" : " at "}#{difference_at(*found)}" # steep:ignore
         changed.size == 1 ? "#{item} changed#{where}" : "#{changed.size} items changed, first #{item}#{where}"
       end
 
       #: (Array[untyped], Array[untyped], String) -> String
       def list_difference(actual, expected, first)
+        # @type var unpaired: untyped
         unpaired = unpaired_items(actual, expected)
         return "the same items in another order, #{first}" if unpaired && unpaired[:missing].empty? && unpaired[:extra].empty?
 
@@ -263,7 +267,7 @@ module Nukadoko
         [unshared_text(aligned, actual, expected), changed_text(aligned[:changed], actual, expected)].compact.join("; ")
       end
 
-      #: (untyped, untyped) -> String?
+      #: (plain, plain) -> String?
       def same_items_difference(actual, expected)
         return nil unless actual.is_a?(Array) && expected.is_a?(Array)
 
@@ -273,7 +277,7 @@ module Nukadoko
 
       # The first expected field a broken has-fields claim's object lacks or
       # holds another value at, found by the matcher that judged it.
-      #: (untyped, untyped) -> String?
+      #: (plain, plain) -> String?
       def fields_difference(actual, expected)
         misfit = Claims.field_misfit(actual, expected) or return nil
         at = misfit[:path].join(".")
@@ -286,7 +290,7 @@ module Nukadoko
 
       # How far a broken fits-text claim's text fit, and the line where it
       # stopped, or the two named stand-ins that broke it.
-      #: (untyped, untyped) -> String?
+      #: (plain, plain) -> String?
       def fits_difference(actual, expected)
         return nil unless actual.is_a?(String) && expected.is_a?(String)
 
@@ -316,11 +320,12 @@ module Nukadoko
 
       # The field a broken lacks-field claim's object holds, with its value,
       # since a long object may not show it and a null reads as absent.
-      #: (untyped, untyped) -> String?
+      #: (plain, plain) -> String?
       def present_field_difference(actual, expected)
+        # @type var expected: untyped
         return nil unless plain_object?(actual) && expected.is_a?(String)
 
-        object = Claims.normal(actual)
+        object = Claims.normal(actual) #: untyped
         object.key?(expected) ? "field #{JSON.generate(expected)} is present and holds #{value_text(object[expected])}" : nil
       end
 

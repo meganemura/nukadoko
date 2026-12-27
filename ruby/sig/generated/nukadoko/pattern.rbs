@@ -36,6 +36,10 @@ module Nukadoko
         # : (String?) -> Float?
         def self.parse_float: (String?) -> Float?
 
+        @parameter_type_by_name: Hash[String, Cucumber::CucumberExpressions::ParameterType]
+
+        @parameter_types_by_regexp: Hash[String, Array[Cucumber::CucumberExpressions::ParameterType]]
+
         # : () -> void
         def initialize: () -> void
       end
@@ -76,9 +80,11 @@ module Nukadoko
       # : (String) -> String
       def self.strip_names: (String) -> String
 
-      attr_reader source: untyped
+      @expression: Cucumber::CucumberExpressions::CucumberExpression
 
-      attr_reader keys: untyped
+      attr_reader source: String
+
+      attr_reader keys: Array[String]
 
       # : (String) -> void
       def initialize: (String) -> void

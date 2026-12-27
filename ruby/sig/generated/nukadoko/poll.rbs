@@ -32,16 +32,16 @@ module Nukadoko
       # A reading whose observe raised is kept with the first line of the
       # error, and the poll reads again; only a last reading that raised
       # fails the step with that error.
-      # : (Hash[Symbol, untyped]) { () -> untyped } -> untyped
-      def call: (Hash[Symbol, untyped]) { () -> untyped } -> untyped
+      # : [T] (Hash[Symbol, untyped]) { () -> T } -> T
+      def call: [T] (Hash[Symbol, untyped]) { () -> T } -> T
 
       private
 
       # : (Integer) { () -> untyped } -> Hash[Symbol, untyped]
       def read: (Integer) { () -> untyped } -> Hash[Symbol, untyped]
 
-      # : (untyped, Integer) -> Hash[Symbol, untyped]
-      def judge: (untyped, Integer) -> Hash[Symbol, untyped]
+      # : (observed, Integer) -> Hash[Symbol, untyped]
+      def judge: (observed, Integer) -> Hash[Symbol, untyped]
 
       # : (Array[Hash[Symbol, untyped]]) -> String?
       def stop_for: (Array[Hash[Symbol, untyped]]) -> String?

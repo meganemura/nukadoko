@@ -25,8 +25,9 @@ module Nukadoko
       # Takes the ARIA snapshot of the locator or page at each path a
       # fits-aria-snapshot claim reads, once per reading. One path's failure
       # is that path's read, so taking them never raises.
-      #: (Array[Hash[Symbol, untyped]], untyped) -> untyped
+      #: [T] (Array[Hash[Symbol, untyped]], T) -> T
       def self.take_aria_snapshots(claims, observed)
+        # @type var observed: untyped
         paths = claims.filter_map { _1[:actual].to_s if !_1[:each] && _1[:compare] == "fits-aria-snapshot" }
         judged = claims.filter_map { judged_path(_1) if !_1[:each] && _1[:compare] == "judged-as" }
         return observed if (paths + judged).empty? || !observed.is_a?(Hash)
@@ -40,7 +41,7 @@ module Nukadoko
           taken["judged:#{path}"] = read unless read[:broken]
         end
         ARIA_TAKEN[observed] = taken
-        observed
+        observed #: untyped
       end
 
       # The path a judged-as claim reads: its actual and, with no view, its at.
@@ -49,7 +50,7 @@ module Nukadoko
         [claim[:actual], (claim[:at] unless claim[:view])].compact.join(".")
       end
 
-      #: (untyped, Array[String]) -> Hash[Symbol, String]
+      #: (observed, Array[String]) -> Hash[Symbol, String]
       def self.aria_snapshot_at(root, segments)
         found = segments.reduce(root) do |current, segment|
           case current
@@ -72,14 +73,14 @@ module Nukadoko
 
       # Only Playwright's own locator and page: a value step code wrote with
       # a method of that name would be a tree written in code.
-      #: (untyped) -> bool
+      #: (observed) -> bool
       def self.aria_snapshot_taker?(value)
         value.class.ancestors.any? { %w[Playwright::Locator Playwright::Page].include?(_1.name) }
       end
 
       # The phrase for a value that is not a locator or a page, as the
       # TypeScript engine names it.
-      #: (untyped) -> String
+      #: (observed) -> String
       def self.aria_value_kind(value)
         case value
         when nil then "null"
@@ -99,8 +100,9 @@ module Nukadoko
 
       # The side a fits-aria-snapshot claim reads: the text of the snapshot
       # taken of the value at its actual path.
-      #: (Hash[Symbol, untyped], untyped) -> Hash[Symbol, String]
+      #: (Hash[Symbol, untyped], observed) -> Hash[Symbol, String]
       def self.aria_side(claim, observed)
+        # @type var observed: untyped
         path = claim[:actual].to_s
         taken = (observed.is_a?(Hash) ? ARIA_TAKEN[observed] : nil)&.[](path) || { unjudged: "has no ARIA snapshot nukadoko took, so the claim was not judged" } #: Hash[Symbol, String]
         taken[:text] ? taken : taken.transform_values { "observe:#{path} #{_1}" }
@@ -109,7 +111,7 @@ module Nukadoko
       # `inputs` says where each side sits, so a top-level comparison is read
       # as the TypeScript engine reads it (ClaimSides); without it, a claim
       # reads `observed` as the value of each key.
-      #: (Array[Hash[Symbol, untyped]], untyped, untyped, ?ClaimSides::Inputs?) -> Array[Hash[Symbol, untyped]]
+      #: (Array[Hash[Symbol, untyped]], observed, Hash[String | Symbol, plain], ?ClaimSides::Inputs?) -> Array[Hash[Symbol, untyped]]
       def self.judge(claims, observed, args, inputs = nil)
         claims.map do |claim|
           sided = !claim[:each] && claim[:compare] != "fits-aria-snapshot" && !(claim[:compare] == "judged-as" && aria_judged(claim, observed))
@@ -131,7 +133,7 @@ end
 # `top` is what observe returned, which an expected { observe } reads
       # from inside an each as well. A claim on an item with no actual reads
       # the item itself.
-      #: (Hash[Symbol, untyped], untyped, untyped, ?untyped) -> Hash[Symbol, untyped]
+      #: (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], ?observed) -> Hash[Symbol, untyped]
       def self.judge_one(claim, observed, args, top = observed)
         actual = dig(view(claim[:view], claim[:actual].nil? ? observed : read(observed, claim[:actual])), claim[:at])
         return judge_each(claim[:each], actual, args, top) if claim[:each]
@@ -152,7 +154,7 @@ end
           **(result[:reason] ? { reason: result[:reason] } : {}), **(result[:stopped] ? { reason: result[:stopped], unjudged: true } : {}) }
       end
 
-      #: (Hash[Symbol, untyped], untyped, untyped, untyped) -> Hash[Symbol, untyped]
+      #: (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], observed) -> Hash[Symbol, untyped]
       def self.judge_aria(claim, observed, args, top)
         side = aria_side(claim, observed)
         expected = expected_value(claim, args, top)
@@ -165,12 +167,13 @@ end
       end
 
       # The tree nukadoko took of a judged value that is a locator or a page.
-      #: (Hash[Symbol, untyped], untyped) -> Hash[Symbol, String]?
+      #: (Hash[Symbol, untyped], observed) -> Hash[Symbol, String]?
       def self.aria_judged(claim, observed)
+        # @type var observed: untyped
         observed.is_a?(Hash) ? ARIA_TAKEN[observed]&.[]("judged:#{judged_path(claim)}") : nil
       end
 
-      #: (Hash[Symbol, untyped], untyped, untyped, untyped) -> Hash[Symbol, untyped]
+      #: (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], observed) -> Hash[Symbol, untyped]
       def self.judge_judged(claim, observed, args, top)
         taken = aria_judged(claim, observed) || {}
         expected = expected_value(claim, args, top)
@@ -179,14 +182,14 @@ end
         { actual: taken[:text], compare: claim[:compare], expected: expected, holds: true, for_judgment: true, aria: true }
       end
 
-      #: (Hash[Symbol, untyped], untyped, untyped, untyped) -> Hash[Symbol, untyped]
+      #: (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], observed) -> Hash[Symbol, untyped]
       def self.judge_each(each, items, args, top)
         chosen = Array(items).select { |item| (each[:where] || []).all? { judge_one(_1, item, args, top)[:holds] } }
         results = chosen.flat_map { |item| each[:claims].map { judge_one(_1, item, args, top) } }
         { each: results, chosen: chosen.size, holds: !chosen.empty? && results.all? { _1[:holds] } }
       end
 
-      #: (Hash[Symbol, untyped], untyped, ?untyped) -> untyped
+      #: (Hash[Symbol, untyped], Hash[String | Symbol, plain], ?observed) -> observed
       def self.expected_value(claim, args, top = nil)
         value =
           case claim[:expected]
@@ -201,7 +204,7 @@ end
       VIEWS = %w[text lines comma-list json].freeze
 
       # A view reads a string as something else before `at` walks into it.
-      #: (String?, untyped) -> untyped
+      #: (String?, observed) -> observed
       def self.view(name, value)
         return value unless name
         raise ArgumentError, "view #{name} reads a string, and the value is #{value.inspect}" unless value.is_a?(String)
@@ -215,23 +218,25 @@ end
         end
       end
 
-      #: (untyped, String | Symbol) -> untyped
+      #: (observed, String | Symbol) -> observed
       def self.read(hash, key)
+        # @type var hash: untyped
         hash = hash.transform_keys(&:to_s) if hash.is_a?(Hash)
         hash.fetch(key.to_s)
       end
 
-      #: (untyped, untyped) -> untyped
+      #: (observed, (String | Symbol)?) -> observed
       def self.dig(value, path)
         return value unless path
 
         path.to_s.split(".").reduce(value) { |v, part| v.is_a?(Array) ? v[Integer(part)] : read(v, part) }
       end
 
-      #: (untyped, untyped) -> bool
+      #: (observed, observed) -> bool
       def self.same?(a, b) = normal(a) == normal(b)
 
-      #: (untyped) -> untyped
+      #: (Hash[untyped, observed]) -> Hash[String, observed]
+      #: (observed) -> observed
       def self.normal(value)
         case value
         when Hash then value.to_h { |k, v| [k.to_s, normal(v)] }
@@ -261,7 +266,7 @@ end
         day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
       end
 
-      #: (untyped) -> bool
+      #: (observed) -> bool
       def self.date?(value)
         match = value.is_a?(String) ? DATE.match(value) : nil
         return false unless match
@@ -270,7 +275,7 @@ end
         calendar_day?(year.to_i, month.to_i, day.to_i)
       end
 
-      #: (untyped) -> bool
+      #: (observed) -> bool
       def self.timestamp?(value)
         match = value.is_a?(String) ? TIMESTAMP.match(value) : nil
         return false unless match
@@ -292,7 +297,7 @@ end
       # a number up to 65535, a host with a character no domain may hold, and
       # an IPv4 or IPv6 address that does not parse. A path, a query, and a
       # fragment can hold anything, as a browser takes them.
-      #: (untyped) -> bool
+      #: (observed) -> bool
       def self.url?(value)
         # Unicode case folding would also take a long s in the scheme.
         # Separators include non-breaking spaces that Ruby's \s misses.
@@ -452,10 +457,10 @@ end
       }.freeze
 
       # The test of the kind `name` names, read trimmed and in any case.
-      #: (String) -> untyped
+      #: (String) -> (Proc | Method)?
       def self.value_kind(name) = KIND_TESTS[Spaces.trim(name).downcase]
 
-      #: (untyped) -> String
+      #: (observed) -> String
       def self.json_type(value)
         case value
         when nil then "null"
@@ -476,16 +481,18 @@ end
 
       # Structural equality over JSON values: key order does not count, and
       # 1 equals 1.0, as JSON writes one number.
-      #: (untyped, untyped) -> bool
+      #: (observed, observed) -> bool
       def self.deep_equal?(a, b)
+        # @type var a: untyped
+        # @type var b: untyped
         type = json_type(a)
         return false unless type == json_type(b)
 
         case type
         when "array" then a.size == b.size && a.each_index.all? { deep_equal?(a[_1], b[_1]) }
         when "object"
-          left = normal(a)
-          right = normal(b)
+          left = normal(a) #: untyped
+          right = normal(b) #: untyped
           left.size == right.size && left.all? { |key, value| right.key?(key) && deep_equal?(value, right[key]) }
         else a == b
         end
@@ -508,13 +515,15 @@ end
       # nil: an object fits one that holds each of its fields with a value
       # that fits, an array one of its length whose items fit, and anything
       # else an equal value.
-      #: (untyped, untyped, ?Array[String | Integer]) -> Hash[Symbol, untyped]?
+      #: (observed, observed, ?Array[String | Integer]) -> Hash[Symbol, untyped]?
       def self.field_misfit(actual, expected, path = [])
+        # @type var actual: untyped
+        # @type var expected: untyped
         case json_type(expected)
         when "object"
           return { kind: "differs", path: path, actual: actual, expected: expected } unless json_type(actual) == "object"
 
-          have = normal(actual)
+          have = normal(actual) #: untyped
           normal(expected).each do |key, value|
             return { kind: "missing", path: [*path, key], expected: value } unless have.key?(key)
 
@@ -536,8 +545,9 @@ end
       end
 
       # The path of the first object with no field, at any depth, or nil.
-      #: (untyped, ?Array[String | Integer]) -> Array[String | Integer]?
+      #: (observed, ?Array[String | Integer]) -> Array[String | Integer]?
       def self.fieldless_object(value, path = [])
+        # @type var value: untyped
         type = json_type(value)
         return nil unless %w[object array].include?(type)
 
@@ -555,8 +565,10 @@ end
       # { stopped: } when nothing judged them. A comparison across two JSON
       # types never holds for the reason the claim states, so it breaks with
       # both types named, and so does an expected value every actual holds.
-      #: (String, untyped, untyped) -> Hash[Symbol, untyped]
+      #: (String, observed, observed) -> Hash[Symbol, untyped]
       def self.compare(compare, actual, expected)
+        # @type var actual: untyped
+        # @type var expected: untyped
         a_type = json_type(actual)
         e_type = json_type(expected)
         case compare
@@ -645,7 +657,7 @@ end
         end
       end
 
-      #: (String, untyped, untyped) -> bool
+      #: (String, observed, observed) -> bool
       def self.holds?(compare, actual, expected) = compare(compare, actual, expected)[:holds] == true
     end
   end

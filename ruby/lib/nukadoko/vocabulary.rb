@@ -138,8 +138,8 @@ module Nukadoko
       end
     end
 
-    #: (untyped) -> bool
-    def self.compat?(step) = step.respond_to?(:compat?) && step.compat?
+    #: (singleton(Step)) -> bool
+    def self.compat?(step) = step.respond_to?(:compat?) && step.compat? # steep:ignore
 
     #: (singleton(Step), ?Array[singleton(Step)], ?Hash[Symbol, untyped]) -> String
     def self.text(step, steps = [step], place = {})
@@ -155,7 +155,7 @@ module Nukadoko
         items << "files: #{key} lists the files the commands of #{entry[:of].join(" or ")} #{Engine::ChangedFiles.describe(entry)}"
       end
       (step.claims || []).each { items << "claim: #{claim_text(_1)}" }
-      ((step.poll.is_a?(Hash) && step.poll[:settled]) || []).each { items << "settled: #{claim_text(_1)}" }
+      ((step.poll.is_a?(Hash) && step.poll[:settled]) || []).each { items << "settled: #{claim_text(_1)}" } # steep:ignore
       states = states(step, steps)
       (states[:requires] || []).each do |use|
         items << "requires: #{use[:key] ? "#{use[:state]} for #{use[:key]}" : use[:state]}, #{use[:given_by].empty? ? "given by no step" : "given by #{use[:given_by].join(" or ")}"}"

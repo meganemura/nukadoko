@@ -61,11 +61,11 @@ module Nukadoko
       ORIGIN = %r{\A([A-Za-z][A-Za-z0-9+.-]*://)(\[[^\]]*\]|[^:/\[\]]*)(?::[0-9]*)?\z}
 
       # Whether a kind is a writer's own.
-      #: (untyped) -> bool
+      #: (json) -> bool
       def self.own_kind?(kind) = kind.is_a?(String) && kind.start_with?(EXTENSION_PREFIX) && kind.size > EXTENSION_PREFIX.size
 
       # The value at a dotted path of a JSON object, nil where it has none.
-      #: (Hash[String, untyped], String) -> untyped
+      #: (Hash[String, untyped], String) -> json
       def self.value_at(object, field)
         field.split(".").reduce(object) do |value, segment|
           return nil unless value.is_a?(Hash) && value.key?(segment)

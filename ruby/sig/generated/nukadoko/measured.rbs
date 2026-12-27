@@ -20,19 +20,19 @@ module Nukadoko
       # : (String, Hash[Symbol, untyped], String?) -> Array[Hash[Symbol, untyped]]
       def self?.channels: (String, Hash[Symbol, untyped], String?) -> Array[Hash[Symbol, untyped]]
 
-      # : (String, untyped) -> Hash[Symbol, untyped]
-      def self?.kept: (String, untyped) -> Hash[Symbol, untyped]
+      # : (String, plain) -> Hash[Symbol, untyped]
+      def self?.kept: (String, plain) -> Hash[Symbol, untyped]
 
       # : (String) -> String?
       def self?.read: (String) -> String?
 
       # The channel of `record_id` that holds `raw`, or nil; `skip` is a
       # channel the other side already matched.
-      # : (String?, untyped, ^(String) -> Array[Hash[Symbol, untyped]], ?Hash[Symbol, untyped]?) -> Hash[Symbol, untyped]?
-      def self?.channel_for: (String?, untyped, ^(String) -> Array[Hash[Symbol, untyped]], ?Hash[Symbol, untyped]?) -> Hash[Symbol, untyped]?
+      # : (String?, json, ^(String) -> Array[Hash[Symbol, untyped]], ?Hash[Symbol, untyped]?) -> Hash[Symbol, untyped]?
+      def self?.channel_for: (String?, json, ^(String) -> Array[Hash[Symbol, untyped]], ?Hash[Symbol, untyped]?) -> Hash[Symbol, untyped]?
 
-      # : (untyped, Hash[Symbol, untyped]) -> bool
-      def self?.same?: (untyped, Hash[Symbol, untyped]) -> bool
+      # : (json, Hash[Symbol, untyped]) -> bool
+      def self?.same?: (json, Hash[Symbol, untyped]) -> bool
 
       # Whether a channel holds `n` as a number of its own, not as part of another.
       # : (Hash[Symbol, untyped], Numeric) -> bool

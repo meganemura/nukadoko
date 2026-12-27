@@ -49,8 +49,9 @@ module Nukadoko
         list
       end
 
-      #: (String, untyped) -> Hash[Symbol, untyped]
+      #: (String, plain) -> Hash[Symbol, untyped]
       def kept(channel, text)
+        # @type var text: untyped
         text = { text: text } if text.is_a?(String)
         whole = text[:text] && !text[:truncated] && !text[:incomplete]
         whole ? { channel: channel, text: text[:text] } : { channel: channel, unknown: true }
@@ -65,7 +66,7 @@ module Nukadoko
 
       # The channel of `record_id` that holds `raw`, or nil; `skip` is a
       # channel the other side already matched.
-      #: (String?, untyped, ^(String) -> Array[Hash[Symbol, untyped]], ?Hash[Symbol, untyped]?) -> Hash[Symbol, untyped]?
+      #: (String?, json, ^(String) -> Array[Hash[Symbol, untyped]], ?Hash[Symbol, untyped]?) -> Hash[Symbol, untyped]?
       def channel_for(record_id, raw, channels_of, skip = nil)
         return nil unless record_id
 
@@ -79,7 +80,7 @@ module Nukadoko
         { step_record_id: record_id, channel: match[:channel] }
       end
 
-      #: (untyped, Hash[Symbol, untyped]) -> bool
+      #: (json, Hash[Symbol, untyped]) -> bool
       def same?(raw, channel)
         return false if channel[:unknown]
         return raw.is_a?(Numeric) && raw == channel[:number] if channel.key?(:number)

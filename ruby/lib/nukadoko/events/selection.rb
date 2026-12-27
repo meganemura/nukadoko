@@ -37,8 +37,9 @@ module Nukadoko
 
         # A declaration with its keys as strings, a value from the sentence
         # (`{ sentence: "table" }`) kept as `{ "sentence" => "table" }`.
-        #: (untyped) -> untyped
+        #: (plain) -> plain
         def normalize(value)
+          # @type var value: untyped
           case value
           when Hash then value.to_h { |key, inner| [key.to_s, normalize(inner)] }
           when Array then value.map { normalize(_1) }
@@ -50,7 +51,7 @@ module Nukadoko
         #: (String, Field) -> bool
         def selectable?(name, field) = name != "committed" && %i[string integer boolean].include?(field.type)
 
-        #: (untyped, Field) -> bool
+        #: (plain, Field) -> bool
         def fits?(value, field)
           return field.required && field.nullable if value.nil?
 
@@ -68,26 +69,27 @@ module Nukadoko
           field.required && field.nullable ? "#{one}, or null" : one
         end
 
-        #: (untyped) -> bool
+        #: (plain) -> bool
         def sentence_value?(value) = value.is_a?(Hash) && value.keys == ["sentence"]
 
-        #: (untyped) -> Array[untyped]
+        #: (plain) -> Array[untyped]
         def values_of(value) = value.is_a?(Array) ? value : [value]
 
-        #: (untyped) -> bool
+        #: (plain) -> bool
         def reads_alone?(op)
           return false if op.nil?
 
           values_of(op).all? { _1 == "read" }
         end
 
-        #: (untyped) -> String
+        #: (plain) -> String
         def shown(value) = value.nil? ? "null" : JsJson.generate(value)
 
         # Why `value` is not a selection the format can judge, one message
         # per problem, each starting with `where`. Empty when it is one.
-        #: (untyped, String) -> Array[String]
+        #: (plain, String) -> Array[String]
         def problems(value, where)
+          # @type var value: untyped
           kinds = KINDS.keys.join(", ")
           return ["#{where} is not an object that names a kind and the values of its fields; name one of the kinds #{kinds}"] unless value.is_a?(Hash)
 
@@ -121,6 +123,7 @@ module Nukadoko
             end
             seen = {} #: Hash[String, bool]
             values_of(selected).each do |one|
+              # @type var one: untyped
               if sentence_value?(one)
                 found << %(#{where}.#{name} takes a value from the sentence with no capture name; write { sentence: "<capture>" }) unless one["sentence"].is_a?(String) && !one["sentence"].empty?
                 next
@@ -146,8 +149,9 @@ module Nukadoko
 
         # Each value a declared selection takes from the sentence: the field
         # that names it and the capture's name.
-        #: (untyped) -> Array[Hash[Symbol, String]]
+        #: (plain) -> Array[Hash[Symbol, String]]
         def sentence_values(declared)
+          # @type var declared: untyped
           return [] unless declared.is_a?(Hash)
 
           declared.flat_map do |field, selected|
@@ -159,6 +163,7 @@ module Nukadoko
         # `capture`, or why it is not one the format can judge.
         #: (Hash[String, untyped], ^(String) -> untyped, String) -> Hash[Symbol, untyped]
         def resolve(declared, capture, where)
+          # @type var value: untyped
           fields = KINDS.fetch(declared["kind"])
           found = [] #: Array[String]
           resolved = declared.to_h do |name, selected|
@@ -182,7 +187,7 @@ module Nukadoko
         # Whether a line's value may be one of the wanted values although
         # it equals none: `table: "unknown"` names a table the writer could
         # not tell, and `op: "other"` may be an upsert.
-        #: (String, String, untyped, Array[untyped]) -> bool
+        #: (String, String, plain, Array[untyped]) -> bool
         def undecided?(kind, field, value, wanted)
           return false unless kind == "db"
           return value == "unknown" if field == "table"
@@ -195,6 +200,7 @@ module Nukadoko
         # or a cause a count's `maybe` counts by.
         #: (Hash[String, untyped], Line) -> String
         def match(selection, line)
+          # @type var selected: untyped
           return "no" if line.state == "extension"
           return "undefined_kind" if line.state == "undefined-kind"
           return "unknown_version" if line.state == "unknown-version"
@@ -229,8 +235,9 @@ module Nukadoko
         # A value as a label names it: a word of letters, digits, and
         # `_:/.@-` as it is, any other value as JSON, and a value from the
         # sentence as `sentence:<capture>`.
-        #: (untyped) -> String
+        #: (plain) -> String
         def value_text(value)
+          # @type var value: untyped
           return "sentence:#{value["sentence"]}" if sentence_value?(value)
 
           value.is_a?(String) && value.match?(%r{\A[\w:/.@-]+\z}) ? value : shown(value)

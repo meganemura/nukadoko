@@ -4,8 +4,8 @@ module Nukadoko
   # What a program file of a release before the program moved into the
   # config calls. Only a `--base` ref still holds one, and the run reads it
   # in a process of its own (Engine::ProjectProgram.elsewhere).
-  # : (**untyped) -> Hash[Symbol, untyped]
-  def self.program: (**untyped) -> Hash[Symbol, untyped]
+  # : (**option) -> Hash[Symbol, untyped]
+  def self.program: (**option) -> Hash[Symbol, untyped]
 
   # : () -> Hash[Symbol, untyped]?
   def self.legacy_program: () -> Hash[Symbol, untyped]?
@@ -18,8 +18,8 @@ module Nukadoko
   # : (String) -> void
   def self.load_project: (String) -> void
 
-  # : (**untyped) -> Hash[Symbol, untyped]
-  def self.config: (**untyped) -> Hash[Symbol, untyped]
+  # : (**option) -> Hash[Symbol, untyped]
+  def self.config: (**option) -> Hash[Symbol, untyped]
 
   # : () -> Hash[Symbol, untyped]
   def self.config_options: () -> Hash[Symbol, untyped]

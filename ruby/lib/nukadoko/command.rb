@@ -300,6 +300,9 @@ module Nukadoko
     # The `scratch` fixture: `dir` makes a fresh directory, and the engine
     # removes every one of them when the scenario ends, passed or failed.
     class Scratch
+      # @rbs @root: String
+      # @rbs @dirs: Array[String]
+
       # `root` is what a relative `copy` source resolves against: the
       # project's directory.
       #: (?String) -> void
@@ -378,7 +381,7 @@ module Nukadoko
                       end
             { path: path, change: change.to_s, bytes: size, content: content }
           end
-        end.sort_by { _1[:path] }
+        end.sort_by { _1[:path] } # steep:ignore
       end
 
       #: () -> void

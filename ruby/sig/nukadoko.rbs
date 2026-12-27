@@ -1,7 +1,47 @@
 # What rbs-inline cannot write from lib/'s comments: the methods
-# define_method defines, and the type of a command's result a step author
-# reads. The rest is in sig/generated.
+# define_method defines, the type of a command's result a step author reads,
+# and the names of the data nukadoko passes around. The rest is in
+# sig/generated.
 module Nukadoko
+  # What JSON text reads as.
+  type json = nil | bool | Integer | Float | String | Array[json] | Hash[String, json]
+
+  # Data a step's code or a record holds, before JSON is written of it: a key
+  # or a word may still be a Symbol.
+  type plain = nil | bool | Numeric | String | Symbol | Array[plain] | Hash[String | Symbol, plain]
+
+  # What a claim reads: the data observe returned, where the value of a
+  # fits-aria-snapshot or judged-as claim may be the page or locator whose
+  # tree nukadoko takes.
+  type observed = nil | bool | Numeric | String | Symbol | Playwright::Page | Playwright::Locator | Array[observed] | Hash[String | Symbol, observed]
+
+  # Anything a config writes as code: a lambda, a method, or an object of
+  # its own that answers call.
+  interface _Callable
+    def call: (*untyped) -> untyped
+  end
+
+  # What nukadoko.config.rb writes as an option: data, or code to call.
+  type option = nil | bool | Integer | Float | String | Symbol | Regexp | Class | (_Callable & Object) | Array[option] | Hash[String | Symbol, option]
+
+  # A step's poll: how long to read again, and which claims say the reading
+  # settled, or false for a step that reads once.
+  type poll_options = nil | false | { timeout_ms: Numeric, ?settled: Array[Hash[Symbol, untyped]]? }
+
+  class Schema
+    # What a field holds: a scalar by its name, an object, or a list whose
+    # first element names its kind.
+    type kind = :string | :number | :integer | :boolean | :unknown | Schema | [:enum, Array[String]] | [:nullable, kind] | [:array, kind] | [:checked, kind, bounds]
+
+    # min, max, positive, and negative.
+    type bounds = Hash[Symbol, Integer | Float | bool]
+  end
+
+  module Compat
+    # A step class that the compat door built from a glue file's Given.
+    type step_class = singleton(Nukadoko::Step) & Step::Methods
+  end
+
   # `files` is there when the run measured what changed under its cwd.
   type command_result = { exitCode: Integer?, signal: String?, stdout: String, stderr: String, ?files: untyped }
 
@@ -18,11 +58,22 @@ module Nukadoko
 
   module Engine
     class Request
-      def get: (String, ?data: untyped, ?body: String?, ?headers: Hash[String, String]) -> Response
-      def post: (String, ?data: untyped, ?body: String?, ?headers: Hash[String, String]) -> Response
-      def put: (String, ?data: untyped, ?body: String?, ?headers: Hash[String, String]) -> Response
-      def patch: (String, ?data: untyped, ?body: String?, ?headers: Hash[String, String]) -> Response
-      def delete: (String, ?data: untyped, ?body: String?, ?headers: Hash[String, String]) -> Response
+      def get: (String, ?data: plain, ?body: String?, ?headers: Hash[String, String]) -> Response
+      def post: (String, ?data: plain, ?body: String?, ?headers: Hash[String, String]) -> Response
+      def put: (String, ?data: plain, ?body: String?, ?headers: Hash[String, String]) -> Response
+      def patch: (String, ?data: plain, ?body: String?, ?headers: Hash[String, String]) -> Response
+      def delete: (String, ?data: plain, ?body: String?, ?headers: Hash[String, String]) -> Response
+    end
+
+    module States
+      # A state as a step names it: its name, or its name and the args key
+      # that tells one holder from another.
+      type entry = String | Symbol | Array[String | Symbol]
+    end
+
+    class Run
+      # Where a run writes its progress: a stream, or a worker's lines.
+      type progress = IO | StringIO | WorkerOut
     end
   end
 end

@@ -50,6 +50,9 @@ module Nukadoko
           Float(found.sub(/\.(?=[eE]|\z)/, ""))
         end
 
+        # @rbs @parameter_type_by_name: Hash[String, Cucumber::CucumberExpressions::ParameterType]
+        # @rbs @parameter_types_by_regexp: Hash[String, Array[Cucumber::CucumberExpressions::ParameterType]]
+
         #: () -> void
         def initialize
           @parameter_type_by_name = {}
@@ -126,6 +129,13 @@ module Nukadoko
       #: (String) -> String
       def self.strip_names(source) = source.gsub(NAMED, '{\2}')
 
+      # @rbs @expression: Cucumber::CucumberExpressions::CucumberExpression
+
+      # @rbs!
+      #   attr_reader source: String
+      #   attr_reader keys: Array[String]
+
+      # @rbs skip
       attr_reader :source, :keys
 
       #: (String) -> void

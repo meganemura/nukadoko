@@ -1,0 +1,156 @@
+# The parts of cucumber-messages nukadoko reads, which ships no signature.
+# A member that the message leaves out is nil, and a list is empty. Not in
+# the gem.
+module Cucumber
+  module Messages
+    class Envelope
+      attr_reader parse_error: ParseError?
+      attr_reader gherkin_document: GherkinDocument?
+      attr_reader pickle: Pickle?
+    end
+
+    class ParseError
+      attr_reader source: SourceReference
+      attr_reader message: String
+    end
+
+    class SourceReference
+      attr_reader uri: String
+    end
+
+    class Location
+      attr_reader line: Integer
+      attr_reader column: Integer?
+    end
+
+    class Tag
+      attr_reader location: Location
+      attr_reader name: String
+      attr_reader id: String
+    end
+
+    class GherkinDocument
+      attr_reader uri: String
+      attr_reader feature: Feature?
+    end
+
+    class Feature
+      attr_reader location: Location
+      attr_reader tags: Array[Tag]
+      attr_reader language: String
+      attr_reader keyword: String
+      attr_reader name: String
+      attr_reader children: Array[FeatureChild]
+    end
+
+    class FeatureChild
+      attr_reader rule: Rule?
+      attr_reader background: Background?
+      attr_reader scenario: Scenario?
+    end
+
+    class Rule
+      attr_reader location: Location
+      attr_reader tags: Array[Tag]
+      attr_reader name: String
+      attr_reader children: Array[RuleChild]
+    end
+
+    class RuleChild
+      attr_reader background: Background?
+      attr_reader scenario: Scenario?
+    end
+
+    class Background
+      attr_reader location: Location
+      attr_reader name: String
+      attr_reader steps: Array[Step]
+      attr_reader id: String
+    end
+
+    class Scenario
+      attr_reader location: Location
+      attr_reader tags: Array[Tag]
+      attr_reader keyword: String
+      attr_reader name: String
+      attr_reader steps: Array[Step]
+      attr_reader examples: Array[Examples]
+      attr_reader id: String
+    end
+
+    class Examples
+      attr_reader location: Location
+      attr_reader tags: Array[Tag]
+      attr_reader table_header: TableRow?
+      attr_reader table_body: Array[TableRow]
+    end
+
+    class TableRow
+      attr_reader location: Location
+      attr_reader cells: Array[TableCell]
+      attr_reader id: String
+    end
+
+    class TableCell
+      attr_reader value: String
+    end
+
+    class Step
+      attr_reader location: Location
+      attr_reader keyword: String
+      attr_reader text: String
+      attr_reader doc_string: DocString?
+      attr_reader data_table: DataTable?
+      attr_reader id: String
+    end
+
+    class DocString
+      attr_reader media_type: String?
+      attr_reader content: String
+      attr_reader delimiter: String
+    end
+
+    class DataTable
+      attr_reader rows: Array[TableRow]
+    end
+
+    class Pickle
+      attr_reader uri: String
+      attr_reader location: Location?
+      attr_reader name: String
+      attr_reader steps: Array[PickleStep]
+      attr_reader tags: Array[PickleTag]
+      attr_reader ast_node_ids: Array[String]
+    end
+
+    class PickleStep
+      attr_reader argument: PickleStepArgument?
+      attr_reader ast_node_ids: Array[String]
+      attr_reader type: String?
+      attr_reader text: String
+    end
+
+    class PickleStepArgument
+      attr_reader doc_string: PickleDocString?
+      attr_reader data_table: PickleTable?
+    end
+
+    class PickleDocString
+      attr_reader media_type: String?
+      attr_reader content: String
+    end
+
+    class PickleTable
+      attr_reader rows: Array[PickleTableRow]
+    end
+
+    class PickleTableRow
+      attr_reader cells: Array[TableCell]
+    end
+
+    class PickleTag
+      attr_reader name: String
+      attr_reader ast_node_id: String
+    end
+  end
+end

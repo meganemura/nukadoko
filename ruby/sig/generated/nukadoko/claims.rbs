@@ -15,39 +15,39 @@ module Nukadoko
       # Takes the ARIA snapshot of the locator or page at each path a
       # fits-aria-snapshot claim reads, once per reading. One path's failure
       # is that path's read, so taking them never raises.
-      # : (Array[Hash[Symbol, untyped]], untyped) -> untyped
-      def self.take_aria_snapshots: (Array[Hash[Symbol, untyped]], untyped) -> untyped
+      # : [T] (Array[Hash[Symbol, untyped]], T) -> T
+      def self.take_aria_snapshots: [T] (Array[Hash[Symbol, untyped]], T) -> T
 
       # The path a judged-as claim reads: its actual and, with no view, its at.
       # : (Hash[Symbol, untyped]) -> String
       def self.judged_path: (Hash[Symbol, untyped]) -> String
 
-      # : (untyped, Array[String]) -> Hash[Symbol, String]
-      def self.aria_snapshot_at: (untyped, Array[String]) -> Hash[Symbol, String]
+      # : (observed, Array[String]) -> Hash[Symbol, String]
+      def self.aria_snapshot_at: (observed, Array[String]) -> Hash[Symbol, String]
 
       # Only Playwright's own locator and page: a value step code wrote with
       # a method of that name would be a tree written in code.
-      # : (untyped) -> bool
-      def self.aria_snapshot_taker?: (untyped) -> bool
+      # : (observed) -> bool
+      def self.aria_snapshot_taker?: (observed) -> bool
 
       # The phrase for a value that is not a locator or a page, as the
       # TypeScript engine names it.
-      # : (untyped) -> String
-      def self.aria_value_kind: (untyped) -> String
+      # : (observed) -> String
+      def self.aria_value_kind: (observed) -> String
 
       # : (String) -> String
       def self.article_of: (String) -> String
 
       # The side a fits-aria-snapshot claim reads: the text of the snapshot
       # taken of the value at its actual path.
-      # : (Hash[Symbol, untyped], untyped) -> Hash[Symbol, String]
-      def self.aria_side: (Hash[Symbol, untyped], untyped) -> Hash[Symbol, String]
+      # : (Hash[Symbol, untyped], observed) -> Hash[Symbol, String]
+      def self.aria_side: (Hash[Symbol, untyped], observed) -> Hash[Symbol, String]
 
       # `inputs` says where each side sits, so a top-level comparison is read
       # as the TypeScript engine reads it (ClaimSides); without it, a claim
       # reads `observed` as the value of each key.
-      # : (Array[Hash[Symbol, untyped]], untyped, untyped, ?ClaimSides::Inputs?) -> Array[Hash[Symbol, untyped]]
-      def self.judge: (Array[Hash[Symbol, untyped]], untyped, untyped, ?ClaimSides::Inputs?) -> Array[Hash[Symbol, untyped]]
+      # : (Array[Hash[Symbol, untyped]], observed, Hash[String | Symbol, plain], ?ClaimSides::Inputs?) -> Array[Hash[Symbol, untyped]]
+      def self.judge: (Array[Hash[Symbol, untyped]], observed, Hash[String | Symbol, plain], ?ClaimSides::Inputs?) -> Array[Hash[Symbol, untyped]]
 
       # An each judged as its record judges it, so a poll waits on the
       # outcome the record will hold.
@@ -56,42 +56,44 @@ module Nukadoko
 
       # from inside an each as well. A claim on an item with no actual reads
       # the item itself.
-      # : (Hash[Symbol, untyped], untyped, untyped, ?untyped) -> Hash[Symbol, untyped]
-      def self.judge_one: (Hash[Symbol, untyped], untyped, untyped, ?untyped) -> Hash[Symbol, untyped]
+      # : (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], ?observed) -> Hash[Symbol, untyped]
+      def self.judge_one: (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], ?observed) -> Hash[Symbol, untyped]
 
-      # : (Hash[Symbol, untyped], untyped, untyped, untyped) -> Hash[Symbol, untyped]
-      def self.judge_aria: (Hash[Symbol, untyped], untyped, untyped, untyped) -> Hash[Symbol, untyped]
+      # : (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], observed) -> Hash[Symbol, untyped]
+      def self.judge_aria: (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], observed) -> Hash[Symbol, untyped]
 
       # The tree nukadoko took of a judged value that is a locator or a page.
-      # : (Hash[Symbol, untyped], untyped) -> Hash[Symbol, String]?
-      def self.aria_judged: (Hash[Symbol, untyped], untyped) -> Hash[Symbol, String]?
+      # : (Hash[Symbol, untyped], observed) -> Hash[Symbol, String]?
+      def self.aria_judged: (Hash[Symbol, untyped], observed) -> Hash[Symbol, String]?
 
-      # : (Hash[Symbol, untyped], untyped, untyped, untyped) -> Hash[Symbol, untyped]
-      def self.judge_judged: (Hash[Symbol, untyped], untyped, untyped, untyped) -> Hash[Symbol, untyped]
+      # : (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], observed) -> Hash[Symbol, untyped]
+      def self.judge_judged: (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], observed) -> Hash[Symbol, untyped]
 
-      # : (Hash[Symbol, untyped], untyped, untyped, untyped) -> Hash[Symbol, untyped]
-      def self.judge_each: (Hash[Symbol, untyped], untyped, untyped, untyped) -> Hash[Symbol, untyped]
+      # : (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], observed) -> Hash[Symbol, untyped]
+      def self.judge_each: (Hash[Symbol, untyped], observed, Hash[String | Symbol, plain], observed) -> Hash[Symbol, untyped]
 
-      # : (Hash[Symbol, untyped], untyped, ?untyped) -> untyped
-      def self.expected_value: (Hash[Symbol, untyped], untyped, ?untyped) -> untyped
+      # : (Hash[Symbol, untyped], Hash[String | Symbol, plain], ?observed) -> observed
+      def self.expected_value: (Hash[Symbol, untyped], Hash[String | Symbol, plain], ?observed) -> observed
 
       VIEWS: untyped
 
       # A view reads a string as something else before `at` walks into it.
-      # : (String?, untyped) -> untyped
-      def self.view: (String?, untyped) -> untyped
+      # : (String?, observed) -> observed
+      def self.view: (String?, observed) -> observed
 
-      # : (untyped, String | Symbol) -> untyped
-      def self.read: (untyped, String | Symbol) -> untyped
+      # : (observed, String | Symbol) -> observed
+      def self.read: (observed, String | Symbol) -> observed
 
-      # : (untyped, untyped) -> untyped
-      def self.dig: (untyped, untyped) -> untyped
+      # : (observed, (String | Symbol)?) -> observed
+      def self.dig: (observed, (String | Symbol)?) -> observed
 
-      # : (untyped, untyped) -> bool
-      def self.same?: (untyped, untyped) -> bool
+      # : (observed, observed) -> bool
+      def self.same?: (observed, observed) -> bool
 
-      # : (untyped) -> untyped
-      def self.normal: (untyped) -> untyped
+      # : (Hash[untyped, observed]) -> Hash[String, observed]
+      # : (observed) -> observed
+      def self.normal: (Hash[untyped, observed]) -> Hash[String, observed]
+                     | (observed) -> observed
 
       # A pattern that backtracks gets this long before the claim is left unjudged.
       PATTERN_TIMEOUT: ::Float
@@ -111,11 +113,11 @@ module Nukadoko
       # : (Integer, Integer, Integer) -> bool
       def self.calendar_day?: (Integer, Integer, Integer) -> bool
 
-      # : (untyped) -> bool
-      def self.date?: (untyped) -> bool
+      # : (observed) -> bool
+      def self.date?: (observed) -> bool
 
-      # : (untyped) -> bool
-      def self.timestamp?: (untyped) -> bool
+      # : (observed) -> bool
+      def self.timestamp?: (observed) -> bool
 
       # A text a URL parser accepts can still be no URL a program wrote, so
       # the scheme needs "//" and no character a reader cannot see may appear.
@@ -124,8 +126,8 @@ module Nukadoko
       # a number up to 65535, a host with a character no domain may hold, and
       # an IPv4 or IPv6 address that does not parse. A path, a query, and a
       # fragment can hold anything, as a browser takes them.
-      # : (untyped) -> bool
-      def self.url?: (untyped) -> bool
+      # : (observed) -> bool
+      def self.url?: (observed) -> bool
 
       # The host and the port of `host:port`, a colon inside brackets kept.
       # : (String) -> [String?, String?]
@@ -161,11 +163,11 @@ module Nukadoko
       KIND_TESTS: untyped
 
       # The test of the kind `name` names, read trimmed and in any case.
-      # : (String) -> untyped
-      def self.value_kind: (String) -> untyped
+      # : (String) -> (Proc | Method)?
+      def self.value_kind: (String) -> (Proc | Method)?
 
-      # : (untyped) -> String
-      def self.json_type: (untyped) -> String
+      # : (observed) -> String
+      def self.json_type: (observed) -> String
 
       # : (String) -> String
       def self.article: (String) -> String
@@ -176,8 +178,8 @@ module Nukadoko
 
       # Structural equality over JSON values: key order does not count, and
       # 1 equals 1.0, as JSON writes one number.
-      # : (untyped, untyped) -> bool
-      def self.deep_equal?: (untyped, untyped) -> bool
+      # : (observed, observed) -> bool
+      def self.deep_equal?: (observed, observed) -> bool
 
       # The same items, each as many times, in any order.
       # : (Array[untyped], Array[untyped]) -> bool
@@ -187,22 +189,22 @@ module Nukadoko
       # nil: an object fits one that holds each of its fields with a value
       # that fits, an array one of its length whose items fit, and anything
       # else an equal value.
-      # : (untyped, untyped, ?Array[String | Integer]) -> Hash[Symbol, untyped]?
-      def self.field_misfit: (untyped, untyped, ?Array[String | Integer]) -> Hash[Symbol, untyped]?
+      # : (observed, observed, ?Array[String | Integer]) -> Hash[Symbol, untyped]?
+      def self.field_misfit: (observed, observed, ?Array[String | Integer]) -> Hash[Symbol, untyped]?
 
       # The path of the first object with no field, at any depth, or nil.
-      # : (untyped, ?Array[String | Integer]) -> Array[String | Integer]?
-      def self.fieldless_object: (untyped, ?Array[String | Integer]) -> Array[String | Integer]?
+      # : (observed, ?Array[String | Integer]) -> Array[String | Integer]?
+      def self.fieldless_object: (observed, ?Array[String | Integer]) -> Array[String | Integer]?
 
       # { holds: } or { reason: } when the two sides cannot be compared, or
       # { stopped: } when nothing judged them. A comparison across two JSON
       # types never holds for the reason the claim states, so it breaks with
       # both types named, and so does an expected value every actual holds.
-      # : (String, untyped, untyped) -> Hash[Symbol, untyped]
-      def self.compare: (String, untyped, untyped) -> Hash[Symbol, untyped]
+      # : (String, observed, observed) -> Hash[Symbol, untyped]
+      def self.compare: (String, observed, observed) -> Hash[Symbol, untyped]
 
-      # : (String, untyped, untyped) -> bool
-      def self.holds?: (String, untyped, untyped) -> bool
+      # : (String, observed, observed) -> bool
+      def self.holds?: (String, observed, observed) -> bool
     end
   end
 end

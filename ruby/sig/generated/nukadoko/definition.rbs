@@ -24,8 +24,8 @@ module Nukadoko
 
       private
 
-      # : (untyped) -> String?
-      def claim_step_problem: (untyped) -> String?
+      # : (Array[Hash[Symbol, untyped]]?) -> String?
+      def claim_step_problem: (Array[Hash[Symbol, untyped]]?) -> String?
 
       # : () -> String?
       def run_step_problem: () -> String?
@@ -62,8 +62,8 @@ module Nukadoko
       # A record's paths are relative and `/`-separated, so an absolute
       # path, a backslash, or a `.` or `..` segment matches none of them,
       # and a list under node_modules or .git is empty whatever the command did.
-      # : (untyped) -> String?
-      def under_problem: (untyped) -> String?
+      # : (plain) -> String?
+      def under_problem: (plain) -> String?
 
       # : () -> ClaimRules::Shape
       def shape: () -> ClaimRules::Shape

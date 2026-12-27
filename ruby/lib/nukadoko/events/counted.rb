@@ -71,7 +71,7 @@ module Nukadoko
           end
         end
 
-        #: (untyped) -> String
+        #: (json) -> String
         def text(value) = Selection.value_text(value)
 
         # One group in words, by kind: `db insert into events`.

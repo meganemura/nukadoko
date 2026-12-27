@@ -72,15 +72,15 @@ module Nukadoko
       # { schema: type } at the end, { open: true } past a type this module
       # cannot read, or { missing: index, keys: } at the first segment the
       # type does not have.
-      # : (untyped, Array[String]) -> Hash[Symbol, untyped]
-      def self?.walk: (untyped, Array[String]) -> Hash[Symbol, untyped]
+      # : (Schema::kind?, Array[String]) -> Hash[Symbol, untyped]
+      def self?.walk: (Schema::kind?, Array[String]) -> Hash[Symbol, untyped]
 
       NOUNS: untyped
 
       # What a value of `type` can be, as nouns, when none of them is an
       # array; nil when one may be.
-      # : (untyped) -> Array[String]?
-      def self?.non_array_nouns: (untyped) -> Array[String]?
+      # : (Schema::kind) -> Array[String]?
+      def self?.non_array_nouns: (Schema::kind) -> Array[String]?
 
       # The keys of the object at `segments`, which keeps no key it does not
       # declare, as every object a Ruby schema declares does; nil for any

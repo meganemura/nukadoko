@@ -101,7 +101,7 @@ module Nukadoko
 
       # A W3C `traceparent` (any version but `ff`) or a bare 32-character
       # trace id, in either case, with no id of all zeros; nil otherwise.
-      #: (untyped) -> TraceRef?
+      #: (json) -> TraceRef?
       def trace_ref_of(value)
         return nil unless value.is_a?(String)
 
@@ -161,7 +161,7 @@ module Nukadoko
 
       # Whether `value` is one integer JavaScript holds exactly, as a whole
       # float is in its one number type.
-      #: (untyped) -> bool
+      #: (plain) -> bool
       def safe_integer?(value)
         return value.abs <= SAFE if value.is_a?(Integer)
 
@@ -169,7 +169,7 @@ module Nukadoko
       end
 
       # Why `value` does not fit `field`, or nil when it does.
-      #: (untyped, Field) -> String?
+      #: (json, Field) -> String?
       def field_problem(value, field)
         return field.nullable ? nil : "is null" if value.nil?
 
@@ -190,7 +190,7 @@ module Nukadoko
       end
 
       # An integer literal past 2^53 - 1 anywhere in the parsed value.
-      #: (untyped) -> bool
+      #: (plain) -> bool
       def unsafe_integer?(value)
         case value
         when Integer then value.abs > SAFE

@@ -98,7 +98,7 @@ module Nukadoko
         Declared.new(requires: read.fetch(:requires), gives: gives, ends: ends)
       end
 
-      #: (untyped) -> Use?
+      #: (entry) -> Use?
       def self.entry_use(entry)
         return Use.new(state: entry.to_s, key: nil) if entry.is_a?(String) || entry.is_a?(Symbol)
         return nil unless entry.is_a?(Array) && entry.size == 2 && entry.all? { _1.is_a?(String) || _1.is_a?(Symbol) }

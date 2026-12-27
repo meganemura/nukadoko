@@ -67,6 +67,20 @@ module Nukadoko
       # present, and a backreference to a group that has not matched
       # matches nothing, as in JavaScript.
       class Parser
+        @count: Integer
+
+        @visible: Array[String]
+
+        @names: Hash[String, Array[Integer]]
+
+        @group: Integer
+
+        @at: Integer
+
+        @chars: Array[String]
+
+        @source: String
+
         # : (String) -> void
         def initialize: (String) -> void
 

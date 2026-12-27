@@ -505,7 +505,7 @@ module Nukadoko
       # The nodes a list names that a page could lack: every role, and
       # every text that is not empty.
       #: (Array[Node]) -> Integer
-      def count_named(nodes) = nodes.sum { _1.text? ? (_1.text.normalized.empty? ? 0 : 1) : 1 + count_named(_1.children) }
+      def count_named(nodes) = nodes.sum { _1.text? ? (_1.text.normalized.empty? ? 0 : 1) : 1 + count_named(_1.children) } # steep:ignore
 
       # A key as the snapshot prints it: a role, then a name as a JSON
       # string, or as it is when it starts and ends with a slash, then its
@@ -614,6 +614,8 @@ module Nukadoko
       # text.
       #: (Node, Node) -> bool
       def node_fits?(actual, expected)
+        # @type var actual: untyped
+        # @type var expected: untyped
         return actual.text? && text_fits?(actual.text, expected.text) if expected.text?
         return false if actual.text?
         return false if expected.role != FRAGMENT && expected.role != actual.role
@@ -679,6 +681,7 @@ module Nukadoko
       # which the line reads as part of the node it names.
       #: (Node) -> ExpectedText?
       def inline_text(expected)
+        # @type var only: untyped
         return nil if expected.text? || expected.children.size != 1
 
         only = expected.children.fetch(0)
@@ -692,7 +695,7 @@ module Nukadoko
         return false unless node_fits?(actual, expected)
 
         text = inline_text(expected)
-        text.nil? || actual.children.any? { _1.text? && text_fits?(_1.text, text) }
+        text.nil? || actual.children.any? { _1.text? && text_fits?(_1.text, text) } # steep:ignore
       end
 
       # The edit distance between two texts, each cut to its first 200
@@ -717,9 +720,11 @@ module Nukadoko
       # states, the earliest of equals; nil when none is of its role.
       #: (Node, Array[Node]) -> Node?
       def most_alike(expected, candidates)
+        # @type var expected: untyped
         best = nil #: Node?
         distance = Float::INFINITY #: Float | Integer
         candidates.each do |candidate|
+          # @type var candidate: untyped
           if expected.text?
             next unless candidate.text?
 

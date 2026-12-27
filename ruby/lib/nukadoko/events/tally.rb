@@ -70,7 +70,7 @@ module Nukadoko
 
       # What `table` holds by `tables`, when it is marked; nil for a table
       # that holds state, or when the list was not read.
-      #: (Hash[Symbol, untyped], untyped) -> String?
+      #: (Hash[Symbol, untyped], json) -> String?
       def self.mark_of(tables, table)
         return nil if tables[:unread] || !table.is_a?(String)
 
@@ -456,7 +456,7 @@ module Nukadoko
 
         # The tables list that marks `table`, among the services read: a
         # table one service's list marks is that service's.
-        #: (Array[untyped], untyped) -> Hash[Symbol, untyped]
+        #: (Array[untyped], json) -> Hash[Symbol, untyped]
         def marking_tables(read, table)
           return NO_MARKED_TABLES unless table.is_a?(String)
 

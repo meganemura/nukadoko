@@ -34,39 +34,39 @@ module Nukadoko
 
         # A declaration with its keys as strings, a value from the sentence
         # (`{ sentence: "table" }`) kept as `{ "sentence" => "table" }`.
-        # : (untyped) -> untyped
-        def self?.normalize: (untyped) -> untyped
+        # : (plain) -> plain
+        def self?.normalize: (plain) -> plain
 
         # : (String, Field) -> bool
         def self?.selectable?: (String, Field) -> bool
 
-        # : (untyped, Field) -> bool
-        def self?.fits?: (untyped, Field) -> bool
+        # : (plain, Field) -> bool
+        def self?.fits?: (plain, Field) -> bool
 
         # : (Field) -> String
         def self?.value_words: (Field) -> String
 
-        # : (untyped) -> bool
-        def self?.sentence_value?: (untyped) -> bool
+        # : (plain) -> bool
+        def self?.sentence_value?: (plain) -> bool
 
-        # : (untyped) -> Array[untyped]
-        def self?.values_of: (untyped) -> Array[untyped]
+        # : (plain) -> Array[untyped]
+        def self?.values_of: (plain) -> Array[untyped]
 
-        # : (untyped) -> bool
-        def self?.reads_alone?: (untyped) -> bool
+        # : (plain) -> bool
+        def self?.reads_alone?: (plain) -> bool
 
-        # : (untyped) -> String
-        def self?.shown: (untyped) -> String
+        # : (plain) -> String
+        def self?.shown: (plain) -> String
 
         # Why `value` is not a selection the format can judge, one message
         # per problem, each starting with `where`. Empty when it is one.
-        # : (untyped, String) -> Array[String]
-        def self?.problems: (untyped, String) -> Array[String]
+        # : (plain, String) -> Array[String]
+        def self?.problems: (plain, String) -> Array[String]
 
         # Each value a declared selection takes from the sentence: the field
         # that names it and the capture's name.
-        # : (untyped) -> Array[Hash[Symbol, String]]
-        def self?.sentence_values: (untyped) -> Array[Hash[Symbol, String]]
+        # : (plain) -> Array[Hash[Symbol, String]]
+        def self?.sentence_values: (plain) -> Array[Hash[Symbol, String]]
 
         # The selection with each value from the sentence filled in by
         # `capture`, or why it is not one the format can judge.
@@ -76,8 +76,8 @@ module Nukadoko
         # Whether a line's value may be one of the wanted values although
         # it equals none: `table: "unknown"` names a table the writer could
         # not tell, and `op: "other"` may be an upsert.
-        # : (String, String, untyped, Array[untyped]) -> bool
-        def self?.undecided?: (String, String, untyped, Array[untyped]) -> bool
+        # : (String, String, plain, Array[untyped]) -> bool
+        def self?.undecided?: (String, String, plain, Array[untyped]) -> bool
 
         # What `line` says about `selection`: "yes", "no", "commit-state",
         # or a cause a count's `maybe` counts by.
@@ -87,8 +87,8 @@ module Nukadoko
         # A value as a label names it: a word of letters, digits, and
         # `_:/.@-` as it is, any other value as JSON, and a value from the
         # sentence as `sentence:<capture>`.
-        # : (untyped) -> String
-        def self?.value_text: (untyped) -> String
+        # : (plain) -> String
+        def self?.value_text: (plain) -> String
 
         # The selection in the words a record's label and a summary use:
         # `db where op in [insert, update, delete, other], committed true`.

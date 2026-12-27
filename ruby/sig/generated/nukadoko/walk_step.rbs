@@ -44,8 +44,8 @@ module Nukadoko
       # : (String?) -> Float?
       def number: (String?) -> Float?
 
-      # : (Numeric) -> String
-      def shown: (Numeric) -> String
+      # : (Integer | Float) -> String
+      def shown: (Integer | Float) -> String
 
       # : (Float?) -> Integer?
       def whole: (Float?) -> Integer?

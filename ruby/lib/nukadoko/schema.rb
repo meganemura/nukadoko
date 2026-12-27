@@ -55,38 +55,38 @@ module Nukadoko
       @fields = fields
     end
 
-    #: (Symbol, ?String?, **untyped) -> void
+    #: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def string(name, description = nil, **options) = add(name, :string, description, **options)
-    #: (Symbol, ?String?, **untyped) -> void
+    #: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def boolean(name, description = nil, **options) = add(name, :boolean, description, **options)
-    #: (Symbol, ?String?, **untyped) -> void
+    #: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def integer(name, description = nil, **options) = add(name, :integer, description, **options)
-    #: (Symbol, ?String?, **untyped) -> void
+    #: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def number(name, description = nil, **options) = add(name, :number, description, **options)
-    #: (Symbol, ?String?, **untyped) -> void
+    #: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def unknown(name, description = nil, **options) = add(name, :unknown, description, **options)
-    #: (Symbol, Array[String | Symbol], ?String?, **untyped) -> void
+    #: (Symbol, Array[String | Symbol], ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def enum(name, values, description = nil, **options) = add(name, [:enum, values.map(&:to_s)], description, **options)
-    #: (Symbol, ?String?, **untyped) -> void
+    #: (Symbol, ?String?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def strings(name, description = nil, **options) = array(name, description, of: :string, **options)
-    #: (Symbol, ?String?, **untyped) -> void
+    #: (Symbol, ?String?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def numbers(name, description = nil, **options) = array(name, description, of: :number, **options)
-    #: (Symbol, ?String?, **untyped) -> void
+    #: (Symbol, ?String?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def integers(name, description = nil, **options) = array(name, description, of: :integer, **options)
-    #: (Symbol, ?String?, **untyped) -> void
+    #: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) -> void
     def table(name, description = nil, **options) = add(name, [:array, [:array, :string]], description, **options)
-    #: (Symbol, ?String?, **untyped) { () [self: Schema] -> void } -> void
+    #: (Symbol, ?String?, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) { () [self: Schema] -> void } -> void
     def object(name, description = nil, **options, &block) = add(name, Schema.build(&block), description, **options)
 
     # A list: of objects the block declares (`array :todos do string :id end`),
     # or of `of:` (:string, :number, :integer, :boolean, or a Schema).
     # `each:` holds bounds every item meets (`each: { positive: true }`);
     # `min:` and `max:` bound the item count.
-    #: (Symbol, ?String?, ?of: untyped, ?each: Hash[Symbol, untyped], **untyped) ?{ () [self: Schema] -> void } -> void
+    #: (Symbol, ?String?, ?of: Schema::kind?, ?each: Schema::bounds, ?null: bool, ?optional: bool, ?default: plain, ?min: Integer | Float, ?max: Integer | Float, ?positive: bool, ?negative: bool) ?{ () [self: Schema] -> void } -> void
     def array(name, description = nil, of: nil, each: {}, **options, &block)
       raise ArgumentError, "array :#{name} needs of: or a block that declares its items" if !block && of.nil?
 
-      item = block ? Schema.build(&block) : of
+      item = block ? Schema.build(&block) : of #: untyped
 
       unknown = each.keys - CHECKS
       raise ArgumentError, "array :#{name} each: takes #{CHECKS.join(", ")}, not #{unknown.join(", ")}" if unknown.any?
@@ -176,8 +176,9 @@ module Nukadoko
       end
     end
 
-    #: (untyped, untyped) -> untyped
+    #: (kind, untyped) -> untyped
     def self.strip_type(type, value)
+      # @type var type: untyped
       case type_kind(type)
       when :nullable then value.nil? ? nil : strip_type(type[1], value)
       when :array then value.map { strip_type(type[1], _1) }
@@ -202,7 +203,7 @@ module Nukadoko
     # The keys the schema dropped, one entry per place that dropped any:
     # `at` is the place as its keys and indexes, as the TypeScript engine's
     # `returns_dropped` names it.
-    #: (untyped, ?Array[String]) -> Array[Hash[Symbol, untyped]]
+    #: (plain, ?Array[String]) -> Array[Hash[Symbol, untyped]]
     def drops(value, at = [])
       return [] unless value.is_a?(Hash)
 
@@ -212,8 +213,9 @@ module Nukadoko
       own + fields.flat_map { Schema.drops_type(_1.type, hash[_1.name.to_s], [*at, _1.name.to_s]) }
     end
 
-    #: (untyped, untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
+    #: (kind, plain, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.drops_type(type, value, at)
+      # @type var type: untyped
       case type_kind(type)
       when :nullable then value.nil? ? [] : drops_type(type[1], value, at)
       when :array then value.is_a?(Array) ? value.each_with_index.flat_map { drops_type(type[1], _1, [*at, _2.to_s]) } : []
@@ -223,8 +225,10 @@ module Nukadoko
       end
     end
 
-    #: (untyped, untyped, String) -> Array[String]
+    #: (kind, plain, String) -> Array[String]
     def self.dropped_type(type, value, path)
+      # @type var type: untyped
+      # @type var value: untyped
       case type_kind(type)
       when :nullable then value.nil? ? [] : dropped_type(type[1], value, path)
       when :array then value.each_with_index.flat_map { dropped_type(type[1], _1, "#{path}[#{_2}]") }
@@ -257,8 +261,9 @@ module Nukadoko
     #: (String, untyped) -> String
     def self.invalid(expected, value) = "Invalid input: expected #{expected}, received #{received(value)}"
 
-    #: (untyped, untyped, String) -> Array[String]
+    #: (kind, untyped, String) -> Array[String]
     def self.type_problems(type, value, path)
+      # @type var type: untyped
       problem =
         case type_kind(type)
         when :string then invalid("string", value) unless value.is_a?(String)
@@ -285,8 +290,9 @@ module Nukadoko
 
     # A bound zod reports in its own words, once the type passed: a number's
     # value, a string's length in UTF-16 units, an array's item count.
-    #: (Hash[Symbol, untyped], untyped, String) -> Array[String]
+    #: (bounds, plain, String) -> Array[String]
     def self.check_problems(checks, value, path)
+      # @type var checks: untyped
       return [] if checks.empty? || value.nil?
 
       size, what, unit = case value
@@ -342,8 +348,9 @@ module Nukadoko
     end
 
     # As z.toJSONSchema writes it, bounds included and in its key order.
-    #: (untyped, ?bool, ?Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+    #: (kind, ?bool, ?bounds) -> Hash[Symbol, untyped]
     def self.json_type(type, output = false, checks = {})
+      # @type var type: untyped
       case type_kind(type)
       when :string then { type: "string", **length_bounds(checks, :minLength, :maxLength) }
       when :boolean then { type: "boolean" }
@@ -398,8 +405,9 @@ module Nukadoko
     #: (Field) -> String
     def self.rbs_field(field) = field.optional && !field.default? ? "(#{rbs_type(field.type)})?" : rbs_type(field.type)
 
-    #: (untyped) -> String
+    #: (kind) -> String
     def self.rbs_type(type)
+      # @type var type: untyped
       case type_kind(type)
       when :string then "String"
       when :boolean then "bool"
@@ -417,8 +425,10 @@ module Nukadoko
 
     private
 
-    #: (Symbol | String, untyped, String?, ?null: bool, ?optional: bool, ?default: untyped, **untyped) -> void
+    #: (Symbol | String, kind, String?, ?null: plain, ?optional: plain, ?default: plain, **plain) -> void
     def add(name, type, description, null: false, optional: false, default: NONE, **checks)
+      # @type var optional: untyped
+      # @type var checks: untyped
       unknown = checks.keys - CHECKS
       raise ArgumentError, ":#{name} takes null:, optional:, default:, #{CHECKS.map { "#{_1}:" }.join(", ")}, not #{unknown.map { "#{_1}:" }.join(", ")}" if unknown.any?
 
