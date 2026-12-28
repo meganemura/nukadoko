@@ -24,7 +24,11 @@ bundle exec nuka init
 プロジェクトに `Rakefile` があれば、`init` はそこに `bundle exec nuka run` を実行する `scenarios` タスクを足します。
 人も CI も、この 1 つのコマンドを実行します。
 
-`page` を使う step には、`playwright-ruby-client` が起動できるブラウザが要ります。
+`page` を使う step には、`playwright-ruby-client` が起動できるブラウザが要ります([ブラウザをインストールする](../web-app.ja.md#ブラウザをインストールする))。
+`page` を使わない場合、`package.json` も Node のインストールも不要です。
+
+nukadoko 0.7.0 以降の gem は agent の skill を同梱し、[Rails Hyperdrive](https://github.com/rails-hyperdrive/rails-hyperdrive) の companion としての導入に対応します。
+nukadoko を bundle している Rails アプリでは、`bin/rails hyperdrive:init` が skill を `.claude/skills/nukadoko/SKILL.md`、`.claude/skills/nukadoko-dev-tasks/SKILL.md`、`.claude/skills/nukadoko-verification/SKILL.md` に配置します。
 
 ## 設定
 
@@ -235,6 +239,7 @@ cucumber-ruby のスイートは、step 定義とサポートファイルをそ�
 `features/support/env.rb`、`features/support/` の残り、そのほかのファイルの順です。
 `Given`、`When`、`Then`、`And`、`But`、`Before`、`After`、`AfterStep`、`BeforeAll`、`AfterAll`、`World`、`ParameterType` は、cucumber-ruby と同じくトップレベルにあります。
 型付き step のファイルも並んで読み込まれるので、1 つの scenario で両方を使えます。
+cucumber-ruby のスイートを段階的に移行する手順は [migration.ja.md](migration.ja.md) にあります。
 
 ```ruby
 World(BasketHelpers)

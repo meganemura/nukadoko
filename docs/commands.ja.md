@@ -58,9 +58,12 @@ environment は config で宣言します。
 初めて読む場合は、次のいずれかのページから始めてください。
 
 - [最初の scenario](tutorial.ja.md) では、空のディレクトリから始めて scenario が green になるまでの一連の流れを体験できます。
+- [概念](concepts.ja.md) では、feature ファイル、契約、record、断定の背景にある仕組みを説明します。
 - [プロジェクトの配置](layout.ja.md) では、プロジェクトを構成するファイルと、それぞれに記述する内容を紹介します。
 - [scenario と step を書く](writing-scenarios.ja.md) では、feature ファイルと、それを実行する step の書き方を解説します。
 - [Web アプリをテストする](web-app.ja.md) では、テスト対象のプログラムを起動し、サーバやブラウザのページを操作する方法を解説します。
+- [実行と CI](running.ja.md) では、scenario の選択、並行度、environment、`--base` を扱います。
+- [レポート](reports.ja.md) では、`summary.md`、Markdown、Allure results、cucumber-messages の出力を扱います。
 
 下の表は作業の流れに沿って並んでいます。
 プロジェクトの準備、step の作成、check、scenario の実行、結果の確認という順です。
@@ -1405,7 +1408,7 @@ nukadoko-verification
   `nuka skill` だけでは拒否され、`refused	invalid-arguments	-	Not enough non-option arguments: got 0, need at least 1` と出力されます。
   `nuka skill path` と指定してください。
 
-全文は [Skills for coding agents](../README.ja.md#skills-for-coding-agents) を参照してください。
+全文は [agent と skill](agents.ja.md) を参照してください。
 
 ## nuka sig
 

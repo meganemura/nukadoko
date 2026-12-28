@@ -18,10 +18,57 @@ npm install -D nukadoko
 npx nuka init
 ```
 
-`init` は `package.json` に `test:scenarios` script も追加します。
-人も CI も、この 1 つのコマンドを実行します。
-`tsconfig.json` の `include` には steps と config を追加し、`.ts` ファイルを指定する import を `tsc` が受け付けるためのコンパイラオプションも追加します。
-CommonJS の場合と `--allure` フラグは [Setup details](../guide.ja.md#setup-details) にあります。
+`nuka init` は CLI や API のプロジェクトを前提に準備をします。
+
+- `.gitignore` に `.nukadoko/` を追加します(`.nukadoko`、`/.nukadoko/`、`.nukadoko/**` など、そのディレクトリを無視する行が既にあれば追加しません)。
+  また `.env`、`.env.*`、`!.env.example` を常に追加します(`.env` を意図してコミットするプロジェクトでは、その行を削除します)。
+- `package.json` の scripts に `"test:scenarios": "nuka run"` を追加します(同じ名前の script が既にあればそのままにし、別のものを実行するときはその旨を stderr に出します)。
+  `npm run test:scenarios` は `featuresDir` を実行し、対象の scenario について `nuka check` が報告する内容を報告して、error が 1 つでもあれば何も実行せずに止まります。
+- `tsconfig.json` の `include` が `features/` や config ファイルを外しているときは、足りないエントリを追加し、コメントや末尾のカンマを含めてファイルの残りはそのままにします。
+  `include` のない `tsconfig.json` は、もともとすべてのファイルを検査対象とします。
+- `compilerOptions` に `allowImportingTsExtensions` も `rewriteRelativeImportExtensions` も無いときは、`"rewriteRelativeImportExtensions": true` を追加します(TypeScript 5.7 以降)。
+  これで `nuka scaffold --from` が生成する `./run-greet.ts` の import を `tsc` が受け付けます。
+  このオプションは出力するプロジェクトでもしないプロジェクトでも有効で、変わるのは `.ts` ファイルを指定する import の出力だけです。
+  `tsconfig.json` が extends するファイルがこのオプションを指定していれば、`init` はそのままにします。
+  オプションが `extends` 経由でしか届かず、継承先のどのファイルにも指定がないとき、または `init` が継承先のファイルを読み取れないときは、その旨を stderr に出力します。
+  `tsconfig.json` がどちらのオプションも `true` にしていないプロジェクトでは、`nuka scaffold --from` は代わりに `./run-greet.js` を記述します(`tsc` がどのオプションの下でも受け付け、`nuka` は `run-greet.ts` として読み込みます)。
+  そのことは stderr の 1 行の `note:` で伝えます。
+- 唯一のフラグである `--allure` は `allurerc.mjs` を生成し、`nuka report` が Allure の結果を出力するディレクトリを作成します([reports.ja.md](../reports.ja.md) を参照)。
+
+`nuka` は config があるディレクトリ(workspace ならそのパッケージ)で実行します。
+config のない場所で実行したコマンドはその旨を stderr に出力し、親ディレクトリに config があればそのパスを示します。
+その場合、`nuka scaffold` は書き込みを拒否します。
+
+既存の `package.json` に `"type": "module"` が無い場合、そのプロジェクトは CommonJS を使います。
+ふつうの `npm init -y` もこの形を出力します。
+`nuka init` はそれでも動きます。
+`nukadoko.config.ts` の代わりに `nukadoko.config.mts` を生成し、step ファイルも `.mts` にする必要があることを 1 行で伝えます。
+nukadoko は ESM だけをサポートします。
+このようなプロジェクトでは、Node はふつうの `.ts` ファイルをまず CommonJS として読み、読み込むたびに警告を出して ES module として解析し直します。
+`"type": "commonjs"` のもとでは解析し直さず、そのファイルは import に失敗します。
+
+<details>
+<summary>まだ `package.json` がありませんか(Rails、Django など Node 以外のリポジトリ)?</summary>
+
+先に作成してください。
+`npm init -y` は避けてください。
+既存の `README.md` の最初の行を `description` に、ディレクトリ名を `name` にコピーしてしまいます。
+最小限の内容を手で作成するほうが確実です。
+
+```json
+{ "private": true, "type": "module" }
+```
+
+`"type": "module"` を付けると、生成されるファイルはすべて `.ts` のままになります。
+省略してもサポートされます(上の CommonJS の段落を参照)。
+ただし、このようなプロジェクトで手で書いた `nukadoko.config.ts` は警告付きで読み込まれ、`"type": "commonjs"` のもとでは読み込みに失敗します。
+そのエラーには該当ファイルと原因が示され、`nukadoko.config.mts` へのリネームが案内されます。
+`.nukadoko/`、`.env`、`.env.*`、`!.env.example` を自分で `.gitignore` に追加する必要はありません。
+`nuka init` が追加します。
+nukadoko が撮るスクリーンショットは、ページが表示するロードした secret を覆います。
+ただし state ディレクトリの中の trace は redact されないため、state ディレクトリには機密データが含まれます。
+
+</details>
 
 Playwright は省略できる peer dependency で、`page` か `request` を使う step だけが必要とします。
 
@@ -66,7 +113,18 @@ export default defineStep({
 
 `mutates: false` は、何も変えない step であることを宣言します。
 step ファイルは、別の step を `.ts` まで含めたファイル名で import します。
-Node が型を取り除いて実行するので、`enum`、`namespace`、コンストラクタの parameter property は読み込めません([spec](../spec.ja.md#型付き-step) の「型付き step」)。
+Node は step ファイルの型を除去して実行するので、2 種類の TypeScript は読み込めません。
+
+- 実行時の振る舞いを伴う構文(`enum`、`namespace`、コンストラクタのパラメータプロパティ)は拒否され、`nuka check` はその行に `step-file-import-failed` を報告し、書き換え方を示します。
+- 型でしかない名前を `type` なしで import すると import として残り、Node の "does not provide an export named" エラーで失敗します。
+  `IWorldOptions` のように nukadoko 自身が export する型なら、finding では `import type` と記述するよう案内します。
+
+`compilerOptions` に `"erasableSyntaxOnly": true` と `"verbatimModuleSyntax": true` を設定すると、`nuka` を実行する前に `tsc` が両方を報告します([spec](../spec.ja.md#型付き-step) の「型付き step」)。
+`.ts` ファイルの隣の `.js` ファイルを指定する import(`run-greet.ts` に対する `./run-greet.js`)は、`nuka` が一方を他方に対応付けるため引き続き読み込めます。
+素の `node` は対応付けないので、scaffold は `.ts` 拡張子で出力します。
+
+nukadoko は `dist/` と並べて TypeScript のソースも同梱しているため、stack trace は実際のコードを指します。
+`node_modules` を読む agent は、型だけでなく「なぜそう動くか」も確認できます。
 
 `nuka scaffold --command` が生成する step は、エントリポイントを `node` で直接実行します。
 そのため、`.ts` ファイルどうしが `.js` の specifier で import し合うプロジェクトでは、エントリポイントはビルドした後のプログラム(たとえば `--command dist/cli.js`)で、`"pretest:scenarios": "npm run build"` があれば、クローン直後のチェックアウトでも green になります。
@@ -170,7 +228,9 @@ hook は scenario の World 上で実行され、scenario record の `hooks` に
 
 `tsc` が config と step を検査します。
 `tsconfig.json` に `rewriteRelativeImportExtensions` も `allowImportingTsExtensions` も記載されていなければ、`nuka init` が前者を足すので、`.ts` を含む import の名前が通ります。
-`"erasableSyntaxOnly": true` にすると、Node が取り除けない書き方を `tsc` が拒みます。
+`"erasableSyntaxOnly": true` と `"verbatimModuleSyntax": true` にすると、Node が除去できない書き方を `tsc` が拒みます。
+`playwright` などのパッケージは `npm install -D -E` で厳密に固定します([インストールとコマンド](#インストールとコマンド) を参照)。
+nukadoko のバージョンを上げるときの手順は [upgrading.ja.md](upgrading.ja.md) を参照してください。
 
 ## このエンジンにないもの
 

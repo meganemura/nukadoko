@@ -1,24 +1,23 @@
 # CI で nukadoko を実行する
 
-ここで紹介するのは CI の設定例です。
-この構成をそのまま使う必要はありません。
-`nuka check` と `nuka run` は通常の CLI コマンドです。
-すべての条件を満たすと `0` で終了し、問題があればその時点で 0 以外の終了コードを返します([README.md](../README.ja.md#running-this-in-ci) と [docs/spec.ja.md](spec.ja.md#cli-summary) の「CLI summary」を参照)。
-このため、どの CI システムからでも呼び出せます。
-このページでは、2 行の抜粋では収まらない内容を扱います。
-具体的には、2 つの workflow ファイル全体(CLI や API のプロジェクト向けの 1 job 構成と、ブラウザを使うプロジェクト向けの workflow)、Ruby のブラウザ構成を CircleCI の config に書き起こしたもの、その中の 3 行が必要な理由、そして `npx playwright test` から移行してきたプロジェクトで通常は手動で追加する必要があり、`nuka run` が自動では決して行わない 4 つの点です。
+ここで紹介するのは CI の設定例であり、この構成をそのまま使う必要はありません。
+`nuka check` と `nuka run` はすべて成り立つと `0` で終了し、問題があれば 0 以外を返すため([docs/running.ja.md](running.ja.md) と [docs/spec.ja.md](spec.ja.md#cli-summary) の「CLI summary」を参照)、どの CI システムからでも呼び出せます。
+このページでは次を扱います。
+
+- CLI や API のプロジェクト向けの 1 job 構成
+- ブラウザを使うプロジェクト向けの 2 job 構成
+- Ruby のブラウザ構成を書き起こした CircleCI の config
+- その中の 3 行が必要な理由
+- `npx playwright test` から変わること
 
 ## CLI や API のプロジェクト: job は 1 つ
 
 `nuka init` で初期化したプロジェクトには、`nuka run` を実行するコマンドがすでに用意されています。
 Ruby のプロジェクトでは `Rakefile` の `scenarios` タスク、TypeScript のプロジェクトでは `package.json` の `test:scenarios` スクリプトです。
-対象を指定しない `nuka run` は `featuresDir` 配下を実行します。
-実行前には、対象の scenario に対する `nuka check` の結果を報告し、error が 1 つでもあれば何も実行せずに終了コード `2` で終了します。
+対象を指定しない `nuka run` は `featuresDir` 配下を実行し、先に `nuka check` の結果を報告して、error があれば何も実行せずに終了コード `2` で終了します。
 失敗した scenario があれば終了コード `1` で終了します。
-この 2 つを区別する必要がある場合は、job の step で `$?` を参照します。
-`2` は、実行前に呼び出し方やスイートを直す必要があること(不正なフラグ、不正な config、存在しない対象、`check` のエラー)を意味します。
-`1` は、実行された結果として失敗したことを意味します。
-したがって、step がブラウザを開かないプロジェクトでは、1 つの job だけでゲートを構成できます。
+この 2 つを区別する場合は `$?` を参照します(`2` は不正なフラグ、不正な config、存在しない対象、`check` のエラーなど実行前に直す必要がある状態、`1` は実行された結果の失敗を意味します)。
+step がブラウザを開かないプロジェクトでは、1 つの job だけでゲートを構成できます。
 
 <!-- engine: ruby -->
 ```yaml
@@ -527,7 +526,8 @@ gem は `#` を含む secret を env file から欠落なく読み込み、run �
 image、`checkout`、context、`store_artifacts` は試していません。
 ダイジェストはタグ `3.4.13-node` について Docker Hub のレジストリから取得し、`checkout` と `store_artifacts` のキーは CircleCI の設定リファレンスから確認しました。
 
-`nuka report --format allure` で Allure レポートを生成する場合、ジョブ終了後にその出力をどこへ送るかについても、このページでは扱いません(run 自体は Allure の出力を作成しません)。
+`nuka report --format allure` で Allure レポートを生成する場合、ジョブ終了後にその出力をどこへ送るかについても、このページでは扱いません([docs/reports.ja.md](reports.ja.md) を参照)。
+run 自体は Allure の出力を作成しません。
 trace とスクリーンショットは redact されません(docs/spec.ja.md の「Environment、secret」を参照)。
 同じディレクトリにある `http.jsonl` では secret が置き換えられていますが、trace には cookie を含むブラウザの状態がそのまま保存され、スクリーンショットにも画面の表示内容がそのまま写ります。
 artifact としてアップロードした run ディレクトリや `allure-results/`、チャットに貼り付けた生成済みレポートには、そのすべてが含まれます。

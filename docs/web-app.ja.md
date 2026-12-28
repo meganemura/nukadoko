@@ -77,6 +77,127 @@ system default: serve 0.1s, http://localhost:37139  (log .nukadoko/runs/run-2026
 ステージング環境へのデプロイのように nukadoko が起動しないプログラムには、`serve` の代わりに `url` を使います。
 [spec](spec.ja.md#テスト対象のプログラム) の「テスト対象のプログラム」に、すべてのフィールド、持ち時間、プレースホルダーの一覧があります。
 
+## HTTP API の例
+
+ここでは、テスト対象のプログラムが `/greet/<name>` に対して `Hello, <name>!` というテキストを返します。
+`program` は空いているポート(既定の `port: "auto"`)でそのプログラムを起動し、`PORT` でそのポートを渡します。
+
+```ruby
+# nukadoko.config.rb
+Nukadoko.config(
+  program: -> {
+    {
+      serve: { command: "ruby src/server.rb" },
+      env: { PORT: "{port}" },
+    }
+  },
+)
+```
+
+```ts
+// nukadoko.config.ts
+import { defineConfig } from "nukadoko";
+
+export default defineConfig({
+  program: () => ({
+    serve: { command: "node src/server.ts" },
+    env: { PORT: "{port}" },
+  }),
+});
+```
+
+コマンドは空白で分割され、シェルを通さずに実行されます。
+`ready` の既定は `/` です。
+それでも、同時に動く 2 つの run が同じ空きポートを取り合うことはあります。
+その際、待ち受けに失敗して終了したサーバはその system を失敗させます。
+もう一方の run のサーバがすでに準備完了チェックに応答していた場合は、system の停止時に `program-exited` として報告されます。
+`program` では、`build` や `prepare` のコマンド、system ごとの専用ディレクトリ(`{dir}`)、nukadoko が起動しないサーバ向けの `url` も指定できます([run ごとに新しいデータ](#run-ごとに新しいデータ)、[spec](spec.ja.md#テスト対象のプログラム) の「テスト対象のプログラム」)。
+
+次のような feature ファイルがあるとします。
+
+```gherkin
+# features/greet.feature
+Feature: greet API
+
+  Scenario: greets by name
+    When I request the greeting for "Ada"
+    Then the greeting is "Hello, Ada!"
+```
+
+When の step と Then の step を scaffold するだけで、手を加えずに scenario を実行できます。
+When の step は `request` fixture でリクエストを送ります。
+TypeScript では Playwright の `request` を使うため、`playwright` もインストールしてください([Install](../README.ja.md#install))。
+
+```sh
+nuka scaffold get-greeting --pattern "I request the greeting for {name:string}" --request "GET /greet/{name}"
+nuka scaffold greeting-is --pattern "the greeting is {text:string}" --then --from get-greeting.body
+```
+
+`get-greeting` は `request` の `GET` の呼び出しを 1 回行い、`status` と `body`(レスポンスのテキスト)を返します。
+各リクエストは step record の `http.jsonl` に記録されます。
+
+`--request "<METHOD> <path>"` はパスをプログラムの URL を基準に解決します。
+パス内の `{key}` には、対応する args キーの値がそのまま埋め込まれます。
+`--body <key>` は args キー(たとえばその行の `docstring`)をリクエストのデータとして送ります。
+リクエストで使われない値が残っていると、配置先が決まるまでその名前を示して例外を投げます。
+scaffold で生成した step は、状態を mutate するものとして宣言されます。
+HTTP メソッドは書き込み操作かどうかの証明にならないため、何も変更しないリクエストでは false に設定してください。
+
+## fetch や Net::HTTP でプログラムを呼ぶ
+
+step は代わりに言語標準の HTTP クライアント(Ruby では `Net::HTTP`、TypeScript では `fetch`)でプログラムを呼ぶこともでき、その場合は何もインストールする必要がありません。
+`base_url`(TypeScript では `baseURL`)には、上で設定したプログラムの URL が入ります。
+
+```ruby
+# features/steps/get_greeting.rb
+class GetGreeting < Nukadoko::Step
+  description "GET /greet/<name> from the program under test"
+  pattern "I request the greeting for {name:string}"
+  args { string :name }
+  returns do
+    number :status
+    string :message
+  end
+
+  def run(base_url:, args:)
+    response = Net::HTTP.get_response(URI("#{base_url}/greet/#{URI.encode_www_form_component(args.name)}"))
+    { status: response.code.to_i, message: JSON.parse(response.body)["message"] }
+  end
+end
+```
+
+```ts
+// features/steps/get-greeting.ts
+import { defineStep, z } from "nukadoko";
+
+export default defineStep({
+  description: "GET /greet/<name> from the program under test",
+  pattern: "I request the greeting for {name:string}",
+  args: z.object({ name: z.string() }),
+  returns: z.object({ status: z.number(), message: z.string() }),
+  async run({ baseURL }, { name }) {
+    const response = await fetch(`${baseURL}/greet/${encodeURIComponent(name)}`);
+    const body = (await response.json()) as { message: string };
+    return { status: response.status, message: body.message };
+  },
+});
+```
+
+各呼び出しは `request` と同じく、リクエスト本文とレスポンス本文とともに step record の `http.jsonl` に記録されます。
+
+Then の step は `nuka scaffold message-is --pattern "the message is {text:string}" --then --from get-greeting.message` で生成します。
+メッセージには改行が含まれないため、claim に `view` は必要なく、scaffold が生成したまま編集せずに動きます。
+feature ファイルは次のとおりです。
+
+```gherkin
+# features/greet.feature
+Feature: greet API
+
+  Scenario: greets by name
+    When I request the greeting for "Ada"
+    Then the message is "Hello, Ada!"
+```
+
 ## リクエストを送る step
 
 `request` fixture は、プログラムにリクエストを送ります。
@@ -138,9 +259,7 @@ step record には `program-log.main.txt` も残ります。
 `main` は、サービスが 1 つだけのプログラムに付く既定の名前です。
 上記の例では `[00-1d8d9d3a57209c5506c4e9241e3497db-e7cefde795943ba6-01] POST /todos` が該当します。
 
-[`nuka scaffold`](commands.ja.md#nuka-scaffold) に `--request "<METHOD> <path>"` を付けると、リクエストを 1 つ送って `status` と `body` を返す step が、プロジェクトのエンジンの言語で生成されます。
-パス内の `{key}` には、args の同名キーの値が入ります。
-`--body <key>` を指定すると、args のそのキーの値がリクエスト本文として送信されます。
+[`nuka scaffold`](commands.ja.md#nuka-scaffold) では、`--request` とあわせて `--body <key>` を指定すると、args のそのキーの値をリクエスト本文として送れます。
 scaffold が doc string を参照できるよう、先に feature ファイルの行を記述しておきます。
 
 ```gherkin
@@ -157,15 +276,11 @@ nuka scaffold post-todo --pattern "I post this todo:" --request "POST /todos" --
 nuka scaffold status-is --pattern "the response status is {code:int}" --then --from post-todo.status
 ```
 
-`--from post-todo.status` を指定すると、Then の step の args キーに `post-todo` が返す `status` が渡されます。
-この scenario は手直しせずにそのまま通ります。
-scaffold で生成した step は、状態を mutate するものとして宣言されます。
-HTTP メソッドだけでは書き込みの有無を証明できないため、何も変更しないリクエストでは `mutates` を false に設定してください。
+`--from post-todo.status` を指定すると、Then の step の args キーに `post-todo` が返す `status` が渡され、この scenario は手直しせずに通ります。
+上記と同様に、何も変更しないリクエストでは `mutates` を false に設定してください。
 
-step から、言語標準の HTTP クライアントでプログラムを呼び出すこともできます。
-Ruby では `Net::HTTP`、TypeScript では `fetch` を使います。
-nukadoko はこれらの呼び出しも `http.jsonl` に記録し、`via` フィールドを `net/http` または `fetch` に設定します。
-次の step は `http-api` の conformance case の例で、テスト対象のプログラムは `/items` で item の一覧を返します。
+Ruby の `Net::HTTP` や TypeScript の `fetch` による呼び出しも、`http.jsonl` に `via` が `net/http` または `fetch` として記録されます。
+次の読み取り専用の step は `http-api` の conformance case の例で、テスト対象のプログラムは `/items` で item の一覧を返します。
 
 ```ruby
 class ListItems < Nukadoko::Step
@@ -202,8 +317,6 @@ export default defineStep({
   },
 });
 ```
-
-空のディレクトリから始めて、小さなサーバ、scaffold のコマンド、`fetch` を呼ぶ step で同じ一連の手順を試す方法は、ガイドの [An HTTP API](guide.ja.md#an-http-api) と [Calling the program with fetch](guide.ja.md#calling-the-program-with-fetch) にあります。
 
 ## ブラウザをインストールする
 
@@ -696,10 +809,13 @@ async run({ request, setupResult }) {
 
 ## 次に読むもの
 
+- [scenario の実行](running.ja.md): 並行度、繰り返し実行、シャッフルした順序、environment、`--base`。
+- [レポート](reports.ja.md): run サマリ、Allure の結果、cucumber-messages。
 - [CI で nukadoko を実行する](ci.ja.md): すべての pull request で scenario を実行する方法。
   ブラウザを使うプロジェクトも含みます。
-- [コマンド](commands.ja.md): すべての `nuka` コマンドとそのオプション。
+- [コマンド](commands.ja.md): すべての `nuka` コマンドとそのフラグ。
+- [spec](spec.ja.md): プログラム、サービス、secret、record、`stepsReach` の全規則。
 - [scenario と step を書く](writing-scenarios.ja.md): feature の行と claim の書き方。
-- [Ruby エンジン](ruby/reference.ja.md) と [TypeScript エンジン](typescript/reference.ja.md): それぞれのエンジンの fixture とプログラム。
+- [Ruby エンジン](ruby/reference.ja.md) と [TypeScript エンジン](typescript/reference.ja.md): それぞれのエンジンの fixture とプログラムの詳細。
 
 [English](web-app.md)
