@@ -301,25 +301,27 @@ module Nukadoko
       # keys written as its token. Two keys that redact to one would lose
       # a subtree, so that raises.
       #: [T] (T) -> T
-      def redact(value) # steep:ignore
+      def redact(value)
         # @type var value: untyped
         merged = effective
         return merged.redact(value) unless merged.equal?(self)
         return value unless @pattern
 
-        case value
-        when String then redact_string(value)
-        when Array then value.map { redact(_1) }
-        when Hash
-          value.each_with_object({}) do |(key, inner), out|
-            shown = key.is_a?(String) || key.is_a?(Symbol) ? redact_string(key.to_s) : key
-            shown = shown.to_sym if key.is_a?(Symbol) && shown.is_a?(String)
-            raise ArgumentError, "redact: keys #{JSON.generate(key.to_s)} and another both redact to #{JSON.generate(shown.to_s)}" if out.key?(shown)
+        redacted =
+          case value
+          when String then redact_string(value)
+          when Array then value.map { redact(_1) }
+          when Hash
+            value.each_with_object({}) do |(key, inner), out|
+              shown = key.is_a?(String) || key.is_a?(Symbol) ? redact_string(key.to_s) : key
+              shown = shown.to_sym if key.is_a?(Symbol) && shown.is_a?(String)
+              raise ArgumentError, "redact: keys #{JSON.generate(key.to_s)} and another both redact to #{JSON.generate(shown.to_s)}" if out.key?(shown)
 
-            out[shown] = redact(inner)
-          end
-        else value
-        end
+              out[shown] = redact(inner)
+            end
+          else value
+          end #: untyped
+        redacted
       end
 
       # One pass over every spelling and every token, longest first, so a

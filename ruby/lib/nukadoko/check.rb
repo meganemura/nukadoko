@@ -1046,7 +1046,6 @@ module Nukadoko
 
       #: () -> void
       def check_lines
-        # @type var step: untyped
         undefined = []
         bound = [] #: Array[singleton(Step)]
         bound_at = [] #: Array[[singleton(Step), String, Integer]]
@@ -1059,7 +1058,10 @@ module Nukadoko
               step, captures = matches.first
               bound << step
               bound_at << [step, scenario.uri, line.line]
-              next check_compat_line(scenario, line, step) if step.respond_to?(:compat?)
+              if step.respond_to?(:compat?)
+                compat = step #: untyped
+                next check_compat_line(scenario, line, compat)
+              end
 
               check_fill(scenario, line, step, captures)
               check_position(scenario, line, step)

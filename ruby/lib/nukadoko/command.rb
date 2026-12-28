@@ -381,7 +381,7 @@ module Nukadoko
                       end
             { path: path, change: change.to_s, bytes: size, content: content }
           end
-        end.sort_by { _1[:path] } # steep:ignore
+        end.sort_by { _1[:path].to_s }
       end
 
       #: () -> void

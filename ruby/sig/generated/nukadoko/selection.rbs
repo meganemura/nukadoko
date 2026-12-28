@@ -26,8 +26,8 @@ module Nukadoko
       # : () -> Integer
       def exit_code: () -> Integer
 
-      # : (?String?) -> Hash[Symbol, untyped]
-      def to_h: (?String?) -> Hash[Symbol, untyped]
+      # : (?String) -> Hash[Symbol, untyped]
+      def to_h: (?String) -> Hash[Symbol, untyped]
     end
 
     class Selection

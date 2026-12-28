@@ -227,7 +227,8 @@ module Nukadoko
         # @type ivar @context: Playwright::BrowserContext
         # @type ivar @browser: Playwright::Browser
         launch
-        @context ||= @browser.new_context(baseURL: @base_url).tap do |context| # steep:ignore
+        base = @base_url #: String
+        @context ||= @browser.new_context(baseURL: base).tap do |context|
           context.tracing.start(screenshots: true, snapshots: true)
           watch_requests(context)
           watch_page(context, nil)
@@ -540,12 +541,11 @@ module Nukadoko
       # http.jsonl, never to the step's record. `[]` when no page is open.
       #: (String, String) -> Array[Hash[Symbol, untyped]]
       def hold(dir, recorded_as)
-        # @type ivar @held: ^(untyped) -> void
-        # @type ivar @page: Playwright::Page
-        return [] unless @page
+        page = @page or return []
+        timeout = VIEW_TIMEOUT_MS #: untyped
 
         log = File.join(dir, "http.jsonl")
-        @held = lambda do |response|
+        held = @held = lambda do |response|
           request = response.request
           next unless PAGE_LOGGED_TYPES.include?(request.resource_type)
 
@@ -553,26 +553,26 @@ module Nukadoko
         rescue StandardError
           nil
         end
-        @page.on("response", @held)
+        page.on("response", held)
         # The caret shows, as the person would see the field they type in.
-        shot = masked_shot(@page, File.join(dir, "page.png"), monotonic + VIEW_TIMEOUT_MS / 1000.0, caret: "initial") ? "#{recorded_as}/page.png" : nil
+        shot = masked_shot(page, File.join(dir, "page.png"), monotonic + VIEW_TIMEOUT_MS / 1000.0, caret: "initial") ? "#{recorded_as}/page.png" : nil
         aria = begin
-          tree = @page.aria_snapshot(mode: "ai", timeout: VIEW_TIMEOUT_MS) # steep:ignore
+          tree = page.aria_snapshot(mode: "ai", timeout: timeout)
           File.write(File.join(dir, "page.aria.yml"), tree.end_with?("\n") ? tree : "#{tree}\n")
           "#{recorded_as}/page.aria.yml"
         rescue StandardError
           nil
         end
-        title = (@page.title rescue nil)
-        [{ as: nil, page: 1, url: @page.url, title: title, screenshot: shot, aria: aria }]
+        title = (page.title rescue nil)
+        [{ as: nil, page: 1, url: page.url, title: title, screenshot: shot, aria: aria }]
       end
 
       # The pause is answered: the page's requests are the next step's again.
       #: () -> void
       def release
-        # @type ivar @held: ^(untyped) -> void
-        # @type ivar @page: Playwright::Page
-        @page.off("response", @held) if @page && @held
+        page = @page
+        held = @held
+        page.off("response", held) if page && held
         @held = nil
       end
 
@@ -582,8 +582,8 @@ module Nukadoko
       # nil when it opened none.
       #: () -> Hash[Symbol, untyped]?
       def scenario_browser
-        # @type ivar @browser: Playwright::Browser
-        (@context || named.any?) && @browser ? { type: "chromium", version: @browser.version } : nil
+        browser = @browser
+        (@context || named.any?) && browser ? { type: "chromium", version: browser.version } : nil
       end
 
       # Closes the scenario's context, and returns the screenshot of its
@@ -592,11 +592,11 @@ module Nukadoko
       # the screenshot only.
       #: (?String?) -> Array[Hash[Symbol, untyped]]
       def end_scenario(dir = nil)
-        # @type ivar @page: Playwright::Page
         shots = [] #: Array[Hash[Symbol, untyped]]
-        if dir && @page
+        page = @page
+        if dir && page
           FileUtils.mkdir_p(dir)
-          shots << { file: "final.png", at: Time.now.utc.iso8601(3) } if masked_shot(@page, File.join(dir, "final.png"), monotonic + VIEW_TIMEOUT_MS / 1000.0, bounded: false)
+          shots << { file: "final.png", at: Time.now.utc.iso8601(3) } if masked_shot(page, File.join(dir, "final.png"), monotonic + VIEW_TIMEOUT_MS / 1000.0, bounded: false)
         end
         named.each do |name, held|
           if dir
@@ -640,7 +640,8 @@ module Nukadoko
           end
         else
           launch
-          context = @browser.new_context(baseURL: @base_url, **(asked || {})) # steep:ignore
+          base = @base_url #: String
+          context = @browser.new_context(baseURL: base, **(asked || {}))
           context.tracing.start(screenshots: true, snapshots: true)
           watch_page(context, name)
           held = named[name] = { context: context, page: context.new_page.tap { stamp(_1, context) }, options: asked || {} }

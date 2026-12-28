@@ -235,7 +235,6 @@ end
       #: (observed, observed) -> bool
       def self.same?(a, b) = normal(a) == normal(b)
 
-      #: (Hash[untyped, observed]) -> Hash[String, observed]
       #: (observed) -> observed
       def self.normal(value)
         case value
@@ -524,7 +523,8 @@ end
           return { kind: "differs", path: path, actual: actual, expected: expected } unless json_type(actual) == "object"
 
           have = normal(actual) #: untyped
-          normal(expected).each do |key, value|
+          wanted = normal(expected) #: untyped
+          wanted.each do |key, value|
             return { kind: "missing", path: [*path, key], expected: value } unless have.key?(key)
 
             found = field_misfit(have[key], value, [*path, key])
@@ -551,7 +551,8 @@ end
         type = json_type(value)
         return nil unless %w[object array].include?(type)
 
-        entries = type == "array" ? value.each_with_index.map { |item, index| [index.to_s, item] } : normal(value).to_a
+        fields = type == "object" ? normal(value) : {} #: untyped
+        entries = type == "array" ? value.each_with_index.map { |item, index| [index.to_s, item] } : fields.to_a
         return path if type == "object" && entries.empty?
 
         entries.each do |key, item|
@@ -624,7 +625,8 @@ end
           return { reason: "lacks-field reads the name of a field as a string, and the expected value is #{article(e_type)}" } unless e_type == "string"
           return { reason: "lacks-field has a blank field name, which almost every object lacks" } if blank?(expected)
 
-          { holds: !normal(actual).key?(expected) }
+          object = normal(actual) #: untyped
+          { holds: !object.key?(expected) }
         when "has-item"
           return { reason: "has-item reads an array, and the actual value is #{article(a_type)}" } unless a_type == "array"
           return { reason: "has-item looks for #{article(e_type)}, and no item is one" } if !actual.empty? && actual.none? { json_type(_1) == e_type }

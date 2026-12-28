@@ -108,7 +108,7 @@ module Nukadoko
         return refuse(Engine::Refusal.new("invalid-arguments", message, run: "nuka --help"))
       end
       if @words.include?("--help") && CommandHelp::COMMANDS.key?(@command)
-        @out.write(CommandHelp.text(@command, @rest.first)) # steep:ignore
+        @out.write(CommandHelp.text(@command.to_s, @rest.first))
         return 0
       end
       return refuse(Engine::Refusal.new("invalid-arguments", "Unknown argument: #{@unknown.first}")) if @unknown.any?
@@ -1163,7 +1163,7 @@ module Nukadoko
 
     #: (Engine::Refusal) -> Integer
     def refuse(refusal)
-      finish(@command, false, findings: [refusal.to_h(@command)], verdict: refusal.severity, exit_code: refusal.exit_code)
+      finish(@command, false, findings: [refusal.to_h(@command.to_s)], verdict: refusal.severity, exit_code: refusal.exit_code)
     end
 
     #: (Engine::Finding) -> Engine::Finding
