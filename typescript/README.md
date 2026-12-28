@@ -2,18 +2,16 @@
 
 [![npm version](https://img.shields.io/npm/v/nukadoko?logo=npm)](https://www.npmjs.com/package/nukadoko)
 
-The TypeScript engine of [nukadoko](https://github.com/meganemura/nukadoko#readme): typed step contracts for Gherkin, written in TypeScript, so a scenario can be told wrong before it runs.
-It reads the same feature files as the Ruby engine and must judge them the same way; the cases in [`conformance/`](https://github.com/meganemura/nukadoko/blob/main/conformance/README.md) hold it to that.
-What a feature file, a claim, a run, a step record, and a verdict are is the same in both engines, and the [project README](https://github.com/meganemura/nukadoko#readme) and the [documentation site](https://meganemura.github.io/nukadoko/) say it once.
-This page is what only the TypeScript engine needs: how to install it, how a step is written, and what its commands add.
+The TypeScript engine of [nukadoko](https://github.com/meganemura/nukadoko#readme): typed step contracts for Gherkin, written in TypeScript, so a scenario can be told wrong before it runs. It reads the same feature files as the Ruby engine and must judge them the same way; the cases in [`conformance/`](https://github.com/meganemura/nukadoko/blob/main/conformance/README.md) hold it to that. Shared concepts (features, claims, runs, step records, and verdicts) are documented once in the [project README](https://github.com/meganemura/nukadoko#readme) and the [documentation site](https://meganemura.github.io/nukadoko/). This page covers what only the TypeScript engine needs.
+
+Passes every scenario under `conformance/engine/` and every case under `conformance/cases/`. For the full command, finding-code, and loop summary, see [llms.txt](https://github.com/meganemura/nukadoko/blob/main/llms.txt).
 
 ## Install
 
-Node 24 or later. It runs a `.ts` file without a flag.
-nukadoko loads the config and the step files with Node's own type stripping, so it installs no TypeScript loader of its own.
+Node 24 or later (`engines.node` is `">=24"`). Node 24 runs a `.ts` file without a flag; nukadoko loads the config and step files with Node's type stripping, so it installs no TypeScript loader of its own.
 
 ```sh
-npm install -D nukadoko
+npm install -D -E nukadoko
 ```
 
 It installs no browser. Playwright is an optional peer dependency, needed only by a step that uses `page` or `request`:
@@ -23,10 +21,9 @@ npm install -D -E playwright@1.63.0
 npx playwright install chromium
 ```
 
-The peer range is `^1.61.1`, so a project already on a later Playwright 1.x keeps its own version.
-Without it, `nuka check` names that step and this install command before anything runs, and every other command works, `tsc` included: the types of `page` and `request` are `any` until Playwright is installed.
+The peer range is `^1.61.1`, so a project already on a later Playwright 1.x keeps its own version. Without it, `nuka check` names that step and this install command before anything runs, and every other command works, `tsc` included: the types of `page` and `request` are `any` until Playwright is installed.
 
-`npx nuka init` writes `nukadoko.config.ts`, the empty `features/steps/`, and the `.gitignore` entries for `.nukadoko/` and `.env` files.
+Run `npx nuka init` to write `nukadoko.config.ts`, the empty `features/steps/`, and the `.gitignore` entries for `.nukadoko/` and `.env` files.
 
 ## A step
 
@@ -59,13 +56,15 @@ export default defineStep({
 - A Then step declares `claims` and an `observe` that reads the system. nukadoko judges the claims.
 - `defineFixtures` in `nukadoko.config.ts` adds a project fixture, and `use()` marks where its teardown starts.
 
+For the full TypeScript contract and config reference, see [docs/typescript/reference.md](https://github.com/meganemura/nukadoko/blob/main/docs/typescript/reference.md). For moving a cucumber-js suite across, see [docs/typescript/migration.md](https://github.com/meganemura/nukadoko/blob/main/docs/typescript/migration.md). For upgrading between nukadoko releases, see [docs/typescript/upgrading.md](https://github.com/meganemura/nukadoko/blob/main/docs/typescript/upgrading.md).
+
 ## Commands
 
-The commands and their flags are the same as the Ruby engine's, except `nuka sig`, which only the gem has; the [table in the project README](https://github.com/meganemura/nukadoko#install) lists each command and flag for both.
+The commands and their flags match the Ruby engine's, except `nuka sig`, which only the gem has. See the [table in the project README](https://github.com/meganemura/nukadoko#install) and [docs/commands.md](https://github.com/meganemura/nukadoko/blob/main/docs/commands.md).
 
 ## Development
 
-The engine lives in `typescript/` of the repository. [CONTRIBUTING.md](https://github.com/meganemura/nukadoko/blob/main/CONTRIBUTING.md) has the setup and the commands.
+The engine lives in `typescript/` of the repository. See [CONTRIBUTING.md](https://github.com/meganemura/nukadoko/blob/main/CONTRIBUTING.md) for setup and commands.
 
 ---
 

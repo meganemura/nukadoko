@@ -79,6 +79,110 @@ staging deploy, `url` replaces `serve`. "Program" in
 [the spec](spec.md#program) has every field, the limits, and the
 placeholders.
 
+## An HTTP API
+
+Here the program under test answers `/greet/<name>` with the text `Hello, <name>!`. `program` starts it on a free port (`port: "auto"`, the default) and passes that port in `PORT`:
+
+```ruby
+# nukadoko.config.rb
+Nukadoko.config(
+  program: -> {
+    {
+      serve: { command: "ruby src/server.rb" },
+      env: { PORT: "{port}" },
+    }
+  },
+)
+```
+
+```ts
+// nukadoko.config.ts
+import { defineConfig } from "nukadoko";
+
+export default defineConfig({
+  program: () => ({
+    serve: { command: "node src/server.ts" },
+    env: { PORT: "{port}" },
+  }),
+});
+```
+
+The command splits on whitespace with no shell, and `ready` defaults to `/`. Two runs started at once can still race for the same free port: a server that cannot listen and exits fails its system, or, when the other run's server already answered its ready check, is reported as `program-exited` when the system stops. `program` also takes `build` and `prepare` commands, a per-system directory (`{dir}`), and `url` for a server nukadoko does not start ([Fresh data for each run](#fresh-data-for-each-run), [Program](spec.md#program)).
+
+With this feature:
+
+```gherkin
+# features/greet.feature
+Feature: greet API
+
+  Scenario: greets by name
+    When I request the greeting for "Ada"
+    Then the greeting is "Hello, Ada!"
+```
+
+scaffold the When step and its Then, and the scenario runs with no edit. The When step sends its request through the `request` fixture. In TypeScript that is Playwright's `request`, so install `playwright` too ([Install](../README.md#install)):
+
+```sh
+nuka scaffold get-greeting --pattern "I request the greeting for {name:string}" --request "GET /greet/{name}"
+nuka scaffold greeting-is --pattern "the greeting is {text:string}" --then --from get-greeting.body
+```
+
+`get-greeting` sends one `GET` call through `request` and returns `status` and `body` (the response text), recorded in the step record's `http.jsonl`.
+
+`--request "<METHOD> <path>"` resolves the path against the program's URL. Each `{key}` in the path inserts that args key's value as written, and `--body <key>` sends an args key (such as the line's `docstring`) as the request data. A value the request does not read throws by name until it is placed. The scaffolded step declares that it mutates: the HTTP method does not prove a write, so mark it false when the request changes nothing.
+
+## Calling the program with fetch
+
+A step can call the program with the language's own HTTP client instead (`Net::HTTP` in Ruby, `fetch` in TypeScript), which needs nothing installed. `base_url` (`baseURL` in TypeScript) holds the URL of the program above:
+
+```ruby
+# features/steps/get_greeting.rb
+class GetGreeting < Nukadoko::Step
+  description "GET /greet/<name> from the program under test"
+  pattern "I request the greeting for {name:string}"
+  args { string :name }
+  returns do
+    number :status
+    string :message
+  end
+
+  def run(base_url:, args:)
+    response = Net::HTTP.get_response(URI("#{base_url}/greet/#{URI.encode_www_form_component(args.name)}"))
+    { status: response.code.to_i, message: JSON.parse(response.body)["message"] }
+  end
+end
+```
+
+```ts
+// features/steps/get-greeting.ts
+import { defineStep, z } from "nukadoko";
+
+export default defineStep({
+  description: "GET /greet/<name> from the program under test",
+  pattern: "I request the greeting for {name:string}",
+  args: z.object({ name: z.string() }),
+  returns: z.object({ status: z.number(), message: z.string() }),
+  async run({ baseURL }, { name }) {
+    const response = await fetch(`${baseURL}/greet/${encodeURIComponent(name)}`);
+    const body = (await response.json()) as { message: string };
+    return { status: response.status, message: body.message };
+  },
+});
+```
+
+Each call lands in the step record's `http.jsonl` with its request and response bodies, the same as a `request` call.
+
+Scaffold the Then step with `nuka scaffold message-is --pattern "the message is {text:string}" --then --from get-greeting.message`. The message carries no newline, so its claim needs no `view` and runs as scaffolded, with no edit. The feature:
+
+```gherkin
+# features/greet.feature
+Feature: greet API
+
+  Scenario: greets by name
+    When I request the greeting for "Ada"
+    Then the message is "Hello, Ada!"
+```
+
 ## A step that sends a request
 
 The `request` fixture sends a request to the program. A path joins the
@@ -140,12 +244,9 @@ The step record also keeps `program-log.main.txt`: the lines of
 of a program's one service. Here that is
 `[00-1d8d9d3a57209c5506c4e9241e3497db-e7cefde795943ba6-01] POST /todos`.
 
-[`nuka scaffold`](commands.md#nuka-scaffold) with
-`--request "<METHOD> <path>"` writes, in the project's engine language,
-a step that sends one request and returns `status` and `body`. A `{key}`
-in the path is that args key's value, and `--body <key>` sends an args
-key as the request body. Write the feature line first, so that scaffold
-can see its doc string:
+[`nuka scaffold`](commands.md#nuka-scaffold) also accepts `--body <key>` with
+`--request` to send an args key as the request body. Write the feature line
+first so scaffold can see its doc string:
 
 ```gherkin
 Scenario: a todo posted as JSON is created
@@ -162,14 +263,12 @@ nuka scaffold status-is --pattern "the response status is {code:int}" --then --f
 ```
 
 `--from post-todo.status` fills an args key of the Then step from the
-`status` that `post-todo` returns. The scenario passes with no edit. The
-scaffolded step declares that it mutates. The method is not proof of a
-write, so set `mutates` to false when the request changes nothing.
+`status` that `post-todo` returns, and the scenario passes with no edit.
+As above, mark `mutates` false when a request changes nothing.
 
-A step can also call the program with the language's own HTTP client:
-`Net::HTTP` in Ruby, `fetch` in TypeScript. nukadoko records these calls
-in `http.jsonl` too, with `via` set to `net/http` or `fetch`. This step
-is from the `http-api` conformance case, whose program lists items at
+Calls made with `Net::HTTP` in Ruby or `fetch` in TypeScript are recorded
+in `http.jsonl` with `via` set to `net/http` or `fetch`. This read-only
+step is from the `http-api` conformance case, whose program lists items at
 `/items`:
 
 ```ruby
@@ -207,11 +306,6 @@ export default defineStep({
   },
 });
 ```
-
-The guide walks the same loop from an empty directory, with a small
-server, the scaffold commands, and a step that calls `fetch`: see
-[An HTTP API](guide.md#an-http-api) and
-[Calling the program with fetch](guide.md#calling-the-program-with-fetch).
 
 ## Install a browser
 
@@ -735,13 +829,17 @@ An environment of its own may open the door again with
 
 ## Where to go next
 
-- [CI](ci.md): how to run the scenarios on every pull request, a browser
-  project included.
+- [Running scenarios](running.md): concurrency, repeat, shuffled order,
+  environments, and `--base`.
+- [Reports](reports.md): run summaries, Allure results, and cucumber-messages.
+- [CI](ci.md): run scenarios on every pull request, browser projects included.
 - [Commands](commands.md): every `nuka` command and its flags.
-- [Writing scenarios](writing-scenarios.md): how to word feature lines
-  and claims.
+- [Specification](spec.md): full rules for programs, services, secrets,
+  records, and steps reach.
+- [Writing scenarios](writing-scenarios.md): how to word feature lines and
+  claims.
 - [Ruby reference](ruby/reference.md) and
-  [TypeScript reference](typescript/reference.md): the fixtures and the
-  program in each engine.
+  [TypeScript reference](typescript/reference.md): fixtures and program
+  details for each engine.
 
 [Japanese](web-app.ja.md)

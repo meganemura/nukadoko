@@ -2,11 +2,15 @@
 
 The two doors through which an existing JavaScript suite comes into the
 TypeScript engine: its cucumber-js step definitions, run as they are, and a
-Playwright Test suite that shares its code with typed steps. Moving a suite
-across step by step is [migration.md](migration.md) for the first door and
+Playwright Test suite that shares its code with typed steps. For choosing a
+door across both engines or evaluating your suite first, see
+[../migrating.md](../migrating.md). Moving a suite across step by step is
+[migration.md](migration.md) for the first door and
 [migration-playwright-test.md](migration-playwright-test.md) for the second.
 The Ruby engine has a compat door of its own, for a cucumber-ruby suite
-([reference.md](../ruby/reference.md)), and no door from Playwright Test.
+([../ruby/migration.md](../ruby/migration.md) and
+[../ruby/reference.md](../ruby/reference.md)), and no door from Playwright
+Test.
 
 ## Compat steps (the migration door)
 
@@ -24,8 +28,7 @@ import { Given, When, Then } from "nukadoko/compat";
   while that World is constructed fails that one scenario: stderr gets one
   setup line, the scenario record is failed and cites no step record, later
   scenarios in the run still execute, and the messages export is finalized.
-  The API
-  supports the commonly used subset: Given, When, Then, World, Before,
+  The API supports the commonly used subset: Given, When, Then, World, Before,
   After, and AfterStep. New demand determines when this subset grows.
 - `Given`, `When`, and `Then` are three names for one registration
   operation. A keyword has no meaning during registration. As in Cucumber,
@@ -266,7 +269,7 @@ Do not share anything above this API boundary. A spec must not call
 Playwright fixture names. It fails when the step uses `call`, `section`,
 `resultOf`, or `requireEnv`. These fixtures provide much of the value of a
 typed step. A spec also cannot share the fixture map because of the typing
-constraint described in "Fixtures."
+constraint described in docs/spec.md "Fixtures."
 
 Place the contract in the shared unit. A step's `args` and `returns` are
 plain zod schemas. The function file can export them, and the step can

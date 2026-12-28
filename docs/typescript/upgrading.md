@@ -9,6 +9,14 @@ different questions for different readers.
 
 This part does not change release to release.
 
+- **Upgrade command**: run `npm install -D nukadoko@latest`. npm writes a
+  caret range during installation. While the major version is `0`, a caret
+  also pins the minor (`^0.14.1` allows `0.14.x` only; for `0.0.x` it pins
+  the patch), so `npm update` alone never moves beyond the initially
+  installed minor. While nukadoko is 0.x, any release can change the public
+  API. Read the
+  [changelog](https://github.com/meganemura/nukadoko/blob/main/typescript/CHANGELOG.md)
+  instead of relying on the range for safety.
 - **The completion condition is `nuka check` reporting green, not `tsc`
   passing.** A step can stay completely type-valid under `tsc` and still be
   refused by `nuka check`: a step's `run()` that takes an undestructured

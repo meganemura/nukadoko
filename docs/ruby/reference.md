@@ -24,7 +24,16 @@ When the project has a `Rakefile`, `init` adds a `scenarios` task to it
 that runs `bundle exec nuka run`, the one command a person or CI runs.
 
 A step that uses `page` needs a browser that `playwright-ruby-client`
-can launch.
+can launch (see [Install a browser](../web-app.md#install-a-browser));
+otherwise no `package.json` or Node installation is needed.
+
+In nukadoko 0.7.0 and later, the gem bundles the agent skills and
+supports [Rails Hyperdrive](https://github.com/rails-hyperdrive/rails-hyperdrive)
+companion installation: in a Rails app bundling nukadoko,
+`bin/rails hyperdrive:init` installs them to
+`.claude/skills/nukadoko/SKILL.md`,
+`.claude/skills/nukadoko-dev-tasks/SKILL.md`, and
+`.claude/skills/nukadoko-verification/SKILL.md`.
 
 ## Configuration
 
@@ -290,7 +299,8 @@ order: `features/support/env.rb`, the rest of `features/support/`, then the
 other files. `Given`, `When`, `Then`, `And`, `But`, `Before`, `After`,
 `AfterStep`, `BeforeAll`, `AfterAll`, `World`, and `ParameterType` are at
 the top level, as cucumber-ruby defines them. Typed step files load beside
-them, so one scenario can bind both kinds.
+them, so one scenario can bind both kinds. [migration.md](migration.md)
+walks a cucumber-ruby suite across step by step.
 
 ```ruby
 World(BasketHelpers)
