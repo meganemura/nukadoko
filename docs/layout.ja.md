@@ -305,6 +305,7 @@ Ruby エンジンでは、`nuka sig` を実行すると Steep 用の `sig/nukado
 `nuka run` は scenario を実行します。
 `nuka do` は、run の外で 1 つの step を手動実行します。
 `nuka report` は、Allure results などのレポートを生成します。
+詳細は [running.ja.md](running.ja.md) と [reports.ja.md](reports.ja.md) を参照してください。
 次の一覧は、Ruby のプロジェクトで `nuka run`、`nuka do`、`nuka report --format allure` を 1 回ずつ実行したあとの構成です。
 TypeScript のプロジェクトでも、ID が異なるだけで同じ構成のファイルが生成されます。
 

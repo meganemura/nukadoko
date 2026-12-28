@@ -11,20 +11,18 @@ You will test `greet`, a small command line program. `greet Ada` prints
 `greet: a name is required` to stderr and exits with 1.
 
 You will write two scenarios, one for each case. A scenario is a list of
-lines in a feature file. A step is the code behind one line. A step can
-run the program, or it can make claims. A claim compares a value that the
-run measured with a value that the line gives, and nukadoko checks it.
-The sections below go in order: install, write, check, scaffold, run,
-read the records, break a claim, and clean up.
+lines in a feature file, and each step is the code behind one line: it
+runs the program or declares claims that nukadoko checks against measured
+values. The sections below follow the loop in order: install, init,
+write, check, scaffold, run, read records, break a claim, and clean up.
 
-You need one of these:
+Requirements:
 
 - Ruby 3.4 or later, with Bundler.
 - Node 24 or later.
 
-Every output block below is copied from a real run in an empty directory,
-with nukadoko 0.29.0 (npm) and 0.6.0 (gem). Run IDs, times, and
-temporary paths differ on your machine.
+Outputs below come from real runs in an empty directory with nukadoko
+0.29.0 (npm) and 0.6.0 (gem); run IDs, times, and temporary paths vary.
 
 ## Install
 
@@ -68,10 +66,13 @@ bundle exec nuka init
 npx nuka init
 ```
 
-The next section runs this command. If you add nukadoko to a TypeScript
-project that already has code and tests, read
-[Adding nukadoko to an existing project](typescript/adopting.md)
-after this tutorial.
+The next section runs this command. Adding nukadoko to an existing
+project uses the same loop: run `nuka init`, write a feature file, run
+`nuka check`, and use `nuka scaffold --feature <path>` to create stubs
+that can be redone in place with `--replace` while untouched. See
+[Ruby reference](ruby/reference.md) and
+[TypeScript reference](typescript/reference.md) for engine-specific setup
+details.
 
 ## Run nuka init
 
@@ -105,11 +106,10 @@ next: read node_modules/nukadoko/llms.txt, written for an agent: the loop, every
 In a TypeScript project, `nuka init` also adds a `test:scenarios` script
 to `package.json`.
 
-The configuration file holds the settings of the project, for example a
-program to start before the scenarios run. For now it holds an empty
-configuration and a comment that points to the list of keys. This CLI
-project needs no settings. [Project layout](layout.md)
-tells where each file goes.
+The configuration file holds project settings such as a program to start
+before scenarios run. This CLI project needs none, so the file starts
+empty with a comment pointing to the list of keys. See
+[Project layout](layout.md) for where each file goes.
 
 ## Write the program and the feature
 
@@ -170,16 +170,14 @@ error	undefined-step	features/greet.feature:5	No step definition matches "it exi
   do: nuka scaffold --feature features/greet.feature
 ```
 
-The command exits with 1. Each finding has a severity, a code, a place,
-and a message. The `do:` line under it is a command that fixes it.
+The command exits with 1. Each finding gives a severity, code, location,
+message, and a `do:` command to fix it.
 
-Do not run the `do:` command here. It writes one stub for each step that
-the lines need: four stubs for six lines. A stub has a pattern and a body
-that raises "not implemented", so you must replace each body by hand. The
-next section writes complete steps with other names in place of the
-stubs. If you ran the `do:` command, delete the four stub files in
-`features/steps/` first, because two steps with the same pattern make
-`nuka check` fail.
+Skip the `do:` command here: it writes four stubs (one per unique step)
+that raise "not implemented" and must be filled in by hand. The next
+section scaffolds complete steps under different names instead. If you
+ran the `do:` command, delete those four stub files in `features/steps/`
+first, because duplicate patterns make `nuka check` fail.
 
 ## Scaffold the steps
 
@@ -444,15 +442,16 @@ Run `nuka run` again, and both scenarios pass.
 
 ## Where to go next
 
-- [Writing scenarios](writing-scenarios.md): how to word feature lines and
-  claims for more than one program.
-- [Testing a web app](web-app.md): how to test a server: an HTTP API, a
-  page in a browser, or a Rails app.
-- [Project layout](layout.md): where each file of a nukadoko project goes.
-- [Commands](commands.md): every `nuka` command and its options.
-- [Ruby reference](ruby/reference.md) and
-  [TypeScript reference](typescript/reference.md): how a step is written
-  in each engine.
-- [CI](ci.md): how to run the scenarios on every pull request.
+- [Writing scenarios](writing-scenarios.md): feature lines, contracts, and
+  claims.
+- [Project layout](layout.md): where each file in a nukadoko project goes.
+- [Testing a web app](web-app.md): HTTP APIs, browser pages, and Rails apps.
+- [Running scenarios](running.md): concurrency, repeat, shuffled order,
+  environments, and `--base`.
+- [Reports](reports.md): run summaries, Allure results, and cucumber-messages.
+- [CI](ci.md): run scenarios on every pull request.
+- [Commands](commands.md): every `nuka` command and its flags.
+- [Concepts](concepts.md): how typed steps, claims, records, and verdicts
+  fit together.
 
 [Japanese](tutorial.ja.md)

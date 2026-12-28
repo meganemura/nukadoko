@@ -1,29 +1,27 @@
 # Running nukadoko in CI
 
-A recipe, not a requirement: `nuka check` and `nuka run` are ordinary CLI
-commands that exit `0` when everything holds and non-zero the moment
-something is wrong (see [README.md](../README.md#running-this-in-ci) and
-"CLI summary" in [docs/spec.md](spec.md#cli-summary)), so any CI system can
-run them. This page fills in what a two-line excerpt cannot: two whole
-workflow files (one job for a CLI or API project, and a browser
-project's workflow), the Ruby browser workflow as a CircleCI config, why
-three of their lines exist, and the four things a
-project coming from `npx playwright test` usually has to add by hand
-that `nuka run` never does on its own.
+A recipe, not a requirement: `nuka check` and `nuka run` exit `0` when
+everything holds and non-zero otherwise (see [docs/running.md](running.md)
+and "CLI summary" in [docs/spec.md](spec.md#cli-summary)), so any CI
+system can run them. This page provides:
+
+- a single-job workflow for a CLI or API project,
+- a two-job workflow for a browser project,
+- the Ruby browser workflow as a CircleCI config,
+- why three lines in those workflows exist, and
+- what changes relative to `npx playwright test`.
 
 ## A CLI or API project: one job
 
-A project set up with `nuka init` already has one command that runs
-`nuka run`: the `scenarios` task in a Ruby project's `Rakefile`, and the
-`test:scenarios` script in a TypeScript project's `package.json`. With
-no target, `nuka run` runs `featuresDir`, and
-before it executes anything it reports what `nuka check` reports for those
-scenarios and exits `2` when one is an error, without running anything. A
-failed scenario exits `1`. A step in the job that has to tell the two
-apart reads `$?`: `2` means fix the invocation or the suite before it can
-run (a bad flag, an invalid config, a missing target, a `check` error),
-and `1` means it ran and something is red. One job is therefore the
-whole gate for a project whose steps never open a browser:
+A project set up with `nuka init` already has one command for `nuka run`:
+the `scenarios` task in a Ruby project's `Rakefile`, or the `test:scenarios`
+script in a TypeScript project's `package.json`. With no target, `nuka run`
+runs `featuresDir`, reports what `nuka check` reports for those scenarios
+first, and exits `2` without running anything on an error; a failed
+scenario exits `1`. To tell the two apart, read `$?`: `2` means fix the
+invocation or suite before it can run (bad flag, invalid config, missing
+target, or `check` error), and `1` means it ran and something is red. A
+project whose steps never open a browser needs only this one job:
 
 <!-- engine: ruby -->
 ```yaml
@@ -623,8 +621,8 @@ of `checkout` and `store_artifacts` from CircleCI's configuration
 reference.
 
 It also says nothing about where the Allure output goes after the job,
-for a project that renders it with `nuka report --format allure` (a run
-writes none of its own).
+for a project that renders it with `nuka report --format allure` (see
+[docs/reports.md](reports.md); a run writes none of its own).
 Traces and screenshots are not redacted (see "Environments and
 secrets" in [docs/spec.md](spec.md#environments-and-secrets)): the
 `http.jsonl` beside them has secrets replaced, but a trace holds the

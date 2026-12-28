@@ -14,20 +14,17 @@ Ruby のプロジェクトでも TypeScript のプロジェクトでも使えま
 名前なしの `greet` は stderr に `greet: a name is required` を出力し、1 で終了します。
 
 それぞれの場合に 1 つずつ、計 2 つの scenario を書きます。
-scenario は feature ファイルに書いた一連の行で構成されます。
-各行に対応する処理を記述したコードが step です。
-step では、プログラムを実行するか、claim を宣言します。
-claim では、run で計測した値とその行で指定した値を nukadoko が比較します。
-このチュートリアルでは、インストール、scenario の記述、check、scaffold、実行の順に進みます。
-続いて record を確認し、意図的に claim を失敗させてから後片付けをします。
+scenario は feature ファイルに書いた一連の行で構成され、各 step は 1 つの行に対応するコードです。
+step ではプログラムを実行するか、計測値と照合する claim を宣言します。
+以下では、インストール、`init`、記述、check、scaffold、実行、record の確認、意図的な失敗、後片付けの順に進みます。
 
-次のどちらかが必要です。
+必要な環境は次のどちらかです。
 
 - Ruby 3.4 以降と Bundler。
 - Node 24 以降。
 
-以下の出力はすべて、空のディレクトリで nukadoko 0.29.0(npm)と 0.6.0(gem)を実際に実行して転記したものです。
-run の ID、実行時間、一時的なパスは、実行環境によって異なります。
+以下の出力は、空のディレクトリで nukadoko 0.29.0(npm)と 0.6.0(gem)を実行した結果です。
+run の ID、実行時間、一時的なパスは環境によって異なります。
 
 ## インストール
 
@@ -70,7 +67,10 @@ npx nuka init
 ```
 
 次の節でこのコマンドを実行します。
-すでにコードとテストがある TypeScript のプロジェクトに nukadoko を追加する場合は、このチュートリアルのあとで [既存のプロジェクトに nukadoko を導入する](typescript/adopting.ja.md) を読んでください。
+既存のプロジェクトに nukadoko を導入する場合も同じ流れです。
+`nuka init` を実行して feature ファイルを作成し、`nuka check` を走らせてから、`nuka scaffold --feature <path>` でスタブを生成します。
+未編集のスタブは `--replace` で上書きし直せます。
+エンジンごとのセットアップの詳細は、[Ruby エンジン](ruby/reference.ja.md) と [TypeScript エンジン](typescript/reference.ja.md) を参照してください。
 
 ## nuka init を実行する
 
@@ -103,11 +103,9 @@ next: read node_modules/nukadoko/llms.txt, written for an agent: the loop, every
 
 TypeScript のプロジェクトでは、`nuka init` によって `package.json` に `test:scenarios` スクリプトも追加されます。
 
-設定ファイルにはプロジェクトの設定を記述します。
-たとえば、scenario を実行する前に起動するプログラムの設定です。
-現時点では、空の設定とキーの一覧を参照するコメントだけが入っています。
-この CLI プロジェクトには設定は不要です。
-各ファイルの配置場所は [プロジェクトの配置](layout.ja.md) で説明しています。
+設定ファイルには、scenario の実行前に起動するプログラムなどのプロジェクト設定を記述します。
+この CLI プロジェクトには設定が不要なため、最初は空の設定とキーの一覧を参照するコメントだけが入っています。
+各ファイルの配置場所は [プロジェクトの配置](layout.ja.md) を参照してください。
 
 ## プログラムと feature を書く
 
@@ -170,16 +168,13 @@ error	undefined-step	features/greet.feature:5	No step definition matches "it exi
 ```
 
 コマンドは 1 で終了します。
-各 finding には、重大度、コード、場所、メッセージが含まれます。
-その下の `do:` の行には、問題を修正するためのコマンドが表示されます。
+各 finding には、重大度、コード、場所、メッセージ、および修正用の `do:` コマンドが含まれます。
 
 ここでは `do:` のコマンドを実行しないでください。
-このコマンドは、各行が必要とする step ごとにスタブファイルを 1 つずつ作成します。
-6 つの行に対して 4 つのスタブが生成されます。
-スタブには pattern と、"not implemented" の例外を投げる本体が記述されているため、各本体を手で置き換える必要があります。
-次の節では、スタブを使う代わりに、別の名前の完成した step を生成します。
-もし `do:` のコマンドを実行してしまった場合は、先に `features/steps/` 内の 4 つのスタブファイルを削除してください。
-同じ pattern の step が 2 つ存在すると、`nuka check` が失敗します。
+このコマンドは、固有の step ごとに 4 つのスタブを生成します。
+スタブは "not implemented" の例外を投げるため、本体を手で書き換える必要があります。
+次の節では代わりに、別の名前で完成した step を scaffold します。
+もし `do:` のコマンドを実行した場合は、pattern の重複で `nuka check` が失敗するため、先に `features/steps/` 内の 4 つのスタブファイルを削除してください。
 
 ## step を scaffold する
 
@@ -442,11 +437,13 @@ ok: no issues found
 
 ## 次に読むもの
 
-- [scenario と step を書く](writing-scenarios.ja.md) では、複数のプログラムを対象に、feature の行や claim を書く方法を説明します。
-- [Web アプリをテストする](web-app.ja.md) では、HTTP API、ブラウザ上のページ、Rails アプリなどのサーバをテストする方法を説明します。
-- [プロジェクトの配置](layout.ja.md) では、nukadoko プロジェクトの各ファイルをどこに配置するかを説明します。
-- [コマンド](commands.ja.md) は、すべての `nuka` コマンドとオプションの一覧です。
-- [Ruby エンジン](ruby/reference.ja.md) と [TypeScript エンジン](typescript/reference.ja.md) では、各エンジンにおける step の書き方を説明します。
-- [CI で nukadoko を実行する](ci.ja.md) では、すべての pull request で scenario を実行する方法を説明します。
+- [scenario と step を書く](writing-scenarios.ja.md): feature の行、契約、claim。
+- [プロジェクトの配置](layout.ja.md): nukadoko プロジェクトの各ファイルの配置場所。
+- [Web アプリをテストする](web-app.ja.md): HTTP API、ブラウザ上のページ、Rails アプリ。
+- [scenario の実行](running.ja.md): 並行度、繰り返し実行、シャッフルした順序、environment、`--base`。
+- [レポート](reports.ja.md): run サマリ、Allure の結果、cucumber-messages。
+- [CI で nukadoko を実行する](ci.ja.md): すべての pull request で scenario を実行する方法。
+- [コマンド](commands.ja.md): すべての `nuka` コマンドとそのフラグ。
+- [概念](concepts.ja.md): 型付き step、claim、record、断定の全体像。
 
 [English](tutorial.md)

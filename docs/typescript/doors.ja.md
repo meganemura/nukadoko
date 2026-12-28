@@ -1,12 +1,14 @@
 # 既存のスイートを取り込む
 
 > 原文は doors.md。
+> 相違があれば原文が正。
 
 既存の JavaScript テストスイートから TypeScript エンジンに移行する方法は 2 つあります。
 1 つは cucumber-js の step 定義をそのまま実行する方法です。
 もう 1 つは Playwright Test のスイートと型付き step でコードを共有する方法です。
+両エンジンで扉を選ぶ手順や、先に自分のスイートを評価するプロンプトは [../migrating.ja.md](../migrating.ja.md) にあります。
 段階的に移行する手順は、前者は [migration.ja.md](migration.ja.md)、後者は [migration-playwright-test.ja.md](migration-playwright-test.ja.md) にあります。
-Ruby エンジンには、cucumber-ruby のスイート向けの compat の扉が別にあり([reference.ja.md](../ruby/reference.ja.md))、Playwright Test からの扉はありません。
+Ruby エンジンには、cucumber-ruby のスイート向けの compat の扉が別にあり([../ruby/migration.ja.md](../ruby/migration.ja.md) と [../ruby/reference.ja.md](../ruby/reference.ja.md))、Playwright Test からの扉はありません。
 
 ## Compat steps(移行の扉)
 
@@ -240,7 +242,7 @@ spec は `step.run(bag, args)` を直接呼び出してはいけません。
 この呼び出しは、step が Playwright の fixture 名だけを使う間しか動きません。
 step が `call`、`section`、`resultOf`、`requireEnv` を使うと失敗します。
 これらの fixture は、型付き step の価値の多くを提供します。
-「Fixtures」で説明した型付けの制約があるため、spec は fixture map も共有できません。
+docs/spec.ja.md の「Fixtures」で説明した型付けの制約があるため、spec は fixture map も共有できません。
 
 契約は、共有ユニットに置きます。
 step の `args` と `returns` は通常の zod schema です。

@@ -221,17 +221,20 @@ change against before writing it.
   checks that exist, and must not name ones that don't.
 - **The same change is not finished until the usage guides say so too.**
   The documentation site is built from them, and it is where a person
-  learns the tool: `docs/tutorial.md` (the first scenario),
-  `docs/writing-scenarios.md`, `docs/layout.md` (what goes in which
-  directory and file), `docs/web-app.md`, `docs/ci.md`, and
-  `docs/commands.md` (one section for each command, with its flags, what
-  it writes, its exit codes, an example, and its common mistakes), each
-  with its `.ja.md`. A new or renamed command, flag, config key, fixture,
-  file under the run directory, or refusal that a user meets gets its
-  place there in the same change, for both engines. A quoted output is
-  copied from a real run of the current engine, never written from memory.
-  `site/scripts/check-commands.ts` holds the flag tables of
-  `docs/commands.md` to `docs/engines.json`; the rest is this rule.
+  learns the tool: `docs/concepts.md`, `docs/tutorial.md` (the first
+  scenario), `docs/writing-scenarios.md`, `docs/layout.md` (what goes in
+  which directory and file), `docs/web-app.md`, `docs/running.md`,
+  `docs/reports.md`, `docs/ci.md`, `docs/agents.md`, `docs/migrating.md`,
+  and `docs/commands.md` (one section for each command, with its flags,
+  what it writes, its exit codes, an example, and its common mistakes),
+  plus `docs/ruby/reference.md`, `docs/ruby/migration.md`, and
+  `docs/typescript/reference.md`, each with its `.ja.md`. A new or renamed
+  command, flag, config key, fixture, file under the run directory, or
+  refusal that a user meets gets its place there in the same change, for
+  both engines. A quoted output is copied from a real run of the current
+  engine, never written from memory. `site/scripts/check-commands.ts` holds
+  the flag tables of `docs/commands.md` to `docs/engines.json`; the rest is
+  this rule.
 - **A breaking change is not finished until the engine's upgrade notes say
   how to move across it:** `docs/typescript/upgrading.md` for the npm
   package, and the gem's `ruby/CHANGELOG.md` entry for the gem. The

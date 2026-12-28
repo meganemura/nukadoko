@@ -1,13 +1,25 @@
 {
   "README.md": {
     "unpaired": 0,
-    "words": 1
+    "words": 0
+  },
+  "docs/README.md": {
+    "unpaired": 0,
+    "words": 0
+  },
+  "docs/agents.md": {
+    "unpaired": 0,
+    "words": 0
   },
   "docs/ci.md": {
     "unpaired": 0,
     "words": 0
   },
   "docs/commands.md": {
+    "unpaired": 0,
+    "words": 0
+  },
+  "docs/concepts.md": {
     "unpaired": 0,
     "words": 0
   },
@@ -19,10 +31,6 @@
     "unpaired": 0,
     "words": 0
   },
-  "docs/guide.md": {
-    "unpaired": 0,
-    "words": 2
-  },
   "docs/intent.md": {
     "unpaired": 0,
     "words": 0
@@ -31,7 +39,19 @@
     "unpaired": 0,
     "words": 0
   },
+  "docs/migrating.md": {
+    "unpaired": 0,
+    "words": 0
+  },
   "docs/releasing.md": {
+    "unpaired": 0,
+    "words": 0
+  },
+  "docs/reports.md": {
+    "unpaired": 0,
+    "words": 0
+  },
+  "docs/running.md": {
     "unpaired": 0,
     "words": 0
   },

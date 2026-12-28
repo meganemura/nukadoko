@@ -11,9 +11,11 @@ a full worked example of every stage below, with real captured command
 output, see
 [examples/migration](https://github.com/meganemura/nukadoko/tree/main/typescript/examples/migration).
 
-Nothing below applies if there is no cucumber-js suite to begin with. A
-project already running Playwright Test directly, with no feature files and
-no glue to switch, starts from a different door instead: see
+Nothing below applies if there is no cucumber-js suite to begin with. For
+comparing all migration doors across both engines or evaluating your suite
+first, see [../migrating.md](../migrating.md). A project already running
+Playwright Test directly, with no feature files and no glue to switch,
+starts from a different door instead: see
 [docs/typescript/migration-playwright-test.md](migration-playwright-test.md). A suite
 already shaped as typed steps, in a DSL of its own, starts at
 [Coming from a typed-step DSL](#coming-from-a-typed-step-dsl). Whatever the
@@ -207,7 +209,7 @@ lists the measured ones.
   imported now (a suite written entirely in plain `.js`, not just `.ts`, is
   no longer invisible to discovery the way it used to be); a `.cjs` or `.cts`
   file is walked far enough to be named, never imported at all, so it never reaches
-  an import to fail -- `nuka check` reports it as
+  an import to fail; `nuka check` reports it as
   `step-file-unsupported-extension` instead. Inside a file discovery does
   import, `require("nukadoko/compat")` still fails outright with
   `ERR_PACKAGE_PATH_NOT_EXPORTED`, the same as it always has: an extension
@@ -346,7 +348,7 @@ Promote the `Then` of a criterion before you change it, or tag it
   no import attempt behind this one to fail, so it gets its own code rather
   than reusing `step-file-import-failed`. Names the file path either way.
 - `no-step-files-found` errors when the walk under `featuresDir` turned up
-  nothing loadable at all, naming the directory it scanned -- the way a
+  nothing loadable at all, naming the directory it scanned. That is how a
   suite in an entirely unsupported shape (every glue file `.cjs`, or
   `featuresDir` pointed somewhere with none in it) is told apart from a
   suite that just has nothing to report yet.

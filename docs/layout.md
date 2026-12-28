@@ -287,6 +287,7 @@ In the Ruby engine, `nuka sig` writes `sig/nukadoko/steps.rbs` for Steep ([Types
 `nuka run` runs the scenarios.
 `nuka do` runs one step by hand, outside a run.
 `nuka report` writes a report of a run, such as Allure results.
+See [running.md](running.md) and [reports.md](reports.md) for details.
 This listing is from the Ruby project after one `nuka run`, one `nuka do`, and one `nuka report --format allure`.
 The TypeScript project, after the same three commands, has the same files, with other ids.
 

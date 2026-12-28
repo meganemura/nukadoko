@@ -16,11 +16,72 @@ npm install -D nukadoko
 npx nuka init
 ```
 
-`init` also adds a `test:scenarios` script to `package.json` (the one
-command a person or CI runs), and the steps and the config to the
-`include` of `tsconfig.json`, with the compiler option that lets `tsc`
-accept an import that names a `.ts` file. The CommonJS case and the
-`--allure` flag are in [Setup details](../guide.md#setup-details).
+`nuka init` sets up a CLI or API project:
+
+- It adds `.nukadoko/` to `.gitignore` unless a line there already ignores
+  it (`.nukadoko`, `/.nukadoko/`, and `.nukadoko/**` count), and always
+  adds `.env`, `.env.*`, and `!.env.example` (delete those lines if the
+  project commits a `.env` on purpose).
+- It adds `"test:scenarios": "nuka run"` to `package.json` scripts unless
+  a script by that name already exists (if it runs something else, `init`
+  says so on stderr). `npm run test:scenarios` runs `featuresDir`, reports
+  what `nuka check` reports for those scenarios, and stops before running
+  anything on an error.
+- When `tsconfig.json` has an `include` that leaves out `features/` or
+  the config file, `init` appends the missing entries and keeps the rest
+  of the file as it was, comments and trailing commas included. A
+  `tsconfig.json` with no `include` already checks every file.
+- When `compilerOptions` names neither `allowImportingTsExtensions` nor
+  `rewriteRelativeImportExtensions`, `init` adds
+  `"rewriteRelativeImportExtensions": true` (TypeScript 5.7 or later), so
+  `tsc` accepts the `./run-greet.ts` import that `nuka scaffold --from`
+  writes. That option is valid whether the project emits or not and
+  changes only the output of an import naming a `.ts` file. If a file
+  that `tsconfig.json` extends names the option instead, `init` leaves it
+  alone; when options come only through `extends` and no file there names
+  it, or `init` cannot read one, `init` says so on stderr. When
+  `tsconfig.json` sets neither option to `true`, `nuka scaffold --from`
+  writes `./run-greet.js` instead (accepted by `tsc` under any options
+  and loaded by `nuka` as `run-greet.ts`) with a one-line `note:` on
+  stderr.
+- Its one flag, `--allure`, writes `allurerc.mjs` and creates the
+  directory `nuka report` writes Allure results to (see
+  [reports.md](../reports.md)).
+
+Run `nuka` from the directory that holds the config (the package in a
+workspace): running where there is none says so on stderr, names a config
+in a parent directory if one exists, and `nuka scaffold` refuses to write.
+
+If an existing `package.json` has no `"type": "module"`, the project uses
+CommonJS, as a plain `npm init -y` does. `nuka init` still works: it
+writes `nukadoko.config.mts` instead of `nukadoko.config.ts` and prints a
+one-line reminder that step files also need `.mts`. nukadoko supports only
+ESM. In such a project, Node first reads a plain `.ts` file as CommonJS,
+then reparses it as an ES module with a warning on every load. With
+`"type": "commonjs"`, it does not reparse, and the file fails to import.
+
+<details>
+<summary>No `package.json` yet (Rails, Django, and other non-Node repos)?</summary>
+
+Create one first. Skip `npm init -y`, which copies the first line of
+`README.md` into `description` and the directory name into `name`, and
+write the minimum by hand:
+
+```json
+{ "private": true, "type": "module" }
+```
+
+`"type": "module"` keeps every generated file as `.ts`. Leaving it out
+is still supported (see the CommonJS paragraph above), though a
+hand-written `nukadoko.config.ts` loads with a warning and fails to
+import under `"type": "commonjs"` (the error names the file and cause and
+says to rename it to `nukadoko.config.mts`). You do not need to add
+`.nukadoko/`, `.env`, `.env.*`, or `!.env.example` to `.gitignore` by
+hand because `nuka init` does. Screenshots cover a loaded secret the
+page shows, but traces inside the state directory are not redacted, so it
+contains sensitive data.
+
+</details>
 
 Playwright is an optional peer dependency, needed only by a step that
 uses `page` or `request`:
@@ -65,9 +126,27 @@ export default defineStep({
 ```
 
 `mutates: false` declares a step that changes nothing. A step file
-imports another by its own file name, `.ts` included. Node strips the
-types, so an `enum`, a `namespace`, and a constructor parameter property
-do not load ("Typed steps" in [the spec](../spec.md#typed-steps)).
+imports another by its own file name, `.ts` included. Node runs step
+files by erasing their types, so two kinds of TypeScript do not load:
+
+- Syntax with run-time behavior (an `enum`, a `namespace`, a constructor
+  parameter property) is refused, and `nuka check` reports
+  `step-file-import-failed` at its line with the rewrite to make.
+- A name imported without `type` that is only a type stays an import and
+  fails with Node's "does not provide an export named" error. For a type
+  that nukadoko itself exports, such as `IWorldOptions`, the finding says
+  to write `import type`.
+
+Setting `"erasableSyntaxOnly": true` and `"verbatimModuleSyntax": true`
+in `compilerOptions` makes `tsc` report both before `nuka` runs ("Typed
+steps" in [the spec](../spec.md#typed-steps)). An import that names a
+`.js` file next to a `.ts` file (`./run-greet.js` for `run-greet.ts`)
+still loads under `nuka`, which maps the one to the other; plain `node`
+does not, which is why the scaffold writes the `.ts` name.
+
+nukadoko ships its TypeScript source alongside `dist/`, so stack traces
+point to the actual code, and an agent reading `node_modules` can see why
+something works, not only its type.
 
 A step that `nuka scaffold --command` writes runs the entry point with
 `node` itself. In a project whose `.ts` files import each other with `.js`
@@ -188,8 +267,10 @@ and [migration.md](migration.md) how a suite moves across.
 `tsc` checks the config and the steps. `nuka init` adds
 `rewriteRelativeImportExtensions` to `tsconfig.json` when it names neither
 that option nor `allowImportingTsExtensions`, so the `.ts` import names
-pass. `"erasableSyntaxOnly": true` makes `tsc` refuse what Node cannot
-strip.
+pass. `"erasableSyntaxOnly": true` and `"verbatimModuleSyntax": true`
+make `tsc` refuse what Node cannot strip. Pin packages such as
+`playwright` exactly with `npm install -D -E` (as in [Install and command](#install-and-command)).
+For moving between nukadoko versions, see [upgrading.md](upgrading.md).
 
 ## Not in this engine
 

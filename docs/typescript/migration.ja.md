@@ -13,6 +13,7 @@ nukadoko の設定と step ファイルの両方で、`.ts` の代わりに `.mt
 以下の各段階の実際に取得したコマンド出力を伴う完全な実例については、[examples/migration](https://github.com/meganemura/nukadoko/tree/main/typescript/examples/migration) を参照してください。
 
 そもそも cucumber-js のスイートがなければ、以下はどれも当てはまりません。
+両エンジンで移行の扉を選ぶ手順や、先に自分のスイートを評価するプロンプトは [../migrating.ja.md](../migrating.ja.md) にあります。
 Playwright Test に対して直接書かれたプロジェクトで、feature ファイルも切り替える glue もない場合は、別の扉から始まります。
 [docs/typescript/migration-playwright-test.ja.md](migration-playwright-test.ja.md) を参照してください。
 独自の DSL で、すでに型付き step の形をしたスイートは、[型付き step の DSL から来る場合](#型付き-step-の-dsl-から来る場合)から始まります。
@@ -39,6 +40,7 @@ nukadoko は run ごとに専用のポートでアプリを起動し、終了後
 import { defineConfig } from "nukadoko";
 
 export default defineConfig({
+  featuresDir: "features",
   program: () => ({
     serve: { command: "npm start", ready: "/" }, // how the app under test starts
     env: { PORT: "{port}" },
@@ -149,7 +151,7 @@ glue はテキストとして読むだけで、実行はしていません。
   feature ファイル単位の相互排他は、feature に付けた `@nukadoko:serial` タグで宣言します。
   この呼び出しを何もしない no-op として受け入れることは、拒否するより悪い結果になります。
   import が通って実行されてしまい、並列割り当てのルールが効いていると信じたまま、実際には何も強制されない状態になるからです。
-  これはまさに、この扉が防ぐために拒否している静かな失敗そのものです(docs/spec.ja.md「Compat steps(移行の扉)」)。
+  これはまさに、この扉が防ぐために拒否している静かな失敗そのものです(docs/typescript/doors.ja.md の「Compat steps(移行の扉)」)。
   import の時点で失敗させることが、その約束を守ります。
   このリストの他のすべての名前と同じやり方です。
   feature ファイル全体を worker プロセスへ渡しているのは `nuka run --concurrency <n>` です。

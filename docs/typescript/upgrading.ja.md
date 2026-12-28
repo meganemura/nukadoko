@@ -11,6 +11,11 @@ cucumber-js のスイートから初めて移行する場合は [docs/typescript
 
 次の手順はどのリリースでも共通です。
 
+- **アップグレードのコマンド**: `npm install -D nukadoko@latest` を実行します。
+  インストール時に npm はキャレット範囲を記述します。
+  メジャーバージョンが `0` の間は、キャレットが minor も固定します(`^0.14.1` が許すのは `0.14.x` だけで、`0.0.x` では patch まで固定します)。
+  そのため `npm update` だけでは最初に入れた minor を超えません。
+  0.x の間はどのリリースでも public API が変わり得るため、範囲指定に頼らず [changelog](https://github.com/meganemura/nukadoko/blob/main/typescript/CHANGELOG.md) を読んでください。
 - **完了条件は `nuka check` が green になることであり、`tsc` が通ることではありません。**
   step は `tsc` のもとで型として完全に正当なまま、`nuka check` に拒否されることがあります。
   たとえば `run()` が分割代入されていない第 1 引数を取る step は、型検査は通りますが `check` には拒否されます。

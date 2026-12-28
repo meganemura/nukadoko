@@ -33,9 +33,12 @@ When a command takes `--json`, it prints one JSON document on stdout, the envelo
 If this is the first page you read, start from one of these pages:
 
 - [Your first scenario](tutorial.md) starts in an empty directory and runs the whole loop to a green scenario.
+- [Concepts](concepts.md) explains the model behind feature files, contracts, records, and verdicts.
 - [Project layout](layout.md) lists the files of a project and says what to write in each file.
 - [Writing scenarios and steps](writing-scenarios.md) shows how to write a feature file and the steps behind it.
 - [Testing a web app](web-app.md) shows how to start the program under test and drive a server or a browser page.
+- [Running and CI](running.md) covers selecting scenarios, concurrency, environments, and `--base`.
+- [Reports](reports.md) covers `summary.md`, Markdown, Allure results, and cucumber-messages output.
 
 The table follows the loop: set up a project, write steps, check them, run the scenarios, and read the result.
 
@@ -1195,7 +1198,7 @@ nukadoko-verification
 
 - **No subcommand.** `nuka skill` alone is refused: `refused	invalid-arguments	-	Not enough non-option arguments: got 0, need at least 1`. Type `nuka skill path`.
 
-The full text: [Skills for coding agents](../README.md#skills-for-coding-agents).
+The full text: [Agents and skills](agents.md).
 
 ## nuka sig
 

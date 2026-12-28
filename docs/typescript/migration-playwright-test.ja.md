@@ -8,6 +8,7 @@ Playwright Test で直接書いたテストは `test("...", async ({ page }) => 
 差し替えられる import や、接続先を切り替えられる glue 層はありません。
 [docs/typescript/migration.ja.md](migration.ja.md) では cucumber-js からの移行を扱います。
 cucumber-js を使っていなければ、このページから始めてください。
+両エンジンで移行の扉を選ぶ手順は [../migrating.ja.md](../migrating.ja.md) にあります。
 
 nukadoko のインストールと設定はどちらの移行方法でも共通で、cucumber 固有の操作はありません。
 パッケージをインストールし、プロジェクトルートから `nuka init` を実行してください。
@@ -30,6 +31,7 @@ export default defineConfig({
 import { defineConfig } from "nukadoko";
 
 export default defineConfig({
+  featuresDir: "features",
   program: () => ({
     serve: { command: "npm start", ready: "/" }, // the command webServer runs
     env: { PORT: "{port}" },
@@ -103,7 +105,7 @@ export default defineStep({
 定義は 1 つだけで、両方から import するため、spec と step で形が食い違うことはありません。
 共有ファイルが依存するのはあくまで Playwright と zod だけなので、上の矢印は変わりません。
 
-## 値の出どころを名指す: `from`
+## 値の出どころを指定する: `from`
 
 `from` は、pattern がキャプチャしなかった args キーの値がどこから来るかを宣言します(docs/spec.ja.md の「step の連鎖」を参照)。
 具体的には、上流の step と、その step の `returns` のどのキーを読むかを指定します。
@@ -152,6 +154,12 @@ nukadoko の 2 つの経路がどちらも同時に開くため、書き直す�
 もう一方は、Playwright のスイートを資産としているチームにとって変更が少ない配置として挙げておきます。
 `featuresDir` を、spec がすでにあるディレクトリの内側に置きます。
 
+最初に 1 つ確かめることがあります。
+nukadoko は `playwright` を、キャレット範囲の optional な peer dependency として宣言しています(`npm view nukadoko peerDependencies` で確認できます)。
+nukadoko はプロジェクト自身の Playwright を使うので、コピーも、ブラウザのダウンロードも、`Page` の型も 1 つです。
+プロジェクト自身の `playwright` がその範囲の外にあるあいだは、npm は nukadoko のインストールを拒否します(`ERESOLVE`)。
+プロジェクトの Playwright をその範囲まで上げるか、範囲がプロジェクトの版を含む nukadoko に上げてください。
+
 ```
 e2e/
   cart.spec.ts          <- Playwright finds this
@@ -178,12 +186,6 @@ step の名前はそのファイルの basename なので、`open-cart.spec.ts` 
 discovery がそれを import しても害はありません。
 step を 1 つも定義しないモジュールは単に語彙ではないからです。
 それでも配置を見ればどちらが所有しているかが分かり、所有しているのは既存のスイートです。
-
-最初に 1 つ確かめることがあります。
-nukadoko は `playwright` を、キャレット範囲の optional な peer dependency として宣言しています(`npm view nukadoko peerDependencies` で確認できます)。
-nukadoko はプロジェクト自身の Playwright を使うので、コピーも、ブラウザのダウンロードも、`Page` の型も 1 つです。
-プロジェクト自身の `playwright` がその範囲の外にあるあいだは、npm は nukadoko のインストールを拒否します(`ERESOLVE`)。
-プロジェクトの Playwright をその範囲まで上げるか、範囲がプロジェクトの版を含む nukadoko に上げてください。
 
 ## 戻り道
 

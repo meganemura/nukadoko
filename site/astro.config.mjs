@@ -28,6 +28,16 @@ export default defineConfig({
   redirects: {
     "/first-scenario": "/nukadoko/tutorial/",
     "/ja/first-scenario": "/nukadoko/ja/tutorial/",
+    "/why": "/nukadoko/concepts/",
+    "/ja/why": "/nukadoko/ja/concepts/",
+    "/judging": "/nukadoko/running/",
+    "/ja/judging": "/nukadoko/ja/running/",
+    "/guide": "/nukadoko/concepts/",
+    "/ja/guide": "/nukadoko/ja/concepts/",
+    "/limits": "/nukadoko/concepts/#honest-limits",
+    "/ja/limits": "/nukadoko/ja/concepts/#正直な限界",
+    "/adopting": "/nukadoko/tutorial/",
+    "/ja/adopting": "/nukadoko/ja/tutorial/",
   },
   integrations: [
     starlight({

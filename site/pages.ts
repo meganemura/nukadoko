@@ -12,25 +12,30 @@ export interface Source {
 
 export const sources = {
   readme: { en: "README.md", ja: "README.ja.md" },
+  concepts: { en: "docs/concepts.md", ja: "docs/concepts.ja.md" },
   tutorial: { en: "docs/tutorial.md", ja: "docs/tutorial.ja.md" },
   writingScenarios: { en: "docs/writing-scenarios.md", ja: "docs/writing-scenarios.ja.md" },
   layout: { en: "docs/layout.md", ja: "docs/layout.ja.md" },
   webApp: { en: "docs/web-app.md", ja: "docs/web-app.ja.md" },
-  devTasks: { en: "docs/dev-tasks.md", ja: "docs/dev-tasks.ja.md" },
-  commands: { en: "docs/commands.md", ja: "docs/commands.ja.md" },
-  adopting: { en: "docs/typescript/adopting.md", ja: "docs/typescript/adopting.ja.md" },
-  guide: { en: "docs/guide.md", ja: "docs/guide.ja.md" },
-  intent: { en: "docs/intent.md", ja: "docs/intent.ja.md" },
+  running: { en: "docs/running.md", ja: "docs/running.ja.md" },
+  reports: { en: "docs/reports.md", ja: "docs/reports.ja.md" },
   ci: { en: "docs/ci.md", ja: "docs/ci.ja.md" },
-  migration: { en: "docs/typescript/migration.md", ja: "docs/typescript/migration.ja.md" },
-  migrationPlaywright: { en: "docs/typescript/migration-playwright-test.md", ja: "docs/typescript/migration-playwright-test.ja.md" },
-  executionEvents: { en: "docs/execution-events.md", ja: "docs/execution-events.ja.md" },
-  spec: { en: "docs/spec.md", ja: "docs/spec.ja.md" },
-  upgrading: { en: "docs/typescript/upgrading.md", ja: "docs/typescript/upgrading.ja.md" },
+  devTasks: { en: "docs/dev-tasks.md", ja: "docs/dev-tasks.ja.md" },
+  intent: { en: "docs/intent.md", ja: "docs/intent.ja.md" },
+  agents: { en: "docs/agents.md", ja: "docs/agents.ja.md" },
+  commands: { en: "docs/commands.md", ja: "docs/commands.ja.md" },
   ruby: { en: "ruby/README.md", ja: "ruby/README.ja.md" },
   rubyReference: { en: "docs/ruby/reference.md", ja: "docs/ruby/reference.ja.md" },
-  doors: { en: "docs/typescript/doors.md", ja: "docs/typescript/doors.ja.md" },
+  rubyMigration: { en: "docs/ruby/migration.md", ja: "docs/ruby/migration.ja.md" },
+  typescript: { en: "typescript/README.md", ja: "typescript/README.ja.md" },
   typescriptReference: { en: "docs/typescript/reference.md", ja: "docs/typescript/reference.ja.md" },
+  upgrading: { en: "docs/typescript/upgrading.md", ja: "docs/typescript/upgrading.ja.md" },
+  migrating: { en: "docs/migrating.md", ja: "docs/migrating.ja.md" },
+  migration: { en: "docs/typescript/migration.md", ja: "docs/typescript/migration.ja.md" },
+  migrationPlaywright: { en: "docs/typescript/migration-playwright-test.md", ja: "docs/typescript/migration-playwright-test.ja.md" },
+  doors: { en: "docs/typescript/doors.md", ja: "docs/typescript/doors.ja.md" },
+  executionEvents: { en: "docs/execution-events.md", ja: "docs/execution-events.ja.md" },
+  spec: { en: "docs/spec.md", ja: "docs/spec.ja.md" },
 } satisfies Record<string, Source>;
 
 export type SourceName = keyof typeof sources;
@@ -70,7 +75,7 @@ export const groups: Group[] = [
   {
     label: { en: "Start", ja: "はじめに" },
     pages: [
-      { slug: "why", source: "readme", sections: [0], title: { en: "Why nukadoko", ja: "なぜ nukadoko か" } },
+      { slug: "concepts", source: "concepts" },
       { slug: "install", source: "readme", sections: [1], title: { en: "Install", ja: "インストール" } },
       { slug: "tutorial", source: "tutorial" },
     ],
@@ -81,13 +86,12 @@ export const groups: Group[] = [
       { slug: "writing-scenarios", source: "writingScenarios" },
       { slug: "layout", source: "layout" },
       { slug: "web-app", source: "webApp" },
-      { slug: "dev-tasks", source: "devTasks" },
-      { slug: "judging", source: "readme", sections: [3, 4], title: { en: "How a run is judged", ja: "run はどう判定されるか" } },
+      { slug: "running", source: "running" },
+      { slug: "reports", source: "reports" },
       { slug: "ci", source: "ci" },
-      { slug: "guide", source: "guide" },
+      { slug: "dev-tasks", source: "devTasks" },
       { slug: "intent", source: "intent" },
-      { slug: "agents", source: "readme", sections: [6, 7, 10], title: { en: "Agents and skills", ja: "エージェントと skill" } },
-      { slug: "limits", source: "readme", sections: [9], title: { en: "What this does not do", ja: "nukadoko がしないこと" } },
+      { slug: "agents", source: "agents" },
     ],
   },
   {
@@ -109,7 +113,7 @@ export const groups: Group[] = [
   {
     label: { en: "TypeScript", ja: "TypeScript" },
     pages: [
-      { slug: "adopting", source: "adopting" },
+      { slug: "typescript", source: "typescript" },
       { slug: "reference/typescript", source: "typescriptReference" },
       { slug: "upgrading", source: "upgrading" },
     ],
@@ -117,7 +121,8 @@ export const groups: Group[] = [
   {
     label: { en: "Coming from another runner", ja: "ほかのツールから移る" },
     pages: [
-      { slug: "migrating", source: "readme", sections: [8], title: { en: "Coming from cucumber-js or Playwright Test", ja: "cucumber-js や Playwright Test から" } },
+      { slug: "migrating", source: "migrating" },
+      { slug: "migration-ruby", source: "rubyMigration" },
       { slug: "migration", source: "migration" },
       { slug: "migration-playwright-test", source: "migrationPlaywright" },
       { slug: "reference/compat", source: "doors", sections: [0] },
@@ -158,13 +163,12 @@ export const groups: Group[] = [
  * page nor here, so a new `## ` in a document has to be placed.
  */
 export const leftOut: Partial<Record<SourceName, number[]>> = {
-  // Beside your unit tests and Running this in CI: the tutorial and the CI page say it in
-  // full. Status, Where to go next, Design, License: the sidebar and the links on each page
-  // do their work.
-  readme: [2, 5, 11, 12, 13, 14],
+  // Why nukadoko, Beside your unit tests, How a run is judged, Skills for coding agents,
+  // Documentation, Status, and License: dedicated docs pages and the sidebar cover them.
+  readme: [0, 2, 3, 4, 5, 6, 7],
 };
 
 /** Documents of docs/ that are not about using nukadoko, so the site leaves them out. */
-export const leftOutFiles = ["docs/releasing.md", "docs/releasing.ja.md"];
+export const leftOutFiles = ["docs/README.md", "docs/README.ja.md", "docs/releasing.md", "docs/releasing.ja.md"];
 
 export const allPages: Page[] = [home, ...groups.flatMap((g) => g.pages)];

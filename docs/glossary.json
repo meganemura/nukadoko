@@ -1289,7 +1289,28 @@
     "note": "ファイルごとに規則が違う。これは歴史的な経緯であって設計ではない。統一する価値はあるが、既存の見出しを動かすとリンクのアンカーが壊れるので、まとめてやるときに一度で行う",
     "README.ja.md": {
       "rule": "英語のまま残し、直下に太字の日本語訳を本文1行目として置く",
-      "exceptions": "なし。19個すべてがこの書式(2026-08-04 の再構成で 16 から 19 に)"
+      "exceptions": "なし。8個すべてがこの書式"
+    },
+    "docs/README.ja.md": {
+      "rule": "日本語化する"
+    },
+    "docs/concepts.ja.md": {
+      "rule": "日本語化する。ただし keep_english の語や製品名はそのまま残す"
+    },
+    "docs/agents.ja.md": {
+      "rule": "日本語化する。ただし keep_english の語(agent、skill など)はそのまま残す"
+    },
+    "docs/running.ja.md": {
+      "rule": "日本語化する。ただし keep_english の語(run、environment、condition、record など)はそのまま残す"
+    },
+    "docs/reports.ja.md": {
+      "rule": "日本語化する。ただし製品名やフォーマット名(Allure、cucumber-messages、JUnit、Markdown)はそのまま残す"
+    },
+    "docs/migrating.ja.md": {
+      "rule": "日本語化する。ただし keep_english の語(compat)や製品名(cucumber-js など)はそのまま残す"
+    },
+    "docs/ruby/migration.ja.md": {
+      "rule": "日本語化する。ただし Stage N のような段階ラベルとコード識別子はそのまま残す"
     },
     "docs/spec.ja.md": {
       "rule": "見出しの主題が keep_english に載っている語なら英語のまま。説明的な句なら日本語化。どちらとも言い切れない英語の術語が単独で立つ場合だけ、丸括弧で短い日本語の言い換えを添える",
@@ -1330,9 +1351,6 @@
     },
     "docs/execution-events.ja.md": {
       "rule": "日本語化する。ただし見出しにコードスパンで書かれた種類の名前(`request`、`db` など)はそのまま残し、コロンのあとの句だけを日本語にする"
-    },
-    "docs/typescript/adopting.ja.md": {
-      "rule": "日本語化する。ただし手順の番号と、見出しにコードスパンで書かれたコマンド名(`nuka init`、`nuka report`)はそのまま残す"
     },
     "docs/tutorial.ja.md": {
       "rule": "日本語化する。ただし見出しに入るコマンド名(nuka init)はそのまま残す"

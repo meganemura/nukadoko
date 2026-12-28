@@ -466,8 +466,8 @@ nukadoko は step が指定した fixture だけを構築するため、ブラ�
 | 設定された環境変数(読み取り専用) | `env` | `env` |
 | 必須の環境変数 1 つ(未設定または空のときは例外を送出) | `require_env` | `requireEnv` |
 | テスト対象のプログラムのベース URL(サービスが複数なら `main` の URL) | `base_url` | `baseURL` |
-| 名前ごとの各サービスの URL([複数のサービス](web-app.md#several-services)を参照) | `services` | `services` |
-| プログラムの `setup` が system ごとに 1 回返した値([テスト API](web-app.md#a-test-api)を参照) | `setup_result` | `setupResult` |
+| 名前ごとの各サービスの URL([複数のサービス](web-app.ja.md#複数のサービス)を参照) | `services` | `services` |
+| プログラムの `setup` が system ごとに 1 回返した値([テスト API](web-app.ja.md#テスト-api)を参照) | `setup_result` | `setupResult` |
 | record 内に記録される、step 内の名前付き段階 | `section` | `section` |
 | 関数が値を返すまでの、タイムアウト付きの待機 | `poll` | `poll` |
 | step record に添付する独自のファイル | `evidence` | `evidence` |
