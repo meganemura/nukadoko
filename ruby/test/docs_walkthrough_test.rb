@@ -6,7 +6,7 @@ require "open3"
 require "rbconfig"
 require "tmpdir"
 
-# The walkthroughs in README.md ("Beside your unit tests") and docs/guide.md
+# The walkthroughs in README.md ("Beside your unit tests") and docs/web-app.md
 # ("An HTTP API", "Calling the program with fetch") show each step as a
 # `ruby` block followed by its `ts` twin. The TypeScript engine's tests run
 # the `ts` blocks; this test runs the `ruby` ones the same way: the scaffold
@@ -110,7 +110,7 @@ class DocsWalkthroughTest < Minitest::Test
   RUBY
 
   def http_project(dir, json:)
-    shown = blocks("docs/guide.md", "An HTTP API")
+    shown = blocks("docs/web-app.md", "An HTTP API")
     program = shown.find { _1.lang == "ruby" }
     feature = shown.find { _1.lang == "gherkin" }
     assert_equal ["ruby", "nukadoko.config.rb"], [program.lang, program.path]
@@ -122,7 +122,7 @@ class DocsWalkthroughTest < Minitest::Test
   end
 
   def test_the_http_api_section_runs_green
-    commands = blocks("docs/guide.md", "An HTTP API").find { _1.lang == "sh" }
+    commands = blocks("docs/web-app.md", "An HTTP API").find { _1.lang == "sh" }
     Dir.mktmpdir do |dir|
       http_project(dir, json: false)
       commands.body.lines.map(&:strip).reject(&:empty?).each { nuka(dir, *words(_1).drop(1)) }
@@ -131,7 +131,7 @@ class DocsWalkthroughTest < Minitest::Test
   end
 
   def test_the_fetch_section_runs_green
-    shown = blocks("docs/guide.md", "Calling the program with fetch")
+    shown = blocks("docs/web-app.md", "Calling the program with fetch")
     step = shown.find { _1.lang == "ruby" }
     feature = shown.find { _1.lang == "gherkin" }
     assert_equal "features/steps/get_greeting.rb", step.path
